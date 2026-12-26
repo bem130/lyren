@@ -6,7 +6,7 @@
 // steps.txt say how long the compiled code runs before and after them.
 //
 // bounds.lyr checks what the passes know about results. sweep.txt runs each
-// operation on 8-bit inputs. Nine optimizers with a mistake show that the
+// operation on 8-bit inputs. Eleven optimizers with a mistake show that the
 // suite notices one. At last it compares the interpreter with the engine on
 // generated modules, before and after the passes.
 let main :=
@@ -38,6 +38,8 @@ let main :=
     let _      := in_child dir "wrong_way"   misled;
     let _      := in_child dir "wrong_place" stopped;
     let _      := in_child dir "wrong_room"  answered;
+    let _      := in_child dir "wrong_depth" sunk;
+    let _      := in_child dir "wrong_size"  withdrawn;
     let _      := in_child dir "wrong_loop"  held;
     let _      := in_child dir "wrong_state" reread;
     let _      := in_child dir "wrong_check" rechecked;
@@ -60,6 +62,8 @@ let task := (
   | misled
   | stopped
   | answered
+  | sunk
+  | withdrawn
   | held
   | reread
   | rechecked
@@ -80,6 +84,8 @@ let answer_line :=
     | misled    -> notice_way  dir line
     | stopped   -> drop_edges  dir line
     | answered  -> notice_room dir line
+    | sunk      -> notice_depth dir line
+    | withdrawn -> drop_all    dir line
     | held      -> drop_loop   dir line
     | reread    -> notice_load dir line
     | rechecked -> notice_join dir line
@@ -260,10 +266,28 @@ let drop_edges :=
 // A question whose number does not grow with the charge that waits gets another answer.
 let notice_room :=
   | (dir name : bytes) : u32 -> (
-    let old := "grown n more |> stand.compare_with b at";
-    let _   := build_edited dir name old "grown n 0 |> stand.compare_with b at";
-    let _   := optimized dir name "write frames" (module_path dir "waiting") "led.json";
+    let _ := build_edited dir name "-> grown n more;" "-> grown n 0;";
+    let _ := optimized dir name "write frames" (module_path dir "waiting") "led.json";
     must_run dir (append_bytes dir "led.json") "100 less 0" "return 0 0 1\n"
+  )
+
+// A function that starts with less room than its callers had finds enough in this one.
+let notice_depth :=
+  | (dir name : bytes) : u32 -> (
+    let old := "taken_at b at |> sum b taken |> raise";
+    let _   := build_edited dir name old "0 |> sum b taken |> raise";
+    let _   := optimized dir name "write frames" (module_path dir "shallow") "led.json";
+    must_run dir (append_bytes dir "led.json") "100 brim" "return\n"
+  )
+
+// One function without a charge is too large to be changed here. Others leave it less room
+// than before, so none may change.
+let drop_all :=
+  | (dir name : bytes) : u32 -> (
+    let _     := build_edited dir name "most_code   := 131072" "most_code   := 60";
+    let input := module_path dir "shallow";
+    let whole := with_request dir "write frames" input;
+    load input |> observe_file dir (append_bytes dir name) whole 0
   )
 
 // If a block behind a loop needs a value of its first block, the function stays as it was.

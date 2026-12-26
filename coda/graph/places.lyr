@@ -145,7 +145,10 @@ let {pub} gifts   := counts + 80
 // functions of the module in their order, see starts.lyr, and then what one pass finds.
 let {pub} starts := extent
 
-let {pub} notes  := starts + 16 + 8 * name_room
+// Four bytes for each function that depth.lyr fills.
+let {pub} depths := starts + 16 + 8 * name_room
+
+let {pub} notes  := depths + 4 * name_room
 
 // The dominators of a function are found before its values and before a tool
 // learns more about it, so their tables use the room of both. A node has six

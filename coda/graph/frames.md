@@ -45,7 +45,7 @@ a run finds it out once.
 
 Somebody can tell how much room is left at four places only:
 
-- in a function that is called
+- in a function that is called, if [it can tell](#room-that-surely-is-there)
 - where a `room` is read, but for a comparison with a literal
 - at an `enter` that may not find enough
 - at a `return`, a `tail` or a `tail_ref`
@@ -68,6 +68,47 @@ A question need not wait for the charges. If 8 bytes are still to be taken, then
 Where ways meet, as much has to wait on each of them. If they disagree, each pays before it
 goes on. That can cost a block that had no charge before, but none pays more often than it
 did in 120,000 runs of random modules that were compared.
+
+## Room that surely is there
+
+Most functions are only reached through a few calls after another. A module says how much
+room its frames have, 64,512 bytes in the programs of the full dialect. The deepest way
+through the optimizer that leads into no recursion takes 976 of them.
+
+So [depth.lyr](depth.lyr) counts what the calls have taken at most when a function starts:
+
+```text
+room 100
+main        { enter 20; call inner; leave 20; return }
+inner       { enter 40; call leaf; leave 40; return }
+leaf        { enter 40; leave 40; return }
+```
+
+`leaf` starts with 40 bytes at least and asks for 40, `inner` with 80 and `main` with 100. No
+charge can trap, and none is left. With a room of 99, `leaf` *can tell* how much is left, and
+so can the two that call it. Then all charges stay.
+
+| A function | Starts with |
+| --- | --- |
+| That an export has a way to | The room without the most that any way to it has taken |
+| That is an export too | All of it, or less if another function calls it |
+| In a cycle of calls that takes something, or below one | Nobody knows |
+| That a `ref` names | Nobody knows |
+| That is an export, if an import can call back | Nobody knows |
+
+A cycle that takes nothing changes nothing, such as one of tail calls. The functions of a
+cycle are a group, and the search of Tarjan finds the groups in an order where those that
+others call come first. So one walk down gives each function the most that was taken, and one
+walk up tells who can tell.
+
+A question whose answer is sure compares with 0, for nothing is below 0. `fold` and `line`
+then take it away. To find the questions of a function has a price. If more than one of eight
+cells is a `room`, the function counts as one that can tell, and no question changes. A
+question comes with a literal, a comparison and a switch, so no producer writes that.
+
+Callers may leave less than before to a function that cannot tell. So it has to lose its
+charges. If the verifier refuses its new code, or if it is too large to be changed, no
+function changes.
 
 ## A question asked once
 
@@ -105,15 +146,20 @@ count 1.13 times fewer instructions for programs of the full dialect on x86-64, 
 lowerer [puts charges off](../arch/x64/README.md#room) by itself. In WebAssembly each charge
 reads and writes a global. Nine programs with text and lists take 1.57 times less time there.
 
+The [room that surely is there](../../.x/bench/optimizer.md#room-that-no-call-can-use-up--2026-12-26)
+gives another 1.06 and 0.93 of the bytes on x86-64.
+
 ## Files
 
 | File | Contents |
 | --- | --- |
 | [level.lyr](level.lyr) | Whether each function gives back what it takes |
+| [questions.lyr](questions.lyr) | Which results of `room` only answer questions, and up to which number |
+| [depth.lyr](depth.lyr) | What is left when a function starts, and who can tell |
 | [frames.lyr](frames.lyr) | What each block has taken, what it still owes and what is surely there |
 | [once.lyr](once.lyr) | Which loops ask a question that no round changes |
 | [stand.lyr](stand.lyr) | Charges in front of an instruction, and other numbers in comparisons |
 | [detours.lyr](detours.lyr) | The new blocks in front of a loop |
 
-The modules `waiting` and `asking` of the
+The modules `waiting`, `shallow` and `asking` of the
 [suite](../../tests/compiler/coda/graph/README.md#passes) have a function for each rule.

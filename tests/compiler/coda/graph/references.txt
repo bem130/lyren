@@ -26,3 +26,12 @@ ref_calls_tail | referred | 9999 both 0 | return 0
 ref_called_again | through | 100 here 9 | return 10
 ref_over_blocks | through | 100 ways 0 | return 13
 ref_to_the_end | through | 100 ways 9 | return 24
+shallow_outer | shallow | 100 outer | return
+shallow_brim | shallow | 100 brim | trap
+shallow_asks | shallow | 100 asks | return 0 1
+shallow_rounds | shallow | 1000 rounds 11 | return 0
+shallow_rounds_not | shallow | 1000 rounds 12 | trap
+shallow_spins | shallow | 100 spins 3 | return 0
+shallow_names | shallow | 100 names | return
+shallow_later | shallow | 100 later | return 60
+shallow_often | shallow | 100 often | return 0 0 0

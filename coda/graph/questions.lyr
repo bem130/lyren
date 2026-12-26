@@ -1,0 +1,133 @@
+// Who reads what `room` answers. Most programs only ask whether the room is less than a
+// number. Such a *question* does not need the exact room.
+let env.package.graph.places
+
+let env.package.graph.cells
+
+let env.package.graph.words
+
+let env.package.graph.code
+
+let env.package.graph.flow
+
+let env.package.graph.stand
+
+// Four bytes for each result of `room`: the greatest number that it is compared with. A
+// pass can write something else there later. The rows of frames.lyr stand in front.
+let {pub} asked := stand.charge_stop + 24 * places.block_room
+
+// A byte for each value: 0 if only questions read it, 1 for anything else. A pass can use
+// other numbers.
+let {pub} seen := asked + 4 * places.value_room
+
+// Look through a function with so many values, in the order of its blocks. A question
+// comes with a literal, a comparison and a switch. To give each its own number has a price,
+// so a function that asks too often counts as one that does something else with the room.
+let {pub} look :=
+  | (b : bytes) (at reached values : u32) : u32 -> (
+    let _     := cells.clear b asked (asked + 4 * values);
+    let _     := cells.clear b seen (seen + values + values % 2);
+    let count := blocks b reached 0 0;
+    match is_often b at count with
+      | true  -> note_from b 0 values
+      | false -> 0
+  )
+
+// Whether so many times are more than one for each eight cells of a function, and one.
+let {pub} is_often :=
+  | (b : bytes) (at count : u32) : bool -> (
+    let n    := code.blocks b at |> cells.load b;
+    let next := flow.ending b (n - 1) |> code.after_ending b;
+    (next - at) / 16 + 1 < count
+  )
+
+let note_from :=
+  | (b : bytes) (v values : u32) : u32 -> match v with
+    | _ when v = values -> 0
+    | _ -> (
+      let _ := put (b, seen + v, 1);
+      note_from b (v + 1) values
+    )
+
+// Return how many times the blocks from one on have a `room` or a question.
+let blocks :=
+  | (b : bytes) (reached k count : u32) : u32 -> match k with
+    | _ when k = reached -> count
+    | _ -> (
+      let n    := flow.nth b reached k;
+      let last := flow.ending b n;
+      let more := reads b (flow.start b n |> code.after_list b) last count;
+      let (one, from, stop) := code.last_operands b last;
+      let _ := note_all b one from stop;
+      let (way, left) := code.first_edge b last;
+      let _ := edges b way left;
+      blocks b reached (k + 1) more
+    )
+
+let reads :=
+  | (b : bytes) (at last count : u32) : u32 -> match at with
+    | _ when at = last -> count
+    | _ -> match is_one b at with
+      | true  -> (
+        let _ := cells.load b (at + 2) |> raise b (number_of b at);
+        reads b (code.after b at) last (count + 1)
+      )
+      | false -> (
+        let (one, from, stop) := code.operands b at;
+        let _    := note_all b one from stop;
+        let more := match code.operation b at with
+          | 30 -> 1
+          | _  -> 0;
+        reads b (code.after b at) last (count + more)
+      )
+
+let raise :=
+  | (b : bytes) (n v : u32) : u32 -> match cells.load4 b (asked + 4 * v) < n with
+    | true  -> cells.store4 b (asked + 4 * v) n
+    | false -> 0
+
+let note_all :=
+  | (b : bytes) (one from stop : u32) : u32 -> (
+    let _ := match one with
+      | 0 -> 0
+      | _ -> note b one (one + 2);
+    note b from stop
+  )
+
+let note :=
+  | (b : bytes) (from stop : u32) : u32 -> match from with
+    | _ when from = stop -> 0
+    | _ -> (
+      let _ := put (b, seen + cells.load b from, 1);
+      note b (from + 2) stop
+    )
+
+let edges :=
+  | (b : bytes) (way left : u32) : u32 -> match left with
+    | 0 -> 0
+    | _ -> (
+      let (following, rest) := code.next_edge b way left;
+      let _ := note b (way + 4) (code.after_edge b way);
+      edges b following rest
+    )
+
+// Whether an instruction compares a value from `room` with a literal.
+let {pub} is_one :=
+  | (b : bytes) (at : u32) : bool -> match code.operation b at with
+    | 16 -> match cells.load b (at + 4) |> stand.resolve b |> stand.meaning_of with
+      | stand.known       -> cells.load b (at + 2) |> is_room b
+      | stand.other_value -> false
+    | _  -> false
+
+// The number of a question.
+let {pub} number_of :=
+  | (b : bytes) (at : u32) : u32 ->
+    cells.load b (at + 4) |> stand.resolve b |> stand.low b
+
+let is_room :=
+  | (b : bytes) (v : u32) : bool -> (
+    let at := stand.definition b v;
+    match at with
+      | 0 -> false
+      | _ -> code.operation b at = words.room
+  )

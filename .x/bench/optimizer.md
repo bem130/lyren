@@ -374,3 +374,61 @@ the 27 programs of the sections above take as many instructions as before.
 Two more changes did not pay. A part of its own for the rare kinds of operations made
 `x64_linux` slower by 0.5 percent. To join `(x + a) + b` into one sum made the tools faster by
 up to 1.3 percent, but `optimize` had 1.0 percent more to do, so a build took 0.3 percent more.
+
+## Room that no call can use up · 2026-12-26
+
+The machine is the one above, and the compiler before is the one of `5610eec5b`. In a
+profile of `optimize` 16 percent of the instructions asked whether the stack has room for one
+more frame. [`frames`](../../coda/graph/frames.md#room-that-surely-is-there) now adds up what
+all calls on the way to a function take at most. If that and its own frame fit into the room
+of the module, nothing has to count or ask.
+
+Instructions, counted by `valgrind`:
+
+| What runs | Times fewer instructions | Bytes |
+| --- | ---: | ---: |
+| 27 programs with collections, numbers and text | 1.06 | 0.93 of before |
+| `lift`, `optimize`, `x64_linux` | 1.10, 1.09, 1.08 | 0.87 to 0.94 |
+| `bind`, `lsp_parse`, `next_collect` | 1.03 | |
+| `lsp_check`, `next_generate` | 1.00 | |
+| All tools that build a program with a map | 1.05 | |
+| All tools that build a program that splits text | 1.08 | |
+
+The least that one of the 27 gained is 1.00 and the most 1.16. All print the same as before.
+The 65 tools of the workspace have 10.52 MB in place of 10.81, and none has become larger.
+
+A processor foresees nearly all of these questions, so the time gains less. The shortest of 24
+runs of `optimize` takes 26.6 ms in place of 26.9 for the map, and 12.6 in place of 12.8 for
+the other program. The programs again count with the mean of several places of their code:
+
+| Program | x86-64, before (ms) | After (ms) | Times | WebAssembly, times |
+| --- | ---: | ---: | ---: | ---: |
+| searches in text | 3.54 | 2.66 | 1.33 | 1.19 |
+| counts characters | 2.91 | 2.37 | 1.23 | 0.87 |
+| cuts text | 1.26 | 1.16 | 1.08 | 1.11 |
+| compares texts, `==` | 2.31 | 2.17 | 1.07 | 1.07 |
+| checks UTF-8 | 18.77 | 17.63 | 1.07 | 1.00 |
+| splits text into words | 2.83 | 2.70 | 1.05 | 1.05 |
+| lists | 6.69 | 6.46 | 1.04 | 1.12 |
+| changes to capitals | 16.01 | 15.76 | 1.02 | 1.04 |
+| hashes text | 20.49 | 20.50 | 1.00 | 1.01 |
+| `tally` | 675.3 | 634.4 | 1.06 | 1.11 |
+| `search` | 287.2 | 272.7 | 1.05 | 1.04 |
+| `sweep` | 78.5 | 76.3 | 1.03 | 1.07 |
+| `sort` | 211.9 | 211.0 | 1.00 | 1.00 |
+| `stable` | 293.2 | 295.7 | 0.99 | 1.00 |
+
+That is 1.09 for the first nine, 1.03 for the library probe and 1.05 for all of them in
+Node.js 22. In front of the change two of the programs depended a lot on the place of their
+code, with 2.8 to 4.9 ms for the search. Now it is 2.5 to 2.8. The numbers for WebAssembly
+have one place each, and it is not known why the count of characters got slower there.
+
+The [bound for the stack](../../coda/machine/README.md#the-bound-of-the-stack) reckons with
+the charges that are left. Calls that charge less can lie deeper by that reckoning, so 11
+tools reserve more memory: `filter` and `lower` 708 KB in place of 388, `link` 836 in place
+of 580, `x64_linux` 644 in place of 452, and the others at most 128 more. Two reserve 64 less.
+
+A function that more than one caller needs still counts for the deepest of them. A copy for
+those that surely have the room would take away more questions. An estimate gave 1.025 times
+fewer instructions for copies of small functions, which the numbers above turn into less than
+one percent of the time. So there is none.

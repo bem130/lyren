@@ -1,4 +1,4 @@
-{"version":1,"room":100,"exports":["leaf","rounds","finds","tells","less","more","reads","meets","ends","never","turns","again"],"functions":[
+{"version":1,"room":100,"exports":["leaf","rounds","finds","tells","less","more","reads","meets","ends","never","turns","again","named"],"functions":[
   {"name":"leaf","results":["i32"],"blocks":[
     {"args":[],"body":[["room"]],"end":["return",0]}
   ]},
@@ -58,5 +58,8 @@
     {"args":[],"body":[["room"],["const","i32",120],["lt_u",2,3],["const","i32",1]],"end":["switch",4,[[0,1,5]],[4]]},
     {"args":[],"body":[["enter",80],["enter",40],["leave",120]],"end":["return",0]},
     {"args":[],"body":[],"end":["trap"]}
+  ]},
+  {"name":"named","results":[],"blocks":[
+    {"args":[],"body":[["enter",1],["const","i32",1],["call","rounds",0],["call","finds"],["call","tells"],["call","less",0],["call","more"],["call","reads"],["call","meets",0],["call","ends",0],["call","never",0],["call","turns",0],["call","again",0],["call","named"],["leave",1]],"end":["return"]}
   ]}
 ]}

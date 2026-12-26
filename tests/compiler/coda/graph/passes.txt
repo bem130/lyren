@@ -51,12 +51,20 @@ charges_shapes_counted | charges | - | report charges | charges shapes 7; cells 
 charges_load32 | joined | ["load8",4] => ["load32",4] | report charges | charges spend_joins 3; charges enter_joins 2; charges leave_joins 7; charges interleaved 2; charges overflow 4; cells 463 409
 charges_store32 | joined | ["store8",4,2] => ["store32",4,2] | report charges | charges spend_joins 3; charges enter_joins 2; charges leave_joins 7; charges interleaved 2; charges overflow 4; cells 463 409
 waiting | waiting | - | write frames | = waiting_less
-waiting_counted | waiting | - | report frames | frames rounds 5; frames finds 6; frames tells 3; frames less 6; frames more 5; frames meets 4; frames never 7; cells 549 501
-waiting_again | waiting_less | - | report frames | cells 501 501
-waiting_uneven | waiting | ["enter",10],["leave",30] => ["enter",10],["leave",29] | report frames | cells 549 549
-waiting_below | waiting | ["leave",10],["enter",40] => ["leave",31],["enter",40] | report frames | cells 549 549
-waiting_unequal | waiting | ["leave",30],["enter",10] => ["leave",30],["enter",11] | report frames | cells 549 549
-waiting_unknown | waiting | ["const","i32",24] => ["const","i32",23] | report frames | frames rounds 5; frames finds 6; frames tells 3; frames less 6; frames more 5; frames meets 4; frames never 7; cells 549 507
+waiting_counted | waiting | - | report frames | frames rounds 5; frames finds 6; frames tells 3; frames less 6; frames more 5; frames meets 4; frames never 7; cells 607 559
+waiting_again | waiting_less | - | report frames | cells 559 559
+waiting_uneven | waiting | ["enter",10],["leave",30] => ["enter",10],["leave",29] | report frames | cells 607 607
+waiting_below | waiting | ["leave",10],["enter",40] => ["leave",31],["enter",40] | report frames | cells 607 607
+waiting_unequal | waiting | ["leave",30],["enter",10] => ["leave",30],["enter",11] | report frames | cells 607 607
+waiting_unknown | waiting | ["const","i32",24] => ["const","i32",23] | report frames | frames rounds 5; frames finds 6; frames tells 3; frames less 6; frames more 5; frames meets 4; frames never 7; cells 607 565
+shallow | shallow | - | write frames | = shallow_less
+shallow_counted | shallow | - | report frames | frames outer 2; frames inner 2; frames leaf 2; frames sure 1; frames spins 2; frames often 3; cells 326 314
+shallow_again | shallow_less | - | report frames | cells 314 314
+shallow_less_room | shallow | "room":100 => "room":99 | report frames | frames spins 2; frames often 3; cells 326 329
+shallow_deep_enough | shallow | ["enter",41],["leave",41] => ["enter",40],["leave",40] | report frames | frames outer 2; frames inner 2; frames leaf 2; frames brim 2; frames over 2; frames top 2; frames sure 1; frames spins 2; frames often 3; cells 326 296
+callable | callable | - | report frames | frames inner 2; cells 30 24
+callable_back | callable | "reach":"args" => "reach":"all" | report frames | cells 30 30
+shrinking | shrinking | - | write line frames | = shrinking_less
 asking | asking | - | write once | = asked
 asking_counted | asking | - | report once | once rounds 1; once ways 1; once older 1; once leaves 1; once inner 2; cells 768 847
 asking_again | asked | - | report once | cells 847 847

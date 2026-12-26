@@ -85,6 +85,8 @@ waiting_never_1 | waiting | 100 never 1 | return
 waiting_never_2 | waiting | 100 never 2 | trap
 waiting_turns | waiting | 100 turns 1 | trap
 waiting_again | waiting | 100 again 1 | trap
+shrinking | shrinking | 100 outer | return 0 0 0
+shrinking_less | shrinking_less | 100 outer | return 0 0 0
 asking_rounds | asking | 100 rounds 4 | return 10
 asking_ways_0 | asking | 100 ways 0 | return 1
 asking_ways_1 | asking | 100 ways 1 | return -1

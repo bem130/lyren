@@ -233,16 +233,29 @@ let each :=
           let _    := functions b kind word behind 0 to 0 0;
           let _    := starts.count b |> starts.place_names b;
           let _    := match all_hold b with
-            | true  -> 0
             | false -> (
               let _ := refuse b kind word;
-              let _ := starts.find b at stop;
-              starts.count b |> starts.place_names b
-            );
+              go_back b at stop
+            )
+            | true  -> stay_right b at stop;
           let _ := passes.finish b;
           each b kind behind last (left - cost)
         )
     )
+
+// If one function kept its code and the others cannot do with that, all of them get theirs
+// back.
+let stay_right :=
+  | (b : bytes) (at stop : u32) : u32 -> match passes.is_right b with
+    | true  -> 0
+    | false -> go_back b at stop
+
+// The functions are those from before the passes again.
+let go_back :=
+  | (b : bytes) (at stop : u32) : u32 -> (
+    let _ := starts.find b at stop;
+    starts.count b |> starts.place_names b
+  )
 
 let prepare :=
   | (b : bytes) (word behind : u32) : u32 -> match word with
@@ -283,7 +296,7 @@ let with_next :=
 
 let is_pair :=
   | (first second : passes.pass) : bool -> match passes.is_local first with
-    | true  -> passes.is_local second
+    | true  -> passes.can_follow second
     | false -> false
 
 let lesser :=
@@ -399,10 +412,14 @@ let run :=
           | unchanged -> run b kind f rest behind at next to    spare
           | changed   -> run b kind f rest behind to end  spare to
           | refused   -> (
+            let _ := passes.keep_code b (passes.named b word) f;
             let _ := look_at b at;
             run b kind f rest behind at next to spare
           )
-          | too_large -> run b kind f rest behind at next to spare
+          | too_large -> (
+            let _ := passes.keep_code b (passes.named b word) f;
+            run b kind f rest behind at next to spare
+          )
       )
 
 // Return how a function fared, how many changes there were, and the place after its new

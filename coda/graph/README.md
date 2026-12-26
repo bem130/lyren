@@ -432,7 +432,7 @@ then the passes in their order. With `report` it prints what they did. With
 | `line` | Makes a switch a jump if [all its ways do the same](arms.lyr). If they only differ in a 0 and a 1 that a comparison decides, the comparison itself goes on. Joins a block to the only jump that leads to it. Leaves out an empty block that only jumps on | C1 |
 | `thread` | Lets an edge pass blocks whose switch the literals of the edge [decide](thread.md) | C5 |
 | `charges` | Joins two `spend`, `enter` or `leave` charges of one kind in a block if their sum is at most 2147483647 and nothing between them forbids it, as the [charge rules](../.x/spec/semantics.md#charges) allow | K5 |
-| `frames` | Lets charges for room [wait](frames.md) until somebody can tell, and drops those that cancel out | K5 |
+| `frames` | Lets charges for room [wait](frames.md) until somebody can tell, and drops those that cancel out or surely find enough | K5 |
 | `once` | Asks a question [in front of a loop](frames.md#a-question-asked-once) if its answer is the same in every round | [L7](../optimizations/loops.md) |
 | `loads` | Takes the word of an earlier `store32`, `load32` or `load8`, or of a `store8` that is surely a byte, [instead of a load](checks.md#what-a-load-knows) at the same address, if no store and no call can come between. `load16` and `load64` stay | [M6](../optimizations/memory.md) |
 | `checks` | Drops a check that is there already, and lets [one check stand for several](checks.md#one-check-for-two) of neighbouring addresses | K1 |
@@ -510,8 +510,8 @@ passes in the first order above fit for 202,000 and those of `all` for 53,000.
 
 Passes that change one function without a look at others go over each function together
 if they follow one another, so it is only read, checked and written once. `dead`,
-`pure` and the passes on calls do not. A report has all functions of one pass together,
-so it takes longer. What it says is the same.
+`pure` and the passes on calls do not, and `frames` is always the first. A report has all
+functions of one pass together, so it takes longer. What it says is the same.
 
 For a larger module write `some` in the place of `write`. The answer is the module if
 all passes fit. Else it is the request for the passes that are left, with the
@@ -655,7 +655,7 @@ Each file is a [module](../../lyren/build/packages.md#modules) of the package
 | [pen.lyr](pen.lyr) | The space for new code |
 | [rewrite.lyr](rewrite.lyr), [graft.lyr](graft.lyr), [detours.lyr](detours.lyr) | The function written again with that, a function in the place of a call to it, and the edges that pass blocks |
 | [fold.lyr](fold.lyr), [ranges.lyr](ranges.lyr), [dead.lyr](dead.lyr), [share.lyr](share.lyr), [pure.lyr](pure.lyr), [inputs.lyr](inputs.lyr), [line.lyr](line.lyr), [arms.lyr](arms.lyr), [thread.lyr](thread.lyr), [charges.lyr](charges.lyr), [frames.lyr](frames.lyr), [once.lyr](once.lyr), [loads.lyr](loads.lyr), [checks.lyr](checks.lyr), [hoist.lyr](hoist.lyr) | The passes on one function |
-| [summary.lyr](summary.lyr), [level.lyr](level.lyr) | Whole-module function summaries: actions, traps and divergence, and whether each function gives back its room |
+| [summary.lyr](summary.lyr), [level.lyr](level.lyr), [depth.lyr](depth.lyr), [questions.lyr](questions.lyr) | Whole-module function summaries: actions, traps and divergence, whether each function gives back its room, and [how much of it is left](frames.md#room-that-surely-is-there) when it starts |
 | [inline.lyr](inline.lyr), [embed.lyr](embed.lyr), [given.lyr](given.lyr), [loop.lyr](loop.lyr), [halt.lyr](halt.lyr), [uncalled.lyr](uncalled.lyr) | The passes on calls |
 | [print.lyr](print.lyr) | Cells as the text of a module |
 | [passes.lyr](passes.lyr) | The words of the passes |

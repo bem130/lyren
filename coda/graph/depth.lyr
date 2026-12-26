@@ -1,0 +1,660 @@
+// How much room every call of a function leaves it, and where somebody can tell how much
+// is left.
+//
+// Most functions are only reached through a few calls after another. The bytes that all of
+// those have taken come to a small number, and the module says how much room there is at
+// the start. So what is left when such a function starts is at least the difference. If the
+// function asks for less, it always finds enough. frames.lyr drops its questions then.
+//
+// A function *can tell* how much is left if it asks for more than surely is there or reads
+// `room` for anything but a question with a sure answer, or if it calls one that can tell.
+// The others do not care, so nobody has to take or give back anything before a call.
+//
+// A cycle of calls that takes something each time has no bound. All functions that it leads
+// to have none either.
+//
+// This needs level.lyr. `frames` begins with exactly the functions that were looked at here.
+// What it and the passes behind it make of one of them takes no more in front of a call of
+// one that can tell.
+let env.package.graph.places
+
+let env.package.graph.cells
+
+let env.package.graph.words
+
+let env.package.graph.names
+
+let env.package.graph.code
+
+let env.package.graph.flow
+
+let env.package.graph.imports
+
+let env.package.graph.starts
+
+let env.package.graph.stand
+
+let env.package.graph.questions
+
+let env.package.graph.level
+
+// The answer for each function in four bytes, which stay while the functions change: four
+// times what is surely left, 2 more if a question has a sure answer at its start, and 1 more
+// if it can tell.
+let answer :=
+  | (f : u32) : u32 -> places.depths + 4 * f
+
+let most_left := 1073741823
+
+let {pub} surely_left :=
+  | (b : bytes) (f : u32) : u32 -> cells.load4 b (answer f) / 4
+
+let {pub} has_sure_question :=
+  | (b : bytes) (f : u32) : bool -> cells.load4 b (answer f) / 2 % 2 = 1
+
+let {pub} can_tell :=
+  | (b : bytes) (f : u32) : bool -> cells.load4 b (answer f) % 2 = 1
+
+// 1 after a function kept its charges although others count on the new code.
+let broken := stand.rest + 24
+
+let {pub} is_right :=
+  | (b : bytes) : bool -> cells.load4 b broken = 0
+
+let {pub} forget :=
+  | (b : bytes) : u32 -> cells.store4 b broken 0
+
+// A function keeps its code, since it is too large or the verifier refused the new one. One
+// that can tell finds as much as before. The callers of another one can leave it less.
+let {pub} keep_code :=
+  | (b : bytes) (f : u32) : u32 -> match can_tell b f with
+    | true  -> 0
+    | false -> cells.store4 b broken 1
+
+// Four bytes for each block of a function: what is taken at its start and 1 more, or 0
+// before a way led there. Then two bytes for each block that waits for its turn.
+let takes   := places.notes
+
+let waiting := takes + 4 * places.block_room
+
+// Two bytes for each function whose group is not complete. By then the calls are known.
+let members := places.notes
+
+// Twenty bytes for each function: the places of its first call and behind its last one, 1
+// more than what its callers have taken at most or 0 if there is none, how much it wants
+// from its start on, or `endless` if it can tell in any case, and how much its first
+// question with a sure answer would want.
+let rows     := waiting + 2 * places.block_room
+
+let row_size := 20
+
+// Four bytes for each function: the last call of it that was found. Later its number in
+// the search, and the lowest one that it has a way to or `complete`. All functions of a
+// complete group have the same number.
+let lasts := rows + row_size * places.name_room
+
+// Two bytes for each function that an export has a way to. The functions of a group stand
+// beside each other, and those that they call in front of them.
+let sequence := lasts + 4 * places.name_room
+
+// Eight bytes for each step of the search: a function and the next one of its calls.
+let steps := sequence + 2 * places.name_room
+
+// Eight bytes for each function that another one calls or names: its name, 1 if it is a
+// call, and what is taken there at most. The tables of questions.lyr stand behind them.
+let calls     := steps + 8 * places.name_room
+
+let call_stop := questions.asked - 8
+
+let call_size := 8
+
+let endless   := 4294967295
+
+let complete  := 65535
+
+// The optimizer changes no function of twice as many bytes. So one of this size counts as
+// one that can tell, whatever it does.
+let most_code := 65536
+
+let row :=
+  | (f : u32) : u32 -> rows + row_size * f
+
+let first_call :=
+  | (b : bytes) (f : u32) : u32 -> cells.load4 b (row f)
+
+let behind_calls :=
+  | (b : bytes) (f : u32) : u32 -> cells.load4 b (row f + 4)
+
+let callers_took :=
+  | (b : bytes) (f : u32) : u32 -> cells.load4 b (row f + 8)
+
+let wants :=
+  | (b : bytes) (f : u32) : u32 -> cells.load4 b (row f + 12)
+
+let set_wants :=
+  | (b : bytes) (f n : u32) : u32 -> cells.store4 b (row f + 12) n
+
+let easiest :=
+  | (b : bytes) (f : u32) : u32 -> cells.load4 b (row f + 16)
+
+// What a function calls or names, whether it is a call, and what is taken there.
+let callee :=
+  | (b : bytes) (at : u32) : u32 -> cells.load b at
+
+let is_call :=
+  | (b : bytes) (at : u32) : bool -> cells.load b (at + 2) = 1
+
+let taken_at :=
+  | (b : bytes) (at : u32) : u32 -> cells.load4 b (at + 4)
+
+let {pub} choose :=
+  | (b : bytes) : u32 -> (
+    let count := names.count b;
+    match find b with
+      | true  -> answer_all b 0 count
+      | false -> give_up b 0 count
+  )
+
+// Fill the rows and the sequence. The answer is false if the module is not level or has too
+// many calls.
+let find :=
+  | (b : bytes) : bool -> (
+    let _     := level.choose b;
+    let count := names.count b;
+    match level.holds b with
+      | false -> false
+      | true  -> (
+        let _ := cells.clear b rows (row count);
+        let _ := cells.clear b lasts (lasts + 4 * count);
+        let _ := foreign b imports.first;
+        match gather b 0 calls with
+          | false -> false
+          | true  -> (
+            let _     := cells.clear b lasts (lasts + 4 * count);
+            let known := exports b 0 0;
+            let _     := cells.store4 b places.depths known;
+            let _     := hand_down b known;
+            let _     := hand_up b 0 known;
+            true
+          )
+      )
+  )
+
+// How many functions are in the sequence, after `find`.
+let length :=
+  | (b : bytes) : u32 -> cells.load4 b places.depths
+
+let nth :=
+  | (b : bytes) (k : u32) : u32 -> cells.load b (sequence + 2 * k)
+
+let give_up :=
+  | (b : bytes) (f count : u32) : u32 -> match f with
+    | _ when f = count -> 0
+    | _ -> (
+      let _ := cells.store4 b (answer f) 1;
+      give_up b (f + 1) count
+    )
+
+// Nobody knows what an import does.
+let foreign :=
+  | (b : bytes) (at : u32) : u32 -> match at with
+    | _ when at = imports.stop b -> 0
+    | _ -> (
+      let _ := set_wants b (cells.load b at) endless;
+      imports.after b at |> foreign b
+    )
+
+// Find the calls of function k and those behind it. The answer is false if they are too
+// many.
+let gather :=
+  | (b : bytes) (k to : u32) : bool -> match k with
+    | _ when k = starts.count b -> true
+    | _ -> (
+      let at    := starts.at b k;
+      let f     := cells.load b at;
+      let _     := flow.survey b at;
+      let count := code.blocks b at |> cells.load b;
+      let _     := cells.clear b takes (takes + 4 * count);
+      let _     := cells.store4 b (row f) to;
+      let _     := cells.store4 b (row f + 4)  to;
+      let _     := cells.store4 b (row f + 16) endless;
+      let _     := match starts.after b k - at < most_code with
+        | true  -> 0
+        | false -> set_wants b f endless;
+      let _   := reach b 0 1 0 |> blocks b f 0;
+      let end := cells.load4 b (row f + 4);
+      match end with
+        | _ when call_stop < end -> false
+        | _                      -> gather b (k + 1) end
+    )
+
+let reach :=
+  | (b : bytes) (n taken count : u32) : u32 -> match cells.load4 b (takes + 4 * n) with
+    | 0 -> (
+      let _ := cells.store4 b (takes   + 4 * n)     taken;
+      let _ := cells.store  b (waiting + 2 * count) n;
+      count + 1
+    )
+    | _ -> count
+
+// Go through the blocks and count each `room`. Then all blocks are known, and its questions
+// can be found.
+let blocks :=
+  | (b : bytes) (f rooms count : u32) : u32 -> match count with
+    | 0 -> match rooms with
+      | 0 -> 0
+      | _ -> question_all b f rooms
+    | _ -> (
+      let n    := cells.load b (waiting + 2 * (count - 1));
+      let from := flow.start b n |> code.after_list b;
+      let last := flow.ending b n;
+      let (taken, more) :=
+        cells.load4 b (takes + 4 * n) |> body b f from last rooms;
+      let (way, some) := code.first_edge b last;
+      let _ := match code.operation b last with
+        | 25 -> note b f (cells.load b (last + 2)) 1 0
+        | 64 -> set_wants b f endless
+        | _  -> 0;
+      targets b taken way some (count - 1) |> blocks b f more
+    )
+
+let targets :=
+  | (b : bytes) (taken way some count : u32) : u32 -> match some with
+    | 0 -> count
+    | _ -> (
+      let (following, rest) := code.next_edge b way some;
+      reach b (cells.load b way) taken count |> targets b taken following rest
+    )
+
+// What is taken and 1 more at the end of a block, and how often there is a `room` up to it.
+let body :=
+  | (b : bytes) (f at last rooms taken : u32) : (u32, u32) ->
+    match at with
+      | _ when at = last -> (taken, rooms)
+      | _ -> (
+        let next := code.after b at;
+        match code.operation b at with
+          | 21 -> (
+            let _ := note b f (cells.load b (at + 2)) 1 (taken - 1);
+            body b f next last rooms taken
+          )
+          | 30 -> body b f next last (rooms + 1) taken
+          | 36 -> (
+            let more := taken + cells.load4 b (at + 2);
+            let _    := want b f (more - 1);
+            body b f next last rooms more
+          )
+          | 37 -> body b f next last rooms (taken - cells.load4 b (at + 2))
+          | 62 -> (
+            let _ := unbounded b |> note b f (cells.load b (at + 2)) 0;
+            body b f next last rooms taken
+          )
+          | 63 -> (
+            let _ := set_wants b f endless;
+            body b f next last rooms taken
+          )
+          | _  -> body b f next last rooms taken
+      )
+
+let want :=
+  | (b : bytes) (f n : u32) : u32 -> match wants b f < n with
+    | true  -> set_wants b f n
+    | false -> 0
+
+// A function calls or names g where so much is taken. All calls of the same one share a
+// row. A reference can be called anywhere.
+let note :=
+  | (b : bytes) (f g called taken : u32) : u32 -> (
+    let had := cells.load4 b (lasts + 4 * g);
+    match had with
+      | _ when had < cells.load4 b (row f) -> new_note b f g called taken
+      | _ -> (
+        let _ := match called with
+          | 0 -> 0
+          | _ -> cells.store b (had + 2) 1;
+        match cells.load4 b (had + 4) < taken with
+          | true  -> cells.store4 b (had + 4) taken
+          | false -> 0
+      )
+  )
+
+let new_note :=
+  | (b : bytes) (f g called taken : u32) : u32 -> (
+    let at := cells.load4 b (row f + 4);
+    match call_stop < at with
+      | true  -> 0
+      | false -> (
+        let _ := cells.store4 b (lasts + 4 * g) at;
+        let _ := cells.store4 b (row f + 4) (at + call_size);
+        let _ := cells.store b at g;
+        let _ := cells.store b (at + 2) called;
+        cells.store4 b (at + 4) taken
+      )
+  )
+
+// What the questions of a function want. `takes` has all of its blocks now. If it has
+// `room` so often, no question in it counts.
+let question_all :=
+  | (b : bytes) (f rooms : u32) : u32 -> (
+    let at := names.code b f;
+    match questions.is_often b at rooms with
+      | true  -> set_wants b f endless
+      | false -> (
+        let reached := code.blocks b at |> cells.load b |> flow.analyse b;
+        let _       := stand.begin b at;
+        let _       := cells.load b places.value_count |> questions.look b at reached;
+        questions_from b f reached 0
+      )
+  )
+
+let questions_from :=
+  | (b : bytes) (f reached k : u32) : u32 -> match k with
+    | _ when k = reached -> 0
+    | _ -> (
+      let n    := flow.nth b reached k;
+      let list := flow.start b n;
+      let v    := flow.first_value b n + cells.load b list;
+      let last := flow.ending b n;
+      let _    := cells.load4 b (takes + 4 * n)
+        |> ask b f (code.after_list b list) last v;
+      questions_from b f reached (k + 1)
+    )
+
+let ask :=
+  | (b : bytes) (f at last v taken : u32) : u32 -> match at with
+    | _ when at = last -> 0
+    | _ -> (
+      let next := code.after b at;
+      let more := v + code.defined b at;
+      match code.operation b at with
+        | 30 -> (
+          let _ := match get (b, questions.seen + v) with
+            | 0 -> cells.load4 b (questions.asked + 4 * v) |> wanted b f taken
+            | _ -> want b f endless;
+          ask b f next last more taken
+        )
+        | 36 -> ask b f next last more (taken + cells.load4 b (at + 2))
+        | 37 -> ask b f next last more (taken - cells.load4 b (at + 2))
+        | _  -> ask b f next last more taken
+    )
+
+// A question for n bytes where `taken` has 1 more than what is taken. No module has more
+// room than `level.most`.
+let wanted :=
+  | (b : bytes) (f taken n : u32) : u32 -> match level.most < n with
+    | true  -> want b f endless
+    | false -> (
+      let _ := match n with
+        | 0 -> 0
+        | _ -> ease b f (taken - 1 + n);
+      want b f (taken - 1 + n)
+    )
+
+let ease :=
+  | (b : bytes) (f n : u32) : u32 -> match n < easiest b f with
+    | true  -> cells.store4 b (row f + 16) n
+    | false -> 0
+
+// An export starts with all of the room, unless foreign code can call it from an import.
+// Return how many functions are in the sequence.
+let exports :=
+  | (b : bytes) (k known : u32) : u32 -> match k with
+    | _ when k = cells.load b places.export_count -> known
+    | _ -> (
+      let f     := names.exported b k;
+      let start := match has_way_back b imports.first with
+        | true  -> unbounded b
+        | false -> 1;
+      let _ := raise b f start;
+      match number b f with
+        | 0 -> (
+          let _ := open b (known + 1) 0 0 f;
+          search b known 1 1 |> exports b (k + 1)
+        )
+        | _ -> exports b (k + 1) known
+    )
+
+let has_way_back :=
+  | (b : bytes) (at : u32) : bool -> match at with
+    | _ when at = imports.stop b            -> false
+    | _ when imports.reach b at = words.all -> true
+    | _                                     -> imports.after b at |> has_way_back b
+
+// 1 more than anything that a run can have taken.
+let unbounded :=
+  | (b : bytes) : u32 -> cells.load4 b places.room + 2
+
+let number :=
+  | (b : bytes) (f : u32) : u32 -> cells.load b (lasts + 4 * f)
+
+let lowest :=
+  | (b : bytes) (f : u32) : u32 -> cells.load b (lasts + 4 * f + 2)
+
+let set_numbers :=
+  | (b : bytes) (f n low : u32) : u32 -> (
+    let _ := cells.store b (lasts + 4 * f) n;
+    cells.store b (lasts + 4 * f + 2) low
+  )
+
+let lower :=
+  | (b : bytes) (f n : u32) : u32 -> match n < lowest b f with
+    | true  -> cells.store b (lasts + 4 * f + 2) n
+    | false -> 0
+
+let open :=
+  | (b : bytes) (n open_count depth f : u32) : u32 -> (
+    let _ := set_numbers b f n n;
+    let _ := cells.store b (members + 2 * open_count) f;
+    let _ := cells.store4 b (steps + 8 * depth) f;
+    first_call b f |> cells.store4 b (steps + 8 * depth + 4)
+  )
+
+// The search of Tarjan. Functions that call each other in a cycle are a group, and it is
+// complete once all groups that it calls are. Return how many functions are then in the
+// sequence.
+let search :=
+  | (b : bytes) (known open_count depth : u32) : u32 -> match depth with
+    | 0 -> known
+    | _ -> (
+      let step := steps + 8 * (depth - 1);
+      let f    := cells.load4 b step;
+      let at   := cells.load4 b (step + 4);
+      match at with
+        | _ when at = behind_calls b f -> close b known open_count depth f
+        | _ -> (
+          let g := callee b at;
+          let _ := cells.store4 b (step + 4) (at + call_size);
+          match number b g with
+            | 0 -> (
+              let _ := open b (known + open_count + 1) open_count depth g;
+              search b known (open_count + 1) (depth + 1)
+            )
+            | _ when lowest b g = complete -> search b known open_count depth
+            | _ -> (
+              let _ := number b g |> lower b f;
+              search b known open_count depth
+            )
+        )
+    )
+
+let close :=
+  | (b : bytes) (known open_count depth f : u32) : u32 -> match lowest b f with
+    | _ when lowest b f = number b f -> (
+      let more := move b (number b f) known open_count;
+      search b more (known + open_count - more) (depth - 1)
+    )
+    | _ -> (
+      let over := cells.load4 b (steps + 8 * (depth - 2));
+      let _    := lowest b f |> lower b over;
+      search b known open_count (depth - 1)
+    )
+
+// Move the functions of a group to the sequence. The one with the group's number is the
+// last of them.
+let move :=
+  | (b : bytes) (n known open_count : u32) : u32 -> (
+    let g   := cells.load b (members + 2 * (open_count - 1));
+    let had := number b g;
+    let _   := cells.store b (sequence + 2 * known) g;
+    let _   := set_numbers b g n complete;
+    match had with
+      | _ when had = n -> known + 1
+      | _              -> move b n (known + 1) (open_count - 1)
+  )
+
+// The groups up to a place of the sequence, those that call others first. All functions of
+// a group are in the same place, for a tail call takes nothing. If any other call stays
+// inside of the group, nothing is a bound for it.
+let hand_down :=
+  | (b : bytes) (stop : u32) : u32 -> match stop with
+    | 0 -> 0
+    | _ -> (
+      let start := front b stop;
+      let taken := most_taken b start stop 0;
+      let _     := hand_on b start stop taken;
+      hand_down b start
+    )
+
+// Where the group begins that ends in front of a place of the sequence.
+let front :=
+  | (b : bytes) (stop : u32) : u32 ->
+    nth b (stop - 1) |> number b |> front_of b (stop - 1)
+
+let front_of :=
+  | (b : bytes) (k n : u32) : u32 -> match k with
+    | 0 -> 0
+    | _ when nth b (k - 1) |> is_in b n -> front_of b (k - 1) n
+    | _                                 -> k
+
+let is_in :=
+  | (b : bytes) (n f : u32) : bool -> number b f = n
+
+let most_taken :=
+  | (b : bytes) (k stop most : u32) : u32 -> match k with
+    | _ when k = stop -> most
+    | _ -> (
+      let f    := nth b k;
+      let took := callers_took b f |> larger most;
+      match first_call b f |> grows b (number b f) (behind_calls b f) with
+        | true  -> unbounded b
+        | false -> most_taken b (k + 1) stop took
+    )
+
+let larger :=
+  | (x y : u32) : u32 -> match x < y with
+    | true  -> y
+    | false -> x
+
+let lesser :=
+  | (x y : u32) : u32 -> match x < y with
+    | true  -> x
+    | false -> y
+
+// Whether a function has a call to its own group where something is taken.
+let grows :=
+  | (b : bytes) (n stop at : u32) : bool -> match at with
+    | _ when at = stop         -> false
+    | _ when taken_at b at = 0 -> grows b n stop (at + call_size)
+    | _ -> match callee b at |> is_in b n with
+      | true  -> true
+      | false -> grows b n stop (at + call_size)
+
+let hand_on :=
+  | (b : bytes) (k stop taken : u32) : u32 -> match k with
+    | _ when k = stop -> 0
+    | _ -> (
+      let f := nth b k;
+      let _ := raise b f taken;
+      let _ := first_call b f |> hand_to b (behind_calls b f) taken;
+      hand_on b (k + 1) stop taken
+    )
+
+let hand_to :=
+  | (b : bytes) (stop taken at : u32) : u32 -> match at with
+    | _ when at = stop -> 0
+    | _ -> (
+      let _ := taken_at b at |> sum b taken |> raise b (callee b at);
+      hand_to b stop taken (at + call_size)
+    )
+
+let raise :=
+  | (b : bytes) (f to : u32) : u32 -> match callers_took b f < to with
+    | true  -> cells.store4 b (row f + 8) to
+    | false -> 0
+
+let sum :=
+  | (b : bytes) (taken more : u32) : u32 -> match unbounded b - taken < more with
+    | true  -> unbounded b
+    | false -> taken + more
+
+// The groups from a place of the sequence on, those that others call first. A function can
+// tell if it wants more than surely is left, or if it calls one that can.
+let hand_up :=
+  | (b : bytes) (start known : u32) : u32 -> match start with
+    | _ when start = known -> 0
+    | _ -> (
+      let n    := nth b start |> number b;
+      let stop := back b n start known;
+      let _    := match some_tells b start stop with
+        | true  -> all_tell b start stop
+        | false -> 0;
+      hand_up b stop known
+    )
+
+// The place behind group n.
+let back :=
+  | (b : bytes) (n k known : u32) : u32 -> match k with
+    | _ when k = known            -> k
+    | _ when nth b k |> is_in b n -> back b n (k + 1) known
+    | _                           -> k
+
+let some_tells :=
+  | (b : bytes) (k stop : u32) : bool -> match k with
+    | _ when k = stop -> false
+    | _ -> (
+      let f := nth b k;
+      match remains b (callers_took b f) < wants b f with
+        | true  -> true
+        | false -> match first_call b f |> hears b (behind_calls b f) with
+          | true  -> true
+          | false -> some_tells b (k + 1) stop
+    )
+
+let hears :=
+  | (b : bytes) (stop at : u32) : bool -> match at with
+    | _ when at = stop -> false
+    | _ -> match is_call b at with
+      | false -> hears b stop (at + call_size)
+      | true  -> match callee b at |> wants b with
+        | _ when wants b (callee b at) = endless -> true
+        | _                                      -> hears b stop (at + call_size)
+
+let all_tell :=
+  | (b : bytes) (k stop : u32) : u32 -> match k with
+    | _ when k = stop -> 0
+    | _ -> (
+      let _ := set_wants b (nth b k) endless;
+      all_tell b (k + 1) stop
+    )
+
+// What surely is left if at most 1 less than this was taken, or nothing was known.
+let remains :=
+  | (b : bytes) (took : u32) : u32 -> match took with
+    | 0 -> 0
+    | _ when took = unbounded b -> 0
+    | _                         -> unbounded b - 1 - took
+
+let answer_all :=
+  | (b : bytes) (f count : u32) : u32 -> match f with
+    | _ when f = count -> 0
+    | _ -> (
+      let left := callers_took b f |> remains b |> lesser most_left;
+      let tell := match wants b f with
+        | _ when wants b f = endless -> 1
+        | _                          -> 0;
+      let sure := match left < easiest b f with
+        | true  -> 0
+        | false -> 2;
+      let _ := cells.store4 b (answer f) (4 * left + sure + tell);
+      answer_all b (f + 1) count
+    )

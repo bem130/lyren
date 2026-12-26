@@ -140,7 +140,11 @@ let charges   := lib (name := "charges",   deps := [dead])
 
 let level     := lib (name := "level",     deps := [stand, starts])
 
-let frames    := lib (name := "frames",    deps := [fold, level])
+let questions := lib (name := "questions", deps := [stand])
+
+let depth     := lib (name := "depth",     deps := [level, questions, imports, names])
+
+let frames    := lib (name := "frames",    deps := [fold, depth])
 
 let once      := lib (name := "once",      deps := [dead, detours, level])
 
@@ -165,8 +169,8 @@ let halt      := lib (name := "halt",      deps := [names, stand, starts])
 let passes := lib (
   name := "passes",
   deps := [
-    ranges, dead, share, pure, inputs, arms, line, charges, level, frames, once,
-    loads, checks, hoist, thread, given, inline, embed, loop, uncalled, halt,
+    ranges, dead, share, pure, inputs, arms, line, charges, level, depth, frames,
+    once, loads, checks, hoist, thread, given, inline, embed, loop, uncalled, halt,
   ],
 )
 
@@ -179,8 +183,8 @@ let {pub} project := package (
     filled, stand,
     interface, given, pen, shorter, graft, detours, rewrite, print, fold, notes, ranges,
     summary, ink, wide, helpers, halves, dead, share, pure, inputs, arms, line,
-    charges, level, frames, once, loads, checks, hoist, thread, inline, embed, loop,
-    uncalled, halt, passes,
+    charges, level, questions, depth, frames, once, loads, checks, hoist, thread,
+    inline, embed, loop, uncalled, halt, passes,
     binary (
       name   := "verify",
       source := "check_main.lyr",

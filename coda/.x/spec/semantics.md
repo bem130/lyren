@@ -165,12 +165,20 @@ returns or ends with a tail call. In a level module a pass may also move charges
 from one block to another and drop those that cancel out:
 
 - An `enter` that surely finds enough, and any `leave`, may come later on the same way, but
-  before the next call, the next `enter` that may trap, the next `room` whose value is read,
-  and the end of the function. So each of these finds the same room as before. An `enter`
-  that may trap takes what is due together with its own amount.
+  before the next call of a function that can tell, the next `enter` that may trap, the next
+  `room` whose value is read, and the end of the function. So each of these finds the same
+  room as before. An `enter` that may trap takes what is due together with its own amount.
+- An `enter` surely finds enough if that much is left on every way from the start of the
+  function, or on every way from an export through calls. An export starts with all of the
+  room. If foreign code can call one, or a reference names a function, nobody knows how much
+  is left there.
+- A function *can tell* how much is left if it has an `enter` that may trap or a `room` whose
+  value is read, or if it calls one that can tell. Every import can, and so can any function
+  that is called through a reference.
 - A charge may pass a `room` that is only compared by `lt_u` with a literal if the literal
   changes with it, so that the answer stays. The same `room` can then give another number
-  than before, but no one can tell.
+  than before, but no one can tell. If so much surely is left, the answer is 0, and the
+  literal can be 0.
 - A question that no round of a loop changes may be asked before the loop. `room` at the
   first block of a loop gives the same number in each round.
 

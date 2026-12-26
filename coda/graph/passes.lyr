@@ -36,6 +36,8 @@ let env.package.graph.frames
 
 let env.package.graph.level
 
+let env.package.graph.depth
+
 let env.package.graph.once
 
 let env.package.graph.loads
@@ -85,7 +87,8 @@ let {pub} pass := (
 
 // What a pass costs for each unit of work, in thousands of units of the budget. A
 // pass is dear for some modules and cheap for others, so these are a little more
-// than the most that it took for any of them.
+// than the most that it took for any of them. `frames` can take 2 more if a module
+// consists of charges and questions, and the budget has room for that.
 let {pub} cost :=
   | (it : pass) : u32 -> match it with
     | folding       -> 24
@@ -96,7 +99,7 @@ let {pub} cost :=
     | binding       -> 40
     | straightening -> 26
     | charging      -> 11
-    | framing       -> 26
+    | framing       -> 33
     | asking        -> 23
     | forwarding    -> 28
     | checking      -> 34
@@ -142,7 +145,8 @@ let {pub} named :=
     )
 
 // Look at all functions before any changes. In the usual order `thread` is the dearest of
-// the passes behind `embed`, and most is what all passes of a run may cost.
+// the passes right behind `embed`, and most is what all passes of a run may cost. `checks`
+// and `frames` cost a little more, but by then a module has become smaller again.
 let {pub} prepare :=
   | (b : bytes) (it : pass) (most : u32) : u32 -> match it with
     | folding       -> 0
@@ -153,7 +157,7 @@ let {pub} prepare :=
     | binding       -> 0
     | straightening -> 0
     | charging      -> 0
-    | framing       -> level.choose b
+    | framing       -> depth.choose b
     | asking        -> level.choose b
     | forwarding    -> 0
     | checking      -> 0
@@ -221,9 +225,66 @@ let {pub} is_local :=
     | giving        -> false
     | halting       -> false
 
+// Whether a pass can take its turn at a function right after another one, before the next
+// function has its own. `frames` has to find each function as `prepare` found it, or a
+// function that seemed unable to tell how much room is left could tell after all.
+let {pub} can_follow :=
+  | (it : pass) : bool -> match it with
+    | folding       -> true
+    | bounding      -> true
+    | cleaning      -> false
+    | sharing       -> true
+    | purifying     -> false
+    | binding       -> true
+    | straightening -> true
+    | charging      -> true
+    | framing       -> false
+    | asking        -> true
+    | forwarding    -> true
+    | checking      -> true
+    | hoisting      -> true
+    | threading     -> true
+    | inlining      -> false
+    | embedding     -> false
+    | looping       -> true
+    | dropping      -> false
+    | giving        -> false
+    | halting       -> false
+
 // The change is done or given up.
 let {pub} finish :=
-  | (b : bytes) : u32 -> interface.deactivate b
+  | (b : bytes) : u32 -> (
+    let _ := depth.forget b;
+    interface.deactivate b
+  )
+
+// A function keeps its code although the pass has another one for it.
+let {pub} keep_code :=
+  | (b : bytes) (it : pass) (f : u32) : u32 -> match it with
+    | folding       -> 0
+    | bounding      -> 0
+    | cleaning      -> 0
+    | sharing       -> 0
+    | purifying     -> 0
+    | binding       -> 0
+    | straightening -> 0
+    | charging      -> 0
+    | framing       -> depth.keep_code b f
+    | asking        -> 0
+    | forwarding    -> 0
+    | checking      -> 0
+    | hoisting      -> 0
+    | threading     -> 0
+    | inlining      -> 0
+    | embedding     -> 0
+    | looping       -> 0
+    | dropping      -> 0
+    | giving        -> 0
+    | halting       -> 0
+
+// Whether the new functions can do with those that kept their code.
+let {pub} is_right :=
+  | (b : bytes) : bool -> depth.is_right b
 
 // Whether a function stays in the module.
 let {pub} stays :=
@@ -265,7 +326,7 @@ let {pub} find :=
       | binding       -> inputs.function b reached 0
       | straightening -> line.function b reached count
       | charging      -> charges.function b reached
-      | framing       -> frames.function b reached count values
+      | framing       -> frames.function b at reached count values
       | asking        -> once.function b reached count
       | forwarding    -> loads.function b reached count values
       | checking      -> checks.function b reached count values
