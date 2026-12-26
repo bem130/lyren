@@ -53,7 +53,7 @@ performance.md tells what changed it for
 [vectors](../performance.md#a-vector-in-place--2026-12-26), for
 [maps](../performance.md#a-map-in-place--2026-12-26), for
 [texts](../performance.md#a-text-that-grows--2026-12-26) and for
-[heaps](../performance.md#the-first-of-many--2026-12-26).
+[heaps](../optimizer.md#the-first-of-many--2026-12-26).
 
 To add a program write it here and put its name into `program_name` in
 [report.lyr](report.lyr).

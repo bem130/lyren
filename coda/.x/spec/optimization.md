@@ -130,12 +130,13 @@ names. A new pass needs [decision A](#7-decisions-that-are-needed).
 | `thread` | C5 (not for the state of a loop) |
 | `charges`, `frames` | K5 |
 | `once` | L7 (the question at the head of a loop, if one side leaves it) |
-| `loads` | M6 (flat memory, along blocks with one way to them) |
+| `loads` | M6 (flat memory, not around a loop) |
+| `checks` | K1 (the same check, and neighbours in one block) |
 | `hoist` | L2 (pure loop-invariant code motion) |
 | `inline`, `embed`, `given`, `loop`, `halt`, `uncalled` | I1 (`inline`, `embed`); I3 (`given`); C9 (`loop`); C2, I6 (`halt`); I7 (`uncalled`) |
 | **New** | |
 | `switch-and-cfg` | S13, C5 (state of a loop), C6, C7, C8 |
-| `load-elimination` | M6 (inter-block / owned), M19, M20 |
+| `load-elimination` | M6 (around a loop / owned), M19, M20 |
 | `store-and-copy-opt` | S14, M7, M8, M9, M21 |
 | `sroa-and-slot-reuse` | M1, M2, M3, M10, M11, M12, J11 |
 | `loop-opt` | L1, L3 to L14 (and memory/call extensions of L2), K2, K3, M16, M18 |
@@ -174,6 +175,7 @@ hold. All other checks belong to the validation of the rewrite.
 | C6 | `switch` | A table needs a comparison with its size, unless `ranges` proves the word | The last edge |
 | C9 | `tail` always reuses the frame ([ADR-072](decisions.md#adr-072)) | A call becomes `tail` only if no live `slot`, no cleanup and no `leave` stands behind it | Verifier for tokens |
 | C10 | `add`, `mul`, `and`, `or`, `xor` can be regrouped | Not for a function that charges `enter` for the recursion: a pass may not take less room than the producer asked for | Charges on each path |
+| K1 (`checks`) | A trap ends the run, and nothing reads the memory behind it | Neighbours in one block by the rule for [joined checks](semantics.md#joined-checks). The comparison has no other reader | The limits, the distance and what stands between |
 | K2, K3 | Two loops, one with and one without the check | The complete checked loop stays and runs if the wide comparison fails | Both loops against the old one |
 | K5 | Rule 4 | Neighbours in one block. A flat access between them needs a proof that it cannot trap. Across blocks only `enter` and `leave`, in a [level module](semantics.md#charges), up to the next place that can tell what room is left | Sums and the actions between. Across blocks what each way owes where it meets another one |
 | K7 | Certificates | Its proof | Replay |

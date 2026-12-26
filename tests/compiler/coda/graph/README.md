@@ -19,7 +19,9 @@ writes a module of that size. Each limit has a line for the largest module
 that fits and one for the next larger one. A tool also refuses a module that
 could spend its budget, so rows of a few thousand blocks have such lines too.
 The same program writes a byte behind a module that a line of a table cannot
-hold.
+hold. For the module `apart`, EDIT is the number of functions that
+[apart.lyr](apart.lyr) writes. Their loads take turns at many addresses, and a pass that
+looks for each one among the last accesses spends its budget before it has an answer.
 
 | Module | Shows |
 | --- | --- |
@@ -271,7 +273,9 @@ NAME | MODULE | EDIT | REQUEST | ANSWER
 | [asking](modules/asking.json), [asked](modules/asked.json) | A question for room, for an older value and without any code goes in front of its loop, also with two ways into it and in a loop inside another one. It stays if its answer changes, if both edges lead on in the loop, if the way out leads to a block that others reach or needs a value of the first block, and if that block pays, can trap or has nine instructions. If one function keeps room, no question for it moves |
 | [loads](modules/loads.json), [loads_after](modules/loads_after.json) | `store32`/`store8` forwarding and redundant `load32`/`load8` elimination across pure ops and writes; truncating `store8`, aliasing stores, calls, unused out-of-bounds loads and narrow-to-wide accesses stay |
 | [followed](modules/followed.json), [followed_less](modules/followed_less.json) | A block with one way to it knows what its only predecessor read and wrote, through several blocks. One where two ways meet, one that a loop leads back to, and one behind a call know nothing |
-| [behind](modules/behind.json), [behind_less](modules/behind_less.json) | A load asks the last eight accesses. The ninth stays |
+| [behind](modules/behind.json), [behind_less](modules/behind_less.json) | A load finds an access at its address also behind seven or eight others |
+| [reread](modules/reread.json), [reread_less](modules/reread_less.json) | A load takes what a block above it knows if no way between them has a store or a call. In a loop with a store the first block reads again, and the next one does not. Two ways that do the same store still bring two states, and what one side read helps neither the other side nor the block behind both |
+| [rechecked](modules/rechecked.json), [rechecked_less](modules/rechecked_less.json) | One check asks for words side by side, also with stores, a `leave` and a division by 2 between, and a check goes behind an equal one that dominates it. Beside them stand checks with something between that a run can tell or that may trap, with another base, with a lower address behind, with a comparison that somebody else reads, or with limits that a sum could pass. All of those stay |
 | [flat_loads](modules/flat_loads.json), [flat_loads_less](modules/flat_loads_less.json) | A `load16` or `load64` keeps what `loads` knows and goes itself never, also if nobody reads it. A `store16`, `store64`, `copy` or `fill` between two equal loads keeps both. A `load16` is below 65536 |
 | [hoisted](modules/hoisted.json), [hoisted_after](modules/hoisted_after.json), [hoist_actions](modules/hoist_actions.json), [hoist_actions_after](modules/hoist_actions_after.json) | Loop-invariant arithmetic chains, conversions, nested loops, sibling loops and diamond bodies hoist into ready preheaders; divisions, remainders, calls, actions, charges, two-entry loops and switch predecessors stay |
 | [series_loop](modules/series_loop.json), [series_dropped](modules/series_dropped.json) | A loop made from a tail call loses the three inputs that no turn changes |
@@ -314,15 +318,17 @@ from a list of ten numbers, and all numbers of the list between them. It
 finds bounds that leave out a number, not those that are wider than they
 have to be. What takes the place of an operation has to be its result.
 
-The suite also builds the optimizer with seven mistakes. One makes `x - 0` give
+The suite also builds the optimizer with nine mistakes. One makes `x - 0` give
 0, and the sweep has to notice it. The second counts new values wrongly. The
 verifier has to refuse that code, and the old code has to stay. The third takes
 inputs from functions but not from their calls, and then no function may change.
 Two are in `thread`. One takes the wrong way at a switch, which a run notices. The
 other lets an edge pass a value that is needed behind it, and the verifier refuses that.
 One is in `frames`, which forgets what an `enter` in front of a question takes, and a run
-notices it. The last is in `once`, which moves a question although its first block has a
-value that is needed behind the loop, and the verifier refuses that.
+notices it. One is in `once`, which moves a question although its first block has a value
+that is needed behind the loop, and the verifier refuses that. Runs notice the
+last two. In `loads` a loop starts with the memory in front of it, and in `checks` one
+check stands for two and asks only for its own.
 
 ### Steps
 

@@ -6,12 +6,8 @@ let module_file :=
   | (dir name edit : bytes) : bytes -> (
     let made := append_bytes dir "module.json";
     match true with
-      | _ when same name "limit" -> (
-        let request := append_bytes dir "request";
-        let _       := save request (append_bytes edit "\n");
-        let _       := run dir (append_bytes dir "limits") request made 0;
-        made
-      )
+      | _ when same name "limit" -> written dir "limits" edit made
+      | _ when same name "apart" -> written dir "apart"  edit made
       | _ when same edit "-"     -> module_path dir name
       | _ -> (
         let text  := load (module_path dir name);
@@ -20,6 +16,15 @@ let module_file :=
         let _     := edited text (slice edit 0 arrow) new |> save made;
         made
       )
+  )
+
+// The module that one of the programs here writes for a request.
+let written :=
+  | (dir tool edit made : bytes) : bytes -> (
+    let request := append_bytes dir "request";
+    let _       := save request (append_bytes edit "\n");
+    let _       := run dir (append_bytes dir tool) request made 0;
+    made
   )
 
 // An example, a module made of rows, or a file of the graph suites.
@@ -113,7 +118,7 @@ let through_passes :=
     let calls := "some inline inline loop given halt embed uncalled ";
     let first := "line inputs fold share pure thread ranges loads hoist ";
     let again := "line inputs fold share pure ranges loads hoist dead frames once ";
-    let words := append_bytes again "line dead charges" |> append_bytes first
+    let words := append_bytes again "line checks dead charges" |> append_bytes first
       |> append_bytes calls;
     let _     := optimized dir "optimize" words input "new.json";
     let new   := append_bytes dir "new.json";

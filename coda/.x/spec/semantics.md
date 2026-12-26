@@ -125,7 +125,8 @@ remove one that can happen.
 Actions keep their order among each other, among the calls and among the traps.
 A pass may drop one only if no run can tell. So the results stay the same, and
 so do the output, the end of a run and the units that it has spent by then.
-Only the [joined charges](#charges) below give up a part of this.
+Only the [joined charges](#charges) and the [joined checks](#joined-checks) below give up
+a part of this.
 
 No instruction is undefined for some input. A form that would let a pass
 assume something is not part of any version: an operation that promises not
@@ -180,6 +181,21 @@ and the `leave` of its function, which these rules can join with those of the
 caller. No pass takes less room for a call than the producer has asked for, and
 none changes the room that the module states. Otherwise a program could nest
 more calls after a pass, and its result would depend on the optimizer.
+
+### Joined checks
+
+Two checks in one block, of `lt_u x a` and later of `lt_u y b` with literals a and b, may
+become one check at the place of the first. y is x plus a literal d, and the sum cannot wrap
+for any x below a. The new check asks for `lt_u x c`, where c is the lesser one of a and b - d.
+
+Between them stands no call, no charge other than `leave`, nothing that can trap, and no
+action other than `room`, a load and a store. A load or a store there cannot trap for any x
+below a. So the run traps for the same inputs as before, with the same output and the same
+units spent. It can trap before a store that it has reached until now. What the memory
+holds after a trap is no part of the answer of a run, and [no export runs behind
+it](host.md#2-instances).
+
+A check goes if a check of the same value dominates it.
 
 ## Memory
 
