@@ -164,7 +164,7 @@ let {pub} product_place :=
 
 let {pub} product_records := 1313
 
-let only_if_last :=
+let {pub} only_if_last :=
   | (b : bytes) (from : place) : place -> match from with
     | nowhere  -> nowhere
     | behind i -> match image.code_at b (i + 2) with
@@ -172,18 +172,26 @@ let only_if_last :=
       | _                             -> nowhere
 
 // Read a slot and go on with a text, or store into one.
-let part :=
+let {pub} part :=
   | (b : bytes) (slot : u32) (text : bytes) (from : place) : place ->
     number b (first_slot + 4 * slot) from |> follow b "l" |> follow b text
 
-let keep :=
+let {pub} keep :=
   | (b : bytes) (slot : u32) (from : place) : place ->
     number b (first_slot + 4 * slot) from |> follow b "x"
 
-let number :=
+let {pub} number :=
   | (b : bytes) (n : u32) (from : place) : place -> match from with
     | nowhere  -> nowhere
     | behind i -> match is_record b i 1 n with
+      | true  -> behind (i + 1)
+      | false -> nowhere
+
+// A jump, or a branch, whose codes are 12 and 13.
+let {pub} leads :=
+  | (b : bytes) (code to : u32) (from : place) : place -> match from with
+    | nowhere  -> nowhere
+    | behind i -> match is_record b i code to with
       | true  -> behind (i + 1)
       | false -> nowhere
 
@@ -232,6 +240,7 @@ let meaning :=
     | 77  -> (7,  0)
     | 81  -> (8,  0)
     | 82  -> (9,  0)
+    | 69  -> (10, 0)
     | 84  -> (11, 0)
     | 106 -> (12, call_of_main - 6)
     | 107 -> (12, call_of_main)

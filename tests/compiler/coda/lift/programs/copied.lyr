@@ -1,0 +1,116 @@
+// Copy bytes and words inside of a value, by the numbers of the input: from, to and count.
+// A module without a budget has one copy for all turns of the first two functions, but
+// not if anything differs.
+let main :=
+  | (_ : u32) -> (
+    let from := number 0;
+    let to   := number 0;
+    number 0 |> each 0 from to
+  )
+
+let each :=
+  | (which from to count : u32) : u32 -> match which with
+    | 7 -> 0
+    | _ -> (
+      let m := fresh 0;
+      let _ := match which with
+        | 0 -> copy_bytes m from to count
+        | 1 -> copy_words m from to count
+        | 2 -> other_step   m from to count
+        | 3 -> other_order  m from to count
+        | 4 -> other_end    m from to count
+        | 5 -> other_value  m from to count
+        | _ -> other_places m from to count;
+      let _ := shown m;
+      each (which + 1) from to count
+    )
+
+let copy_bytes :=
+  | (m : bytes) (from to count : u32) : u32 -> match count with
+    | 0 -> 0
+    | _ -> (
+      let _ := put (m, to, get (m, from));
+      copy_bytes m (from + 1) (to + 1) (count - 1)
+    )
+
+let copy_words :=
+  | (m : bytes) (from to count : u32) : u32 -> match count with
+    | 0 -> 0
+    | _ -> (
+      let _ := put4 (m, to, get4 (m, from));
+      copy_words m (from + 4) (to + 4) (count - 1)
+    )
+
+let other_step :=
+  | (m : bytes) (from to count : u32) : u32 -> match count with
+    | 0 -> 0
+    | _ -> (
+      let _ := put (m, to, get (m, from));
+      other_step m (from + 1) (to + 2) (count - 1)
+    )
+
+let other_order :=
+  | (m : bytes) (to from count : u32) : u32 -> match count with
+    | 0 -> 0
+    | _ -> (
+      let _ := put (m, to, get (m, from));
+      other_order m (to + 1) (from + 1) (count - 1)
+    )
+
+let other_end :=
+  | (m : bytes) (from to count : u32) : u32 -> match count with
+    | 0 -> 1
+    | _ -> (
+      let _ := put (m, to, get (m, from));
+      other_end m (from + 1) (to + 1) (count - 1)
+    )
+
+let other_value :=
+  | (m : bytes) (from to count : u32) : u32 -> match count with
+    | 0 -> 0
+    | _ -> (
+      let _ := put (m, to, get (m, from) + 1);
+      other_value m (from + 1) (to + 1) (count - 1)
+    )
+
+let other_places :=
+  | (m : bytes) (from to count : u32) : u32 -> match count with
+    | 0 -> 0
+    | _ -> (
+      let _ := put4 (m, to, get4 (m, from));
+      other_places m (from + 1) (to + 1) (count - 1)
+    )
+
+// A value with 24 letters.
+let fresh :=
+  | (_ : u32) : bytes -> filled (alloc 24) 0
+
+let filled :=
+  | (m : bytes) (i : u32) : bytes -> match i with
+    | 24 -> m
+    | _  -> (
+      let _ := put (m, i, 97 + i);
+      filled m (i + 1)
+    )
+
+let shown :=
+  | (m : bytes) : u32 -> (
+    let _ := written m 0;
+    write 44
+  )
+
+let written :=
+  | (m : bytes) (i : u32) : u32 -> match i with
+    | 24 -> 0
+    | _  -> (
+      let _ := write (get (m, i));
+      written m (i + 1)
+    )
+
+let number :=
+  | (n : u32) : u32 -> (
+    let x := read 0;
+    match x with
+      | _ when x - 48 < 10 -> number (10 * n + x - 48)
+      | _                  -> n
+  )
