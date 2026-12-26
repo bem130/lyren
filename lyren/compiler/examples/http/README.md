@@ -74,7 +74,11 @@ Observed on 26 December 2026:
   But the process linker gives each worker a budget of instructions. With `--memory 1024`
   the first worker stops with `Out of fuel after 5120 billion steps` after about 6,000,000
   answers of `/`, or 1,000,000 of `/notes/1`. The others go on without it if they do not
-  need it, and clients that it had wait in vain. The bytes of the requests stay until then.
+  need it, and clients that it had wait in vain.
+- **The bytes of the requests stay until then**, though `tcp.read_into` would put them in one
+  vector for each seat. A task that waits may have no arena of its own in native code, so
+  the seats would share a declared one. But a task that names one
+  [stays on its worker](../../../generate/turns.md#tasks-with-connections).
 - **`tcp.accept` takes no handler with `state`.** That is unsupported `sync` for any function
   that waits and takes another one. So a seat asks the operations of the host itself, and
   the promise that a connection is closed is gone.

@@ -42,11 +42,13 @@ let host_operation := (
   | op_pass_command
   | op_pass_file
   | op_pass_text
+  | op_pour_peer
   | op_none
 )
 
 let asked_operation :=
   | (code : u32) : host_operation -> match code with
+    | 199 -> op_pair_peers
     | 200 -> op_argument
     | 201 -> op_take_input
     | 202 -> op_take_file
@@ -79,12 +81,12 @@ let asked_operation :=
     | 229 -> op_open_port
     | 230 -> op_read_port
     | 231 -> op_drop_peer
-    | 232 -> op_pair_peers
-    | 233 -> op_take_peer
-    | 234 -> op_call_peer
-    | 235 -> op_hear_peer
-    | 236 -> op_tell_peer
-    | 237 -> op_pass_command
-    | 238 -> op_pass_file
-    | 239 -> op_pass_text
+    | 232 -> op_take_peer
+    | 233 -> op_call_peer
+    | 234 -> op_hear_peer
+    | 235 -> op_tell_peer
+    | 236 -> op_pass_command
+    | 237 -> op_pass_file
+    | 238 -> op_pass_text
+    | 239 -> op_pour_peer
     | _   -> op_none
