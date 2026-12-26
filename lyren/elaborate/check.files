@@ -30,6 +30,7 @@ lyren/elaborate/ownership.lyr
 lyren/elaborate/effects.lyr
 lyren/elaborate/allowed.lyr
 lyren/elaborate/rows.lyr
+lyren/modules/headers.lyr
 lyren/elaborate/captures.lyr
 lyren/elaborate/expressions.lyr
 lyren/elaborate/operators.lyr

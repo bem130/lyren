@@ -39,6 +39,7 @@ effects/failure/kept.lyr
 effects/failure/lent.lyr
 effects/failure/letters.lyr
 effects/failure/named.lyr
+effects/failure/ordered.lyr
 effects/failure/owned.lyr
 effects/failure/ownership.lyr
 effects/failure/payloads.lyr

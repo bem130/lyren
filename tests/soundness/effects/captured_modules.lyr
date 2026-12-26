@@ -1,0 +1,27 @@
+// attack: the number that a module loses is read as the truth value of another one
+// source: own
+// expect: rejected type
+let {pub} lost := new u32
+
+let env.module := env.demo.b
+
+let {pub} lost := new bool
+
+let env.module := env.demo.a
+
+let env.demo.b.(number := lost)
+
+let env.demo.a.(truth := lost)
+
+let f : u32 -> u32 / fail number, fail truth :=
+  | 0 -> fail (number 7)
+  | _ -> fail (truth  true)
+
+let show :=
+  | (i : u32) -> match with attempt (f i) with
+    | ok n                 -> n
+    | err (inl (number n)) -> n
+    | err (inr (truth  _)) -> 1
+
+let main :=
+  | () -> (show 0, show 1)

@@ -6,6 +6,7 @@ lyren/elaborate/marked.lyr
 lyren/elaborate/scope.lyr
 lyren/elaborate/report.lyr
 lyren/modules/output.lyr
+lyren/modules/headers.lyr
 lyren/modules/names.lyr
 lyren/modules/imports.lyr
 lyren/modules/types.lyr
