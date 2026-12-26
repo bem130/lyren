@@ -154,6 +154,7 @@ no room, its answer is 0 as soon as there is some, and the library writes again.
 
 `pour_peer` has a vector on loan while the task waits. The driver makes room in it at the
 turn of the task and lets the system write there, so no byte is copied and none stays.
+A recorded run makes the room when the task asks, and puts the bytes there once it goes on.
 
 This way waits alike with `epoll` and `poll`. A driver that hands accept, read and write
 to io_uring can take its place, since the requests stay the same.

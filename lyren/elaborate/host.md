@@ -100,7 +100,7 @@ A port and a connection are numbers, which the system gives. A program should us
 | `take_peer` | `u32 -> result u32 u32 / async, net` | The next caller of a listener |
 | `call_peer` | `ref string -> u32 -> result u32 u32 / async, net` | A connection to an address and a port |
 | `hear_peer` | `u32 -> u32 -> result bytes u32 / async, net` | The next bytes, at most as many as the second input says and at most 65,536. None mean that the other end sends no more. Who wants 0 has none at once |
-| `pour_peer` | `u32 -> u32 -> mut (vector u8) -> result u32 u32 / alloc, async, net, state` | How many bytes came, which lie behind those of the vector then. 0 is the end. `err 12` says that the vector got no room for as many as the second input says, and then none is taken. A recorded run has the bytes, as in `pour_peer 5 9 = ok (bytes "hey")` |
+| `pour_peer` | `u32 -> u32 -> mut (vector u8) -> result u32 u32 / alloc, async, net, state` | How many bytes came, which lie behind those of the vector then. 0 is the end. `err 12` says that the vector got no room for as many as the second input says, and then none is taken. A task that is given up while it waits leaves the bytes of the vector as they were, but the room that it asked for stays with the vector. A recorded run has the bytes, as in `pour_peer 5 9 = ok (bytes "hey")` |
 | `tell_peer` | `u32 -> bytes -> result u32 u32 / async, net` | How many of the bytes the system took. 0 means that there was no room and now there is |
 
 An address has the form `127.0.0.1`. Another text is `err 22`, and so is a port above

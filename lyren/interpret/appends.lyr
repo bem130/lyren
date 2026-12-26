@@ -6,32 +6,25 @@
 // the slice still lends its own ones.
 let append_argument :=
   | (b v : bytes) (first at : u32) : u32 -> (
-    let part  := lent_value v (evaluate b v first take_loan);
-    let found := append_part b v part (next_sibling b first) at;
-    match run_halted v with
-      | true  -> 0
-      | false -> match found with
-        | slot_granted -> made_result v word_ok (shared_value shared_unit) at
-        | slot_refused -> made_result v word_err (plain_value v value_oom 0 at) at
-  )
-
-// Put the elements of a slice behind those of the vector that a node names.
-let append_part :=
-  | (b v : bytes) (part target at : u32) : grant -> (
+    let part := lent_value v (evaluate b v first take_loan);
     let (vector, from) := match run_halted v with
       | true  -> (0, place_lends)
-      | false -> changed_vector b v target;
-    let count := element_count b v part at;
+      | false -> changed_vector b v (next_sibling b first);
+    let count := element_count b v part (node_start b first);
     let found := match run_halted v with
       | true  -> slot_refused
       | false -> find_slots b v vector part count at;
     let _ := match found with
       | slot_refused -> 0
       | slot_granted -> append_from b v (value_first v vector) part 0 count at;
-    let _ := match run_halted v with
+    match run_halted v with
       | true  -> 0
-      | false -> end_lent v vector from at;
-    found
+      | false -> (
+        let _ := end_lent v vector from at;
+        match found with
+          | slot_granted -> made_result v word_ok (shared_value shared_unit) at
+          | slot_refused -> made_result v word_err (plain_value v value_oom 0 at) at
+      )
   )
 
 // Room for so many more elements, which a vector without enough of it asks for in one

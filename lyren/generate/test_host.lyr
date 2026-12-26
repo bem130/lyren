@@ -500,12 +500,17 @@ let driver_net :=
         let _ := expect_number m second;
         let _ := begin_answer m "pour_peer";
         let (tag, start, length) := read_file_result m "pour_peer";
-        let answer := match tag with
-          | 0 -> match vector_append m third 1 start length with
-            | 0 -> (0, length)
-            | _ -> (1, 12)
-          | _ -> (1, start);
-        keep_answer m request answer
+        let room := match second < 65536 with
+          | true  -> vector_reserve m third 1 second
+          | false -> vector_reserve m third 1 65536;
+        match true with
+          | _ when 0 < room -> settle_pour m request 1 12
+          | _ when tag = 1  -> settle_pour m request 1 start
+          | _ -> (
+            let _ := block_put m request 7 start;
+            let _ := block_put m request 8 length;
+            block_put m request 9 third
+          )
       )
       | _ -> (
         let _ := ask_with m "tell_peer" first;
@@ -527,5 +532,23 @@ let keep_words :=
     block_put m request 8 word
   )
 
+// The bytes for a vector go there once the task goes on, so it stays as it was if the
+// task is given up before.
 let driver_ready :=
-  | (_ : bytes) (_ : u32) : bool -> true
+  | (m : bytes) (request : u32) : bool -> match block_word m request 5 with
+    | 10 -> (
+      let from   := block_word m request 7;
+      let length := block_word m request 8;
+      let _ := match vector_append m (block_word m request 9) 1 from length with
+        | 0 -> settle_pour m request 0 length
+        | _ -> settle_pour m request 1 12;
+      true
+    )
+    | _ -> true
+
+// 8 stands for a request with its answer, as in program_net.lyr.
+let settle_pour :=
+  | (m : bytes) (request tag word : u32) : u32 -> (
+    let _ := block_put m request 5 8;
+    keep_answer m request (tag, word)
+  )

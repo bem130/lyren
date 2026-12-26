@@ -179,7 +179,7 @@ let resume_pause :=
         )
         | 6 -> run_slots b v (value_first v pause) (value_third v pause) in_open at
         | 7 -> resume_subject b v pause at
-        | _ -> go_on_turn v (value_first v pause) at
+        | _ -> go_on_turn b v (value_first v pause) at
     )
 
 let resume_sequence :=
