@@ -33,6 +33,7 @@ vector_popped passed
 vector_seen unsupported expression at vector.view
 vector_sole passed
 vector_steps passed
+vector_told passed
 vector_viewed passed
 vector_wide passed
 vector_words passed

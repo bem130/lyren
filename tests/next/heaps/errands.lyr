@@ -1,0 +1,38 @@
+let env.std.cmp.(by, words)
+let env.std.heap
+let env.std.heap.(heap)
+
+let r := arena 100000
+
+let errand := (
+  name : string,
+  hour : u32,
+)
+
+let main :=
+  | () -> (
+    let day : heap errand := mut (heap.empty_in r);
+    heap.push by_hour (errand (name := "bank",   hour := 14)) day;
+    heap.push by_hour (errand (name := "bakery", hour := 8))  day;
+    heap.push by_hour (errand (name := "doctor", hour := 11)) day;
+    heap.push by_hour (errand (name := "cinema", hour := 20)) day;
+    match heap.first day with
+      | none   -> log "a free day"
+      | some e -> log "first ${e.name} at ${e.hour}";
+    heap.update by_hour (
+      | (e : mut errand) -> (
+        e.hour := 15;
+      )
+    ) day;
+    all_of day
+  )
+
+let all_of : mut (heap errand) -> () / state, diverge, log :=
+  | day -> match heap.pop by_hour day with
+    | none   -> log "and home"
+    | some e -> (
+      log "${e.name} at ${e.hour}";
+      all_of day
+    )
+
+let by_hour := words |> by (| (e : ref errand) -> e.hour)

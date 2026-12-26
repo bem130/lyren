@@ -190,7 +190,10 @@ let lower_lent :=
         | _ when lendable field -> (exclusive_type (loan_of field), first)
         | _                     -> (field, first)
     )
-    | _ when is_storage expected -> lend_place g b argument
+    | _ when is_storage expected -> (
+      let _ := meet_vector g b argument (owned_in expected);
+      lend_place g b argument
+    )
     | _ when opposite (is_exclusive expected)       -> lower g b argument
     | _ when selects_range b (unwrapped b argument) -> lower_exclusive g b argument
     | _                                             -> lower g b argument

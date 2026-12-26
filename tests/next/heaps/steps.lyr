@@ -1,0 +1,120 @@
+// How often a heap of 1,000 items compares two of them: to be made of a vector, to take
+// the items in one by one, to give them all back, and to take 1,000 more through
+// push_pop. No sort of 1,000 items can always do with less than 8,530.
+let env.std.cmp.(ordering, words)
+let env.std.heap
+let env.std.heap.(heap)
+let env.std.vector
+
+let r := arena 400000
+
+let main :=
+  | () -> (
+    line "mixed" (| (i : u32) -> i * 1103515245 >> 7);
+    line "rising" (| (i : u32) -> i);
+    line "falling" (| (i : u32) -> 5000 - i);
+    line "alike" (| (i : u32) -> 7)
+  )
+
+let line : string -> (u32 -> u32) -> () / log, alloc, fail oom, state, diverge :=
+  | name item -> (
+    let made   := of_vector item;
+    let pushed := pushes item;
+    let popped := pops item;
+    let passed := passes item;
+    log "${name}: of_vector ${made}, push ${pushed}, pop ${popped}, push_pop ${passed}"
+  )
+
+let of_vector : (u32 -> u32) -> u32 / alloc, fail oom, state, diverge :=
+  | item -> (
+    let asked : u32 := mut 0;
+    let order :=
+      | (x y : ref u32) -> (
+        asked := asked + 1;
+        rising x y
+      );
+    let h : heap u32 := mut (heap.of_vector order (made item));
+    asked + 0 * heap.size h
+  )
+
+let pushes : (u32 -> u32) -> u32 / alloc, fail oom, state, diverge :=
+  | item -> (
+    let asked : u32 := mut 0;
+    let order :=
+      | (x y : ref u32) -> (
+        asked := asked + 1;
+        rising x y
+      );
+    let h : heap u32 := mut (heap.empty_in r);
+    push_all order item 1000 h;
+    asked + 0
+  )
+
+let pops : (u32 -> u32) -> u32 / alloc, fail oom, state, diverge :=
+  | item -> (
+    let asked : u32 := mut 0;
+    let order :=
+      | (x y : ref u32) -> (
+        asked := asked + 1;
+        rising x y
+      );
+    let h : heap u32 := mut (heap.of_vector rising (made item));
+    empty order h;
+    asked + 0
+  )
+
+let passes : (u32 -> u32) -> u32 / alloc, fail oom, state, diverge :=
+  | item -> (
+    let asked : u32 := mut 0;
+    let order :=
+      | (x y : ref u32) -> (
+        asked := asked + 1;
+        rising x y
+      );
+    let h : heap u32 := mut (heap.of_vector rising (made item));
+    through order item 1000 h;
+    asked + 0
+  )
+
+let made : (u32 -> u32) -> vector u32 / alloc, state, diverge :=
+  | item -> (
+    let xs := mut (vector.empty_in r ());
+    fill item 1000 xs;
+    xs
+  )
+
+let fill : (u32 -> u32) -> u32 -> mut (vector u32) -> () / alloc, state, diverge :=
+  | _ 0 _     -> ()
+  | item n xs -> (
+    vector.push (item (1000 - n)) xs;
+    fill item (n - 1) xs
+  )
+
+let push_all :
+  (ref u32 -> ref u32 -> ordering / e) -> (u32 -> u32) -> u32 -> mut (heap u32) ->
+    () / alloc, fail oom, state, diverge, e :=
+  | _ _ 0 _ -> ()
+  | order item n h -> (
+    heap.push order (item (1000 - n)) h;
+    push_all order item (n - 1) h
+  )
+
+let through :
+  (ref u32 -> ref u32 -> ordering / e) -> (u32 -> u32) -> u32 -> mut (heap u32) ->
+    () / state, diverge, e :=
+  | _ _ 0 _ -> ()
+  | order item n h -> (
+    let _ := heap.push_pop order (item (2000 - n)) h;
+    through order item (n - 1) h
+  )
+
+let empty :
+  (ref u32 -> ref u32 -> ordering / e) -> mut (heap u32) -> () / state, diverge, e :=
+  | order h when 0 < heap.size h -> (
+    let _ := heap.pop order h;
+    empty order h
+  )
+  | _ _ -> ()
+
+let rising : ref u32 -> ref u32 -> ordering :=
+  | x y -> words (u32 x) (u32 y)

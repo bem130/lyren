@@ -430,12 +430,12 @@ then the passes in their order. With `report` it prints what they did. With
 | `pure` | Uses the results of an earlier call to the same proven pure and total function with equal operands when its block dominates this one | S4, I6 |
 | `ranges` | Finds the least and the greatest number that a value can have, and decides operations, checks and switches by them | S7, S12, C4, K1 |
 | `inputs` | Drops an input of a block if every edge gives it the same value or literal. An edge around a loop can also give it back to itself | C3 |
-| `line` | Makes a switch with equal edges a jump. Joins a block to the only jump that leads to it. Leaves out an empty block that only jumps on | C1 |
+| `line` | Makes a switch a jump if [all its ways do the same](arms.lyr). If they only differ in a 0 and a 1 that a comparison decides, the comparison itself goes on. Joins a block to the only jump that leads to it. Leaves out an empty block that only jumps on | C1 |
 | `thread` | Lets an edge pass blocks whose switch the literals of the edge [decide](thread.md) | C5 |
 | `charges` | Joins two `spend`, `enter` or `leave` charges of one kind in a block if their sum is at most 2147483647 and nothing between them forbids it, as the [charge rules](../.x/spec/semantics.md#charges) allow | K5 |
 | `frames` | Lets charges for room [wait](frames.md) until somebody can tell, and drops those that cancel out | K5 |
 | `once` | Asks a question [in front of a loop](frames.md#a-question-asked-once) if its answer is the same in every round | [L7](../optimizations/loops.md) |
-| `loads` | Forwards stored values and eliminates repeated `load8` and `load32` instructions at the same address within a basic block when no store or call intervenes (`store8` forwards only values provably in `0..255`). Any other write clears what it knows, and `load16` and `load64` stay | [M6](../optimizations/memory.md) |
+| `loads` | Forwards stored values and eliminates repeated `load8` and `load32` instructions at the same address when no store or call intervenes (`store8` forwards only values provably in `0..255`). A block to which only one other leads starts with what holds at the end of that one, and each other block with nothing. A load asks the last eight accesses. Any other write clears what it knows, and `load16` and `load64` stay | [M6](../optimizations/memory.md) |
 | `hoist` | Moves loop-invariant pure, non-trapping computations (and loop-local constants that feed them) out of single-entry natural loops into a ready preheader block | [L2](../optimizations/loops.md) |
 
 Every pass also leaves out the blocks that no path reaches any more (C2).
@@ -460,10 +460,10 @@ runs](../../tests/compiler/coda/graph/README.md#passes) finds that.
   operands can be shared by `pure`, including across actions and for calls
   with several results.
 - An [action](#actions) stays, and so does the order of the actions. Only a check that
-  never fails or a redundant load whose address and bounds were already proved in the
-  same block goes. A load with no earlier dominating access at that address may trap
+  never fails or a redundant load whose address and bounds were already proved on the
+  only way to it goes. A load with no earlier dominating access at that address may trap
   even when nobody reads it, and any store or call clears known memory facts.
-- A switch or a loop that decides nothing stays. It may run forever.
+- A loop that decides nothing stays. It may run forever.
 
 No pass runs another one. `line` and `inputs` show more to `fold` and
 `share`. A test that is one value for all its uses tells `ranges` more, and
@@ -481,7 +481,8 @@ A program of C0 needs fewer of them. The line `all` stands for `some` with these
 ```text
 ranges halt inputs inline fold share thread line embed uncalled
 fold share thread line embed inline uncalled
-loads given fold ranges share dead frames once line hoist charges dead
+loads given fold share ranges thread dead line embed inline uncalled
+fold share ranges thread dead frames once line loads share hoist charges dead
 ```
 
 `./x boot` and [`lyr build`](../arch/x64/README.md#programs-of-lyr-build) use it.
@@ -506,7 +507,7 @@ A request has a price, and 72,000,000 is the most. To read, check and print the 
 costs 31 times its [work](#refusals), and 3 for each byte of start data. Each pass costs
 6 to 40 times the work of the module at that moment, as `cost` in
 [passes.lyr](passes.lyr) says. So any single pass fits for 1,000,000 units of work, all
-passes in the first order above fit for 202,000 and those of `all` for 103,000.
+passes in the first order above fit for 202,000 and those of `all` for 72,000.
 
 Passes that change one function without a look at others go over each function together
 if they follow one another, so it is only read, checked and written once. `dead`,
@@ -518,7 +519,7 @@ all passes fit. Else it is the request for the passes that are left, with the
 module behind it, and goes into the tool once more:
 
 ```text
-some loads given fold ranges share dead frames once line hoist charges dead
+some loads given fold share ranges thread dead line embed inline uncalled fold share ...
 {"version":1,"exports":["main"],"functions":[
 ...
 ```
@@ -554,8 +555,8 @@ was.
 What stands behind the call gets a new block, whose inputs are the results. The pass also
 takes the bodies as they were before it. [Its page](embed.md) says how large the code gets.
 
-The usual order runs it twice. A program consists of small functions that call each other,
-so the passes in between find more to decide, and more functions are light the second time.
+The usual order runs it three times. A program consists of small functions that call each
+other, so the passes in between find more to decide, and more functions are light each time.
 
 `given` counts an input that a function hands on as what its own callers give it, so a
 number goes through chains and rings of calls. An export can get any input, and its
@@ -654,7 +655,7 @@ Each file is a [module](../../lyren/build/packages.md#modules) of the package
 | [shorter.lyr](shorter.lyr) | Tests that need fewer instructions, and literals that stand in their way |
 | [pen.lyr](pen.lyr) | The space for new code |
 | [rewrite.lyr](rewrite.lyr), [graft.lyr](graft.lyr), [detours.lyr](detours.lyr) | The function written again with that, a function in the place of a call to it, and the edges that pass blocks |
-| [fold.lyr](fold.lyr), [ranges.lyr](ranges.lyr), [dead.lyr](dead.lyr), [share.lyr](share.lyr), [pure.lyr](pure.lyr), [inputs.lyr](inputs.lyr), [line.lyr](line.lyr), [thread.lyr](thread.lyr), [charges.lyr](charges.lyr), [frames.lyr](frames.lyr), [once.lyr](once.lyr), [loads.lyr](loads.lyr), [hoist.lyr](hoist.lyr) | The passes on one function |
+| [fold.lyr](fold.lyr), [ranges.lyr](ranges.lyr), [dead.lyr](dead.lyr), [share.lyr](share.lyr), [pure.lyr](pure.lyr), [inputs.lyr](inputs.lyr), [line.lyr](line.lyr), [arms.lyr](arms.lyr), [thread.lyr](thread.lyr), [charges.lyr](charges.lyr), [frames.lyr](frames.lyr), [once.lyr](once.lyr), [loads.lyr](loads.lyr), [hoist.lyr](hoist.lyr) | The passes on one function |
 | [summary.lyr](summary.lyr), [level.lyr](level.lyr) | Whole-module function summaries: actions, traps and divergence, and whether each function gives back its room |
 | [inline.lyr](inline.lyr), [embed.lyr](embed.lyr), [given.lyr](given.lyr), [loop.lyr](loop.lyr), [halt.lyr](halt.lyr), [uncalled.lyr](uncalled.lyr) | The passes on calls |
 | [print.lyr](print.lyr) | Cells as the text of a module |

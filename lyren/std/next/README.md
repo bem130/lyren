@@ -18,6 +18,7 @@ the module header that gives its import path.
 | [tree.lyr](tree.lyr) | `env.std.tree`, see [trees in order](tree.md) |
 | [map.lyr](map.lyr) and [set.lyr](set.lyr) | `env.std.map` and `env.std.set`, see [maps and sets](map.md) |
 | [hash_map.lyr](hash_map.lyr), [hash_set.lyr](hash_set.lyr) and [table.lyr](table.lyr) | `env.std.hash_map` and `env.std.hash_set`, see [maps and sets that change in place](hash_map.md), and `env.std.table` below them |
+| [heap.lyr](heap.lyr) | `env.std.heap`, see [the first of many](heap.md) |
 | [num.lyr](num.lyr) | `env.std.num` |
 | [num/u8.lyr](num/u8.lyr) and its neighbors | `env.std.num.u8` to `u64`, also for [bits](#bits-of-a-word), and `env.std.num.i8` to `i64` |
 | [num/arithmetic.lyr](num/arithmetic.lyr) | `env.std.num.arithmetic`, see [steps that fail](#steps-that-fail) |
@@ -621,15 +622,14 @@ as native programs, and the first two in the reference evaluator.
 
 ## Still missing
 
-- **The types themselves.** `option` and `result` are words of the prelude, and the
-  modules pass them on with their constructors. `checked.add` and `slice.get` answer
-  with an option and `attempt` with a result, so a sum of a module's own would be a
-  second type of the same name. A type can move here once these answer with the declared
-  sum, and once the cases and test programs that write its constructors without an
-  import have one, as [chapter 17](../../.x/spec/17-library.md#discovery-and-scope)
-  asks. About 200 of them write `some`.
-- **Finding the file.** No command looks for the file of an import yet, so
-  the command line names it.
+- **The types themselves.** `option` and `result` are words of the prelude, and
+  the modules pass them on with their constructors. `checked.add` and
+  `slice.get` answer with an option and `attempt` with a result, so a sum of a
+  module's own would be a second type of the same name. A type can move here
+  once these answer with the declared sum, and once the cases and test programs
+  that write its constructors without an import have one, as
+  [chapter 17](../../.x/spec/17-library.md#discovery-and-scope) asks. About 200
+  of them write `some`.
 - **Functions without a type.** As an argument, the operator `(_ - _)` and the
   projection `.age` are unsupported. So is `(| x -> x + 1)` in a call such as
   `option.map (| x -> x + 1)`, where the type of the input is not known yet,

@@ -1,0 +1,19 @@
+let env.std.cmp.(ordering, words)
+let env.std.heap
+let env.std.heap.(heap)
+
+let r := arena 1000
+
+let main :=
+  | () -> (
+    let h : heap u32 := mut (heap.empty_in r);
+    heap.push rising 5 h;
+    let seen := heap.first h;
+    heap.push rising 3 h;
+    match seen with
+      | some n -> u32 n
+      | none   -> 0
+  )
+
+let rising : ref u32 -> ref u32 -> ordering :=
+  | x y -> words (u32 x) (u32 y)

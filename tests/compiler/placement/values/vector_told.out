@@ -1,0 +1,15 @@
+heap+5
+r+[1]
+heap-5
+r-[1]
+heap+6
+r+[1]
+r+[1]
+r+[1]
+r-[1]
+r-[1]
+heap-6
+r-[1]
+heap 2
+success
+value (1, some 8, some 3)

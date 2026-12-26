@@ -1,0 +1,138 @@
+// env.std.heap: items of which the first in an order is always at hand, see heap.md.
+//
+// The items lie in one vector as a tree: the children of the one at i are at 2i + 1 and
+// 2i + 2, and none of them comes before it. The policy is explicit, as that of a
+// hash_map: each function that moves items takes the order, and one heap has one.
+let env.std.cmp.(less, ordering)
+let env.std.vector
+
+let {pub} heap :=
+  | a -> (items : vector a,)
+
+// The provider serves the heap as long as it lives.
+let {pub} empty_in : provider -> heap a :=
+  | p -> heap (items := vector.empty_in p (),)
+
+// A heap of the items of a vector, which stay in its storage.
+let {pub} of_vector :
+  (ref a -> ref a -> ordering / e) -> vector a -> heap a / state, diverge, e :=
+  | order xs -> (
+    let ys := mut xs;
+    settle order (vector.len ys >> 1) ys;
+    heap (items := ys,)
+  )
+
+let settle :
+  (ref a -> ref a -> ordering / e) -> u32 -> mut (vector a) -> () / state, diverge, e :=
+  | _ 0 _ -> ()
+  | order n xs -> (
+    let i := n - 1;
+    sink order xs i i (2 * i + 1) (2 * i + 2);
+    settle order i xs
+  )
+
+let {pub} size : ref (heap a) -> u32 :=
+  | h -> vector.len h.items
+
+// A loan of the item that pop would give.
+let {pub} first : ref (heap a) -> option (ref a) :=
+  | h -> vector.first h.items
+
+let {pub} push :
+  (ref a -> ref a -> ordering / e) -> a -> mut (heap a) ->
+    () / alloc, fail oom, state, diverge, e :=
+  | order x h -> match vector.push x h.items with
+    | ok _  -> raise order h.items 0 (vector.len h.items - 1)
+    | err _ -> fail (oom ())
+
+let {pub} pop :
+  (ref a -> ref a -> ordering / e) -> mut (heap a) -> option a / state, diverge, e :=
+  | order h -> (
+    let taken := vector.swap_remove 0 h.items;
+    sink order h.items 0 0 1 2;
+    taken
+  )
+
+// What push and then pop give. This takes no storage, and an item that comes before all
+// others goes straight through.
+let {pub} push_pop :
+  (ref a -> ref a -> ordering / e) -> a -> mut (heap a) -> a / state, diverge, e :=
+  | order x h when 0 < vector.len h.items -> (
+    match order h.items[0] x with
+      | less -> (
+        let taken := mem.replace h.items[0] x;
+        sink order h.items 0 0 1 2;
+        taken
+      )
+      | _    -> x
+  )
+  | _ x _ -> x
+
+// Change the first item where it lies, and let it go to its new place.
+let {pub} update :
+  (ref a -> ref a -> ordering / e) -> (mut a -> () / e) -> mut (heap a) ->
+    () / state, diverge, e :=
+  | order act h when 0 < vector.len h.items -> (
+    act h.items[0];
+    sink order h.items 0 0 1 2
+  )
+  | _ _ _ -> ()
+
+// Take in a loan of each item. Only the first one has a place that the order gives it.
+let {pub} look : (b -> ref a -> b / e) -> b -> ref (heap a) -> b / diverge, e :=
+  | step start h -> vector.look step start h.items
+
+// Drop every item. The storage stays.
+let {pub} clear : mut (heap a) -> () / state, diverge :=
+  | h -> vector.truncate 0 h.items
+
+// Let the item at i go down to a leaf, past the child that comes first each time, and
+// from there up to its place, at most to top. It was a leaf itself, so most often it stays
+// near one. This asks half as often as a test on each level whether it can stay there.
+let sink :
+  (ref a -> ref a -> ordering / e) -> mut (vector a) -> u32 -> u32 -> u32 -> u32 ->
+    () / state, diverge, e :=
+  | order xs top i left right when left < right ∧ right < vector.len xs -> (
+    let more := match order xs[right] xs[left] with
+      | less -> 1
+      | _    -> 0;
+    let child := left + more;
+    trade i child xs;
+    sink order xs top child (2 * child + 1) (2 * child + 2)
+  )
+  | order xs top i left _ when left < vector.len xs -> (
+    trade i left xs;
+    raise order xs top left
+  )
+  | order xs top i _ _ -> raise order xs top i
+
+// Let the item at i go up past each one that it comes before, at most to top.
+let raise :
+  (ref a -> ref a -> ordering / e) -> mut (vector a) -> u32 -> u32 ->
+    () / state, diverge, e :=
+  | order xs top i when top < i -> (
+    let parent := i - 1 >> 1;
+    match before order xs i parent with
+      | false -> ()
+      | true  -> (
+        trade parent i xs;
+        raise order xs top parent
+      )
+  )
+  | _ _ _ _ -> ()
+
+let before :
+  (ref a -> ref a -> ordering / e) -> ref (vector a) -> u32 -> u32 -> bool / e :=
+  | order xs i j when i < vector.len xs ∧ j < vector.len xs -> (
+    match order xs[i] xs[j] with
+      | less -> true
+      | _    -> false
+  )
+  | _ _ _ _ -> false
+
+// Let the items at i and at the later place j trade places.
+let trade : u32 -> u32 -> mut (vector a) -> () / state :=
+  | i j xs when i < j ∧ j < vector.len xs -> mem.swap xs[i] xs[j]
+  | _ _ _ -> ()
+
+let env.module := env.std.heap

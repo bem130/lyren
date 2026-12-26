@@ -1,0 +1,11 @@
+let env.std.cmp.(ordering, words)
+let env.std.heap
+let env.std.heap.(heap)
+
+let next_of : ref (heap u32) -> u32 / state, diverge :=
+  | h -> match heap.pop rising h with
+    | none   -> 0
+    | some x -> x
+
+let rising : ref u32 -> ref u32 -> ordering :=
+  | x y -> words (u32 x) (u32 y)

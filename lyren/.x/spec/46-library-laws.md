@@ -264,6 +264,29 @@ of the one that goes. `env.std.hash_set` has the same laws without values.
 A [program](../../../tests/next/hash_maps/laws.lyr) runs these laws on maps of up to 30
 keys, also where all keys have one hash. None of them has a proof yet.
 
+## The first in place
+
+`env.std.heap` changes a heap h in place. `items h` is its row of items, o the order and
+`sort` that of [items in place](#items-in-place). `drain h` is the row of what `pop o h`
+gives until it gives none, x is an item and f a function of one. Two rows are equal here if
+o finds none before the other at any place.
+
+```text
+drain (of_vector o xs) = sort o xs
+drain (push o x h) = sort o (items h ++ [x])
+first h = the first of drain h, or none
+push_pop o x h = the item that pop o gives behind push o x h, and the same heap is left
+drain (update o f h) = sort o (items h with f applied to the item of first h)
+size h = the number of items of drain h
+look visits each item of h once
+```
+
+They hold for an order in which any two items have a place and which does not contradict
+itself. With any other one each call still ends, and `drain` gives each item once.
+
+A [program](../../../tests/next/heaps/laws.lyr) runs these laws on heaps of up to 40 items,
+with few and with many different ones. None of them has a proof yet.
+
 ## Texts in place
 
 `env.std.text.builder` changes a text b in place. `view b` is the text so far, "" the empty

@@ -1,0 +1,128 @@
+$ exec errands.lyr
+first bakery at 8
+doctor at 11
+bank at 14
+bakery at 15
+cinema at 20
+and home
+value ()
+[0]
+$ exec --native errands.lyr
+first bakery at 8
+doctor at 11
+bank at 14
+bakery at 15
+cinema at 20
+and home
+value ()
+[0]
+$ exec --native walks.lyr
+4 11068161956417836428
+34 1591171894248854730
+2 2748446364864181020
+45 11454008084007511441
+1 5554873173106504985
+47 11890382399417346984
+68 1247335070180725100
+37 9427562879968668213
+43 12691196078949631403
+42 782872104188559589
+37 12999099773692618395
+53 6471196720001856153
+value ()
+[0]
+$ exec --native laws.lyr
+0 of 574 laws are broken
+value ()
+[0]
+$ exec owned.lyr
+3 names in the storage: Ada Mio Leo
+Ada for Eve
+Abe for Abe
+Eve
+Leo
+Mio
+no one is left
+size 0
+box 1
+box 2
+box 3
+box 4
+box 5
+and 4 more
+value ()
+[0]
+$ exec --native owned.lyr
+3 names in the storage: Ada Mio Leo
+Ada for Eve
+Abe for Abe
+Eve
+Leo
+Mio
+no one is left
+size 0
+box 1
+box 2
+box 3
+box 4
+box 5
+and 4 more
+value ()
+[0]
+$ exec refused.lyr
+pushes refused: 36
+items 64, sum 4384
+push of 7: refused
+items 64, sum 4384
+push_pop of 200 gives 37
+then 39
+push of 7: made
+items 64, sum 4615
+value ()
+[0]
+$ exec --native refused.lyr
+pushes refused: 36
+items 64, sum 4384
+push of 7: refused
+items 64, sum 4384
+push_pop of 200 gives 37
+then 39
+push of 7: made
+items 64, sum 4615
+value ()
+[0]
+$ exec failure.lyr
+items 10, sum 495
+push failed
+items 11, sum 590
+pop failed at 95
+items 10, sum 581
+in order again: 18 27 36 45 54 63 72 81 90 95
+value ()
+[0]
+$ exec --native failure.lyr
+items 10, sum 495
+push failed
+items 11, sum 590
+pop failed at 95
+items 10, sum 581
+in order again: 18 27 36 45 54 63 72 81 90 95
+value ()
+[0]
+$ exec --native steps.lyr
+mixed: of_vector 1652, push 2122, pop 8674, push_pop 8668
+rising: of_vector 1985, push 999, pop 8784, push_pop 10976
+falling: of_vector 1490, push 7987, pop 8889, push_pop 1000
+alike: of_vector 1491, push 999, pop 8967, push_pop 1000
+value ()
+[0]
+$ check shared.lyr
+shared.lyr:6:32  error[N30] This loan only reads. A write needs a mut in place of the ref
+  |   | h -> match heap.pop rising h with
+  |                                ^
+[1]
+$ check kept.lyr
+kept.lyr:12:24  error[N30] A loan of this place is still in use. Use it before the loan or after its end
+  |     heap.push rising 3 h;
+  |                        ^
+[1]
