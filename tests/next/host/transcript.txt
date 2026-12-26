@@ -17,8 +17,8 @@ lyren/std/next/host.lyr:9:11  warning[N35] Not evaluated yet: unsupported operat
 $ exec --host cat.run cat.lyr
 [0]
 $ exec --host other.run cat.lyr
-lyren/std/next/host.lyr:61:5  warning[N35] Not evaluated yet: unsupported operation of the host
-  | let take_file : string -> result bytes u32 / fs.read
+lyren/std/next/fs.lyr:43:5  warning[N35] Not evaluated yet: unsupported operation of the host
+  | let pour_file : ref string -> mut (vector u8) -> result u32 u32 / alloc, fs.read, state
   |     ^
   = help: Run it natively or on a recorded run, with --native or --host RECORD.
 [2]
@@ -100,5 +100,16 @@ $ exec --native filed.lyr
 not made
 there is no such file
 there is no such file
+value ()
+[0]
+$ exec --host gathered.run gathered.lyr
+3
+there is no such file
+2
+ok
+6 bytes
+ok
+3 bytes
+no room
 value ()
 [0]

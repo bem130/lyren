@@ -1,14 +1,14 @@
 // The operations of the host, as chapter 28 declares them: a function type with
 // its effects and no value, as in
 //
-//   let take_file : string -> result bytes u32 / fs.read
+//   let take_text : ref string -> result string u32 / fs.read
 //
 // The parse filter gives such a declaration the value that a program could write
 // if the operation were a word of the prelude, a clause that passes its inputs on:
 //
-//   | path -> take_file path
+//   | path -> take_text path
 //
-// Here take_file is a name whose fact is the code of the operation, as that of
+// Here take_text is a name whose fact is the code of the operation, as that of
 // log is 12, and whose span is the whole signature, which no source can spell. So
 // the checker compares the declared type with the one that the operation has, and
 // the evaluator and the generator run a call of a word. If a clause of a handler names
@@ -29,8 +29,8 @@
 // code of paused_word.
 let install_operations :=
   | (b : bytes) (from : u32) : u32 -> (
-    let first := ":pair_peers8argument:take_input9take_file:give_bytes9give_text";
-    let later := "8put_file;run_program9take_time;take_random8put_text";
+    let first := ":pair_peers8argument:pour_input9pour_file:give_bytes9give_text";
+    let later := "8put_file;run_program9take_time;pour_random8put_text";
     let taken := "9take_text:take_facts:take_names9take_link;take_folder";
     let made  := ";make_folder8set_mode9drop_file;drop_folder9move_path";
     let saved := "9link_path:point_path9save_text:save_bytes9copy_path9drop_tree";
@@ -224,7 +224,7 @@ let enter_known :=
     | _ -> enter_row b name signature (answered_code code)
 
 // A clause answers this operation of the host. So each declaration of it asks the
-// handlers first: take_file path becomes REQUEST path, with the operation below the
+// handlers first: take_text path becomes REQUEST path, with the operation below the
 // word. A program without such a clause asks the host at once.
 let ask_handlers :=
   | (b : bytes) (code i : u32) : u32 -> match i < load_word b own_operations with

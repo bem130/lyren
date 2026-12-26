@@ -1,6 +1,7 @@
 // timed REPORT PROGRAM ARGUMENT... runs a program, writes to the file REPORT how many
 // milliseconds it took and leaves with the status of the program.
-let env.std.host.(argument, exit, failure, success, print_error, reason, write_text)
+let env.std.fs
+let env.std.host.(argument, exit, failure, success, print_error, reason)
 let env.std.host.(command, now, program, run, with_argument)
 
 let main : () -> exit / clock, diverge, fs.write, io, process :=
@@ -13,7 +14,7 @@ let measure : string -> string -> exit / clock, diverge, fs.write, io, process :
     let start := now ();
     let ended := run (with_arguments 2 (program path));
     let spent := div (now () - start) 1000000;
-    match write_text report "${spent} ms\n" with
+    match fs.write_text report "${spent} ms\n" with
       | err cause -> refused report (reason cause)
       | ok _ -> match ended with
         | err cause -> refused path (reason cause)

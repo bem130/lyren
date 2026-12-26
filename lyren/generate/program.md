@@ -116,17 +116,22 @@ vector can take them in some seconds.
 
 [program_host.lyr](program_host.lyr), [program_files.lyr](program_files.lyr) and
 [program_tree.lyr](program_tree.lyr) answer the
-[operations of the host](../elaborate/host.md). What it reads goes straight behind
-the built texts, and the text or the bytes that the program gets are a record of it.
+[operations of the host](../elaborate/host.md). A text that it reads goes straight
+behind the built texts, and the program gets a record of it.
 What it writes is written from there without a copy, so `cat` moves each byte once.
 The room of a text comes [back](runtime.md#room-of-texts) with the end of its owner, and
-that of `bytes` does not: a program that reads more than 158 MB of them in all, less what
-its arrays take, ends with
-`Not completed: the text space is full`. The system reads a path and the words of a
+that of the `bytes` of `hear_peer` does not: a program that hears more than 158 MB of them
+in all, less what its arrays take, ends with
+`Not completed: the text space is full`. `pour_file`, `pour_input` and `pour_random` let
+the system write to the room of a vector, so nothing stays. Only while that is full, the
+next 64 KiB of a file go behind the built texts first, and from there to the vector.
+
+The system reads a path and the words of a
 command from bytes of their own, for which 355,000 bytes are left. Each call takes
 the length of its path and 16 bytes from them, `take_facts` 144 more and `take_link`
-256 more. A copy and the removal of a tree go through the free end of the built texts and
-take nothing there.
+256 more. A path that only opens a file takes none of them if it has less than 4,096
+bytes, since the next one lies in the same place. A copy and the removal of a tree go
+through the free end of the built texts and take nothing there.
 
 A program is started as `host_run` does it: a child process gets the streams and
 calls `host_exec`, or `host_command` to pass the environment on. A pipe between the two

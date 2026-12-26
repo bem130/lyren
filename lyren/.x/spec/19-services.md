@@ -76,14 +76,14 @@ function for each request:
 | Function of `env.std.host` | Type |
 | --- | --- |
 | `argument` | `u32 -> option string / io`, counted from zero |
-| `read_input` | `() -> result (option bytes) io_error / io`, `none` at the end |
+| `read_input_into` | `u32 -> mut (vector u8) -> result u32 io_error / io` and the effects of `vector.append`, `0` at the end |
 | `write_output`, `write_error` | `bytes -> result () io_error / io` |
 | `print`, `print_error` | `string -> result () io_error / io` |
 
 - A write passes on all bytes or fails. It never drops the rest without a word.
 - The status of a program is the [result of `main`](30-execution.md#program-entry).
 - A reader or a writer is a value that holds the function which moves its bytes, so
-  its effects are those of that function. One over `read_input` has `io`, and one over
+  its effects are those of that function. One over `read_input_into` has `io`, and one over
   a region of memory has none.
 - A handler may answer a request before the host does, as for any operation, see
   [rule 10](28-computation.md#handlers-by-clauses). A test gives a program its input

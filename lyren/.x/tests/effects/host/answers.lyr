@@ -5,19 +5,23 @@
 let input_to_end := (
   id := "EFF.HOST.025",
   source := raw """
-    let take_input : () -> result (option bytes) u32 / io
+    let pour_input : u32 -> mut (vector u8) -> result u32 u32 / alloc, io, state
 
     let give_bytes : u32 -> bytes -> result () u32 / io
 
-    let copy : u32 -> u32 / io, diverge :=
-      | count -> match take_input () with
-        | ok none -> count
-        | err e   -> e
-        | ok (some piece) -> match give_bytes 1 piece with
-          | ok _  -> copy (count + 1)
+    let copy : u32 -> u32 / alloc, io, state, diverge :=
+      | count -> (
+        let desk := arena 8;
+        let data := mut (vector.empty_in desk ());
+        match pour_input 6 data with
+          | ok 0  -> count
           | err e -> e
+          | ok _  -> match give_bytes 1 (vector.view data) with
+            | ok _  -> copy (count + 1)
+            | err e -> e
+      )
 
-    let main : () -> u32 / io, diverge :=
+    let main : () -> u32 / alloc, io, state, diverge :=
       | () -> copy 0
     """,
   check := (
@@ -28,11 +32,11 @@ let input_to_end := (
   execute := (
     status := pass,
     host := raw """
-      take_input () = ok (some (bytes "one\n"))
+      pour_input 6 = ok (bytes "one\n")
       give_bytes 1 (bytes "one\n") = ok ()
-      take_input () = ok (some (bytes "\"\\$\0\xff"))
+      pour_input 6 = ok (bytes "\"\\$\0\xff")
       give_bytes 1 (bytes "\"\\$\0\xff") = ok ()
-      take_input () = ok none
+      pour_input 6 = ok (bytes "")
       """,
     value := "2",
     native := pass,
@@ -43,15 +47,19 @@ let input_to_end := (
 let lost_output := (
   id := "EFF.HOST.026",
   source := raw """
-    let take_input : () -> result (option bytes) u32 / io
+    let pour_input : u32 -> mut (vector u8) -> result u32 u32 / alloc, io, state
 
     let give_bytes : u32 -> bytes -> result () u32 / io
 
-    let main : () -> result () u32 / io :=
-      | () -> match take_input () with
-        | ok (some piece) -> give_bytes 1 piece
-        | ok none         -> ok ()
-        | err e           -> err e
+    let desk := arena 8
+
+    let main : () -> result () u32 / alloc, io, state :=
+      | () -> (
+        let data := mut (vector.empty_in desk ());
+        match pour_input 6 data with
+          | ok _  -> give_bytes 1 (vector.view data)
+          | err e -> err e
+      )
     """,
   check := (
     status := pass,
@@ -61,7 +69,7 @@ let lost_output := (
   execute := (
     status := pass,
     host := raw """
-      take_input () = ok (some (bytes "x"))
+      pour_input 6 = ok (bytes "x")
       give_bytes 1 (bytes "x") = err 32
       """,
     value := "err 32",
@@ -73,18 +81,18 @@ let lost_output := (
 let missing_file := (
   id := "EFF.HOST.027",
   source := raw """
-    let take_file : string -> result bytes u32 / fs.read
+    let take_text : ref string -> result string u32 / fs.read
 
     let argument : u32 -> option string / io
 
-    let first : u32 -> result bytes u32 / io, fs.read, diverge :=
+    let first : u32 -> result string u32 / io, fs.read, diverge :=
       | i -> match argument i with
         | none      -> err 0
-        | some path -> match take_file path with
-          | ok data -> ok data
+        | some path -> match take_text path with
+          | ok text -> ok text
           | err _   -> first (i + 1)
 
-    let main : () -> result bytes u32 / fs.read, io, diverge :=
+    let main : () -> result string u32 / fs.read, io, diverge :=
       | () -> first 0
     """,
   check := (
@@ -96,11 +104,11 @@ let missing_file := (
     status := pass,
     host := raw """
       argument 0 = some "ü.txt"
-      take_file "ü.txt" = err 2
+      take_text "ü.txt" = err 2
       argument 1 = some "b.txt"
-      take_file "b.txt" = ok (bytes "")
+      take_text "b.txt" = ok ""
       """,
-    value := "ok (bytes \"\")",
+    value := "ok \"\"",
     native := pass,
   ),
 )
@@ -138,14 +146,20 @@ let built_request := (
 let put_bytes := (
   id := "EFF.HOST.029",
   source := raw """
-    let take_file : string -> result bytes u32 / fs.read
+    let pour_file :
+      ref string -> mut (vector u8) -> result u32 u32 / alloc, fs.read, state
 
     let put_file : string -> bytes -> result () u32 / fs.write
 
-    let main : () -> result () u32 / fs.read, fs.write :=
-      | () -> match take_file "a" with
-        | ok data -> put_file "b" data
-        | err e   -> err e
+    let desk := arena 8
+
+    let main : () -> result () u32 / alloc, fs.read, fs.write, state :=
+      | () -> (
+        let data := mut (vector.empty_in desk ());
+        match pour_file "a" data with
+          | ok _  -> put_file "b" (vector.view data)
+          | err e -> err e
+      )
     """,
   check := (
     status := pass,
@@ -155,7 +169,7 @@ let put_bytes := (
   execute := (
     status := pass,
     host := raw """
-      take_file "a" = ok (bytes "\x7f\x80")
+      pour_file "a" = ok (bytes "\x7f\x80")
       put_file "b" (bytes "\x7f\x80") = err 28
       """,
     value := "err 28",
@@ -306,22 +320,23 @@ let host_below_handler := (
   ),
 )
 
-// Standard input can end, so take_input answers with an option of bytes.
-let input_without_end := (
+// The bytes go to a vector, so no operation hands out bytes of the input that nobody
+// owns.
+let input_without_owner := (
   id := "EFF.HOST.060",
   source := raw """
-    let take_input : () -> result bytes u32 / io
+    let pour_input : u32 -> result bytes u32 / io
 
     let main : () -> result bytes u32 / io :=
-      | () -> take_input ()
+      | () -> pour_input 1
     """,
   check := (
     status := pass,
     checker := next,
     verdict := reject,
     rule := type_mismatch,
-    at := (line := 1, text := "take_input"),
-    message := "Standard input can end, so take_input answers with an option of bytes.",
+    at := (line := 1, text := "pour_input"),
+    message := "The second input of pour_input is the vector that gets the bytes.",
   ),
 )
 

@@ -3,14 +3,14 @@
 // name is its code here.
 let host_operation := (
   | op_argument
-  | op_take_input
-  | op_take_file
+  | op_pour_input
+  | op_pour_file
   | op_give_bytes
   | op_give_text
   | op_put_file
   | op_run_program
   | op_take_time
-  | op_take_random
+  | op_pour_random
   | op_put_text
   | op_take_text
   | op_take_facts
@@ -50,14 +50,14 @@ let asked_operation :=
   | (code : u32) : host_operation -> match code with
     | 199 -> op_pair_peers
     | 200 -> op_argument
-    | 201 -> op_take_input
-    | 202 -> op_take_file
+    | 201 -> op_pour_input
+    | 202 -> op_pour_file
     | 203 -> op_give_bytes
     | 204 -> op_give_text
     | 205 -> op_put_file
     | 206 -> op_run_program
     | 207 -> op_take_time
-    | 208 -> op_take_random
+    | 208 -> op_pour_random
     | 209 -> op_put_text
     | 210 -> op_take_text
     | 211 -> op_take_facts

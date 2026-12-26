@@ -284,7 +284,7 @@ let request_answer :=
     let input := next_sibling b word;
     let (frame, answering) := find_function b v name (load_word v run_handlers);
     match frame with
-      | 0 when known_operation b name -> ask_host b v name input at
+      | 0 when known_operation b name -> ask_now b v name input at
       | 0 -> lacking v lacking_call at
       | _ -> answer_request b v input frame answering at
   )

@@ -8,21 +8,19 @@ caller.
 | Function | Type | What it does |
 | --- | --- | --- |
 | `argument i` | `option string / io` | The argument `i` of the program, from zero |
-| `read_input ()` | `result (option bytes) io_error / io` | The next bytes of the standard input, or `none` at its end |
+| `read_input_into most data` | `result u32 io_error / alloc, fail oom, io, state` | Puts the next bytes of the standard input, at most `most` or 65,536, behind those of `data`, a `mut (vector u8)`. The answer is how many came, and 0 is the end. The vector first makes room for `most` more bytes, or for 65,536 if that is less. If its provider refuses that, the function fails with `oom` and has taken nothing |
 | `gather_input data` | `result () io_error / io, state, alloc, fail oom, diverge` | Puts the rest of the standard input into a `mut (vector u8)`, behind what it holds |
-| `read_file path` | `result bytes io_error / fs.read` | All bytes of a file |
-| `write_file path data`, `write_text path text` | `result () io_error / fs.write` | The bytes or the text become the whole file |
 | `write_output data`, `write_error data` | `result () io_error / io` | Writes bytes to the output or to the error stream |
 | `print text`, `print_error text` | `result () io_error / io` | The same for a text, without a line break of its own |
 | `run command` | `result u8 io_error / process` | Runs a program to its end and gives its status |
 | `output command` | `result finished io_error / process` | The same, but takes what the program writes to its output, as `text` beside its `status` |
 | `variable name` | `result (option string) io_error / process` | A variable of the environment, or `none` if it is not set. It runs `printenv` |
 | `now ()` | `u64 / clock` | Nanoseconds of a clock that never goes back, for the difference of two times |
-| `random_bytes n` | `result bytes io_error / random` | `n` bytes that nobody can guess |
+| `random_bytes_into n data` | `result () io_error / alloc, fail oom, random, state` | Puts `n` bytes that nobody can guess behind those of `data`, a `mut (vector u8)` |
 | `reason cause` | `string` | What to say about an `io_error` |
 
 An `io_error` is `missing`, `denied`, `taken`, `directory`, `no_directory`, `occupied`,
-`no_text`, `full`, `closed`, `refused` or `failed`. [`env.std.fs`](fs.md) has the rest of what a
+`no_text`, `full`, `closed`, `refused` or `failed`. [`env.std.fs`](fs.md) has all that a
 program does with files, directories and links, and gives the same errors. An `exit` is `success` or `failure n`, and a `main` that gives one leaves with that
 status, see [chapter 30](../../.x/spec/30-execution.md#program-entry).
 
@@ -40,6 +38,10 @@ $ echo $?
 
 [languages.lyr](../../../.x/languages/languages.lyr) reads all its input with
 `gather_input` before it looks at the first record.
+
+What a program reads goes behind the bytes of a vector that it owns, so the memory ends
+with the vector, or serves the next piece if the program clears it.
+[gathered.lyr](../../../tests/next/host/gathered.lyr) shows each way.
 
 A `command` starts with the path of a program and takes its arguments one by one.
 The program has the streams of this one. Its environment is empty unless
@@ -105,8 +107,7 @@ without saying so, which is an effect error.
 `lyr exec --native tests/next/host/cat.lyr -- notes.txt`
 builds it and runs it at once. The evaluator asks no host, so `lyr exec`
 stops at the first operation unless `--host` names a
-[recorded run](../../interpret/record.md) with the answers. What a program reads stays in its
-memory until it ends, [6 MiB in all](../../generate/program.md#operations-of-the-host).
+[recorded run](../../interpret/record.md) with the answers.
 
 The functions rest on the [operations of the host](../../elaborate/host.md), which
 speak of an error as the number that the system gives it.

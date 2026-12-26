@@ -107,13 +107,15 @@ let note_links :=
 // words there are.
 let wait_value :=
   | (g b : bytes) (node : u32) : (u32, u32) -> (
-    let at := node_start b node;
     let (ty, operand) := lower g b node;
-    match true with
-      | _ when generation_failed g    -> (0, 0)
-      | _ when opposite (holdable ty) -> failed_pair (lacking g lacking_input at)
-      | _ -> (ty, push_words g ty operand (held_action ty) 0 at)
+    wait_lowered g ty operand (node_start b node)
   )
+
+let wait_lowered :=
+  | (g : bytes) (ty operand at : u32) : (u32, u32) -> match true with
+    | _ when generation_failed g    -> (0, 0)
+    | _ when opposite (holdable ty) -> failed_pair (lacking g lacking_input at)
+    | _ -> (ty, push_words g ty operand (held_action ty) 0 at)
 
 // The same for a value that copies.
 let wait_copy :=
@@ -131,8 +133,9 @@ let lower_request :=
     let first := next_sibling b (first_child b node);
     let at    := node_start b node;
     let ty    := load_word g 112;
-    let count := wait_copies g b first 0;
-    let _     := match known_operation b (first_child b (first_child b node)) with
+    let known := known_operation b (first_child b (first_child b node));
+    let count := wait_copies g b first known 0;
+    let _     := match known with
       | false -> 0
       | true  -> match asks_beyond g b with
         | true  -> store_word g generate_asks 1
@@ -154,16 +157,7 @@ let lower_request :=
       )
   )
 
-let wait_copies :=
-  | (g b : bytes) (node count : u32) : u32 -> match true with
-    | _ when node = 0            -> count
-    | _ when generation_failed g -> count
-    | _ -> (
-      let (_, words) := wait_copy g b node;
-      wait_copies g b (next_sibling b node) (count + words)
-    )
-
-// The same for the first inputs of a handler, whose types wait as those of a product's
+// Lower the first inputs of a handler to the unwind stack. Their types wait as those of a product's
 // parts do.
 let wait_inputs :=
   | (g b : bytes) (node inputs count : u32) : u32 -> match true with

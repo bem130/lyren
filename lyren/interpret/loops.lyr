@@ -139,8 +139,7 @@ let given_answer :=
     let given := value_third v (value_first v request);
     match given with
       | 0 -> shared_value shared_unit
-      | _ when value_kind v given = value_poured -> end_pour b v given at
-      | _ -> given
+      | _ -> end_pour b v given at
   )
 
 let asks_due :=

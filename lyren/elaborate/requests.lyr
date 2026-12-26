@@ -146,13 +146,14 @@ let refuse_clause :=
     | 246 -> reject_rule e rule_type      at
     | _   -> unsupported e missing_expression at
 
-// What a clause for this operation takes out of a row.
+// What a clause for this operation takes out of a row. The vector that an operation of the
+// host changes belongs to the computation, which still writes to it.
 let answered_effects :=
   | (b e : bytes) (name : u32) : u32 -> (
     let known := operation_type e (node_fact b name) (node_start b name);
     match known with
       | 0 -> name_effects (operation_entry b e name)
-      | _ -> last_effects e known
+      | _ -> row_without e (last_effects e known) effect_state
   )
 
 // The row without what the operations from name on answer. An effect of the host has

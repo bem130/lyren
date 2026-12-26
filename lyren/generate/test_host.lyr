@@ -159,40 +159,6 @@ let host_argument :=
     (tag, payload)
   )
 
-let host_input :=
-  | (m : bytes) : (u32, u32, u32, u32) -> (
-    let _ := ask_unit m "take_input";
-    match upcoming m with
-      | 111 -> (
-        let _ := expect m "ok ";
-        let (tag, start, length) := read_piece m;
-        let _ := end_answer m "take_input";
-        (0, tag, start, length)
-      )
-      | _   -> (
-        let (tag, cause) := read_result m "take_input" holds_number;
-        (tag, cause, 0, 0)
-      )
-  )
-
-let read_piece :=
-  | (m : bytes) : (u32, u32, u32) -> match upcoming m with
-    | 110 -> (expect m "none", 0, 0)
-    | _   -> (
-      let _ := expect m "(some ";
-      let (start, length) := read_bytes m;
-      let _ := expect m ")";
-      (2, start, length)
-    )
-
-let host_file :=
-  | (m : bytes) (path : u32) : (u32, u32, u32) -> (
-    let _ := expect m "take_file";
-    let _ := expect_text m path;
-    let _ := begin_answer m "take_file";
-    read_file_result m "take_file"
-  )
-
 let host_give_bytes :=
   | (m : bytes) (stream start length : u32) : (u32, u32) -> (
     let _ := ask_with m "give_bytes" stream;
@@ -247,10 +213,36 @@ let host_time :=
     (first, second)
   )
 
-let host_random :=
-  | (m : bytes) (count : u32) : (u32, u32, u32) -> (
-    let _ := ask_number m "take_random" count;
-    read_file_result m "take_random"
+// The bytes of the answer go behind those of a vector, which first gets room for as many
+// as the program wants. 12 says that there is none.
+let pour_answer :=
+  | (m operation : bytes) (vector room : u32) : (u32, u32) -> (
+    let (tag, start, length) := read_file_result m operation;
+    match true with
+      | _ when 0 < vector_reserve m vector 1 room -> (1, 12)
+      | _ when tag = 1 -> (1, start)
+      | _ when 0 < vector_append m vector 1 start length -> (1, 12)
+      | _                                                -> (0, length)
+  )
+
+let host_pour_file :=
+  | (m : bytes) (path vector : u32) : (u32, u32) -> (
+    let _ := ask_path m "pour_file" path;
+    pour_answer m "pour_file" vector 0
+  )
+
+let host_pour_input :=
+  | (m : bytes) (wanted vector : u32) : (u32, u32) -> (
+    let _ := ask_number m "pour_input" wanted;
+    match wanted < 65536 with
+      | true  -> pour_answer m "pour_input" vector wanted
+      | false -> pour_answer m "pour_input" vector 65536
+  )
+
+let host_pour_random :=
+  | (m : bytes) (count vector : u32) : (u32, u32) -> (
+    let _ := ask_number m "pour_random" count;
+    pour_answer m "pour_random" vector count
   )
 
 // The answer that is a text or the number of an error.
@@ -435,7 +427,8 @@ let driver_file :=
   | (m : bytes) (request path : u32) : u32 ->
     match block_word m request 5 with
       | 2 -> (
-        let (tag, first, second) := host_file m path;
+        let _ := ask_path m "pour_file" path;
+        let (tag, first, second) := read_file_result m "pour_file";
         let _ := block_put m request 7 tag;
         let _ := block_put m request 8 first;
         block_put m request 9 second

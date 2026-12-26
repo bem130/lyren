@@ -39,7 +39,8 @@ unit gets wrong.
 - The inputs and the answer of an operation are plain data: numbers, truth values,
   texts, bytes, and products, options, results, records and sums of them. No loan, no
   function, no box, no sum that holds itself and no type parameter crosses to a handler
-  yet, except for a parameter of the entry.
+  yet, except for a parameter of the entry. The vector of `pour_input`, `pour_file` and
+  `pour_random` does cross, on loan: a clause may add bytes to it before `k`.
 - A `str` or `bytes` is a loan that no table shows once it is an input. So an operation
   that never comes back takes none. What a request lends may have ended after `k`, so to
   name it there is rejected `region`. The work after `k` names nothing else of its clause

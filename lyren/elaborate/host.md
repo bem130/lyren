@@ -4,21 +4,19 @@ What the [checker](README.md) makes of a declaration that has a type and no valu
 as [chapter 28](../.x/spec/28-computation.md#operations) describes it.
 
 ```lyren
-let take_file : string -> result bytes u32 / fs.read
+let take_text : ref string -> result string u32 / fs.read
 
-let load : string -> result bytes u32 / fs.read :=
-  | path -> take_file path
+let load : ref string -> result string u32 / fs.read :=
+  | path -> take_text path
 ```
 
-The machine that runs the program answers `take_file`. A call has the effect
+The machine that runs the program answers `take_text`. A call has the effect
 `fs.read`, so `load` has to name it. A type without the row is an effect error
 at its colon, as [EFF.HOST.002](../.x/tests/effects/host/operations.lyr) shows.
 
 | Operation | Type | Answer |
 | --- | --- | --- |
 | `argument` | `u32 -> option string / io` | An argument of the program, counted from zero |
-| `take_input` | `() -> result (option bytes) u32 / io` | The next bytes of the standard input, or `none` at its end |
-| `take_file` | `string -> result bytes u32 / fs.read` | All bytes of a file |
 | `give_bytes` | `u32 -> bytes -> result () u32 / io` | Writes the bytes to a stream: 1 is the output, 2 the error stream |
 | `give_text` | `u32 -> ref string -> result () u32 / io` | The same for a text |
 | `put_file` | `ref string -> bytes -> result () u32 / fs.write` | The bytes become the whole file, which is new or loses what it held |
@@ -26,7 +24,9 @@ at its colon, as [EFF.HOST.002](../.x/tests/effects/host/operations.lyr) shows.
 | `run_program` | `u32 -> ref string -> result u32 u32 / process` | Runs a program to its end and gives its status |
 | `run_command` | `u32 -> u32 -> ref string -> result (u32, string) u32 / process` | Runs a program as `run_program` does. In the first input 1 passes the environment on, 2 more takes what the program writes to its output, which is empty otherwise, and other flags select input and output files, see [below](#how-a-program-starts) |
 | `take_time` | `() -> (u32, u32) / clock` | Seconds and nanoseconds of a clock that never goes back |
-| `take_random` | `u32 -> result bytes u32 / random` | As many bytes that nobody can guess |
+| `pour_file` | `ref string -> mut (vector u8) -> result u32 u32 / alloc, fs.read, state` | How many bytes a file has, which lie behind those of the vector then |
+| `pour_input` | `u32 -> mut (vector u8) -> result u32 u32 / alloc, io, state` | The same for the next bytes of the standard input, at most as many as the first input says and at most 65,536. 0 is the end |
+| `pour_random` | `u32 -> mut (vector u8) -> result u32 u32 / alloc, random, state` | The same for as many bytes that nobody can guess as the first input says |
 | `take_text` | `ref string -> result string u32 / fs.read` | The text of a file, or `err 84` if it is no UTF-8 |
 | `take_facts` | `u32 -> ref string -> result (u32, u32, u32, u32, u32, u32) u32 / fs.read` | The mode, the nanoseconds of the last change, the size and the seconds of that change. The last two are two words each, the low one first. A first input of 1 goes along a link and 0 does not |
 | `take_names` | `ref string -> result string u32 / fs.read` | What a directory holds: for each name a letter for its kind, the name and a NUL. The letters are `f`, `d`, `l` for a link, `o` for anything else and `?` if the file system does not say |
@@ -46,15 +46,20 @@ at its colon, as [EFF.HOST.002](../.x/tests/effects/host/operations.lyr) shows.
 | `give_turn` | `() -> () / async` | The other tasks of the scope run before the caller goes on, see [turns](../interpret/ownership.md#turns-of-tasks) |
 | `pass_time` | `u32 -> u32 -> () / async` | The caller goes on once so many seconds and nanoseconds have passed, and the other tasks run until then, see [times](../generate/turns.md#tasks-that-wait-for-the-host) |
 | `run_command` | `u32 -> u32 -> ref string -> result (u32, string) u32 / async, process` | The same as above, and the other tasks run until the program ends, see [programs](../generate/turns.md#programs-beside-the-tasks) |
-| `take_file` | `string -> result bytes u32 / async, fs.read` | The same as above, and the other tasks run until the file is read, see [files](../generate/turns.md#files-beside-the-tasks) |
+| `pour_file` | `ref string -> mut (vector u8) -> result u32 u32 / alloc, async, fs.read, state` | The same as above, and the other tasks run until the file is read, see [files](../generate/turns.md#files-beside-the-tasks) |
 | `take_text` | `ref string -> result string u32 / async, fs.read` | The same for the text of a file |
 | `open_port`, `read_port`, `drop_peer`, `pair_peers`, `take_peer`, `call_peer`, `hear_peer`, `tell_peer` | See [connections](#connections) | Connections over TCP |
 
 - An `err` holds the number that the system gives the error.
 - The name chooses the operation, in whatever module it stands. The declaration
   must have the type and the effect of the table, one of the two for
-  `run_command`, `take_file` and `take_text`. So
-  a program may declare an operation itself, but it cannot say that reading a file does something less.
+  `run_command`, `pour_file` and `take_text`. So a program may declare an operation
+  itself, but it cannot say that reading a file does something less.
+- `pour_file`, `pour_input` and `pour_random` change the vector as `vector.append` would.
+  `err 12` says that its provider has no room for all of a file or for all that the
+  program wants, and then none of the input is taken. After any `err` the vector has the
+  bytes that it had. A recorded run has the bytes, as in
+  `pour_input 9 = ok (bytes "hey")`.
 - `run_program` gets its words in one text, the path first, each with a NUL behind
   it, and the number of the words. If the text holds another number of them, a word
   has a NUL inside, and the answer is `err 22`.
@@ -101,7 +106,7 @@ A port and a connection are numbers, which the system gives. A program should us
 | `take_peer` | `u32 -> result u32 u32 / async, net` | The next caller of a listener |
 | `call_peer` | `ref string -> u32 -> result u32 u32 / async, net` | A connection to an address and a port |
 | `hear_peer` | `u32 -> u32 -> result bytes u32 / async, net` | The next bytes, at most as many as the second input says and at most 65,536. None mean that the other end sends no more. Who wants 0 has none at once |
-| `pour_peer` | `u32 -> u32 -> mut (vector u8) -> result u32 u32 / alloc, async, net, state` | How many bytes came, which lie behind those of the vector then. 0 is the end. `err 12` says that the vector got no room for as many as the second input says, and then none is taken. A task that is given up while it waits leaves the bytes of the vector as they were, but the room that it asked for stays with the vector. A recorded run has the bytes, as in `pour_peer 5 9 = ok (bytes "hey")` |
+| `pour_peer` | `u32 -> u32 -> mut (vector u8) -> result u32 u32 / alloc, async, net, state` | How many bytes came, which lie behind those of the vector then. 0 is the end. `err 12` says that the vector got no room for as many more as the second input says, or for 65,536 if that is less, and then none is taken. A task that is given up while it waits leaves the bytes of the vector as they were, but the room that it asked for stays with the vector. A recorded run has the bytes, as in `pour_peer 5 9 = ok (bytes "hey")` |
 | `tell_peer` | `u32 -> bytes -> result u32 u32 / async, net` | How many of the bytes the system took. 0 means that there was no room and now there is |
 
 An address has the form `127.0.0.1`. Another text is `err 22`, and so is a port above
@@ -112,7 +117,7 @@ The number of an error is that of the system, so nobody at a port is `err 111` o
 
 ## Handlers and recorded runs
 
-A clause for `run_command`, `take_file` or `take_text` answers it with and without
+A clause for `run_command`, `pour_file` or `take_text` answers it with and without
 `async`, as [EFF.HOST.052](../.x/tests/effects/host/waits.lyr) shows. A recorded run has
 both by the same name, the ones with `async` in the order in which the tasks start them.
 
@@ -139,7 +144,7 @@ machine. Without one they stop at the first operation.
 | A started program | Has the three streams of this one and an empty environment, unless `run_command` says otherwise. An input comes from a file without a name, so the program can read it late or not at all. Its path is used as it is, without a search. One that a signal ends has the status 128 and the number of the signal |
 | A program that does not start | An `err`, never a status that the program could have given |
 | Order | An entry of `log` is written out before an operation writes |
-| Room | The texts that a program holds, the [few that end late](../generate/runtime.md#room-of-texts) and all bytes that it reads share [158 MB](../generate/program.md) with its arrays, and it says that the text space is full after that |
+| Room | The texts that a program holds, the [few that end late](../generate/runtime.md#room-of-texts) and all bytes that `hear_peer` gives share [158 MB](../generate/program.md) with its arrays, and it says that the text space is full after that |
 
 ## How it works
 
@@ -147,23 +152,23 @@ machine. Without one they stop at the first operation.
 value that a program could write if the operation were a word of the prelude:
 
 ```text
-let take_file : string -> result bytes u32 / fs.read :=
-  | path -> TAKE_FILE path
+let take_text : ref string -> result string u32 / fs.read :=
+  | path -> TAKE_TEXT path
 ```
 
-`TAKE_FILE` stands for a name that no source can spell. Its fact is the code of the
+`TAKE_TEXT` stands for a name that no source can spell. Its fact is the code of the
 operation, as the code of `log` is 12. [host.lyr](host.lyr) gives that word its type, so
 the ordinary rules compare it with the signature. A declaration is an ordinary
 function then: a program names it, passes it and calls it with a part of its inputs.
 
-If a handler has a clause for `take_file`, the call is a request that asks the handlers
+If a handler has a clause for `take_text`, the call is a request that asks the handlers
 first, see [handlers.md](handlers.md#how-it-works). Without such a clause nothing looks
 for one.
 
 In a native program such a call is one of a function of
 [program_host.lyr](../generate/program_host.lyr),
 [program_files.lyr](../generate/program_files.lyr) or
-[program_tree.lyr](../generate/program_tree.lyr), as `host_file`, see
+[program_tree.lyr](../generate/program_tree.lyr), as `host_text`, see
 `operation_function` in [host.lyr](../generate/host.lyr) of the generator. That of a
 test joins the functions of the same names in
 [test_host.lyr](../generate/test_host.lyr), and the evaluator has `ask_host` in

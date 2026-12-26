@@ -6,7 +6,9 @@ let put_file : ref string -> bytes -> result () u32 / fs.write
 
 let put_text : ref string -> ref string -> result () u32 / fs.write
 
-let take_file : string -> result bytes u32 / fs.read
+let pour_file : ref string -> mut (vector u8) -> result u32 u32 / alloc, fs.read, state
+
+let desk := arena 64
 
 let run_program : u32 -> ref string -> result u32 u32 / process
 
@@ -17,18 +19,21 @@ let saved :
   string ->
     (
       result () u32,
-      result bytes u32,
-      result bytes u32,
+      (result u32 u32, option u8, option u8),
+      result u32 u32,
       result () u32,
       result () u32,
-    ) / fs.read, fs.write, process :=
+    ) / alloc, fs.read, fs.write, process, state :=
   | path -> (
     let _      := put_text path "a longer text";
     let second := put_file path (bytes "a\xff\0");
-    let found  := take_file "${path}";
+    let data   := mut (vector.empty_in desk ());
+    let found  := pour_file path data;
+    let last   := vector.pop data;
+    let middle := vector.pop data;
     let _      := run_program 2 "/bin/rm\u{0}${path}\u{0}";
-    let gone   := take_file "${path}";
+    let gone   := pour_file path data;
     let absent := put_text "/absent/file" "";
     let split  := put_text "a\u{0}b" "";
-    (second, found, gone, absent, split)
+    (second, (found, last, middle), gone, absent, split)
   )

@@ -282,19 +282,29 @@ let extends_word :=
       | false -> false
   )
 
-// The finding points at the member if the module does not give it.
+// The finding points at the member if the module does not give it. The effects fs.read and
+// fs.write keep their whole names, since an imported module fs need not have a function
+// of that name.
 let become_name :=
   | (b : bytes) (select member given : u32) : u32 -> (
     let _ := put (b, select, tree_name);
     let _ := put (b, select + 2, node_height b member);
     match given with
       | 0 -> (
-        let _ := store_word b (select + 4) (node_start b member);
+        let _ := match spells_effect b select with
+          | true  -> 0
+          | false -> store_word b (select + 4) (node_start b member);
         let _ := store_word b (select + 12) 0;
         set_module b select module_unresolved
       )
       | _ -> link_to b select given
   )
+
+let spells_effect :=
+  | (b : bytes) (name : u32) : bool ->
+    match spells b name (packed 102 115 46 114) (packed 101 97 100 0) with
+      | true  -> true
+      | false -> spells b name (packed 102 115 46 119) (packed 114 105 116 101)
 
 // Link the declarations of a module from node to its header. An import
 // among them is out of place.

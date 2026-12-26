@@ -30,7 +30,7 @@ let answered : tcp.stream -> result () io_error / async, net, diverge :=
 | `accept listener body` | Waits for the next caller and gives `body` the `stream` to it |
 | `connect host port body` | Calls a port and gives `body` the `stream` |
 | `read stream most` | The next bytes: at least one, and at most `most` or 65,536. No bytes mean that the other end sends no more. If `most` is 0, there are none at once |
-| `read_into stream most data` | The same, but the bytes go behind those of the vector `data`, and the answer is how many came. 0 is the end. The vector first makes room for `most` bytes. If its provider refuses that, `read_into` fails with `oom` and has taken nothing |
+| `read_into stream most data` | The same, but the bytes go behind those of the vector `data`, and the answer is how many came. 0 is the end. The vector first makes room for `most` more bytes, or for 65,536 if that is less. If its provider refuses that, `read_into` fails with `oom` and has taken nothing |
 | `write stream data` | Sends all bytes, and waits while the other end has no room |
 
 `listen`, `accept` and `connect` give what `body` gives, or the error that kept it from

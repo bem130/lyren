@@ -5,18 +5,20 @@
 // argument, its input is empty, and what it writes comes after the entries before it.
 let argument : u32 -> option string / io
 
-let take_input : () -> result (option bytes) u32 / io
-
-let take_file : string -> result bytes u32 / fs.read
+let pour_input : u32 -> mut (vector u8) -> result u32 u32 / alloc, io, state
 
 let give_bytes : u32 -> bytes -> result () u32 / io
 
 let give_text : u32 -> string -> result () u32 / io
 
-let main : () -> (option string, result (option bytes) u32, result () u32) / io, log :=
+let desk := arena 64
+
+let main :
+  () -> (option string, result u32 u32, result () u32) / alloc, io, log, state :=
   | () -> (
     let first := argument 0;
-    let input := take_input ();
+    let data  := mut (vector.empty_in desk ());
+    let input := pour_input 64 data;
     log "an entry";
     let _ := give_bytes 1 (bytes "octets, ");
     let _ := give_text 1 "a text\n";

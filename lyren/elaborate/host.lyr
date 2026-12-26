@@ -13,14 +13,9 @@ let operation_type :=
     match asked_operation code with
       | op_none     -> 0
       | op_argument -> request_type e word (option_type e text at) host_io at
-      | op_take_input  -> (
-        let next := option_type e (byte_type e at) at;
-        request_type e unit (number_result e next at) host_io at
-      )
-      | op_take_file   -> (
-        let whole := number_result e (byte_type e at) at;
-        request_type e text whole host_fs_read at
-      )
+      | op_pour_input  -> passed_type e word (pouring_type e (request_of host_io) at) at
+      | op_pour_file   ->
+        passed_type e lent (pouring_type e (request_of host_fs_read) at) at
       | op_give_bytes  -> passed_type e word (stream_type e (byte_type e at) at) at
       | op_give_text    -> passed_type e word (stream_type e lent at) at
       | op_put_file    -> saved_type e (byte_type e at) at
@@ -30,10 +25,8 @@ let operation_type :=
         passed_type e word (request_type e lent status host_process at) at
       )
       | op_take_time   -> request_type e unit (words_type e 2 at) host_clock at
-      | op_take_random -> (
-        let drawn := number_result e (byte_type e at) at;
-        request_type e word drawn host_random at
-      )
+      | op_pour_random ->
+        passed_type e word (pouring_type e (request_of host_random) at) at
       | op_take_text    -> read_type e lent at
       | op_take_facts  -> (
         let facts := number_result e (words_type e 6 at) at;
@@ -64,10 +57,13 @@ let operation_type :=
       )
       | op_run_command -> command_type e (request_of host_process) at
       | op_pass_file   -> (
-        let whole := number_result e (byte_type e at) at;
-        waiting_read_type e text whole at
+        let row := merge_words e effect_async (request_of host_fs_read);
+        passed_type e lent (pouring_type e row at) at
       )
-      | op_pass_text   -> waiting_read_type e lent (number_result e text at) at
+      | op_pass_text   -> (
+        let row := merge_words e effect_async (request_of host_fs_read);
+        new_type e type_arrow lent (number_result e text at) row at
+      )
       | op_open_port   -> (
         let port := number_result e word at;
         passed_type e lent (request_type e word port host_net at) at
@@ -92,14 +88,13 @@ let operation_type :=
         passed_type e word (peer_type e (byte_type e at) told at) at
       )
       | op_pour_peer   -> (
-        let last := pouring_type e (number_result e word at) at;
+        let row  := merge_words e effect_async (request_of host_net);
+        let last := pouring_type e row at;
         passed_type e word (passed_type e word last at) at
       )
   )
 
-// An operation only reads the texts that it is given, so it takes a loan of each. One
-// that gives bytes takes the path itself, since the bytes would else count as a loan of
-// it.
+// An operation only reads the texts that it is given, so it takes a loan of each.
 let lent_text :=
   | (e : bytes) (at : u32) : u32 -> new_type e type_ref (prim type_string) 0 0 at
 
@@ -114,13 +109,6 @@ let command_type :=
     passed_type e word (passed_type e word last at) at
   )
 
-// The type of an operation that reads a file while the other tasks run.
-let waiting_read_type :=
-  | (e : bytes) (input whole at : u32) : u32 -> (
-    let row := merge_words e effect_async (request_of host_fs_read);
-    new_type e type_arrow input whole row at
-  )
-
 // The type of the last input of an operation that waits for another program.
 let peer_type :=
   | (e : bytes) (input output at : u32) : u32 -> (
@@ -128,14 +116,16 @@ let peer_type :=
     new_type e type_arrow input output row at
   )
 
-// The same for a vector that gets what comes, which vector.append would change as well.
+// The type of the last input of an operation that puts what comes behind the bytes of a
+// vector, as vector.append would, and tells how many bytes they are.
 let pouring_type :=
-  | (e : bytes) (output at : u32) : u32 -> (
+  | (e : bytes) (asked at : u32) : u32 -> (
     let region := fresh_region e;
     let held   := new_type e type_vector (prim type_u8) 0 0 at;
     let lent   := new_type e type_mut held region 0 at;
-    let writes := merge_words e (effect_alloc + state_of region) effect_async;
-    new_type e type_arrow lent output (merge_words e writes (request_of host_net)) at
+    let count  := number_result e (prim type_u32) at;
+    let writes := effect_alloc + state_of region;
+    new_type e type_arrow lent count (merge_words e writes asked) at
   )
 
 let request_type :=

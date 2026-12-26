@@ -75,6 +75,20 @@ let vector_append :=
       )
       | _ -> 1
 
+// The answer of a test to pour_file, see driver_file of test_host.lyr. The octets go to
+// the vector only once the task goes on, so one that is given up before leaves it as it
+// was.
+let vector_finish :=
+  | (m : bytes) (request : u32) : (u32, u32, u32) -> (
+    let first  := block_word m request 8;
+    let length := block_word m request 9;
+    match block_word m request 7 with
+      | 1 -> (1, first, 0)
+      | _ -> match vector_append m (block_word m request 10) 1 first length with
+        | 0 -> (0, length, 0)
+        | _ -> (1, 12, 0)
+  )
+
 // Where so many bytes lie from an offset of a block on. The view of a vector that has
 // asked for no slot, or needs none, has no block and no bytes.
 let part_start :=

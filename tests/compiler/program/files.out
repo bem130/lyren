@@ -1,2 +1,4 @@
-value (ok (bytes "one\x0atwo\x0a"), (2, 22, 21))
+one
+two
+value (ok 8, (2, 22, 21))
 [0]

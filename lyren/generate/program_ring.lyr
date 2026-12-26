@@ -389,7 +389,10 @@ let finish_file :=
     match kind with
       | 0 -> (1, word, 0)
       | _ -> match block_word m request 5 with
-        | 2 -> read_text m word
+        | 2 -> (
+          let (tag, answer) := pour_opened m word (block_word m request 10);
+          (tag, answer, 0)
+        )
         | _ -> (
           let (tag, answer) := read_as_text m word;
           (tag, answer, 0)
