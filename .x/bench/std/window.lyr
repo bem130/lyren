@@ -1,0 +1,79 @@
+// The greatest of each 1,000 neighbors among 4,000,000 numbers. The row has the places
+// that may still win: each has a greater number than the ones behind it. Then the first
+// of 100,000 waiting numbers goes to the end 4,000,000 times.
+let env.std.deque
+let env.std.deque.(deque)
+
+let r    := arena 4000000
+
+let spot := (
+  place : u32,
+  value : u32,
+)
+
+let main :=
+  | () -> (
+    let row : deque spot := mut (deque.empty_in r);
+    let sum := slide 0 4000000 1 0 row;
+    let queue : deque u32 := mut (deque.empty_in r);
+    fill 100000 queue;
+    log "${sum} ${deque.size row} ${turn 4000000 0 queue}"
+  )
+
+let slide :
+  u32 -> u32 -> u32 -> u32 -> mut (deque spot) ->
+    u32 / alloc, fail oom, state, diverge :=
+  | i n seed sum row when i < n -> (
+    let value := seed >> 12;
+    beat value row;
+    deque.push_back (spot (place := i, value := value)) row;
+    leave (i - 1000) row;
+    let next := match deque.first row with
+      | none   -> sum
+      | some x -> sum * 31 + x.value;
+    slide (i + 1) n (seed * 1664525 + 1013904223) next row
+  )
+  | _ _ _ sum _ -> sum
+
+let beat : u32 -> mut (deque spot) -> () / state, diverge :=
+  | value row -> match beaten value row with
+    | false -> ()
+    | true  -> (
+      let _ := deque.pop_back row;
+      beat value row
+    )
+
+let beaten : u32 -> ref (deque spot) -> bool :=
+  | value row -> match deque.last row with
+    | none   -> false
+    | some x -> x.value ≤ value
+
+// The place that is 1,000 before this one is out of the window. The first ones have no
+// such place, and none equals what they ask for.
+let leave : u32 -> mut (deque spot) -> () / state :=
+  | place row -> match gone place row with
+    | false -> ()
+    | true  -> (
+      let _ := deque.pop_front row;
+    )
+
+let gone : u32 -> ref (deque spot) -> bool :=
+  | place row -> match deque.first row with
+    | none   -> false
+    | some x -> decide_bool (x.place = place)
+
+let fill : u32 -> mut (deque u32) -> () / alloc, fail oom, state, diverge :=
+  | 0 _ -> ()
+  | n d -> (
+    deque.push_back n d;
+    fill (n - 1) d
+  )
+
+let turn : u32 -> u32 -> mut (deque u32) -> u32 / alloc, fail oom, state, diverge :=
+  | 0 sum _ -> sum
+  | n sum d -> match deque.pop_front d with
+    | none   -> sum
+    | some x -> (
+      deque.push_back (x + n) d;
+      turn (n - 1) (sum * 31 + x) d
+    )

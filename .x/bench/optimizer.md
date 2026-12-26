@@ -283,3 +283,62 @@ The 27 programs of the sections above take as many instructions as before and ha
 fewer bytes. `lsp_check` and `next_generate` keep their code, since `given` has no
 [room for so many inputs](../../coda/graph/README.md#passes-on-calls). With twice the room they
 would take less than 0.1 percent fewer.
+
+## A row with two ends · 2026-12-26
+
+The machine and the programs are those of the sections above. The compiler before is the one
+of `e9b4787a`. `window` takes the greatest of each 1,000 neighbors among 4,000,000 numbers
+through an [`env.std.deque`](../../lyren/std/next/deque.lyr) of records, and then the first
+of 100,000 numbers to the end 4,000,000 times. Both compilers get the same source of it. The
+shortest of 7 runs in turn and in brackets the median, with the start of the process, and
+the instructions that `valgrind` counted:
+
+| Program | Before (ms) | After (ms) | Instructions | Bytes before | After |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `window` | 196.1 (197.2) | 140.6 (141.5) | 0.65 | 25,205 | 24,451 |
+| `tally` | 404.6 (422.0) | 341.4 (349.3) | 0.75 | 23,386 | 22,472 |
+| `lines` | 159.1 (161.6) | 134.7 (137.2) | 0.85 | 20,262 | 20,139 |
+| `stable` | 235.4 (237.8) | 216.3 (218.0) | 0.87 | 15,972 | 16,172 |
+| `names` | 718.2 (778.7) | 644.2 (690.6) | 0.93 | 22,230 | 22,841 |
+| `timers` | 228.2 (229.1) | 232.4 (235.2) | 0.97 | 16,406 | 16,309 |
+| `sweep` | 63.1 (63.7) | 61.9 (63.1) | 0.97 | 14,839 | 15,164 |
+| `sort` | 179.1 (179.3) | 172.8 (173.6) | 1.00 | 16,909 | 17,270 |
+| `search` | 253.2 (254.2) | 231.6 (232.2) | 1.00 | 13,652 | 14,013 |
+
+`sort` and `search` take the same instructions as before. Their times differ since the code
+stands at other addresses, and those of `timers` do too. So a row says no more than its
+instructions do where they differ by a few percent.
+
+A deque keeps its first slot and its size beside its slots, and each push and pop reads and
+writes them. That is little work around many accesses, so it shows what an access costs. The
+two halves of `window` with 300,000 numbers each took these instructions, in millions:
+
+| Compiler | First half | Second half |
+| --- | ---: | ---: |
+| before | 187.5 | 75.5 |
+| with the changes to the [generator](../../lyren/generate/README.md) | 169.2 | 56.3 |
+| and to the order for `all` | 137.4 | 51.2 |
+
+- **Neighbors.** The words of an element are
+  [numbers behind its first one](../../lyren/generate/arrays.md#loads-and-stores), so Coda
+  sees that one check does for all of them.
+- **Places.** A field of a `mut` record is read
+  [without the others](../../lyren/generate/owners.md#loans), and a write is one store. It
+  was a call that also asked what the record owned.
+- **Short texts.** Since `be2e8d1b` a text was copied as words and then the bytes behind
+  them, which are two instructions for a [whole copy](../../coda/lift/README.md) in place of
+  one. Up to 15 bytes are one again. Most parts of `lines` are that short. The program took
+  1,765 million instructions on `474902b4`, 2,062 before this change and 1,749 now.
+- **A fourth round.** Functions such as `first` of a deque call three smaller ones that look
+  at a slot. They were still calls after three rounds of `embed`. The
+  [order for `all`](../../coda/graph/README.md#optimize-a-module) has one more behind one
+  more `loads`. Without that `loads` the first half took 144.0 million, and a second `given`
+  or `fold` in the round changed nothing.
+
+The optimizer takes 13 percent more instructions for `window`, about 10 ms for each build,
+and a module can have 53,000 units of [work](../../coda/graph/README.md#size-of-a-request) in
+one run of `all` in place of 65,000. The tools of the compiler have 10.61 MB in place of
+10.56, and take as many instructions as before on fixed inputs, to within 0.3 percent.
+
+Of what is left, 14 to 17 percent of the instructions of `sort`, `tally` and `window` compare
+an address with the end of the memory.
