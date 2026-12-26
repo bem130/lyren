@@ -1,0 +1,160 @@
+// Rows that own texts and nothing else lie in the buffer of a vector, word by word. So
+// each operation on an element or a part of one ends or moves the texts of just those
+// words. A part of a row in an array or a vector is read where it lies and stays there.
+//
+// With 16 MiB a program has room for 262,144 texts. The vector of `visits` drops nine at
+// its end, so 32,000 rounds fill the space if they stay. A single text that stays shows
+// in vector_rows of the placement replay, whose machine has 256.
+let guest := (
+  name : string,
+  age  : u32,
+)
+
+let visit := (
+  at   : u64,
+  who  : guest,
+  note : option string,
+  town : string,
+)
+
+// Nine words, so each one gets a block of its own.
+let wide := (
+  a    : u64,
+  b    : u64,
+  c    : u64,
+  d    : u64,
+  name : string,
+)
+
+let size : ref string -> u32 :=
+  | t -> str.len (string.view t)
+
+let noted : ref (option string) -> u32 :=
+  | none   -> 0
+  | some t -> size t
+
+let met : u32 -> visit :=
+  | n ->
+    visit (
+      at   := 7,
+      who  := guest (name := "g${n}", age := n),
+      note := none,
+      town := "t${n}"
+    )
+
+let rename : u32 -> mut string -> () / state :=
+  | n t -> (
+    t := "new${n}";
+  )
+
+let older : u32 -> mut guest -> () / state :=
+  | n g -> (
+    g.name := "old${n}";
+    g.age := g.age + 1;
+  )
+
+let names : ref (slice guest) -> u32 -> u32 -> u32 / diverge :=
+  | xs i sum when i < slice.len xs ->
+    names xs (i + 1) (sum * 3 + size xs[i].name + size xs[i].name)
+  | _ _ sum -> sum
+
+// The buffer grows from one to two and four guests, which takes the seven places of the
+// provider. So it refuses the fifth, which comes back.
+let guests : u32 -> u32 / alloc, state, diverge, fail :=
+  | n -> (
+    let r  := arena 7;
+    let xs := mut (vector.empty_in r ());
+    vector.push (guest (name := "a${n}",    age := 1)) xs;
+    vector.push (guest (name := "bb${n}",   age := 2)) xs;
+    vector.push (guest (name := "ccc${n}",  age := 3)) xs;
+    vector.push (guest (name := "dddd${n}", age := 4)) xs;
+    vector.push (guest (name := "lost${n}", age := 5)) xs;
+    let back := match vector.push (guest (name := "back${n}", age := 6)) xs with
+      | ok _       -> 0
+      | err (g, _) -> size g.name + g.age;
+    rename n xs[0].name;
+    older n xs[1];
+    mem.swap xs[0] xs[3];
+    let old  := mem.replace xs[2] (guest (name := "e${n}", age := 7));
+    let part := mem.replace xs[2].name "ff${n}";
+    let read := names (vector.view xs) 0 0;
+    vector.pop xs;
+    let last := match vector.pop xs with
+      | none   -> 0
+      | some g -> size g.name * 10 + g.age;
+    back + size old.name + size part + read + last
+  )
+
+let visits : u32 -> u32 / alloc, state, diverge, fail :=
+  | n -> (
+    let r  := arena 100;
+    let xs := mut (vector.empty_in r ());
+    vector.push (met n) xs;
+    vector.push (met (n + 1)) xs;
+    vector.push (met (n + 2)) xs;
+    xs[0].note := some "note${n}";
+    xs[0].note := some "other${n}";
+    xs[1].who := guest (name := "w${n}", age := 1);
+    xs[2].who.name := "x${n}";
+    mem.swap xs[0] xs[2];
+    mem.swap xs[0].town xs[1].who.name;
+    noted xs[2].note + size xs[0].who.name + size xs[1].who.name + size xs[0].town
+  )
+
+let maybe : u32 -> u32 / alloc, state, diverge, fail :=
+  | n -> (
+    let r  := arena 100;
+    let xs := mut (vector.empty_in r ());
+    vector.push (some "a${n}") xs;
+    vector.push none xs;
+    vector.push (some "b${n}") xs;
+    xs[1] := some "cc${n}";
+    xs[0] := none;
+    mem.swap xs[0] xs[2];
+    noted xs[1] + noted xs[0] * 10 + noted xs[2] * 100
+  )
+
+let wides : u32 -> u32 / alloc, state, diverge, fail :=
+  | n -> (
+    let r  := arena 100;
+    let xs := mut (vector.empty_in r ());
+    vector.push (wide (a := 1, b := 2, c := 3, d := 4, name := "a${n}")) xs;
+    vector.push (wide (a := 5, b := 6, c := 7, d := 8, name := "b${n}")) xs;
+    xs[0].name := "cc${n}";
+    let old := mem.replace xs[1] (wide (a := 1, b := 1, c := 1, d := 1, name := ""));
+    size xs[0].name + size old.name
+  )
+
+let rows : u32 -> u32 / state, diverge, fail :=
+  | n -> (
+    let xs := mut [
+      guest (name := "a${n}",   age := 1),
+      guest (name := "bb${n}",  age := 2),
+      guest (name := "ccc${n}", age := 3),
+    ];
+    let first := size xs[0].name + size xs[0].name;
+    rename n xs[1].name;
+    older n xs[2];
+    mem.swap xs[0] xs[1];
+    let read := names xs[0..3] 0 0;
+    first + read + size xs[1].name + size xs[2].name + xs[2].age
+  )
+
+let again : u32 -> u32 -> u32 / alloc, state, diverge, fail :=
+  | 0 sum -> sum
+  | n sum -> (
+    let more := guests n + visits n + maybe n + wides n;
+    again (n - 1) (sum + more)
+  )
+
+// An array keeps the texts of its elements until the program ends, so there are few.
+let arrays : u32 -> u32 -> u32 / state, diverge, fail :=
+  | 0 sum -> sum
+  | n sum -> arrays (n - 1) (sum + rows n)
+
+let main :=
+  | () -> (
+    log "${guests 1} ${visits 1} ${maybe 1} ${wides 1} ${rows 1}";
+    log "${again 32000 0}";
+    log "${arrays 1000 0}"
+  )

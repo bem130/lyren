@@ -175,10 +175,11 @@ let asks_writable :=
         | true  -> 0
   )
 
-// The words of an element of a vector, which keeps the blocks of its arrays.
+// The words of an element of a vector. One in a block of its own keeps those of its
+// arrays, and one in the buffer has none.
 let read_plain :=
   | (g b : bytes) ((block, start, place) : (u32, u32, u32))
-    (element skipped words at : u32) : u32 -> match lies_flat g element with
+    (element skipped words at : u32) : u32 -> match has_block g element with
     | false -> read_part g b (block, start, place) element skipped words at
     | true  -> read_part g b (block, start, place) type_word skipped words at
 
@@ -213,7 +214,7 @@ let place_in_array :=
 
 // The index is checked against the length that the vector has now, as a write does it.
 // An element that owns something lies there, or in a block of its own whose first word
-// tells its drop, see stage_owner.
+// tells its drop, see has_block and stage_owner.
 let place_in_buffer :=
   | (g b : bytes) (operand index at : u32) : (u32, u32, u32, u32) -> (
     let element := named_element g b operand;
@@ -230,12 +231,12 @@ let place_in_buffer :=
       | false -> lower_place_word g b operand index;
     let place := match true with
       | _ when generation_failed g -> 0
-      | _ when in_block element    -> element_place g b operand element vector word at
+      | _ when has_block g element -> element_place g b operand element vector word at
       | _                          -> element_place g b operand 0 vector word at;
     match true with
       | _ when generation_failed g -> (0, 0, 0, 0)
       | _ -> (
-        let own   := in_block element;
+        let own   := has_block g element;
         let block := match own with
           | true  -> place
           | false -> count_through g b "vector_buffer m " vector at;
@@ -306,9 +307,9 @@ let copy_element :=
         let (word, _) := flat_word g element before;
         word
       )
-      | _ when opposite vector           -> before
-      | _ when opposite (in_block element) -> before
-      | _                                -> before + 1;
+      | _ when opposite vector     -> before
+      | _ when has_block g element -> before + 1
+      | _                          -> before;
     let width := match flat with
       | true  -> flat_words g element
       | false -> words_of element;

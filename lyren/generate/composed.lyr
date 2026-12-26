@@ -34,8 +34,9 @@ let vector_contents :=
     | _ when in_block ty  -> words_of ty < row_words
     | _                   -> in_slot ty
 
-// A tuple, a record, an option or a result with owners is one word of the buffer, the
-// block that a field of a sum has for it, see stage_owner.
+// A tuple, a record, an option or a result with owners. In a buffer it is one word, the
+// block that a field of a sum has for it, see stage_owner, or its own words if it owns
+// texts alone, see has_block.
 let in_block :=
   | (ty : u32) : bool -> match in_line ty with
     | true  -> holds_owner ty

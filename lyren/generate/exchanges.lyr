@@ -86,9 +86,9 @@ let exchanged_place :=
   )
 
 // Whether an element of a vector is one word of its buffer that stands for more. A text
-// is words alone, but a record with one lies in a block with a row before the words.
+// is words alone, and so is a short record whose only owners are texts.
 let has_own_block :=
-  | (g : bytes) (element : u32) : bool -> match in_block element with
+  | (g : bytes) (element : u32) : bool -> match has_block g element with
     | true  -> true
     | false -> opposite (holds_words g element)
 

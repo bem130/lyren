@@ -53,7 +53,7 @@ let take_words :=
       | true  -> (type_unit, 0)
       | false -> (
         let _ := emit_taken g element vector tag width 0 at;
-        let _ := match in_block element with
+        let _ := match has_block g element with
           | false -> 0
           | true  -> free_taken g vector tag at;
         let _ := set_region g tag (reached_by g element (region_of g vector));
@@ -71,7 +71,7 @@ let emit_taken :=
         let _ := emit_variable g tag;
         let _ := emit_text     g " with | 0 -> 0 | _ -> ";
         let _ := match true with
-          | _ when in_block element -> (
+          | _ when has_block g element -> (
             let _ := emit_text g "block_word m (";
             let _ := emit_last g element vector 1 0;
             let _ := emit_text g ") ";
@@ -106,21 +106,48 @@ let emit_last :=
 // A discarded element that owns storage goes at once.
 let end_last :=
   | (g : bytes) (element vector : u32) : (u32, u32) -> (
-    let _ := emit_on_line  g 0 "let _ := match vector_pop m ";
-    let _ := emit_variable g vector;
-    let _ := emit_text     g " with";
-    let _ := emit_on_line  g 2 "| 0 -> 0";
-    let _ := emit_on_line  g 2 "| _ -> ";
-    let _ := emit_end_of   g element;
-    let _ := emit_text     g "(vector_last m ";
-    let _ := emit_variable g vector;
-    let _ := emit_text     g " 1 0);";
+    let _    := emit_on_line g 0 "let _ := match vector_pop m ";
+    let _    := emit_variable g vector;
+    let _    := emit_text     g " with";
+    let _    := emit_on_line g 2 "| 0 -> 0";
+    let _    := emit_on_line g 2 "| _ -> ";
+    let laid := text_layout g element;
+    let _    := match laid with
+      | 0 -> emit_last_end g element vector 1 0
+      | _ -> end_last_texts g element vector (laid / 256) (laid % 256) 0;
+    let _ := emit_byte g 59;
     (type_unit, 0)
   )
 
+let emit_last_end :=
+  | (g : bytes) (element vector width i : u32) : u32 -> (
+    let _ := emit_end_of   g element;
+    let _ := emit_text     g "(vector_last m ";
+    let _ := emit_variable g vector;
+    let _ := emit_byte     g 32;
+    let _ := emit_decimal  g width;
+    let _ := emit_byte     g 32;
+    let _ := emit_decimal  g i;
+    emit_byte g 41
+  )
+
+let end_last_texts :=
+  | (g : bytes) (element vector width bits i : u32) : u32 -> match bits with
+    | 0 -> emit_byte g 48
+    | _ -> (
+      let _ := match bits % 2 with
+        | 0 -> 0
+        | _ -> (
+          let _ := emit_last_end g element vector width i;
+          emit_text g " + "
+        );
+      end_last_texts g element vector width (bits / 2) (i + 1)
+    )
+
 // vector.view xs is a slice of all elements: the block of the buffer, the place 0 and
 // the length, see slices.lyr. The checker lets nothing change the vector meanwhile. A
-// slice reads elements that copy and that lie in a block as those of an array do.
+// slice reads elements that copy, texts and rows of texts, which lie in a block as those of
+// an array do.
 let view_vector :=
   | (g b : bytes) (target at : u32) : (u32, u32) -> (
     let (found, vector) := lend_local g b target;
@@ -130,7 +157,8 @@ let view_vector :=
       | false -> 0;
     let whole := match element with
       | 0 -> false
-      | _ when element = type_string -> true
+      | _ when element = type_string     -> true
+      | _ when 0 < text_layout g element -> true
       | _ -> match printable element with
         | true  -> stored_words g element = words_of element
         | false -> false;

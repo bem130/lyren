@@ -64,7 +64,7 @@ value (2, 2, 7, 11)
   At the last levels of a function and in a test one call does all of this, also for a
   proved index.
   The loan of a tuple, a record, an option or a result with owners is a copy of the
-  words in its block, see [their loans](owners.md#loans).
+  words in its block or in the buffer, see [their loans](owners.md#loans).
   One that owns nothing but arrays is lent only where a loan is expected or a field or an
   index reads on. Anywhere else it copies with its arrays, so a later write to `xs[i]`
   does not reach the copy, see `element_value`.
@@ -81,8 +81,8 @@ value (2, 2, 7, 11)
   does the same with the words of one field and keeps the others.
 - **Lending.** `f xs[i]` for a `mut` input checks i, then takes the words of the element
   out of the buffer and puts them back after the call, also after one that fails, as for
-  an [array](arrays.md). So does `f xs[i].y`. An element with owners has a block of its
-  own, and the words come from there and return there, so the owners stay with the
+  an [array](arrays.md). So does `f xs[i].y`. Where an element has a block of its
+  own, the words come from there and return there, so the owners stay with the
   element. The checker keeps the buffer and the length as they are until then. `xs` may
   be a field here, and in a write and an exchange.
   [lent_elements.lyr](lent_elements.lyr) does it.
@@ -99,18 +99,23 @@ value (2, 2, 7, 11)
   `xs := e;`, takes the place of the word instead.
 - **Exchanges.** `mem.swap v[i] v[j]` and `mem.replace v[i] e` check each index against
   the length and then read and write the words in the buffer, as for an array. For an
-  element with owners, and for a field as `v[i].b`, the words have places in the block of
-  the element, so the blocks stay where they are and the owners change places. Nothing
-  drops.
+  element with a block of its own, and for a field of it as `v[i].b`, the words have
+  places in that block, so the blocks stay where they are and the owners change places.
+  Nothing drops.
 - **Elements.** A number, a bool, a text, an option, a result, a tuple, a record or a
   sum that copies takes the words that it has as a value, 14 at most. An owned sum and a
   box take the word of their slot and a cell that of its record. A tuple, a record, an
   option or a result with [owners](holders.md) takes the word of a block that has its
   words behind the number of its type, as in a [sum](sums.md). A pop and a refused push
   read the words again and end the block. The vector drops its elements, the last one
-  first, then its buffer. A type with one value at most, as `()`, `fin 1`
-  or a record of these, takes no storage, so its first push gives the capacity
-  4294967295 and asks for nothing. [vector_sizes.lyr](vector_sizes.lyr) tells which
+  first, then its buffer.
+- **Rows of texts.** One with 8 words at most whose only owners are texts needs no block.
+  It lies in the buffer with its own words, so a read saves the way to a block. A write
+  ends the texts of the words that it replaces. An option counts, but not a result, whose
+  tag tells which of its words are texts. `text_layout` in
+  [vector_sizes.lyr](vector_sizes.lyr) decides it and gives the bits of these words.
+- **No storage.** A type with one value at most, as `()`, `fin 1` or a record of these,
+  takes no storage, so its first push gives the capacity 4294967295 and asks for nothing. [vector_sizes.lyr](vector_sizes.lyr) tells which
   these are and gives their one value, whose tags need not be 0, to a read or a pop.
 - **Views.** `vector.view xs`, also in pops.lyr, is a [slice](arrays.md#slices): the block of
   the buffer, the place 0 and the length. The checker keeps the buffer where it is
@@ -127,7 +132,8 @@ value (2, 2, 7, 11)
 ## Runtime
 
 A vector is a block of five words beside the [arrays](arrays.md#runtime): the block of
-its buffer or 0, its length, its capacity, its provider, and what an element owns. The
+its buffer or 0, its length, its capacity, its provider, and what an element owns, which
+is 256 times its words and the bits of its texts for a row of texts. The
 elements lie one after another in the buffer, [as in an
 array](arrays.md#elements-of-less-than-a-word). A machine of a test has
 64 KiB for all blocks, that of a user [158 MB](program.md) for the blocks and the built texts. Without
@@ -144,8 +150,8 @@ local provider is a fault while a vector that it serves lives, see
 
 ## Not yet
 
-- A view of elements that own something, since no slice reads them. One of `string` works,
-  but not one of records with a `string`, which lie in blocks.
+- A view of elements that own something, since no slice reads them. One of `string` and
+  one of rows of texts work.
 - A sum with an array in it as an element that is read by value or matched, since its slot
   has no copy yet.
 - An element that is a vector, an array, a loan or a function, and a vector in a

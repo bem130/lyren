@@ -21,6 +21,7 @@ say of them. The expected events and values come from the rules of
 | vector_loop | 2,000 pushes in a loop. | `value 2001000` |
 | vector_cells | Two vectors of 600 cells, each written 600 times. | `r-[1024]`, `value 1200` |
 | vector_popped | A pop of records of four words and of an element that is `none` itself. A push takes the free slot again. | `value (some (entry (key 4294967299, name "c")), 1, some none, none)` |
+| vector_rows | 300 turns push, refuse, lend, write, exchange, view and pop records of two texts and a word, which lie in the buffer. Three vectors of 100 of them come and go. A machine has 256 texts. | `r![4]` for each refused push, then `value (5615242, 2528680452, 4, 300)`, in parts |
 | vector_dropped | 2,200 cells and a box that a discarded pop drops at once, and pops of an empty vector. | `heap-2`, `log popped`, `heap-1`, `value 10` |
 | vector_kept | A local for the box that a pop gives, which finds none. | `value 0` |
 | vector_viewed | The lengths of views of an empty vector, before and after a push, and of pairs. The replay has no answers of the checker, so RUN.STORE.056 to 060 read elements. | `value (0, 2, 3, 1)` |
@@ -48,7 +49,7 @@ say of them. The expected events and values come from the rules of
 | vector_part_past | The index of `xs[i].n := e;` is past the end, so `e` never runs. | `heap-2`, `fail bounds`, no log |
 | box_wide | Boxes of a `u64`, a bool, a `u8` and an `option u32`, which a slot holds in its two words. Each event shows the first one. | `r+2`, `r+1`, `r+7`, `r+2`, `r-2`, `r-7`, `r-1`, `r-2` |
 
-The checker accepts vector_words, failure, index, picked, loop, cells, given and
+The checker accepts vector_words, failure, index, picked, loop, cells, rows, given and
 field. Their runs give the same values and logs, as far as they stay below limit 5,
 which vector_loop and vector_cells reach, so their values come from the rules. The
 verdicts of given and field are the generator's own. The checker leaves the others
@@ -64,5 +65,7 @@ A broken runtime shows in them, as these changes did:
   events, since a machine has 1,024 cells.
 - A write drops the new element and not the old one: vector_owned stops with
   `fault: drop of a slot that is not live`.
+- `store_words` writes over a text that it does not end, or `drop_texts` leaves out one
+  word: vector_rows stops with `fault: text space full`.
 - `vector_index` and `vector_get` let the length itself pass: vector_index and
   vector_failure stop with `fault: index past the end of an array`.

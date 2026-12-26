@@ -16,7 +16,7 @@ its program stop the replay, and it prints how many runs passed.
 On Linux on x86-64 each program is built a second time [through
 Coda](../../../lyren/generate/program.md#through-coda) and has to do the same, if it only
 writes and ends. The others also read files or arguments, start programs or use workers, so
-the lifter has to refuse them. The suite fails if fewer than 52 runs go through Coda. Raise
+the lifter has to refuse them. The suite fails if fewer than 53 runs go through Coda. Raise
 the number in replay.lyr when new programs do.
 
 The checker accepts all of them. The
@@ -54,8 +54,10 @@ Each of these changes makes the suite fail:
 - Functions that all ask for room: leaf stops before its first entry.
 - A call that ends a sequence but gives no tail call: lines ends with status 3
   before its last line.
-- A text that stays although its owner ends: freed_texts, freed_states, freed_items
-  or shown_texts stops with a full text space.
+- A text that stays although its owner ends: freed_texts, freed_states, freed_items,
+  freed_rows or shown_texts stops with a full text space.
+- A field of an element that is read as a value and no loan: freed_rows ends the text of
+  the element with the reader, and its next read never ends.
 - A `stack.array` that keeps the words of its block: unwritten ends with `value 6`.
 - Texts that do not count the blocks of arrays: shared completes.
 - A block that has the word of its size within its power of two: tables stops before

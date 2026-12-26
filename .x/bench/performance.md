@@ -507,3 +507,26 @@ Four changes make the difference for `lines`:
 4. The [check of UTF-8](../../lyren/generate/runtime_utf8.lyr) takes four octets of ASCII
    in one step. Ten checks of 48 MB of ASCII took 386 ms instead of 476, and of a text
    with other characters 1,156 instead of 1,364.
+
+## A row of texts in place — 2026-12-26
+
+Since `c8410fb7` a `string` owns its text, so a record with one owns something, and a
+vector kept each such element in a block of its own. The entry of a map with texts as
+keys is one. `valgrind` counted one more load for each look of `names`, which missed the
+second cache in 1.2 million of 3 million looks. An element whose only owners are texts now
+lies in [the buffer](../../lyren/generate/vectors.md) again.
+
+Linux x86-64, 9 runs in turn, the lowest time and in brackets the median, against
+`b347db2d`. `rows` is not in the repository. It sorts 300,000 records of a text and two
+numbers and hands 1,000,000 more through a heap.
+
+| Program | Before (ms) | After (ms) | Instructions |
+| --- | ---: | ---: | ---: |
+| `names` | 894.2 (976.5) | 801.2 (893.2) | 0.99 |
+| `rows` | 476.0 (489.8) | 234.0 (243.9) | 0.52 |
+
+In 11 other rounds the `names` from before `c8410fb7` took 897 ms, that of `b347db2d` 991
+and the new one 892. `sort`, `stable`, `search` and `sweep` have no such elements and run
+the same number of instructions to within 30. `search` took 9 percent longer and `stable`
+6, `sort` and `sweep` 2 and 4. The likely reason is that their code stands at other
+addresses.

@@ -5,7 +5,8 @@
 //   1   how many elements it has
 //   2   its capacity
 //   3   the provider that empty_in fixed
-//   4   what an element owns: nothing, a slot, a cell or a block
+//   4   what an element owns: nothing, a slot, a cell, a block, a text or, from 256 on,
+//       the texts among its words, see text_layout in vector_sizes.lyr
 //
 // The elements stand one after another, as in an array. The runtime of a test and that
 // of a user each say how a provider grants the slots, see grant_room.
@@ -245,7 +246,9 @@ let vector_drop :=
       let owns := block_word m vector 4;
       let _    := match owns with
         | 0 -> 0
-        | _ -> drop_elements m vector owns (vector_length m vector);
+        | _ when owns < 256 ->
+          drop_elements m vector owns (vector_length m vector)
+        | _                 -> drop_layouts m vector owns (vector_length m vector);
       let _ := end_buffer m vector;
       let _ := vector_closed m (block_word m vector 3);
       block_drop m vector
@@ -262,6 +265,25 @@ let drop_elements :=
         | 4 -> text_drop m element
         | _ -> end_row  m element;
       drop_elements m vector owns (left - 1)
+    )
+
+let drop_layouts :=
+  | (m : bytes) (vector layout left : u32) : u32 -> match left with
+    | 0 -> 0
+    | _ -> (
+      let first := (left - 1) * (layout / 256);
+      let _     := drop_texts m vector first (layout % 256);
+      drop_layouts m vector layout (left - 1)
+    )
+
+let drop_texts :=
+  | (m : bytes) (vector place bits : u32) : u32 -> match bits with
+    | 0 -> 0
+    | _ -> (
+      let _ := match bits % 2 with
+        | 0 -> 0
+        | _ -> text_drop m (vector_word m vector place);
+      drop_texts m vector (place + 1) (bits / 2)
     )
 
 // Drop a cell as the helpers of cells.lyr do, which only a program that uses cells

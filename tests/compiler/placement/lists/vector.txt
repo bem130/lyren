@@ -30,6 +30,7 @@ vector_parts passed
 vector_parts_failing passed
 vector_picked passed
 vector_popped passed
+vector_rows passed in parts
 vector_seen unsupported expression at vector.view
 vector_sole passed
 vector_steps passed
