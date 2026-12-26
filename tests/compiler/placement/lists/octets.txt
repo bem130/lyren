@@ -1,4 +1,5 @@
 octets_kept passed
 octets_match passed
 octets_spelled passed
+octets_stopped passed in parts
 octets_text rejected type at name
