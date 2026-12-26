@@ -266,7 +266,8 @@ the machine alone. Request `V` ends the entry with a report:
 ```lyren
 let main :=
   | (_ : u32) -> (
-    let m := machine_new 0;
+    let m := alloc machine_size;
+    let _ := machine_begin m;
     let (outcome, result) := lr_main m;
     let _ := machine_finish m outcome result 0;
     report_word m outcome result

@@ -391,12 +391,11 @@ let provider_close :=
       | false -> 0
   )
 
-let machine_new :=
-  | (_ : u32) : bytes -> (
-    let m := alloc machine_size;
+// The entry asks for the memory itself, see entry.lyr.
+let machine_begin :=
+  | (m : bytes) : u32 -> (
     let _ := slots_ready m;
-    let _ := provider_add m 0 "heap" heap_capacity;
-    m
+    provider_add m 0 "heap" heap_capacity
   )
 
 // Select the provider for later requests and return the previous one.

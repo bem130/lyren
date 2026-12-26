@@ -11,7 +11,8 @@ Request `P` asks for it. The entry ends with that value and then the program:
 ```lyren
 let main :=
   | (_ : u32) -> (
-    let m := machine_new 0;
+    let m := alloc machine_size;
+    let _ := machine_begin m;
     let (outcome, result) := lr_main m;
     let _ := report_word m outcome result;
     machine_end m outcome
