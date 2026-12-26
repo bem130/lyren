@@ -119,6 +119,8 @@ there and these.
 1. [output.lyr](output.lyr) holds the written text and counts what the module needs.
 2. [names.lyr](names.lyr) chooses a name for each binder and declaration.
 3. [imports.lyr](imports.lyr) writes names from other modules and imports.
+   [headers.lyr](headers.lyr) finds the path of a module in the source, for the checker
+   too.
 4. [types.lyr](types.lyr) writes types.
 5. [options.lyr](options.lyr) writes options, results and values that nobody reads.
 6. [sums.lyr](sums.lyr) writes sums whose payloads need no memory.

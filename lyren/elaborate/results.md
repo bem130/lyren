@@ -164,22 +164,25 @@ let main :=
 
 The order of the alternatives follows from the types and from nothing else, so another
 order of the requests or of the row gives the same type, and a type that is expected
-there changes no tag. The types of the prelude come in the order of their names, which
-is `bool`, `bounds`, `int`, `invalid_shift`, `oom`, `out_of_range`, `string`, `uint` and
+there changes no tag. The types of the prelude come first, in the order of their names,
+which is `bool`, `bounds`, `int`, `invalid_shift`, `oom`, `out_of_range`, `string`, `uint` and
 `zero_divisor`. `u8` is `uint 8`, so `u8`, `u16` and `u32` come in the order of their
-widths. The types that one module declares come in the order of the bytes of their
-names.
+widths. Declared types follow, in the order of the paths of their modules and then of
+their names, so `env.demo.a.zeta` is before `env.demo.b.alpha`. Paths compare name by
+name. The last module of a unit has no path and is before the others. An import that
+renames a type does not move it. The tree does not hold the path of a module, so the
+checker reads it in the [header](../modules/headers.lyr) behind the last declaration.
 
 [captures.lyr](captures.lyr) finds this order, and the evaluator and the generator read
 it from the [answers](README.md) of the settling filter. These bodies are unsupported
 `effects`, since the order or the type is not known:
 
-- A type of the prelude beside one that the program declares, or two types of different
-  modules. The chapter compares fully qualified names, and no chapter spells that of a
-  type of the prelude or of one in a module without a header.
 - A type that holds others, as a tuple, an option, a declared type with an argument or
-  such a sum itself, beside another type.
-- A name with letters beyond ASCII beside another one.
+  such a sum itself, beside another type. Chapter 21 orders these too, and the checker
+  does not compare them yet, as EFF.FAIL.335 and EFF.FAIL.336 of
+  [ordered](../.x/tests/effects/failure/ordered.lyr) show.
+- A name with letters beyond ASCII beside another one of its module, since nothing here
+  normalizes names, and two modules one of whose paths has a capital or such a letter.
 - A parameter of the declaration, a numeral without a type of its own or an effect
   variable, which may stand for one more failure.
 

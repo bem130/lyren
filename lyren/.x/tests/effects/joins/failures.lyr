@@ -155,7 +155,8 @@ let ordered := (
     let g : bool -> result u32 (bounds | zeta) := | b -> with attempt (f b)
     """,
   check := (
-    status := pending,
+    status := pass,
+    checker := next,
     verdict := accept,
   ),
 )

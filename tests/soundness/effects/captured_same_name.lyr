@@ -1,6 +1,6 @@
 // attack: a declared bounds takes the place of the failure of an index
 // source: own
-// expect: unsupported effects
+// expect: rejected type
 let bounds := new u32
 
 let index : array u32 3 -> u64 -> u32 :=

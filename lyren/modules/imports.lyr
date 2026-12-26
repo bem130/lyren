@@ -33,47 +33,6 @@ let module_of :=
     | 0 -> 0
     | _ -> name_module b (bound_name b declaration)
 
-// Where the path in the header at i begins, or zero.
-let path_behind :=
-  | (b : bytes) (i : u32) : u32 -> (
-    let name  := skip_blank b (i     + 3);
-    let equal := skip_blank b (name  + 10);
-    let path  := skip_blank b (equal + 2);
-    match true with
-      | _ when opposite (spelled_there b i "let" 0 3)            -> 0
-      | _ when opposite (spelled_there b name "env.module" 0 10) -> 0
-      | _ when opposite (spelled_there b equal ":=" 0 2)         -> 0
-      | _ when path = path_end b path -> 0
-      | _                             -> path
-  )
-
-// Pass spaces, ends of lines and comments.
-let skip_blank :=
-  | (b : bytes) (i : u32) : u32 -> match source_byte b i with
-    | 32 -> skip_blank b (i + 1)
-    | 10 -> skip_blank b (i + 1)
-    | 13 -> skip_blank b (i + 1)
-    | 9  -> skip_blank b (i + 1)
-    | 47 when source_byte b (i + 1) = 47 -> skip_blank b (comment_end b i)
-    | _                                  -> i
-
-let comment_end :=
-  | (b : bytes) (i : u32) : u32 -> match source_byte b i with
-    | 10 -> i
-    | 0  -> i
-    | _  -> comment_end b (i + 1)
-
-let path_end :=
-  | (b : bytes) (i : u32) : u32 -> (
-    let c := source_byte b i;
-    match c with
-      | 46                 -> path_end b (i + 1)
-      | 95                 -> path_end b (i + 1)
-      | _ when c - 97 < 26 -> path_end b (i + 1)
-      | _ when c - 48 < 10 -> path_end b (i + 1)
-      | _                  -> i
-  )
-
 let path_row :=
   | (module : u32) : u32 -> path_base + (module - module_first) * 4
 
