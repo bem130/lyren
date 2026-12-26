@@ -99,7 +99,7 @@ them. `line` joins what has become one way.
 
 ## What it brings
 
-The [measurements](../../.x/bench/performance.md#charges-for-frames-in-loops--2026-12-26)
+The [measurements](../../.x/bench/optimizer.md#charges-for-frames-in-loops--2026-12-26)
 count 1.13 times fewer instructions for programs of the full dialect on x86-64, whose
 lowerer [puts charges off](../arch/x64/README.md#room) by itself. In WebAssembly each charge
 reads and writes a global. Nine programs with text and lists take 1.57 times less time there.

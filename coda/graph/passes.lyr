@@ -40,6 +40,8 @@ let env.package.graph.once
 
 let env.package.graph.loads
 
+let env.package.graph.checks
+
 let env.package.graph.hoist
 
 let env.package.graph.thread
@@ -70,6 +72,7 @@ let {pub} pass := (
   | framing
   | asking
   | forwarding
+  | checking
   | hoisting
   | threading
   | inlining
@@ -96,6 +99,7 @@ let {pub} cost :=
     | framing       -> 26
     | asking        -> 23
     | forwarding    -> 23
+    | checking      -> 34
     | hoisting      -> 22
     | threading     -> 33
     | inlining      -> 28
@@ -122,6 +126,7 @@ let {pub} named :=
     | _ when text.is_word b at "frames"   -> framing
     | _ when text.is_word b at "once"     -> asking
     | _ when text.is_word b at "loads"    -> forwarding
+    | _ when text.is_word b at "checks"   -> checking
     | _ when text.is_word b at "hoist"    -> hoisting
     | _ when text.is_word b at "thread"   -> threading
     | _ when text.is_word b at "inline"   -> inlining
@@ -150,6 +155,7 @@ let {pub} prepare :=
     | framing       -> level.choose b
     | asking        -> level.choose b
     | forwarding    -> 0
+    | checking      -> 0
     | hoisting      -> 0
     | threading     -> 0
     | inlining      -> inline.choose b (starts.count b)
@@ -179,6 +185,7 @@ let {pub} is_reading :=
     | framing       -> true
     | asking        -> true
     | forwarding    -> true
+    | checking      -> true
     | hoisting      -> true
     | threading     -> true
     | inlining      -> true
@@ -203,6 +210,7 @@ let {pub} is_local :=
     | framing       -> true
     | asking        -> true
     | forwarding    -> true
+    | checking      -> true
     | hoisting      -> true
     | threading     -> true
     | inlining      -> false
@@ -230,6 +238,7 @@ let {pub} stays :=
     | framing       -> true
     | asking        -> true
     | forwarding    -> true
+    | checking      -> true
     | hoisting      -> true
     | threading     -> true
     | inlining      -> true
@@ -258,6 +267,7 @@ let {pub} find :=
       | framing       -> frames.function b reached count values
       | asking        -> once.function b reached count
       | forwarding    -> loads.function b reached count
+      | checking      -> checks.function b reached count values
       | hoisting      -> hoist.function b reached count values
       | threading     -> thread.function b reached count values
       | inlining      -> inline.function b reached 0 0

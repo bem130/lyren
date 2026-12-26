@@ -53,7 +53,7 @@ Before step 1 the first four took 1,409, 2,153, 2,297 and 276 ms. The reports on
 [step 1](../../.x/bench/performance.md#a-vector-in-place--2026-12-26),
 [step 2](../../.x/bench/performance.md#a-map-in-place--2026-12-26),
 [step 3](../../.x/bench/performance.md#a-text-that-grows--2026-12-26) and
-[step 4](../../.x/bench/performance.md#the-first-of-many--2026-12-26) say what changed.
+[step 4](../../.x/bench/optimizer.md#the-first-of-many--2026-12-26) say what changed.
 
 What is left, in the order of what it costs:
 
