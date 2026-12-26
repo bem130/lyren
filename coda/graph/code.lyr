@@ -28,6 +28,8 @@
 // floats has the type of its result there too, times sixteen. The number of a signature
 // takes more than a byte, so it has a cell of its own. The reader leaves 0 there, and
 // check.lyr writes the type of the reference.
+let env.package.graph.places
+
 let env.package.graph.cells
 
 let env.package.graph.words
@@ -93,36 +95,36 @@ let {pub} after_edge :=
 // The next instruction, or the same place at the end of a block.
 let {pub} after :=
   | (b : bytes) (at : u32) : u32 -> (
-    let length := get (b, words.length (get (b, at)));
+    let op     := operation b at;
+    let length := get (b, places.lengths + op);
     match length with
-      | 0 -> after_more b at
+      | 0 -> match op with
+        | 0 -> at + 6 + type b at % 2 * 4
+        | _ -> after_more b at op
       | _ -> at + length
   )
 
+// `call` and `call_ref` have a list, and an ending has nothing behind it.
 let after_more :=
-  | (b : bytes) (at : u32) : u32 -> match operation b at with
-    | 0  -> match type b at |> words.is_wide with
-      | true  -> at + 10
-      | false -> at + 6
+  | (b : bytes) (at op : u32) : u32 -> match op with
     | 21 -> after_list b (at + 4)
     | 63 -> after_list b (at + 6)
     | _  -> at
 
 // How many values an instruction defines.
 let {pub} defined :=
-  | (b : bytes) (at : u32) : u32 -> match form b at with
-    | words.literal  -> 1
-    | words.pair     -> 1
-    | words.single   -> 1
-    | words.calling  ->
-      cells.load b (at + 2) |> names.code b |> results b |> cells.load b
-    | words.acting   -> operation b at |> words.given
-    | words.charging -> 0
-    | words.on_floats   -> 1
-    | words.referring   -> 1
-    | words.calling_ref -> signature b at |> signatures.results b |> cells.load b
-    | words.atomic      -> operation b at |> words.atomic_given
-    | words.formless    -> 0
+  | (b : bytes) (at : u32) : u32 -> (
+    let count := get (b, places.counts + operation b at);
+    match count with
+      | _ when count = words.asks -> given b at
+      | _                         -> count
+  )
+
+// As many as the results of a `call`, or of a signature for a `call_ref`.
+let given :=
+  | (b : bytes) (at : u32) : u32 -> match operation b at with
+    | 21 -> cells.load b (at + 2) |> names.code b |> results b |> cells.load b
+    | _  -> signature b at |> signatures.results b |> cells.load b
 
 // The ending of the block whose instruction stands here.
 let {pub} ending :=
@@ -151,14 +153,10 @@ let after_cases :=
 // The edges of an ending in order: the place of one and how many are left
 // with it. The last edge of a switch has no literal in front.
 let {pub} first_edge :=
-  | (b : bytes) (at : u32) : (u32, u32) -> match finish b at with
-    | words.return   -> (0, 0)
-    | words.jump     -> (at + 2, 1)
-    | words.switch   -> (at + 10, cells.load b (at + 4) + 1)
-    | words.tail     -> (0, 0)
-    | words.trap     -> (0, 0)
-    | words.tail_ref -> (0, 0)
-    | words.endless  -> (0, 0)
+  | (b : bytes) (at : u32) : (u32, u32) -> match operation b at with
+    | 23 -> (at + 2, 1)
+    | 24 -> (at + 10, cells.load b (at + 4) + 1)
+    | _  -> (0, 0)
 
 let {pub} next_edge :=
   | (b : bytes) (at left : u32) : (u32, u32) -> match left with

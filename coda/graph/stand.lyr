@@ -247,7 +247,18 @@ let {pub} begin :=
     let _     := put (b, detoured, 0);
     let _     := put (b, fronted,  0);
     let count := code.blocks b at |> cells.load b;
+    let _     := flow.ending b (count - 1) |> forget b;
     blocks b 0 count 0 |> cells.store b places.value_count
+  )
+
+let settled_at :=
+  | (b : bytes) (at : u32) : u32 -> settled + (at - cells.load4 b start) / 2
+
+// Nothing is known yet about any instruction of a function whose code ends at `stop`.
+let forget :=
+  | (b : bytes) (stop : u32) : u32 -> (
+    let count := settled_at b stop - settled;
+    cells.clear b settled (settled + count + count % 2)
   )
 
 let blocks :=
@@ -262,9 +273,6 @@ let blocks :=
       instructions b n (code.after_list b list) (flow.ending b n) next
         |> blocks b (n + 1) count
     )
-
-let settled_at :=
-  | (b : bytes) (at : u32) : u32 -> settled + (at - cells.load4 b start) / 2
 
 // The check at a place never fails, so the new code does not have it.
 let {pub} settle :=
@@ -322,9 +330,8 @@ let note :=
 // code of the function, which ends at `stop`.
 let {pub} open_fronts :=
   | (b : bytes) (stop : u32) : u32 -> (
-    let _     := put (b, fronted, 1);
-    let count := settled_at b stop - settled;
-    cells.clear b settled (settled + count + count % 2)
+    let _ := put (b, fronted, 1);
+    forget b stop
   )
 
 // What stands in front of an instruction that is no charge itself, or of an ending.
@@ -407,47 +414,47 @@ let instructions :=
     | _ when at = stop -> v
     | _ -> (
       let index := (at - cells.load4 b start) / 2;
-      let op    := code.operation b at;
-      let next  := match words.form_of op with
-        | words.literal  -> (
-          let more := define b n index (code.type b at) v;
-          let _    := code.high b at |> set_literal b v (cells.load4 b (at + 2));
-          more
-        )
-        | words.pair     -> match op with
-          | _ when op < words.first_comparison -> define b n index (code.type b at) v
-          | _                                  -> define b n index 0 v
-        | words.single   -> define b n index (1 - words.single_type op) v
-        | words.calling  -> (
-          let _    := put (b, settled + index, 0);
-          let list := cells.load b (at + 2) |> names.code b |> code.results b;
-          define_all b n (list + 2) (code.after_list b list) index v
-        )
-        | words.acting   -> (
-          let _ := put (b, settled + index, 0);
-          match words.given op with
-            | 0 -> v
-            | _ -> define b n index (words.given_type op) v
-        )
-        | words.charging -> (
-          let _ := put (b, settled + index, 0);
-          v
-        )
-        | words.on_floats   -> define b n index (code.result_type b at) v
-        | words.referring   -> define b n index (code.signature   b at) v
-        | words.calling_ref -> (
-          let _    := put (b, settled + index, 0);
-          let list := code.signature b at |> signatures.results b;
-          define_all b n (list + 2) (code.after_list b list) index v
-        )
-        | words.atomic   -> (
-          let _    := put (b, settled + index, 0);
-          let type := code.type b at;
-          match words.atomic_given op with
-            | 0 -> v
-            | 1 -> define b n index type v
-            | _ -> define b n index type v |> define b n index 0
-        )
-        | words.formless -> v;
+      let type  := get (b, places.gifts + code.operation b at);
+      let next  := match type with
+        | _ when type = words.own_type -> define b n index (code.type b at) v
+        | _ when type < words.own_type -> define b n index type v
+        | _ when type = words.no_value -> v
+        | _ -> match code.operation b at with
+          | 0 -> literal b n index at v
+          | _ -> others b n index at v;
       instructions b n (code.after b at) stop next
     )
+
+let literal :=
+  | (b : bytes) (n index at v : u32) : u32 -> (
+    let next := define b n index (code.type b at) v;
+    let _    := code.high b at |> set_literal b v (cells.load4 b (at + 2));
+    next
+  )
+
+// Values whose types stand in the instruction, in a function or in a signature.
+let others :=
+  | (b : bytes) (n index at v : u32) : u32 -> match code.form b at with
+    | words.literal     -> v
+    | words.calling     -> (
+      let list := cells.load b (at + 2) |> names.code b |> code.results b;
+      define_all b n (list + 2) (code.after_list b list) index v
+    )
+    | words.on_floats   -> define b n index (code.result_type b at) v
+    | words.referring   -> define b n index (code.signature   b at) v
+    | words.calling_ref -> (
+      let list := code.signature b at |> signatures.results b;
+      define_all b n (list + 2) (code.after_list b list) index v
+    )
+    | words.atomic   -> (
+      let type := code.type b at;
+      match code.operation b at |> words.atomic_given with
+        | 0 -> v
+        | 1 -> define b n index type v
+        | _ -> define b n index type v |> define b n index 0
+    )
+    | words.pair     -> v
+    | words.single   -> v
+    | words.acting   -> v
+    | words.charging -> v
+    | words.formless -> v

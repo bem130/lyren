@@ -287,17 +287,28 @@ let callee :=
 let instruction :=
   | (b : bytes) (n at values : u32) : u32 -> (
     let op := code.operation b at;
-    match words.form_of op with
-      | words.literal  -> define b n (code.type b at) values
-      | words.pair     -> (
-        let type := seen b n values (at + 2);
-        let _    := must b (type < 2);
-        let _    := expect b n values type (at + 4);
-        let _    := put (b, at + 1, type);
-        match op with
-          | _ when op < words.first_comparison -> define b n type values
-          | _                                  -> define b n 0    values
-      )
+    match op with
+      | 0              -> define b n (code.type b at) values
+      | _ when op < 18 -> pair b n at op values
+      | _              -> rarer_instruction b n at op values
+  )
+
+let pair :=
+  | (b : bytes) (n at op values : u32) : u32 -> (
+    let type := seen b n values (at + 2);
+    let _    := must b (type < 2);
+    let _    := expect b n values type (at + 4);
+    let _    := put (b, at + 1, type);
+    match op with
+      | _ when op < words.first_comparison -> define b n type values
+      | _                                  -> define b n 0    values
+  )
+
+// An operation that is neither a literal nor on two words.
+let rarer_instruction :=
+  | (b : bytes) (n at op values : u32) : u32 -> match words.form_of op with
+      | words.literal  -> values
+      | words.pair     -> values
       | words.single   -> (
         let type := words.single_type op;
         let _    := expect b n values type (at + 2);
@@ -327,7 +338,6 @@ let instruction :=
       )
       | words.atomic   -> atomic b n at values
       | words.formless -> values
-  )
 
 // A reference has the signature of the function that it names. Foreign code has another
 // convention, so it gets none.

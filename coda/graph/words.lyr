@@ -505,18 +505,19 @@ let spread :=
         )
     )
 
-// The word of an operation leaves the last byte of its entry free. That has the
-// bytes of its cells, or 0 if they depend on more than the operation.
+// Most instructions of a module are read many times, so what depends only on the operation
+// stands in tables. They have 0 bytes and `asks` values for one that has to look further.
 let measured :=
   | (b : bytes) (op words : u32) : u32 -> match op with
     | _ when op = first_type -> words
     | _ -> (
-      let _ := put (b, length op, fixed_length op);
+      let _ := put (b, places.lengths + op, fixed_length op);
+      let _ := put (b, places.counts  + op, fixed_count  op);
+      let _ := put (b, places.gifts   + op, fixed_gift   op);
       measured b (op + 1) words
     )
 
-let {pub} length :=
-  | (op : u32) : u32 -> places.vocabulary + width - 1 + op * width
+let {pub} asks := 255
 
 let fixed_length :=
   | (op : u32) : u32 -> match form_of op with
@@ -531,6 +532,44 @@ let fixed_length :=
     | calling_ref -> 0
     | atomic      -> 4 + 2 * atomic_taken op
     | formless    -> 0
+
+let fixed_count :=
+  | (op : u32) : u32 -> match form_of op with
+    | literal     -> 1
+    | pair        -> 1
+    | single      -> 1
+    | calling     -> asks
+    | acting      -> given op
+    | charging    -> 0
+    | on_floats   -> 1
+    | referring   -> 1
+    | calling_ref -> asks
+    | atomic      -> atomic_given op
+    | formless    -> 0
+
+// The type of the only value that an operation defines: one that is always the same, 4 for
+// that of its cell, 5 if there is no value, and `asks` if one has to look further.
+let {pub} own_type := 4
+
+let {pub} no_value := 5
+
+let fixed_gift :=
+  | (op : u32) : u32 -> match form_of op with
+    | literal  -> asks
+    | pair     -> match op with
+      | _ when op < first_comparison -> own_type
+      | _                            -> 0
+    | single   -> 1 - single_type op
+    | calling  -> asks
+    | acting   -> match given op with
+      | 0 -> no_value
+      | _ -> given_type op
+    | charging -> no_value
+    | on_floats   -> asks
+    | referring   -> asks
+    | calling_ref -> asks
+    | atomic      -> asks
+    | formless    -> no_value
 
 let entry :=
   | (n : u32) : u32 -> places.vocabulary + n * width

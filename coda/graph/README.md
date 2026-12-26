@@ -623,7 +623,7 @@ Each file is a [module](../../lyren/build/packages.md#modules) of the package
 | --- | --- |
 | [places.lyr](places.lyr) | Where a tool keeps a module, and so the limits |
 | [cells.lyr](cells.lyr) | Numbers of two and four bytes |
-| [words.lyr](words.lyr) | The words of the format and the operations |
+| [words.lyr](words.lyr) | The words of the format and the operations, with tables of what each one takes and gives |
 | [text.lyr](text.lyr) | JSON from standard input, and lines of output |
 | [names.lyr](names.lyr) | Functions by name |
 | [reader.lyr](reader.lyr), [parts.lyr](parts.lyr) | The text of a module into cells, and pieces that its imports take too |
