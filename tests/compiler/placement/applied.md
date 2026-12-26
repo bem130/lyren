@@ -24,7 +24,7 @@ what the checker and the evaluator say of them.
 | applied_later | Only the second argument tells `b`. | unsupported instance at the argument |
 | applied_guessed | Only a later use tells `b`. | unsupported expression at that use |
 | generic_chain | Twelve generic functions, each typed within the one that calls it, at two types. | `value (30, 30)` |
-| template_entry | One record at four pairs of types, which a generic function takes apart. | `value (entry (key true, value 4), 5000000001, "one")` |
+| template_entry | One record at four pairs of types, which a generic function takes apart. | `value (entry (key true, value 4), entry (key 5000000001, value "one"))` |
 | template_nested | A record of records, and initializers of fields that no value gives. | `value (2, 3, both (left 1, right 2), 10, 2)` |
 | template_functions | A field holds a function of the parameter, which a loan calls. | `value (false, true, "long")` |
 | template_owned | Fields own boxes: a pattern takes one and drops the other. | `heap+4 heap+5 heap-5 heap+6 heap-6 heap-4`, then `value 7` |

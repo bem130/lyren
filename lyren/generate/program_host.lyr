@@ -203,7 +203,8 @@ let give_rest :=
 // program that a signal ended has the status of a shell, 128 more than the signal.
 let host_run :=
   | (m : bytes) (count text : u32) : (u32, u32) -> (
-    let (tag, status, _) := host_command_run m 0 count text;
+    let (tag, status, output) := host_command_run m 0 count text;
+    let _ := text_drop m output;
     (tag, status)
   )
 

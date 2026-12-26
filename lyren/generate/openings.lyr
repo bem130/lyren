@@ -63,6 +63,7 @@ let open_value :=
       | false -> opened_slot g b ty binding;
     match true with
       | _ when generation_failed g     -> 0
+      | _ when ty = type_string        -> bind_names g b binding ty operand true
       | _ when holds_owner ty          -> bind_names g b binding ty operand true
       | _ when opposite holds          -> bind_names g b binding ty operand false
       | _ when consumes g b ty binding -> bind_names g b binding ty operand true

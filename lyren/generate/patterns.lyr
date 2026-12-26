@@ -113,8 +113,12 @@ let typed_head :=
     let boxed := match own = type_box_base with
       | true  -> is_box ty
       | false -> false;
+    let shown := match is_variant ty with
+      | true  -> owner_of ty = own
+      | false -> false;
     match member with
       | _ when boxed -> (ty, box_head + box_held g ty)
+      | _ when shown -> (ty, index)
       | 0            -> (own, index)
       | _            -> (ty, member - 1)
   )

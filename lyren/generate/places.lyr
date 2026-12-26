@@ -79,12 +79,13 @@ let slot_in_place :=
   | (ty : u32) : bool -> match true with
     | _ when is_vector ty -> true
     | _ when is_cell ty   -> true
+    | _ when ty = type_string -> true
     | _ when in_slot ty   -> ty < type_spread_row
     | _                   -> false
 
 // Whether a value is words alone, which a write may replace: a number, a bool, an
 // enumeration, a fin, a text, unit and what options, results, sums and products make of
-// these. The word of a text names bytes that stay as long as the program.
+// these. The one who writes over a text drops it, see runtime_texts.lyr.
 let holds_words :=
   | (g : bytes) (ty : u32) : bool -> match true with
     | _ when is_sized ty           -> false

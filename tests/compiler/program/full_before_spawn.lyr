@@ -4,9 +4,10 @@ let open_port : string -> u32 -> result u32 u32 / net
 
 let take_peer : u32 -> result u32 u32 / async, net
 
-let doubled : u32 -> string -> string / alloc, diverge :=
-  | 0 text -> text
-  | n text -> doubled (n - 1) "${text}${text}"
+// A text of n times 16 letters goes on in its own room, so it takes no other one on its way.
+let grown : string -> u32 -> string / diverge :=
+  | made 0 -> made
+  | made n -> grown "${made}1234567890123456" (n - 1)
 
 // A result of 28 words needs a block of 64 words plus its header. Two requests
 // of 16 words each still fit in the worker's copy, so it could wait forever.
@@ -16,18 +17,30 @@ let idle : u32 -> (u128, u128, u128, u128, u128, u128, u128) / async, net :=
     (0, 0, 0, 0, 0, 0, 0)
   )
 
+let wait : u32 -> u32 / async, net, log, diverge :=
+  | port -> (
+    let text := grown "" 512;
+    log "listening";
+    with (scope 2) (
+      let guest := fork (future (idle port));
+      let _     := guest.await;
+      ()
+    );
+    str.len (string.view text)
+  )
+
+// The arrays and the text of wait leave about 600 of the 8,266,348 shared bytes for the
+// scope and its task.
 let main :=
   | () -> match open_port "127.0.0.1" 0 with
     | err e   -> e
     | ok port -> (
-      // Leave 620 of the 8,266,348 shared bytes for the scope and its task.
-      let seed := "123456789012345678901234567890123456789012345678901234567890123";
-      let _ := doubled 17 seed;
-      let _ := doubled 13 "x";
-      log "listening";
-      with (scope 2) (
-        let guest := fork (future (idle port));
-        let _ := guest.await;
-        0
-      )
+      let a := mut (stack.array u32 1048576);
+      let b := mut (stack.array u32 524288);
+      let c := mut (stack.array u32 262144);
+      let d := mut (stack.array u32 131072);
+      let e := mut (stack.array u32 65536);
+      let f := mut (stack.array u32 32768);
+      let n := wait port;
+      n + a[0] + b[0] + c[0] + d[0] + e[0] + f[0]
     )

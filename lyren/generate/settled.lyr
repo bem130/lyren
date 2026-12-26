@@ -36,7 +36,7 @@ let lower_settled :=
     let (ty, operand) := lower_checked g b (next_sibling b (first_child b node));
     match true with
       | _ when generation_failed g     -> (0, 0)
-      | _ when opposite (printable ty) -> failed_pair (lacking g lacking_result at)
+      | _ when opposite (owns_texts g ty) -> failed_pair (lacking g lacking_result at)
       | _                              -> take_waiting g b link ty operand at
   )
 

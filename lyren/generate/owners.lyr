@@ -223,17 +223,11 @@ let show_parts :=
 
 // Drop what a scope still holds above an entry, the newest first, and end it.
 let drop_above :=
-  | (g : bytes) (base at : u32) : u32 -> match base < unwind_count g with
-    | false -> 0
-    | true  -> (
-      let entry  := unwind_count g;
-      let action := unwind_action g entry;
-      let _      := match action with
-        | 0 -> 0
-        | _ -> emit_statement g action (unwind_operand g entry) at;
-      let _ := pop_unwind g 1;
-      drop_above g base at
-    )
+  | (g : bytes) (base at : u32) : u32 -> (
+    let held := unwind_count g;
+    let _    := drop_down g held base at;
+    pop_unwind g (held - base)
+  )
 
 // The place that a path of fields starts with, as p in p.a.b.
 let path_start :=

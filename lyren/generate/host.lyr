@@ -46,7 +46,7 @@ let lower_asked :=
         let _     := emit_text g (operation_function asked);
         let _     := emit_arguments g b (last - count) last;
         let _     := emit_byte g 59;
-        let _     := pop_unwind g count;
+        let _     := end_reading g (last - count) at;
         (ty, value)
       )
   )
@@ -66,10 +66,26 @@ let emit_unanswered :=
       let _     := emit_members g 1 (words + 1);
       let _     := emit_text g ";\n      let _ := 0";
       let _     := emit_answer_kept g (further_words ty) 0;
+      let _     := emit_given g b (first_input g b (operation + 1)) 1;
       let _     := match ty = type_option with
         | false -> emit_text g ";\n      (0, h0)"
         | true  -> emit_text g ";\n      (h0, h1)";
       emit_text g "\n    )\n    | _ -> match "
+    )
+
+// The texts that the operation took, whose words start at a variable, end with it.
+let emit_given :=
+  | (g b : bytes) (pattern number : u32) : u32 -> match pattern with
+    | 0 -> 0
+    | _ -> (
+      let (_, ty) := typed_input g b pattern;
+      let _       := match ty = type_string with
+        | false -> 0
+        | true  -> (
+          let _ := emit_text g " + text_drop m ";
+          emit_variable g number
+        );
+      emit_given g b (next_sibling b pattern) (number + words_of ty)
     )
 
 let emit_answer_names :=
@@ -143,13 +159,17 @@ let names_beyond :=
       | host_random   -> true
       | host_net      -> true
 
+// The operation reads a text that it takes, which ends after it.
 let lower_inputs :=
   | (g b : bytes) (input count : u32) : u32 -> match true with
     | _ when input = 0           -> count
     | _ when generation_failed g -> count
     | _ -> (
       let (ty, operand) := lower g b input;
-      let words := push_words g ty operand 0 0 (node_start b input);
+      let action := match ty = type_string with
+        | true  -> unwind_text
+        | false -> 0;
+      let words := push_words g ty operand action 0 (node_start b input);
       lower_inputs g b (next_sibling b input) (count + words)
     )
 

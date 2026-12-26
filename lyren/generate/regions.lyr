@@ -105,10 +105,19 @@ let spread_result :=
 // How many places of a value of type ty can hold an owner.
 let places_of :=
   | (g : bytes) (ty : u32) : u32 -> match is_holder ty with
-    | true  -> places_of g (carried_type g ty 0) + places_of g (carried_type g ty 1)
+    | true  -> places_carried g ty (case_count g ty)
     | false -> match holds_owner ty with
       | true  -> places_among g ty 0
       | false -> owned_count ty
+
+// The same for what each of the first count cases carries.
+let places_carried :=
+  | (g : bytes) (ty count : u32) : u32 -> match count with
+    | 0 -> 0
+    | _ -> (
+      let own := carried_type g ty (count - 1);
+      places_of g own + places_carried g ty (count - 1)
+    )
 
 let places_among :=
   | (g : bytes) (ty index : u32) : u32 -> match index = part_count g ty with
@@ -141,13 +150,19 @@ let reached_by :=
 let served_type :=
   | (g : bytes) (ty : u32) : bool -> match true with
     | _ when opposite (owned ty) -> false
+    | _ when ty = type_string    -> false
     | _ when is_array ty         -> array_element g ty |> served_type g
     | _ when is_cell ty          -> cell_held g ty |> served_type g
-    | _ when is_holder ty        -> match carried_type g ty 0 |> served_type g with
-      | true  -> true
-      | false -> carried_type g ty 1 |> served_type g
+    | _ when is_holder ty        -> served_case g ty (case_count g ty)
     | _ when holds_owner ty      -> served_part g ty 0
     | _                          -> true
+
+let served_case :=
+  | (g : bytes) (ty count : u32) : bool -> match count with
+    | 0 -> false
+    | _ -> match carried_type g ty (count - 1) |> served_type g with
+      | true  -> true
+      | false -> served_case g ty (count - 1)
 
 let served_part :=
   | (g : bytes) (ty index : u32) : bool -> match index = part_count g ty with
@@ -218,6 +233,7 @@ let admit_marks :=
 let admit_type :=
   | (g : bytes) (ty number at : u32) : u32 -> match true with
     | _ when places_owner ty    -> admit_region  g number (words_of ty) at
+    | _ when owns_texts g ty    -> 0
     | _ when holds_owner ty     -> admit_regions g ty number at
     | _ when owned ty           -> admit_region  g number 1 at
     | _ when ty = type_provider -> admit_region  g number 1 at
@@ -236,7 +252,7 @@ let admit_parts :=
       let part := part_type g ty index;
       let _    := match true with
         | _ when words_of part = 0 -> 0
-        | _ when printable part    -> 0
+        | _ when owns_texts g part -> 0
         | _ when holds_owner part  -> admit_regions g part number at
         | _                        -> admit_region g number (words_of part) at;
       admit_parts g ty (index + 1) (number + words_of part) at

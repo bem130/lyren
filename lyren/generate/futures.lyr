@@ -172,7 +172,7 @@ let fork_future :=
   | (g b : bytes) (head argument at : u32) : (u32, u32) -> (
     let (ty, operand) := lower g b argument;
     let known  := known_future g b ty at;
-    let _      := match owned known with
+    let _      := match owns_storage g known with
       | false -> 0
       | true  -> match generation_quiet g with
         | false -> 0
@@ -188,7 +188,7 @@ let fork_future :=
     let scope  := task_register g 4;
     let task   := task_register g 12;
     let record := task_record task;
-    let lost   := match owned known with
+    let lost   := match owns_storage g known with
       | true  -> opposite (moves_futures g)
       | false -> false;
     match true with
@@ -207,6 +207,13 @@ let fork_future :=
         (type_task_base + task, 0)
       )
   )
+
+// Whether a future holds an owner of more than texts.
+let owns_storage :=
+  | (g : bytes) (ty : u32) : bool -> match true with
+    | _ when opposite (owned ty)       -> false
+    | _ when opposite (is_function ty) -> true
+    | _                                -> opposite (parts_own_texts g ty 0)
 
 // Only a task in the machine can own what its future holds. Which functions have such
 // tasks is not known while the functions get their types.
@@ -280,7 +287,7 @@ let hold_product :=
         let known := match is_task part with
           | true  -> part
           | false -> known_future g b part at;
-        let _ := match owned known with
+        let _ := match owns_storage g known with
           | true  -> lacking g lacking_expression at
           | false -> 0;
         let task := task_register g 12 + 1 + index;
@@ -320,7 +327,7 @@ let hold_children :=
       let known := match is_task ty with
         | true  -> ty
         | false -> known_future g b ty at;
-      let _ := match owned known with
+      let _ := match owns_storage g known with
         | true  -> lacking g lacking_expression at
         | false -> 0;
       let count := hold_children g b (next_sibling b part) (index + 1);
@@ -406,9 +413,9 @@ let task_result :=
       (load_word g (record + 8), load_word g (record + 12))
 
 let copies_result :=
-  | (ty : u32) : bool -> match ty = type_never with
+  | (g : bytes) (ty : u32) : bool -> match ty = type_never with
     | true  -> true
-    | false -> printable ty
+    | false -> owns_texts g ty
 
 // join runs its children in their order and gives the product of the results.
 let join_children :=
@@ -522,7 +529,7 @@ let run_task :=
     let (ty, operand) := run_alone g b record at;
     match true with
       | _ when generation_failed g -> 0
-      | _ when opposite (copies_result ty) ->
+      | _ when opposite (copies_result g ty) ->
         lacking g lacking_expression (node_start b (load_word g (record + 16)))
       | _ -> (
         let _ := store_word g (record + 4) task_ran;

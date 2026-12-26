@@ -143,7 +143,8 @@ local provider is a fault while a vector that it serves lives, see
 
 ## Not yet
 
-- A view of elements that own something, since no slice reads them.
+- A view of elements that own something, since no slice reads them. One of `string` works,
+  but not one of records with a `string`, which lie in blocks.
 - A sum with an array in it as an element that is read by value or matched, since its slot
   has no copy yet.
 - An element that is a vector, an array, a loan or a function, and a vector in a

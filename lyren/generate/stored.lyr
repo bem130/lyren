@@ -80,7 +80,7 @@ let keep_sides :=
 let keep_side :=
   | (g : bytes) (ty feature at : u32) : u32 -> match true with
     | _ when generation_failed g -> 0
-    | _ when printable ty        -> wait_part g ty at
+    | _ when owns_texts g ty     -> wait_part g ty at
     | _ when in_slot ty          -> wait_part g ty at
     | _ when is_array ty         -> wait_part g ty at
     | _ when is_slice ty         -> wait_part g ty at

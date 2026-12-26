@@ -259,6 +259,7 @@ let drop_elements :=
       let _       := match owns with
         | 1 -> slot_drop m element
         | 2 -> end_cell m element
+        | 4 -> text_drop m element
         | _ -> end_row  m element;
       drop_elements m vector owns (left - 1)
     )
@@ -277,6 +278,7 @@ let end_cell :=
       | 0 -> machine_fault m "use of a cell that is not live"
       | 1 -> 0
       | 2 -> slot_drop m contents
+      | 4 -> text_drop m contents
       | _ -> end_row m contents
   )
 

@@ -337,7 +337,10 @@ let lower_element :=
     let _      := match still_lent g b operand with
       | true  -> 0
       | false -> refuse g violated_ownership (node_start b operand);
-    (element, read_element g b place first picked element at)
+    let given := match owns_texts g element with
+      | true  -> loan_of element
+      | false -> element;
+    (given, read_element g b place first picked element at)
   )
 
 // What an index reads through a value of type found whose operand is place: its type

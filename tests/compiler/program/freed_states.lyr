@@ -1,0 +1,26 @@
+// Texts that a handler keeps, sends and answers with.
+//
+// With 16 MiB a program has room for 262,144 texts. The rounds build more than twice as
+// many, so each text has to end with the handler, the request or the call that owned it.
+let tell : string -> u32 / tell
+
+let work : () -> u32 / tell :=
+  | () -> tell "a" + tell "b" + tell "stop" + tell "c"
+
+let calm : string -> (() -> u32 / tell) -> string :=
+  | held (tell t k) -> k "${held}${t}" 1
+  | held n          -> "${held} ${n}"
+
+let again : u32 -> u32 -> u32 / diverge :=
+  | 0 sum -> sum
+  | n sum -> (
+    let a := with (calm "x${n}") (work ());
+    again (n - 1) (sum + str.len (string.view a))
+  )
+
+let main :=
+  | () -> (
+    log (with (calm "") (work ()));
+    log "${again 100000 0}";
+    0
+  )

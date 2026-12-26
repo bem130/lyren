@@ -378,6 +378,7 @@ let saying :=
     | _ when ty = type_bool    -> "say_bool m"
     | _ when ty = type_option  -> "say_option m"
     | _ when ty = type_string  -> "say_text m"
+    | _ when ty = type_loan_base + type_string -> "say_text m"
     | _ when ty = type_str     -> "say_part m"
     | _ when ty = type_bytes   -> "say_bytes m"
     | _ when ty = type_u64     -> "say_wide m"

@@ -146,7 +146,10 @@ let variant_type :=
     match true with
       | _ when generation_failed g -> 0
       | _ when 14 < words          -> 0
-      | _                          -> type_variant_base + place * 128 + 1 + words
+      | _ -> (
+        let mark := mark_between g (place + 2) (place + 2 + count);
+        type_variant_base + place * 128 + mark + 1 + words
+      )
   )
 
 let variant_sum :=
@@ -225,18 +228,39 @@ let printable :=
     | _ when enum_kind ty     -> true
     | _ when ty = type_bool   -> true
     | _ when ty = type_option -> true
-    | _ when is_text ty       -> true
+    | _ when ty = type_str    -> true
     | _ when ty = type_bytes  -> true
+    | _ when ty = type_loan_base + type_string -> true
     | _ when shows_product ty -> false
     | _ when in_line ty       -> opposite (holds_owner ty)
     | _ when fixed_failure ty -> true
     | _                       -> ty = type_unit
+
+// Whether all that a value owns are texts. A failure and the value of main may have
+// such owners. Nothing has the type never, so it owns none.
+let owns_texts :=
+  | (g : bytes) (ty : u32) : bool -> match true with
+    | _ when shows_product ty           -> false
+    | _ when ty = type_string           -> true
+    | _ when ty = type_never            -> true
+    | _ when printable ty               -> true
+    | _ when opposite (holds_owner ty)  -> false
+    | _ when is_function ty             -> false
+    | _                                 -> parts_own_texts g ty 0
+
+let parts_own_texts :=
+  | (g : bytes) (ty index : u32) : bool -> match index = part_count g ty with
+    | true  -> true
+    | false -> match owns_texts g (part_type g ty index) with
+      | true  -> parts_own_texts g ty (index + 1)
+      | false -> false
 
 // What a part of a tuple or a record may be: any of these, or an owner that one word
 // names, or a product that holds such owners.
 let holdable :=
   | (ty : u32) : bool -> match true with
     | _ when printable ty -> true
+    | _ when ty = type_string -> true
     | _ when is_cell ty   -> true
     | _ when is_array ty  -> true
     | _ when is_vector ty -> true
@@ -454,7 +478,7 @@ let aliased_arrow :=
 let keep_part :=
   | (g : bytes) (ty feature at : u32) : u32 -> (
     let _ := match true with
-      | _ when printable ty    -> 0
+      | _ when owns_texts g (owner_of ty) -> 0
       | _ when ty = type_never -> 0
       | _                      -> lacking g feature at;
     wait_part g ty at
@@ -597,9 +621,10 @@ let changed_type :=
 let lent_row :=
   | (g b : bytes) (ty at : u32) : u32 -> match names_writers g b with
     | false -> loan_of ty
-    | true  -> match in_line ty with
-      | true  -> place_of_type ty
-      | false -> lacking g lacking_name at
+    | true  -> match true with
+      | _ when in_line ty       -> place_of_type ty
+      | _ when ty = type_string -> place_of_type ty
+      | _                       -> lacking g lacking_name at
 
 // The values that a call may be lent.
 let lendable :=
@@ -607,6 +632,7 @@ let lendable :=
     | _ when is_cell ty   -> true
     | _ when is_array ty  -> true
     | _ when is_vector ty -> true
+    | _ when ty = type_string -> true
     | _ when in_line ty   -> holds_owner ty
     | _                   -> in_slot ty
 
