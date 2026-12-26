@@ -1,0 +1,27 @@
+// attack: the twin of captured_text_beside, where the argument is a number
+// source: own
+// expect: value 1
+let maybe :=
+  | a -> (
+    | nothing
+    | just a
+  )
+
+let other :=
+  | a -> (
+    | empty
+    | full a
+  )
+
+let number : () -> maybe u8 :=
+  | () -> just 1
+
+let f : u32 -> u32 / fail (other u8), fail (maybe u8) :=
+  | 0 -> fail (number ())
+  | n -> n
+
+let main :=
+  | () -> match with attempt (f 0) with
+    | err (inl _) -> 1
+    | err (inr _) -> 2
+    | ok n        -> n

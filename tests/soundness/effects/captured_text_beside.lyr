@@ -1,0 +1,28 @@
+// attack: two declared types with one argument are never one type, though nothing here
+// orders them while they may hold a borrowed text
+// source: own
+// expect: unsupported effects
+let maybe :=
+  | a -> (
+    | nothing
+    | just a
+  )
+
+let other :=
+  | a -> (
+    | empty
+    | full a
+  )
+
+let text : () -> maybe str :=
+  | () -> just "a"
+
+let f : u32 -> u32 / fail (maybe str), fail (other str) :=
+  | 0 -> fail (text ())
+  | n -> n
+
+let main :=
+  | () -> match with attempt (f 0) with
+    | err (inl _) -> 1
+    | err (inr _) -> 2
+    | ok n        -> n

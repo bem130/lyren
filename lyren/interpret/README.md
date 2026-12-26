@@ -57,7 +57,7 @@ join these files in this order.
     [exchanges.lyr](exchanges.lyr) replaces and swaps.
 11. [handlers.lyr](handlers.lyr) finds the handler of a scope `with h (e)` and
     runs `with attempt (e)`, whose sum of [several
-    failures](../elaborate/results.md#several-failures) [captures.lyr](captures.lyr)
+    failures](../elaborate/results.md#several-failures) [caught_types.lyr](caught_types.lyr)
     makes.
 12. [requests.lyr](requests.lyr) runs the [operations of a program and their
     handlers](../elaborate/handlers.md), and [settled.lyr](settled.lyr) what a clause

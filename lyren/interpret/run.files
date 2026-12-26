@@ -16,6 +16,7 @@ lyren/interpret/updates.lyr
 lyren/interpret/lent_names.lyr
 lyren/interpret/exchanges.lyr
 lyren/interpret/handlers.lyr
+lyren/interpret/caught_types.lyr
 lyren/interpret/captures.lyr
 lyren/interpret/requests.lyr
 lyren/interpret/settled.lyr

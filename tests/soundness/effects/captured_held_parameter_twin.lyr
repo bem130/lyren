@@ -1,0 +1,15 @@
+// attack: the twin of captured_held_parameter, where the caller gives the type
+// source: own
+// expect: value (2, 7)
+let g : a -> u32 -> u32 / fail (a, u8), fail (bool, u8) :=
+  | x 0 -> fail (x, u8 1)
+  | _ n -> n
+
+let show :=
+  | (n : u32) -> match with attempt (g (u8 1) n) with
+    | err (inl _) -> 1
+    | err (inr _) -> 2
+    | ok n        -> n
+
+let main :=
+  | () -> (show 0, show 7)

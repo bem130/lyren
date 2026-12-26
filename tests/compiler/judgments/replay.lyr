@@ -52,7 +52,8 @@ let judgment_cases :=
 let typed_cases :=
   | (_ : u32) : bytes -> (
     let kept := append_bytes (atomic_cases 0) (type_cases 0);
-    let last := append_bytes (refined_cases 0) " callback_told callback_untold";
+    let told := " callback_told callback_untold captured_told captured_alike";
+    let last := append_bytes (refined_cases 0) told;
     append_bytes kept (append_bytes (lane_cases 0) last)
   )
 

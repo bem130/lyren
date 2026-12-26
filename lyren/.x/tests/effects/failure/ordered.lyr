@@ -357,13 +357,14 @@ let held_type := (
       | () -> (with attempt (f 0), with attempt (f 1))
     """,
   check := (
-    status := pending,
+    status := pass,
+    checker := next,
     verdict := accept,
   ),
   execute := (
-    status := pending,
+    status := pass,
     value := "(err (inr 1), err (inl (some 2)))",
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -382,13 +383,14 @@ let structural_last := (
       | () -> (with attempt (f 0), with attempt (f 1))
     """,
   check := (
-    status := pending,
+    status := pass,
+    checker := next,
     verdict := accept,
   ),
   execute := (
-    status := pending,
+    status := pass,
     value := "(err (inr (1, true)), err (inl (zeta 2)))",
-    native := pending,
+    native := pass,
   ),
 )
 

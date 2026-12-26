@@ -1,0 +1,16 @@
+// attack: the twin of captured_held_loan, whose option owns the value
+// source: own
+// expect: value 3
+let handle := new u32
+
+let f : handle -> u32 -> u32 / fail (option handle), fail u8 :=
+  | h 0 -> fail (some h)
+  | _ n -> n
+
+let main :=
+  | () -> match with attempt (
+    let h := handle 3;
+    f h 0
+  ) with
+    | err (inl (some (handle n))) -> n
+    | _                           -> 0

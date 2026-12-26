@@ -6,8 +6,8 @@
 // The head of a type comes first. The types of the prelude stand before the declared
 // ones, in the order of their names, where uint and int take their width after the name.
 // Declared types come in the order of the paths of their modules and then of their names.
-// The open module has the empty path, which is the first. A type that holds others has
-// no key yet, so an attempt around such a failure and another one has no type here.
+// The open module has the empty path, which is the first. Tuples and sums without a name
+// are the last. Two types with one head compare by what they hold, from left to right.
 let capture_order := (
   | sorts_first
   | sorts_later
@@ -15,51 +15,179 @@ let capture_order := (
   | sorts_undecided
 )
 
-// What a type compares by: whether the prelude or a module gives it, its place there or
-// its declaration, and the width of a number. A numeral that nothing gave a type has none.
-let capture_prelude  := 1
+// What the head of a type compares by: whether the prelude, a declaration or neither
+// gives it, its place there or its declaration, and the width of a number. A numeral that
+// nothing gave a type has none, and neither does a parameter, a loan or a function.
+let capture_prelude    := 1
 
-let capture_declared := 2
+let capture_declared   := 2
 
+let capture_structural := 3
+
+// The names are array, bool, bounds, box, fin, int, invalid_shift, oom, option,
+// out_of_range, result, string, uint, vector and zero_divisor.
 let capture_key :=
   | (e : bytes) (t : u32) : (u32, u32, u32) -> match type_kind e t with
     | _ when t = default_word () -> (0, 0, 0)
-    | 1  -> (capture_prelude, 1, 0)
-    | 3  -> (capture_prelude, 7, 0)
-    | 6  -> (capture_declared, type_first e t, 0)
-    | 43 when type_first e t = 0 -> (capture_declared, type_second e t, 0)
+    | 46 -> (capture_prelude, 1,  0)
+    | 1  -> (capture_prelude, 2,  0)
+    | 29 -> (capture_prelude, 4,  0)
+    | 36 -> (capture_prelude, 5,  0)
+    | 7  -> (capture_prelude, 9,  0)
+    | 3  -> (capture_prelude, 12, 0)
+    | 30 -> (capture_prelude, 14, 0)
     | 65 -> (capture_prelude, failure_place (type_first e t), 0)
+    | 6  -> (capture_declared, type_first  e t, 0)
+    | 43 -> (capture_declared, type_second e t, 0)
+    | 44 -> (capture_structural, 2, 0)
+    | 33 -> match is_either e t with
+      | true  -> (capture_structural, 3,  0)
+      | false -> (capture_prelude,    11, 0)
     | _  -> (
       let form := integer_form e t;
       match form with
         | 0 -> (0, 0, 0)
-        | _ when form < integer_signed      -> (capture_prelude, 8, form)
-        | _ when form < integer_exact       -> (capture_prelude, 3, form)
-        | _                                 -> (0, 0, 0)
+        | _ when form < integer_signed -> (capture_prelude, 13, form)
+        | _ when form < integer_exact  -> (capture_prelude, 6,  form)
+        | _                            -> (0, 0, 0)
     )
 
-// The names are bool, bounds, int, invalid_shift, oom, out_of_range, string, uint and
-// zero_divisor.
 let failure_place :=
   | (which : u32) : u32 -> match which with
-    | 1 -> 5
-    | 2 -> 9
-    | 3 -> 2
-    | 4 -> 4
-    | _ -> 6
+    | 1 -> 8
+    | 2 -> 15
+    | 3 -> 3
+    | 4 -> 7
+    | _ -> 10
+
+// Whether the error of an attempt may hold a type beside another one. A sum without a
+// name would look like the rest of the error to those that read its type. A loan would
+// need its place in the sum.
+let capturable :=
+  | (e : bytes) (t : u32) : bool -> (
+    let (place, _, _) := capture_key e t;
+    match true with
+      | _ when place = 0           -> false
+      | _ when is_either e t       -> false
+      | _ when 0 < type_inside e t -> loan_free e t
+      | _                          -> true
+  )
+
+// The first type that a type of these holds, or zero.
+let type_inside :=
+  | (e : bytes) (t : u32) : u32 -> match type_kind e t with
+    | 46 -> type_first e t
+    | 29 -> type_first e t
+    | 7  -> type_first e t
+    | 30 -> type_first e t
+    | 43 -> type_first e t
+    | 44 -> type_first e t
+    | 33 -> type_first e t
+    | _  -> 0
 
 let order_captures :=
   | (b e : bytes) (left right : u32) : capture_order -> (
-    let (place, name, width)   := capture_key e (resolve e left);
-    let (other, second, wider) := capture_key e (resolve e right);
+    let own   := resolve e left;
+    let other := resolve e right;
     match true with
-      | _ when place = 0                -> sorts_undecided
-      | _ when other = 0                -> sorts_undecided
-      | _ when opposite (place = other) -> order_numbers place other
+      | _ when opposite (capturable e own)   -> sorts_undecided
+      | _ when opposite (capturable e other) -> sorts_undecided
+      | _                                    -> order_types b e own other
+  )
+
+let order_types :=
+  | (b e : bytes) (left right : u32) : capture_order -> (
+    let own   := resolve e left;
+    let other := resolve e right;
+    let (place, name, width)     := capture_key e own;
+    let (beside, second, wider)  := capture_key e other;
+    match true with
+      | _ when same_type e own other     -> sorts_alike
+      | _ when place = 0                 -> sorts_undecided
+      | _ when beside = 0                -> sorts_undecided
+      | _ when opposite (place = beside) -> order_numbers place beside
+      | _ when opposite (width = wider) -> match name = second with
+        | true  -> order_numbers width wider
+        | false -> order_numbers name  second
+      | _ when name = second            -> told_apart (order_held b e own other)
       | _ when place = capture_declared -> order_declared b e name second
-      | _ when name = second            -> order_numbers width wider
       | _                               -> order_numbers name second
   )
+
+// Two types that are not the same differ in something, though no part tells it.
+let told_apart :=
+  | (order : capture_order) : capture_order -> match order with
+    | sorts_first     -> sorts_first
+    | sorts_later     -> sorts_later
+    | sorts_alike     -> sorts_undecided
+    | sorts_undecided -> sorts_undecided
+
+// Two types with one head by what they hold.
+let order_held :=
+  | (b e : bytes) (left right : u32) : capture_order -> match branch e nowhere with
+    | false -> sorts_undecided
+    | true  -> (
+      let order := match type_kind e left with
+        | 36 -> order_lengths (index_of e left) (index_of e right)
+        | 46 -> (
+          let own := order_parts b e left right;
+          match own with
+            | sorts_alike     -> order_lengths (index_of e left) (index_of e right)
+            | sorts_first     -> own
+            | sorts_later     -> own
+            | sorts_undecided -> own
+        )
+        | 33 -> (
+          let own := order_parts b e left right;
+          match own with
+            | sorts_alike     ->
+              order_types b e (type_second e left) (type_second e right)
+            | sorts_first     -> own
+            | sorts_later     -> own
+            | sorts_undecided -> own
+        )
+        | 44 -> order_components b e left right
+        | _  -> order_parts b e left right;
+      let _ := ascend e 0;
+      order
+    )
+
+let order_parts :=
+  | (b e : bytes) (left right : u32) : capture_order -> (
+    let own   := type_inside e left;
+    let other := type_inside e right;
+    match true with
+      | _ when own = 0   -> sorts_undecided
+      | _ when other = 0 -> sorts_undecided
+      | _                -> order_types b e own other
+  )
+
+// A length that is no number yet may become any.
+let order_lengths :=
+  | (left right : u32) : capture_order -> match true with
+    | _ when opposite (closed_index left)  -> sorts_undecided
+    | _ when opposite (closed_index right) -> sorts_undecided
+    | _                                    -> order_numbers left right
+
+// Tuples or arguments, where the shorter one is first if it begins the other one. No
+// chapter orders two labels.
+let order_components :=
+  | (b e : bytes) (left right : u32) : capture_order -> match true with
+    | _ when left = 0  -> match right with
+      | 0 -> sorts_alike
+      | _ -> sorts_first
+    | _ when right = 0 -> sorts_later
+    | _ when opposite (component_label e left = component_label e right) ->
+      sorts_undecided
+    | _ -> (
+      let own := order_types b e (type_first e left) (type_first e right);
+      match own with
+        | sorts_alike     ->
+          order_components b e (type_second e left) (type_second e right)
+        | sorts_first     -> own
+        | sorts_later     -> own
+        | sorts_undecided -> own
+    )
 
 let order_numbers :=
   | (left right : u32) : capture_order -> match true with
@@ -168,7 +296,7 @@ let order_bytes :=
     )
 
 // The sum of these payloads and those of made, a type or a sum, or zero where the order
-// is not decided. No payload is a sum itself, since those have no key.
+// is not decided. No payload is a sum itself, see capturable.
 let captured_sum :=
   | (b e : bytes) (payloads made at : u32) : u32 -> match payloads with
     | 0 -> made
@@ -205,10 +333,9 @@ let with_capture :=
 let several_caught :=
   | (b e : bytes) (payloads at keep_at : u32) : u32 -> (
     let first := resolve e (payload_at e payloads);
-    let (place, _, _) := capture_key e first;
-    let made := match place with
-      | 0 -> 0
-      | _ -> captured_sum b e (more_payloads e payloads) first at;
+    let made  := match capturable e first with
+      | false -> 0
+      | true  -> captured_sum b e (more_payloads e payloads) first at;
     let unstable := match true with
       | _ when 0 < made                -> false
       | _ when keep_at = 0             -> false

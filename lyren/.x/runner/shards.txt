@@ -34,6 +34,7 @@ effects/failure/boundaries.lyr
 effects/failure/captures.lyr
 effects/failure/discards.lyr
 effects/failure/exposed.lyr
+effects/failure/held.lyr
 effects/failure/identity.lyr
 effects/failure/kept.lyr
 effects/failure/lent.lyr
