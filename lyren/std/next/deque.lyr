@@ -1,0 +1,216 @@
+// env.std.deque: items in a row that takes and gives them at both ends, see deque.md.
+//
+// The row goes round in one vector of slots, whose number is 0 or a power of two. The
+// item behind the first i ones is in the slot head + i, counted round. A slot without an
+// item has none, so an item leaves its slot at once when it leaves the row.
+let env.std.vector
+
+let {pub} deque :=
+  | a -> (slots : vector (option a), head : u32, count : u32,)
+
+// The provider serves the deque as long as it lives.
+let {pub} empty_in : provider -> deque a :=
+  | p -> deque (slots := vector.empty_in p (), head := 0, count := 0)
+
+let {pub} size : ref (deque a) -> u32 :=
+  | d -> d.count
+
+// A loan of the item behind the first n, or none.
+let {pub} at : u32 -> ref (deque a) -> option (ref a) :=
+  | n d when n < d.count -> held (slot_of n d) d
+  | _ _ -> none
+
+let {pub} first : ref (deque a) -> option (ref a) :=
+  | d -> held d.head d
+
+let {pub} last : ref (deque a) -> option (ref a) :=
+  | d -> held (slot_of (d.count - 1) d) d
+
+// Without slots the mask is all ones, and no slot has that number.
+let slot_of : u32 -> ref (deque a) -> u32 :=
+  | n d -> d.head + n & vector.len d.slots - 1
+
+let held : u32 -> ref (deque a) -> option (ref a) :=
+  | slot d when slot < vector.len d.slots -> inside d.slots[slot]
+  | _ _ -> none
+
+let inside : ref (option a) -> option (ref a) :=
+  | (some x) -> some x
+  | none     -> none
+
+let {pub} push_back : a -> mut (deque a) -> () / alloc, fail oom, state, diverge :=
+  | x d -> match vector.len d.slots with
+    | 0     -> begin x d
+    | slots -> (
+      grow slots d;
+      set_back x d
+    )
+
+let set_back : a -> mut (deque a) -> () / state :=
+  | x d -> (
+    put (slot_of d.count d) x d;
+    d.count := d.count + 1;
+  )
+
+let {pub} push_front : a -> mut (deque a) -> () / alloc, fail oom, state, diverge :=
+  | x d -> match vector.len d.slots with
+    | 0     -> begin x d
+    | slots -> (
+      grow slots d;
+      set_front x d
+    )
+
+let set_front : a -> mut (deque a) -> () / state :=
+  | x d -> (
+    d.head := slot_of (0 - 1) d;
+    put d.head x d;
+    d.count := d.count + 1;
+  )
+
+// The first item of all makes the first slot, so an evaluator sees what a slot takes.
+let begin : a -> mut (deque a) -> () / alloc, fail oom, state :=
+  | x d -> match vector.push (some x) d.slots with
+    | ok _  -> (
+      d.count := 1;
+    )
+    | err _ -> fail (oom ())
+
+let put : u32 -> a -> mut (deque a) -> () / state :=
+  | slot x d when slot < vector.len d.slots -> (
+    d.slots[slot] := some x;
+  )
+  | _ _ _ -> ()
+
+let {pub} pop_front : mut (deque a) -> option a / state :=
+  | d when 0 < d.count -> (
+    let slot := d.head;
+    d.head := slot_of 1 d;
+    d.count := d.count - 1;
+    take slot d
+  )
+  | _                  -> none
+
+let {pub} pop_back : mut (deque a) -> option a / state :=
+  | d when 0 < d.count -> (
+    d.count := d.count - 1;
+    take (slot_of d.count d) d
+  )
+  | _                  -> none
+
+let take : u32 -> mut (deque a) -> option a / state :=
+  | slot d when slot < vector.len d.slots -> mem.replace d.slots[slot] none
+  | _ _ -> none
+
+// Take in a loan of each item, the first one first.
+let {pub} look : (b -> ref a -> b / e) -> b -> ref (deque a) -> b / diverge, e :=
+  | step start d -> look_from step start 0 d
+
+let look_from : (b -> ref a -> b / e) -> b -> u32 -> ref (deque a) -> b / diverge, e :=
+  | step so_far n d when n < d.count -> (
+    let slot := slot_of n d;
+    match slot < vector.len d.slots with
+      | true  -> look_from step (looked step so_far d.slots[slot]) (n + 1) d
+      | false -> so_far
+  )
+  | _ so_far _ _ -> so_far
+
+let looked : (b -> ref a -> b / e) -> b -> ref (option a) -> b / e :=
+  | step so_far (some x) -> step so_far x
+  | _ so_far none        -> so_far
+
+// Put an item in the place of the one behind the first n, and give that one. Without one
+// there the new item is dropped.
+let {pub} replace : u32 -> a -> mut (deque a) -> option a / state :=
+  | n x d when n < d.count -> trade (slot_of n d) x d
+  | _ _ _ -> none
+
+let trade : u32 -> a -> mut (deque a) -> option a / state :=
+  | slot x d when slot < vector.len d.slots -> mem.replace d.slots[slot] (some x)
+  | _ _ _ -> none
+
+// Let the items behind the first i and the first j trade places.
+let {pub} swap : u32 -> u32 -> mut (deque a) -> () / state :=
+  | i j d when i < d.count ∧ j < d.count -> (
+    let from := slot_of i d;
+    vector.swap from (slot_of j d) d.slots
+  )
+  | _ _ _ -> ()
+
+// The first n items go behind the others. In a full row that only moves the start.
+let {pub} rotate : u32 -> mut (deque a) -> () / state, diverge :=
+  | n d when d.count ≤ n -> ()
+  | n d when d.count = vector.len d.slots -> (
+    d.head := slot_of n d;
+  )
+  | n d when n ≤ d.count - n -> to_back n d
+  | n d -> to_front (d.count - n) d
+
+let to_back : u32 -> mut (deque a) -> () / state, diverge :=
+  | 0 _ -> ()
+  | n d -> (
+    vector.swap d.head (slot_of d.count d) d.slots;
+    d.head := slot_of 1 d;
+    to_back (n - 1) d
+  )
+
+let to_front : u32 -> mut (deque a) -> () / state, diverge :=
+  | 0 _ -> ()
+  | n d -> (
+    let to := slot_of (0 - 1) d;
+    vector.swap to (slot_of (d.count - 1) d) d.slots;
+    d.head := to;
+    to_front (n - 1) d
+  )
+
+// The first n items stay, and the others are dropped. The storage stays as well.
+let {pub} truncate : u32 -> mut (deque a) -> () / state, diverge :=
+  | n d when n < d.count -> (
+    let _ := pop_back d;
+    truncate n d
+  )
+  | _ _ -> ()
+
+let {pub} clear : mut (deque a) -> () / state, diverge :=
+  | d -> truncate 0 d
+
+// A full row gets twice its slots.
+let grow : u32 -> mut (deque a) -> () / alloc, fail oom, state, diverge :=
+  | slots d when d.count < slots -> ()
+  | slots d -> (
+    widen slots (2 * slots) d;
+    unfold slots d
+  )
+
+let widen : u32 -> u32 -> mut (deque a) -> () / alloc, fail oom, state, diverge :=
+  | before after d when vector.len d.slots < after -> (
+    match vector.push none d.slots with
+      | ok _  -> widen before after d
+      | err _ -> stay before d
+  )
+  | _ _ _ -> ()
+
+let stay : u32 -> mut (deque a) -> () / fail oom, state, diverge :=
+  | before d -> (
+    vector.truncate before d.slots;
+    fail (oom ())
+  )
+
+// All old slots have an item. The row broke off behind the last one of them and went on
+// at the first. Of the two parts the shorter one moves, so that it goes on again.
+let unfold : u32 -> mut (deque a) -> () / state, diverge :=
+  | old d when d.head ≤ old >> 1 -> moved 0 old d.head d
+  | old d -> (
+    let part := old - d.head;
+    let to   := vector.len d.slots - part;
+    moved d.head to part d;
+    d.head := to;
+  )
+
+let moved : u32 -> u32 -> u32 -> mut (deque a) -> () / state, diverge :=
+  | _ _ 0 _     -> ()
+  | from to n d -> (
+    vector.swap from to d.slots;
+    moved (from + 1) (to + 1) (n - 1) d
+  )
+
+let env.module := env.std.deque

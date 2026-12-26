@@ -1,0 +1,39 @@
+let env.std.deque
+let env.std.deque.(deque)
+
+let r := arena 100000
+
+let main :=
+  | () -> (
+    let done : deque string := mut (deque.empty_in r);
+    remember "open the door"    done;
+    remember "light the lamp"   done;
+    remember "sweep the floor"  done;
+    remember "water the plants" done;
+    log (deque.look told "to undo:" done);
+    undo done;
+    remember "feed the cat" done;
+    undo done;
+    undo done;
+    undo done;
+    undo done
+  )
+
+// Keep the last three steps. The oldest one goes at the front.
+let remember : string -> mut (deque string) -> () / alloc, fail oom, state, diverge :=
+  | step done -> (
+    deque.push_back step done;
+    match deque.size done > 3 with
+      | true  -> (
+        let _ := deque.pop_front done;
+      )
+      | false -> ()
+  )
+
+let undo : mut (deque string) -> () / state, log :=
+  | done -> match deque.pop_back done with
+    | none      -> log "nothing to undo"
+    | some step -> log "undo ${step}"
+
+let told : string -> ref string -> string :=
+  | line step -> "${line} ${step},"

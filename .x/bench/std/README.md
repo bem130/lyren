@@ -5,8 +5,10 @@
 Each program here makes its input itself, does its work with
 [env.std.vector](../../../lyren/std/next/vector.md),
 [env.std.hash_map](../../../lyren/std/next/hash_map.md),
-[env.std.text.builder](../../../lyren/std/next/builder.md) or
-[env.std.heap](../../../lyren/std/next/heap.md) and prints a line that depends on every item. The report times them, alone or beside the same programs in three other languages. It
+[env.std.text.builder](../../../lyren/std/next/builder.md),
+[env.std.heap](../../../lyren/std/next/heap.md) or
+[env.std.deque](../../../lyren/std/next/deque.md) and prints a line that depends on every
+item. The report times them, alone or beside the same programs in three other languages. It
 stops if two programs of one name print different lines.
 
 | Program | Work | Lyren | Go | Rust | MoonBit |
@@ -19,6 +21,7 @@ stops if two programs of one name print different lines.
 | `names` | 3,000,000 looks for texts among 200,000 that are there and as many that are not | `insert`, `get` | `map` | `HashMap` | `HashMap` |
 | `lines` | 1,500,000 lines of words and a number in one text, then a search from its end | `add`, `add_u64`, `text.cut_last` | `strings.Builder`, `strconv` | `String`, `write!` | `StringBuilder` |
 | `timers` | 100,000 numbers in a heap, 2,000,000 times the first one out and a later one in, then all out | `push`, `pop` | `container/heap` | `BinaryHeap` of `Reverse` | `PriorityQueue` |
+| `window` | The greatest of each 1,000 neighbors among 4,000,000 numbers, then 4,000,000 times the first of 100,000 waiting numbers to the end | `push_back`, `pop_front`, `pop_back`, `first`, `last` | a ring in a slice, written out | `VecDeque` | `Deque` |
 
 All take the order or the test as a function, as programs with records do, and the
 maps of the other three hash as they do by default. Run the report
@@ -49,12 +52,13 @@ folder or without the compiler. The latest table comes from `go build` of go1.27
 `rustc -O` 1.100.1 and `moon build --target native --release` of moon 0.1.20261218.
 
 [core.md](../../../lyren/std/core.md#speed) has that table.
-performance.md tells what changed it for
+The reports tell what changed it for
 [vectors](../performance.md#a-vector-in-place--2026-12-26), for
 [maps](../performance.md#a-map-in-place--2026-12-26) and
 [their keys](../performance.md#a-row-of-texts-in-place--2026-12-26), for
-[texts](../performance.md#a-text-that-grows--2026-12-26) and for
-[heaps](../optimizer.md#the-first-of-many--2026-12-26).
+[texts](../performance.md#a-text-that-grows--2026-12-26), for
+[heaps](../optimizer.md#the-first-of-many--2026-12-26) and for
+[deques](../optimizer.md#a-row-with-two-ends--2026-12-26).
 
 To add a program write it here and put its name into `program_name` in
 [report.lyr](report.lyr).

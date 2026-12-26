@@ -480,10 +480,10 @@ The [passes on calls](#passes-on-calls) come before all of these, as
 A program of C0 needs fewer of them. The line `all` stands for `some` with these:
 
 ```text
-ranges halt inputs inline fold share thread line embed uncalled
-fold share thread line embed inline uncalled loads given
-fold share ranges thread dead line embed inline uncalled fold share ranges thread dead
-given frames once line fold loads share ranges checks hoist charges dead
+ranges halt inputs inline fold share thread line embed uncalled fold share thread line
+embed inline uncalled loads given fold share ranges thread dead line embed inline uncalled
+fold share ranges thread dead line loads embed inline uncalled fold share ranges thread
+dead given frames once line fold loads share ranges checks hoist charges dead
 ```
 
 `./x boot` and [`lyr build`](../arch/x64/README.md#programs-of-lyr-build) use it.
@@ -507,7 +507,7 @@ A request has a price, and 72,000,000 is the most. To read, check and print the 
 costs 31 times its [work](#refusals), and 3 for each byte of start data. Each pass costs
 6 to 40 times the work of the module at that moment, as `cost` in
 [passes.lyr](passes.lyr) says. So any single pass fits for 1,000,000 units of work, all
-passes in the first order above fit for 202,000 and those of `all` for 65,000.
+passes in the first order above fit for 202,000 and those of `all` for 53,000.
 
 Passes that change one function without a look at others go over each function together
 if they follow one another, so it is only read, checked and written once. `dead`,
@@ -555,8 +555,8 @@ was.
 What stands behind the call gets a new block, whose inputs are the results. The pass also
 takes the bodies as they were before it. [Its page](embed.md) says how large the code gets.
 
-The usual order runs it three times. A program consists of small functions that call each
-other, so the passes in between find more to decide, and more functions are light each time.
+The usual order [runs it four times](../../.x/bench/optimizer.md#a-row-with-two-ends--2026-12-26).
+Programs have small functions that call each other. More of them are light each time.
 
 `given` counts an input that a function hands on as what its own callers give it, so a
 number goes through chains and rings of calls. An export can get any input, and its inputs

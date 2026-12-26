@@ -144,7 +144,7 @@ A function on a type of numbers belongs into the module of that type, as
 | `slice` | `bsearch` of `stdlib.h`, `lfind` of `search.h`, Go `slices` | Library: [word slices](collections/README.md#fixed-storage) | `storage`, `views`, `closures` | none | medium |
 | `slice.sort` | `qsort` of `stdlib.h`, Go `sort`, `slices` | Next dialect: [`sort` and `sort_unstable`](next/vector.md) of a vector. Library: [sorted words](collections/README.md#words-in-order) | `storage`, `dictionaries` | caller's | medium |
 | `vector` | `realloc` of `stdlib.h`, Go `append` | Next dialect: [`search`, `sort`, `retain`, `remove` and eighteen more](next/vector.md). Library: [fixed word vector](collections/README.md#fixed-storage) | `parameters`, `storage`, `views`. Growth also needs `destructors`, `failure`. | alloc for growth | large |
-| `deque` | Go `container/ring` | Library: [word ring](collections/README.md#fixed-storage) | `storage`, `views` | alloc for growth | medium |
+| `deque` | Go `container/ring` | Next dialect: [pushes and pops at both ends, `at`, `rotate` and nine more](next/deque.md). Library: [word ring](collections/README.md#fixed-storage) | `storage`, `views` | alloc for growth | medium |
 | `heap` | Go `container/heap` | Next dialect: [`push`, `pop`, `push_pop`, `update` and six more](next/heap.md) | `storage`, `dictionaries` | alloc for growth | small |
 | `list` | `insque` of `search.h`, Go `container/list` | Next dialect: [`build`, `fold`, `look`, `map`, `sort` and fourteen more](next/list.md) | `storage`, `destructors` | alloc | medium |
 | `tree` | `tsearch` of `search.h`, C++ `std::set` and `std::map` | Next dialect: [`insert`, `remove`, `find`, `pop` and eight more](next/tree.md) | `storage`, `destructors` | alloc | medium |

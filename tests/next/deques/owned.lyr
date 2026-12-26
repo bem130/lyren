@@ -1,0 +1,73 @@
+// Items that own something: texts, and boxes. Each one leaves the deque once, and those
+// that stay are dropped with it.
+let env.std.deque
+let env.std.deque.(deque)
+
+let r := arena 100000
+
+let main :=
+  | () -> (
+    let names : deque string := mut (deque.empty_in r);
+    deque.push_back  "Mio" names;
+    deque.push_back  "Ada" names;
+    deque.push_front "Leo" names;
+    deque.push_front "Eve" names;
+    deque.push_back  "Kim" names;
+    log (deque.look told "${deque.size names} names:" names);
+    log "${name_or (deque.replace 1 "Abe" names)} went for Abe";
+    log "${name_or (deque.replace 9 "Zoe" names)} went for Zoe";
+    deque.rotate 2 names;
+    log (deque.look told "from the third on:" names);
+    deque.truncate 3 names;
+    rest names;
+    deque.push_back "Ida" names;
+    deque.clear names;
+    log "size ${deque.size names}";
+    let boxes : deque (box u32) := mut (deque.empty_in r);
+    fill 9 boxes;
+    log "the third is ${third (deque.replace 2 (with (alloc r) (box 50)) boxes)}";
+    log "sum ${deque.look (| (n : u32) (b : ref (box u32)) -> n + number b) 0 boxes}";
+    first_of 5 boxes
+  )
+
+let told : string -> ref string -> string :=
+  | line name -> "${line} ${name}"
+
+let name_or : option string -> string :=
+  | none   -> "no one"
+  | some x -> x
+
+let rest : mut (deque string) -> () / log, state, diverge :=
+  | names -> match deque.pop_front names with
+    | none   -> log "no one is left"
+    | some x -> (
+      log x;
+      rest names
+    )
+
+// The odd numbers go to the front.
+let fill : u32 -> mut (deque (box u32)) -> () / alloc, fail oom, state, diverge :=
+  | 0 _     -> ()
+  | n boxes -> (
+    match n & 1 with
+      | 0 -> deque.push_back  (with (alloc r) (box n)) boxes
+      | _ -> deque.push_front (with (alloc r) (box n)) boxes;
+    fill (n - 1) boxes
+  )
+
+// Take n of the boxes.
+let first_of : u32 -> mut (deque (box u32)) -> () / log, state, diverge :=
+  | 0 boxes -> log "and ${deque.size boxes} more"
+  | n boxes -> match deque.pop_front boxes with
+    | none   -> log "no box is left"
+    | some b -> (
+      log "box ${number b}";
+      first_of (n - 1) boxes
+    )
+
+let third : option (box u32) -> u32 :=
+  | none     -> 0
+  | (some b) -> number b
+
+let number : ref (box u32) -> u32 :=
+  | (box n) -> n

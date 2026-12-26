@@ -4,7 +4,7 @@ some_fits | sum | - | some fold dead fold dead | = sum
 some_are_left | limit | v16384 | some inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs fold dead | < some dead
 some_is_too_much | limit | r70 | some inputs | ! unsupported size
 all_fit | sum | - | all | = sum
-all_are_left | limit | r70 | all | < some halt inputs inline fold share thread line embed uncalled fold share thread line embed inline uncalled loads given fold share ranges thread dead line embed inline uncalled fold share ranges thread dead given frames once line fold loads share ranges checks hoist charges dead
+all_are_left | limit | r70 | all | < some halt inputs inline fold share thread line embed uncalled fold share thread line embed inline uncalled loads given fold share ranges thread dead line embed inline uncalled fold share ranges thread dead line loads embed inline uncalled fold share ranges thread dead given frames once line fold loads share ranges checks hoist charges dead
 all_gives_twice | summed | - | all | = summed_less
 all_and_more | sum | - | all fold | ! malformed request
 rules | rules | - | write fold | = rules_folded

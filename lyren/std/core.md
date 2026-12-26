@@ -19,8 +19,8 @@ Read on 2026-12-26: the standard library of go1.27.5, `core`, `alloc` and `std` 
 | 2 | [`hash_map` and `hash_set`](next/hash_map.md) that change in place | `map` | `HashMap`, `HashSet` | `hashmap`, `hashset` | The [map](next/map.md) is a tree, so each look takes a walk of comparisons and each change new nodes | done, but for [values that are vectors](#what-the-language-lacks) |
 | 3 | [`text.builder`](next/builder.md) | `strings.Builder`, `bytes.Buffer` | `String` | `StringBuilder`, `buffer` | A text of many parts copies the first ones again and again | done |
 | 4 | [`heap`](next/heap.md) | `container/heap` | `BinaryHeap` | `priority_queue` | Schedulers and searches for the shortest way need the least item over and over | done |
-| 5 | `deque` | `container/ring` | `VecDeque` | `deque` | The [queue](next/queue.md) of today makes a cell for each item and takes from one end alone | next |
-| 6 | `encoding.base64`, `encoding.csv`, `encoding.json`, `checksum` | `encoding/...`, `hash/crc32` | none | `encoding/...`, `json` | Programs trade data with others. The [S0 libraries](README.md) have the rules and the cases | |
+| 5 | [`deque`](next/deque.md) | `container/ring` | `VecDeque` | `deque` | The [queue](next/queue.md) makes a cell for each item and takes from one end alone | done |
+| 6 | `encoding.base64`, `encoding.csv`, `encoding.json`, `checksum` | `encoding/...`, `hash/crc32` | none | `encoding/...`, `json` | Programs trade data with others. The [S0 libraries](README.md) have the rules and the cases | next |
 | 7 | `num.big` | `math/big` | none | `bigint` | [Exact numbers](next/exact.md) stop at 128 bits | |
 | 8 | `testing.sample`, `testing.bench` | `testing/quick`, `testing.B` | none | `quickcheck`, `bench` | The programs that measure the steps above keep their own clocks | |
 
@@ -36,29 +36,33 @@ that, and `lazy`, which [functional.md](functional.md) decides.
 
 The [programs](../../.x/bench/std/README.md) do the same work in each language and have to
 print the same line. The times are for a whole process on Linux x86-64, the lowest of 7 and
-in brackets the median, in milliseconds. `names` was measured later, 9 times.
+in brackets the median, in milliseconds.
 
 | Program | Lyren | Go | Rust | MoonBit |
 | --- | ---: | ---: | ---: | ---: |
-| `sort`: `sort_unstable` of 1,000,000 numbers | 185.6 (187.2) | 130.8 (137.6) | 19.5 (20.8) | 105.2 (107.6) |
-| `stable`: `sort` of 500,000 records by a key | 261.7 (265.9) | 135.3 (136.1) | 8.8 (9.1) | 96.2 (101.5) |
-| `search`: 2,000,000 searches in 100,000 numbers | 250.0 (260.4) | 231.9 (240.2) | 34.0 (35.2) | 259.4 (275.4) |
-| `sweep`: `retain`, `reverse`, `rotate` and `dedup` of 3,000,000 numbers | 69.2 (72.7) | 73.8 (77.3) | 21.1 (21.7) | 29.3 (30.0) |
-| `tally`: 4,000,000 counts of 500,000 numbers in a map, then looks and removals | 472.9 (521.8) | 242.9 (278.7) | 164.0 (210.9) | 301.7 (307.8) |
-| `names`: 3,000,000 looks for texts in a map of 200,000 | 876.7 (945.1) | 352.0 (414.0) | 443.8 (592.2) | 564.0 (609.1) |
-| `lines`: a text of 1,500,000 lines of words and a number | 154.0 (155.2) | 164.8 (216.9) | 41.3 (42.5) | 152.2 (174.9) |
-| `timers`: 2,000,000 times the first of 100,000 numbers out of a heap and a later one in | 234.5 (237.1) | 408.0 (414.4) | 92.0 (98.7) | 685.9 (700.0) |
+| `sort`: `sort_unstable` of 1,000,000 numbers | 171.1 (172.8) | 130.0 (132.3) | 18.7 (19.1) | 103.1 (104.0) |
+| `stable`: `sort` of 500,000 records by a key | 212.8 (216.6) | 131.0 (131.5) | 8.7 (8.9) | 92.5 (94.7) |
+| `search`: 2,000,000 searches in 100,000 numbers | 232.0 (232.3) | 227.0 (227.3) | 33.0 (33.2) | 257.1 (258.3) |
+| `sweep`: `retain`, `reverse`, `rotate` and `dedup` of 3,000,000 numbers | 61.9 (62.4) | 72.4 (77.4) | 21.2 (21.5) | 28.5 (29.2) |
+| `tally`: 4,000,000 counts of 500,000 numbers in a map, then looks and removals | 348.9 (373.0) | 235.4 (247.6) | 163.7 (171.6) | 278.9 (309.1) |
+| `names`: 3,000,000 looks for texts in a map of 200,000 | 704.4 (749.9) | 325.0 (350.9) | 401.3 (654.5) | 550.2 (587.0) |
+| `lines`: a text of 1,500,000 lines of words and a number | 135.2 (137.5) | 208.7 (227.0) | 40.2 (40.8) | 145.5 (147.4) |
+| `timers`: 2,000,000 times the first of 100,000 numbers out of a heap and a later one in | 236.0 (238.7) | 407.0 (413.9) | 94.4 (101.6) | 690.8 (705.5) |
+| `window`: the greatest of each 1,000 neighbors among 4,000,000 numbers, then 4,000,000 times the first of 100,000 to the end | 142.1 (143.1) | 51.2 (52.5) | 45.1 (45.6) | 96.4 (98.3) |
 
 Before step 1 the first four took 1,409, 2,153, 2,297 and 276 ms. The reports on
 [step 1](../../.x/bench/performance.md#a-vector-in-place--2026-12-26),
 [step 2](../../.x/bench/performance.md#a-map-in-place--2026-12-26),
-[step 3](../../.x/bench/performance.md#a-text-that-grows--2026-12-26) and
-[step 4](../../.x/bench/optimizer.md#the-first-of-many--2026-12-26) say what changed.
+[step 3](../../.x/bench/performance.md#a-text-that-grows--2026-12-26),
+[step 4](../../.x/bench/optimizer.md#the-first-of-many--2026-12-26) and
+[step 5](../../.x/bench/optimizer.md#a-row-with-two-ends--2026-12-26) say what changed.
 
 What is left, in the order of what it costs:
 
 - Each function that calls another one first asks whether the stack has room for it, and
   each access to the memory compares the address with its end.
+- `deque` keeps its first slot and its size in the memory, as each record behind a `mut` is
+  kept, and reads and writes both for each push and pop.
 - The order is a function that the sort calls for each pair. Coda writes only functions of
   a few blocks in place of a call, and a comparison of two loans has more.
 - `sort` turns neighbors round in place, where the other three merge through a second
@@ -88,6 +92,9 @@ What is left, in the order of what it costs:
   orders texts, and `a` is `ref string` in it. A native program has no instance for a
   `ref (box u32)`, so an order by what a box holds has to be written out. A loan of a
   record works.
+- **More loans in an option.** An `option` cannot hold a loan of a box, so `deque.first`
+  and `hash_map.get` do not serve such items. A pattern gives no `mut` loan of what an
+  `option` holds, so `deque` has `replace` and no `update`.
 - **A literal as a key.** `hash_map.get hash same "tea" m` is an `unsupported region`, since
   `get` gives a loan and the checker cannot tell that it is not one of the new text. A `let`
   in front of the call gives the text a name, and then it works.

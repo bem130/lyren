@@ -20,6 +20,7 @@ evaluator say of them.
 | lent_box | `box list` as an input, a result, a written type and a loan. | `value 12` |
 | lent_after | A list made for a loan beside an owned argument. | unsupported expression at `(cons (2, nil))` |
 | lent_record | Calls borrow a record, a record in it and its fields. One is made for its call. | after `heap+7`: `heap-7 heap-6 heap-5 heap-3 heap-2 heap-1`, then `value (5, 5, 30, 19)` |
+| lent_option | An option in a vector of a generic record lends a text, a tuple and a record through two functions. The type around the inner call tells its letter first. | `heap 0` and `value ("<ab>", 7, 9)` |
 | lent_failing | The argument after a lent tuple fails. A tuple of the scope stays, and one made for the call goes. | `heap+3 heap+4 a+8 a!9 a-8 heap-4 heap-3`, then `heap-6 heap-5` and `value 3` |
 | lent_turns | 200,000 turns pass the loan of a record on. | `value 800000` |
 | lent_clause | A clause holds the loan of a record and lends it and its fields. | `heap-2 heap-1`, then `value 43` |

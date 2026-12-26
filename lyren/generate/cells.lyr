@@ -14,14 +14,14 @@
 // function value tells how its owner leaves, and that of a product is the action.
 let drop_action :=
   | (ty : u32) : u32 -> match true with
-    | _ when holds_owner ty -> ty
-    | _ when is_spread ty   -> ty
-    | _ when is_cell ty     -> unwind_cell
-    | _ when is_place ty    -> unwind_cell
-    | _ when is_array ty    -> unwind_block
-    | _ when is_vector ty   -> unwind_vector
+    | _ when holds_owner ty   -> ty
+    | _ when is_spread ty     -> ty
+    | _ when is_cell ty       -> unwind_cell
+    | _ when is_place ty      -> unwind_cell
+    | _ when is_array ty      -> unwind_block
+    | _ when is_vector ty     -> unwind_vector
     | _ when ty = type_string -> unwind_text
-    | _                     -> unwind_drop
+    | _                       -> unwind_drop
 
 // The type of an input that takes a loan of an owner.
 let takes_loan :=
@@ -127,35 +127,6 @@ let lend_kept :=
         | false -> lower g b argument
   )
 
-// The words that a path of fields names, also the block that an array in a field of a
-// place has now. An assignment may give the field another one, so p.xs[i] := e; asks
-// again once e is done.
-let held_field :=
-  | (g b : bytes) (argument : u32) : (u32, u32) -> (
-    let (held, record) := part_records g b (unwrapped b argument);
-    match true with
-      | _ when generation_failed g   -> (0, 0)
-      | _ when opposite (is_array held) -> lent_path g b argument
-      | _ -> (
-        let word := load_word g 36 + 1;
-        let _    := read_records g record 1 (node_start b argument);
-        (held, word)
-      )
-  )
-
-let lend_field :=
-  | (g b : bytes) (argument : u32) : (u32, u32) -> (
-    let (own, operand) := held_field g b argument;
-    match true with
-      | _ when generation_failed g -> (0, 0)
-      | _ when is_loan own         -> (own, operand)
-      | _ when is_array own        -> (loan_of own, operand)
-      | _ when is_vector own       -> (loan_of own, operand)
-      | _ when is_cell own         -> (loan_of own, operand)
-      | _ when own = type_string   -> (loan_of own, operand)
-      | _                          -> lower g b argument
-  )
-
 // The local around a clause that an argument names inside it, as named_owner gives one.
 let borrowed_local :=
   | (g b : bytes) (argument : u32) : u32 -> (
@@ -173,11 +144,11 @@ let borrowed_local :=
 // has a loan of it, which the checker has seen to be alone where it must be.
 let borrowed_type :=
   | (ty : u32) : u32 -> match true with
-    | _ when is_cell ty  -> loan_type ty
-    | _ when in_line ty  -> loan_of   ty
+    | _ when is_cell ty       -> loan_type ty
+    | _ when in_line ty       -> loan_of   ty
     | _ when ty = type_string -> loan_type ty
-    | _ when lendable ty -> exclusive_type ty
-    | _                  -> ty
+    | _ when lendable ty      -> exclusive_type ty
+    | _                       -> ty
 
 // What a call, a write or an index has been lent may not move while the rest
 // of the arguments runs, as in f c (close c).
@@ -369,15 +340,15 @@ let owned_waiting :=
   | (g : bytes) (floor entry : u32) : bool -> match floor < entry with
     | false -> false
     | true  -> match unwind_action g entry with
-      | 0  -> owned_waiting g floor (entry - 1)
-      | 7  -> owned_waiting g floor (entry - 1)
-      | 8  -> owned_waiting g floor (entry - 1)
-      | 9  -> owned_waiting g floor (entry - 1)
+      | 0   -> owned_waiting g floor (entry - 1)
+      | 7   -> owned_waiting g floor (entry - 1)
+      | 8   -> owned_waiting g floor (entry - 1)
+      | 9   -> owned_waiting g floor (entry - 1)
       | 112 -> owned_waiting g floor (entry - 1)
       | 113 -> owned_waiting g floor (entry - 1)
-      | 10 -> owned_waiting g floor (entry - 1)
-      | 12 -> owned_waiting g floor (entry - 1)
-      | _  -> match lent_action (unwind_action g entry) with
+      | 10  -> owned_waiting g floor (entry - 1)
+      | 12  -> owned_waiting g floor (entry - 1)
+      | _   -> match lent_action (unwind_action g entry) with
         | true  -> owned_waiting g floor (entry - 1)
         | false -> true
 
@@ -386,16 +357,16 @@ let lends_made :=
   | (g : bytes) (floor entry : u32) : bool -> match floor < entry with
     | false -> false
     | true  -> match unwind_action g entry with
-      | 7  -> true
-      | 9  -> true
+      | 7   -> true
+      | 9   -> true
       | 112 -> true
       | 113 -> true
-      | 10 -> true
-      | 12 -> true
-      | 17 -> true
+      | 10  -> true
+      | 12  -> true
+      | 17  -> true
       | _ when shows_product (unwind_action g entry) -> true
       | _ when waits_element (unwind_action g entry) -> true
-      | _ when copies_part   (unwind_action g entry) -> true
+      | _ when copies_part (unwind_action g entry)   -> true
       | _                                            -> lends_made g floor (entry - 1)
 
 // A call that gives a loan back may lend no value made for it, which would be gone.
@@ -459,17 +430,17 @@ let keep_lent :=
     | true  -> (
       let action := unwind_action g (entry + 1);
       let drop   := match action with
-        | 7  -> unwind_cell
-        | 9  -> unwind_block
+        | 7   -> unwind_cell
+        | 9   -> unwind_block
         | 112 -> unwind_inner_lent
         | 113 -> unwind_row
-        | 10 -> unwind_drop
-        | 12 -> unwind_vector
-        | 17 -> unwind_text
+        | 10  -> unwind_drop
+        | 12  -> unwind_vector
+        | 17  -> unwind_text
         | _ when shows_product action -> action - lent_mark
         | _ when waits_element action -> action - 3
-        | _ when shows_part    action -> action
-        | _ when holds_part    action -> action - action % 2
+        | _ when shows_part action    -> action
+        | _ when holds_part action    -> action - action % 2
         | _                           -> 0;
       let record := unwind_record (base + kept + 1);
       match drop with
@@ -493,8 +464,8 @@ let drop_lent :=
         | _ when is_storage given      -> lacking g lacking_expression at
         | _ when leads_nowhere g given -> 0
         | _                            -> lacking g lacking_expression at;
-      let _    := emit_statement g (unwind_action g last) (unwind_operand g last) at;
-      let _    := pop_unwind g 1;
+      let _ := emit_statement g (unwind_action g last) (unwind_operand g last) at;
+      let _ := pop_unwind g 1;
       drop_lent g (count - 1) given at
     )
 
@@ -518,6 +489,9 @@ let uses_small := 32
 
 // A place whose cell moved away may end, so the drop has to know that there is none.
 let uses_empty := 16
+
+// And records that places have made, which own nothing.
+let uses_place := 64
 
 let note_cell_use :=
   | (g : bytes) (part : u32) : u32 -> (
@@ -547,13 +521,21 @@ let emit_cell_helpers :=
       let _ := emit_cell_free    g;
       let _ := emit_cell_new     g;
       let _ := emit_cell_replace g;
+      let _ := match mask_has (get (g, 127)) uses_place with
+        | true  -> emit_place_helpers g
+        | false -> 0;
       emit_cell_uses g
     )
 
 let emit_cell_free :=
   | (g : bytes) : u32 -> (
+    let _ := match load_word g generate_call_rooms with
+      | 0 -> emit_text g "\nlet machine_cell_words := machine_cell_base - 4\n"
+      | _ -> 0;
     let _ := emit_text g "\nlet cell_record :=\n";
-    let _ := emit_text g "  | (cell : u32) : u32 -> machine_cell_base + cell * 8 - 8\n";
+    let _ := emit_text g "  | (cell : u32) : u32 -> cell_word cell - 4\n";
+    let _ := emit_text g "\nlet cell_word :=\n";
+    let _ := emit_text g "  | (cell : u32) : u32 -> cell * 8 + machine_cell_words\n";
     let _ := emit_text g "\nlet cell_free :=\n  | (m : bytes) : u32 -> (\n";
     let _ := emit_text g "    let used := word_at m 44;\n";
     let _ := emit_text g "    let free := word_at m 40;\n";
@@ -562,7 +544,7 @@ let emit_cell_free :=
     let _ := emit_text g "        | true  -> set_word m 44 (used + 1)\n";
     let _ := emit_text g "        | false -> machine_full m \"cell space\"\n";
     let _ := emit_text g "      | _ -> set_word m 40 ";
-    let _ := emit_text g "(word_at m (cell_record free + 4));\n";
+    let _ := emit_text g "(word_at m (cell_word free));\n";
     emit_text g "    match free with\n      | 0 -> used + 1\n      | _ -> free\n  )\n"
   )
 
@@ -572,7 +554,7 @@ let emit_cell_new :=
     let _ := emit_text g "  | (m : bytes) (owned contents : u32) : u32 -> (\n";
     let _ := emit_text g "    let cell := cell_free m;\n";
     let _ := emit_text g "    let _ := set_word m (cell_record cell) (owned + 1);\n";
-    let _ := emit_text g "    let _ := set_word m (cell_record cell + 4) contents;\n";
+    let _ := emit_text g "    let _ := set_word m (cell_word cell) contents;\n";
     emit_text g "    cell\n  )\n"
   )
 
@@ -628,25 +610,25 @@ let emit_drop_guard :=
 
 let emit_cell_read :=
   | (g : bytes) : u32 -> (
-    let _ := emit_text g "\nlet cell_read :=\n";
-    let _ := emit_text g "  | (m : bytes) (cell : u32) : u32 ->\n";
-    let _ := emit_text g "    ";
+    let _ := emit_text      g "\nlet cell_read :=\n";
+    let _ := emit_text      g "  | (m : bytes) (cell : u32) : u32 ->\n";
+    let _ := emit_text      g "    ";
     let _ := emit_small_way g "small_read m cell";
-    let _ := emit_text g "word_at m (";
+    let _ := emit_text      g "word_at m (";
     let _ := emit_word_place g;
     emit_text g ")\n"
   )
 
 let emit_cell_swap :=
   | (g : bytes) : u32 -> (
-    let _ := emit_text g "\nlet cell_swap :=\n";
-    let _ := emit_text g "  | (m : bytes) (cell contents : u32) : u32 -> ";
+    let _   := emit_text g "\nlet cell_swap :=\n";
+    let _   := emit_text g "  | (m : bytes) (cell contents : u32) : u32 -> ";
     let way := "(let it := small_read m cell; let _ := small_set m cell contents; it)";
     let _   := emit_small_way g way;
-    let _ := emit_text g "(\n    let place := ";
-    let _ := emit_word_place g;
-    let _ := emit_text g ";\n";
-    let _ := emit_text g "    let old := word_at m place;\n";
-    let _ := emit_text g "    let _ := set_word m place contents;\n";
+    let _   := emit_text g "(\n    let place := ";
+    let _   := emit_word_place g;
+    let _   := emit_text g ";\n";
+    let _   := emit_text g "    let old := word_at m place;\n";
+    let _   := emit_text g "    let _ := set_word m place contents;\n";
     emit_text g "    old\n  )\n"
   )
