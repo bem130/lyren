@@ -1,6 +1,7 @@
-// A seat of the server and a client in one program. The race ends with the client,
-// since the seat never does.
+// A seat of the server, the owner of the notes and a client in one program. The race ends
+// with the client, since the others never do.
 let env.package.examples.http.connection.(seat)
+let env.package.examples.http.desk
 let env.package.examples.http.input
 let env.package.examples.http.input.(pieces)
 let env.package.examples.http.notes
@@ -10,10 +11,17 @@ let main :=
   | () -> tcp.listen "127.0.0.1" 0 (
     | at -> match tcp.port_of at with
       | err _   -> ()
-      | ok port -> (
-        let book := cell notes.blank;
-        (race (future (seat at book), future (client port))).await
-      )
+      | ok port -> visited at port
+  )
+
+let visited :
+  tcp.listener -> u32 -> () / net, async, log, state, alloc, fail oom, diverge :=
+  | at port -> (
+    let book  := cell notes.blank;
+    let lines := desk.wires 8;
+    let own   := desk.seat_end 0 lines;
+    let guest := future (client port);
+    (race (future (seat at own), future (desk.serve book lines), guest)).await
   )
 
 // A function that connect takes may not have the effect state, so talk gives the pieces

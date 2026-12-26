@@ -7,7 +7,7 @@ to see how far the language carries a program of this kind. It speaks HTTP/1.1 w
 connections that stay open, on 127.0.0.1 alone.
 
 ```text
-$ lyr build lyren/compiler/examples/http/server.lyr --out server
+$ lyr build --memory 1024 lyren/compiler/examples/http/server.lyr --out server
 $ ./server 8080
 http://127.0.0.1:8080/
 ```
@@ -21,7 +21,24 @@ $ curl -X DELETE http://127.0.0.1:8080/notes/1
 {"id":1,"text":"tea"}
 ```
 
-`/nap` answers after a second. Eight of them at once take one second in all.
+`/nap` answers after a second. 32 of them at once take one second in all.
+
+Four [workers](../../../generate/turns.md#tasks-on-other-workers) with eight seats each
+serve 32 connections at a time. Workers share no memory, so one of them owns the notes. A
+seat sends it each request that is about notes, over a line of
+[`env.std.channel`](../../../std/next/channel.md), and gets the finished reply. All other
+requests stay with the worker of the seat.
+
+Answers a second with 8 connections, on a machine with 4 cores that also ran the client,
+the mean of three runs on 26 December 2026:
+
+| Request | One worker | Four workers |
+| --- | --- | --- |
+| `/` | 21,000 | 50,000 |
+| `/notes/1` | 18,000 | 13,000 |
+
+A note is so little work that the way to another worker and back costs more than it. An
+owner pays off where most requests do not need it, or where each worker has more to do.
 
 | File | What it holds | What it may do, by its types |
 | --- | --- | --- |
@@ -29,6 +46,7 @@ $ curl -X DELETE http://127.0.0.1:8080/notes/1
 | [json.lyr](json.lyr) | JSON for the replies | Nothing |
 | [notes.lyr](notes.lyr) | The notes, as a log in an arena | `state` |
 | [app.lyr](app.lyr) | The routes | `state`, and no `net` or `async` |
+| [desk.lyr](desk.lyr) | The way from the seats to the owner of the notes | `net`, `async`, `state` |
 | [input.lyr](input.lyr) | The pieces that a client sent | `state` |
 | [connection.lyr](connection.lyr) | Connections and their time limits | `net`, `async`, `state` |
 | [server.lyr](server.lyr) | `main` | `io` as well |
@@ -46,16 +64,17 @@ $ curl -X DELETE http://127.0.0.1:8080/notes/1
   `nap` the checker names the missing case, `(post, nap, _)`.
 - `u32 n` for a parsed number needs the guard before it. The slices of a body need theirs.
 - `race` of a read and a pause is the time limit, and `join` of the seats is the
-  concurrency. No seat needs a lock, since the row of `notes.read` admits no `async`.
+  concurrency of a worker. No seat needs a lock, since the row of `notes.read` admits no `async`.
 
 ## What gets in the way
 
 Observed on 26 December 2026:
 
 - **The program ends.** Its texts end with their owners, so they no longer fill its room.
-  But the process linker gives it a budget of instructions. With `lyr build --memory 1024`
-  it stops with `Out of fuel after 5120 billion steps` after about 2,040,000 answers of `/`.
-  The bytes of the requests stay until then, about 25 for each answer.
+  But the process linker gives each worker a budget of instructions. With `--memory 1024`
+  the first worker stops with `Out of fuel after 5120 billion steps` after about 6,000,000
+  answers of `/`, or 1,000,000 of `/notes/1`. The others go on without it if they do not
+  need it, and clients that it had wait in vain. The bytes of the requests stay until then.
 - **`tcp.accept` takes no handler with `state`.** That is unsupported `sync` for any function
   that waits and takes another one. So a seat asks the operations of the host itself, and
   the promise that a connection is closed is gone.
@@ -64,9 +83,9 @@ Observed on 26 December 2026:
   removal needs an entry, too.
 - **A handler cannot be the store.** Its clauses may not fail, so they cannot allocate,
   and they hold no loan of a cell. A function with an open handler may not wait either.
-- **The seats are counted in the source.** A `fork` may not share the cell, and a `join` has
-  a fixed number of children. A `join` of six seats in `serve` stops the generator
-  with `Out of fuel`. In a function of its own one of eight passes, and one of twelve does not.
+- **The seats are counted in the source.** A `join` has a fixed number of children. One of
+  six seats in `serve` stops the generator with `Out of fuel`. In a function of its own one
+  of eight passes, and one of twelve does not.
 - **A long chain of calls in one file is too deep.** The checker reads a function where it is
   first used, so with `main` on top it nests them all. The lint wants that order. When
   connection.lyr and server.lyr were one file, this reached the limit on depth.
