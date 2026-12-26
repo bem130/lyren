@@ -31,6 +31,7 @@ say of them. The expected events and values come from the rules of
 | vector_counted | The general `len` of a vector that its argument makes, which goes behind the count, and of one that a local keeps. | `r-[1]`, `r-[2]` for the first before the second begins, `value (2, 2, 6, 0, 3)` |
 | vector_field | A record with a vector, which goes with it. | `value 1` |
 | vector_fields | Pushes and pops of `h.xs` of a `mut` input and of `p.inner.xs` of a local, where nothing writes a place. | `heap-6` for the box of the pop, at the end `r-[1] heap-5 r-[2]`, then `value (1, 2, some 7)` |
+| vector_told | Vectors whose type only a call tells, where the input is a place: the callee fills it again, hands it to one that does, or calls a function value. | `heap-5 r-[1]` before `heap+6`, then `value (1, some 8, some 3)` |
 | vector_steps | Functions as elements. The buffer moves two of them, a refused push gives one back and a pop another. | `r![4]`, then `value (42, ok 20, 35, 1)` |
 | vector_parts | `xs[i].b := e;` drops the old box once the new one stands there, `f xs[0].b` lends the box alone, and two elements are lent to one call, which swaps their boxes. | `heap+7`, `heap-4`, `heap+9`, `heap-2`, `value (4, 7, 9)` |
 | vector_parts_failing | A callee writes the box of the element that it got and fails after that. The element has the new box, which goes with the vector. | `heap+9`, `heap-2`, `heap-9`, `fail bounds` |

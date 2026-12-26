@@ -38,7 +38,8 @@ value (2, 2, 7, 11)
 
 - **Making one.** `vector.empty_in r ()` requests nothing and keeps `r`, which serves
   each buffer, whatever `alloc p` is around the push. A written type, a call or the
-  first element tells what the elements are.
+  first element tells what the elements are. So does a call that takes the place of the
+  vector, since its function fills the input again or hands it on.
 - **Growing.** A push takes the element, then lends the vector. A full vector of the
   capacity c asks its provider for 2c slots at once, and an empty one for 1. The new
   buffer is there before the old one goes, so a refused push changes nothing. An arena
