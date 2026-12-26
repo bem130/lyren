@@ -255,6 +255,10 @@ let parameter_named :=
 // payload. One without a payload has no fields and layout zero, and its
 // value is an immediate tag. The fields of a template's constructor have no type, so
 // type_parameter says that there are some.
+//
+// The number of a constructor takes a byte of its meaning and of a slot.
+let constructor_limit := 256
+
 let declare_constructor :=
   | (g b : bytes) (sum parameter tag alternative : u32) : u32 -> (
     let name    := child_of b (first_child b alternative);
@@ -263,6 +267,7 @@ let declare_constructor :=
     match true with
       | _ when opposite (node_kind b name = tree_name) -> lacking g lacking_field at
       | _ when 0 < sibling_of b payload                -> lacking g lacking_field at
+      | _ when tag = constructor_limit -> exceeded g exceeded_declarations at
       | _ -> (
         let index := declare g b name alternative;
         let _     := declare_meaning g index kind_constructor (tag + sum * 65536);

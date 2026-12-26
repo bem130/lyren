@@ -512,21 +512,20 @@ let reads_record :=
 // whole program was generated.
 let generate_unit :=
   | (g b : bytes) (root restriction : u32) (last : ending) : u32 -> (
-    let _     := clear_registers g 0 generate_declaration_base;
+    let _     := clear_registers g 0 generate_register_end;
     let _     := clear_registers g generate_bucket_base generate_bucket_end;
-    let _     := clear_registers g generate_group_base generate_group_end;
+    let _     := clear_registers g generate_group_base generate_filler_base;
     let _     := clear_registers g generate_instance_base (row_record 1);
     let _     := clear_registers g generate_product_base (product_word 0);
     let _     := enter_attempt g 0;
     let _     := clear_registers g generate_given_base (given_row 0 0);
     let _     := clear_registers g generate_spread_base (generate_spread_base + 184);
-    let _     := clear_registers g generate_call_base generate_output_base;
+    let _     := clear_registers g generate_helper_base generate_output_base;
     let _     := store_word g generate_mark_base     0;
     let _     := store_word g generate_helper_base   0;
     let _     := store_word g generate_evidence_base 0;
     let _     := clear_registers g generate_answer_base  (answer_row     0);
-    let _     := clear_registers g generate_failure_base (failure_record 256);
-    let _     := clear_registers g generate_reason_base generate_output_base;
+    let _     := clear_registers g generate_failure_base (generate_failure_base + 20);
     let _     := clear_registers g generate_arena_size (wrapper_record 0);
     let _     := store_word g 64 restriction;
     let _     := store_word b 52 root;

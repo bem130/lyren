@@ -48,6 +48,7 @@ let tool_sizes :=
 // 10 KiB, lsp_parse 20 and next_arms 28, where 9, 11 and 15 were free.
 // The passes frames and once, see coda/graph/frames.md, cost optimize 45 KiB, where 21
 // were free.
+// The tables of 384 declarations, see lyren/generate/arena.lyr, take 6 of next_collect.
 let limits : [(bytes, u32)] := [
   ("arms", 128),
   ("bind", 160),
@@ -89,7 +90,7 @@ let limits : [(bytes, u32)] := [
   ("mutation", 72),
   ("next_arms", 160),
   ("next_coda", 544),
-  ("next_collect", 176),
+  ("next_collect", 192),
   ("next_generate", 1312),
   ("next_groups", 192),
   ("next_module", 224),

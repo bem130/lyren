@@ -1,7 +1,6 @@
-// One generation owns one arena beside the syntax arena. Registers come
-// first, then the declaration table and its name buckets, the local and
-// unwind stacks, the output and the texts of the unit's literals. Every
-// table has a limit that ends the run with a verdict, so a failed run
+// One generation owns one arena beside the syntax arena. Registers come first, then the
+// name buckets, the local and unwind stacks, the output and the texts of the unit's
+// literals. Every table has a limit that ends the run with a verdict, so a failed run
 // prints no program.
 //
 //   0   verdict: 0 while generating, then rejected, unsupported or limit
@@ -42,7 +41,7 @@
 //       became one, see guess_rest, the byte 126 1 once the function called itself and 2
 //       once it did what no guard may, see note_effect, and 127 1 once cells need their
 //       helpers
-let generate_declaration_limit := 256
+let generate_declaration_limit := 384
 
 let generate_bucket_count      := 256
 
@@ -54,9 +53,8 @@ let generate_unwind_limit      := 512
 // variables have numbers below this limit.
 let generate_variable_limit := 58
 
-// C0 reads expressions up to a depth of 48. Each line that starts with let takes one
-// level of it, and so does each open group, see levels_taken. The rest is for the
-// parentheses within a line.
+// C0 reads expressions up to a depth of 48. Each let and each open group takes a level
+// of it, see levels_taken. The rest is for the parentheses within a line.
 let generate_level_limit := 43
 
 let generate_step_limit  := 800000
@@ -73,7 +71,8 @@ let generate_ranked_chain     := 8
 
 let generate_output_limit     := 262144
 
-let generate_declaration_base := 128
+// The registers end here.
+let generate_register_end     := 128
 
 let generate_bucket_base      := 7296
 
@@ -99,20 +98,12 @@ let generate_answer_base  := 18052
 
 let generate_answer_limit := 128
 
-// What a match's decision reads and writes, see decisions.lyr. The 240 bytes before it
-// are free.
+// What a match's decision reads and writes, see decisions.lyr.
 let generate_decision_base := 21376
 
 let generate_arm_limit     := 256
 
 let generate_head_limit    := 256
-
-// The recursive groups of functions, see recursion.lyr.
-let generate_group_base := 23040
-
-// The declarations at 25,092 are those of places.lyr. The 3,084 bytes from 26,120 on
-// are free, and so are 8,672 from 40,660 on.
-let generate_group_end  := 25092
 
 // 1 for the program of a user, whose functions ask for the room of their calls,
 // and 2 once a step of the current function waits for a call or a match.
@@ -149,8 +140,7 @@ let generate_evidence_base  := 57940
 
 let generate_evidence_limit := 32
 
-// What the code around a step raises, then a word for each declaration, see
-// failures.lyr.
+// What the code around a step raises, see failures.lyr.
 let generate_failure_base := 58328
 
 let generate_never_seen   := 58344
@@ -168,10 +158,6 @@ let generate_task_limit := 64
 // Whether the unit names from_mut: 0 before the first question, 1 for no and 2 for
 // yes, see pointers.lyr.
 let generate_writers := 60672
-
-// For each two functions whether the first one calls the second, a byte each, see
-// recursion.lyr. A function that main reaches has the byte for a call of itself.
-let generate_call_base := 60688
 
 // The helpers that the program calls: how many there are, then each, see helpers.lyr.
 let generate_helper_base  := 126224
@@ -196,10 +182,6 @@ let generate_given_base  := 130784
 
 let generate_given_limit := 127
 
-// For each declaration what may fail it without a value, a byte each, see
-// failures.lyr.
-let generate_reason_base := 133368
-
 // Each text is a record of 12 bytes: its literal's node, the offset of its bytes after
 // the records and their length. 2,048 records come first, then 32,768 bytes of text.
 let generate_text_base  := 133624
@@ -223,8 +205,8 @@ let generate_taken_limit := 32
 // 1 once the program calls an operation of the host, see emit_title.
 let generate_asks := 203544
 
-// The collect filter writes no function, so it takes the arena up to here. Where the
-// function that is being written goes on in another one, see parts.lyr.
+// Where the function that is being written goes on in another one, see parts.lyr. The
+// collect filter uses only what lies before this, the declarations and the fillers.
 let generate_part_base := 203548
 
 let generate_local_base := 203636
@@ -251,14 +233,33 @@ let generate_shape_limit := 512
 
 let generate_shape_size  := 148
 
-let generate_reach_base := 561188
+// The tables with a row for each declaration follow those of late.lyr, as many rows as
+// generate_declaration_limit says. First come the declarations themselves.
+let generate_declaration_base := 655452
 
-// The last ones are those of late.lyr and generate_inputs of last_calls.lyr.
-let generate_arena_size := 655456
+// The recursive groups of functions, two words for each.
+let generate_group_base := 666204
 
-// Verdicts. A rejection names the violated rule. Unsupported input and an
-// exhausted limit are never rejections, so a test cannot pass by reaching
-// a missing feature.
+// A byte for each two functions if one calls the other, see recursion.lyr. One that main
+// reaches has that of itself.
+let generate_call_base := 669276
+
+// How each one may fail, a word and then a byte, see failures.lyr.
+let generate_failed_base := 816732
+
+let generate_reason_base := 818268
+
+// Those that write an input: how many there are, then a word for each, see places.lyr.
+let generate_filler_base := 818652
+
+// What the inputs of each one reach, 64 bytes, see regions.lyr.
+let generate_reach_base := 820192
+
+// Free: 7,168 from 128, 6,164 from 23,040, 8,672 from 40,660 and 1,020 from 58,352.
+let generate_arena_size := 844768
+
+// Verdicts. A rejection names the violated rule. Unsupported input and an exhausted limit
+// are never rejections, so a test cannot pass by reaching a missing feature.
 let generation_rejected      := 1
 
 let generation_unsupported   := 2
@@ -331,9 +332,8 @@ let exceeded_instances       := 14
 
 let exceeded_literals        := 15
 
-// The runtime keeps the text of each literal that runs in a table of 2,048
-// texts and 32,768 bytes, as machine_text_limit and machine_text_capacity
-// in runtime.lyr lay it out.
+// The runtime keeps the text of each literal that runs in a table of this size, as
+// machine_text_limit and machine_text_capacity in runtime.lyr lay it out.
 let generate_text_limit    := 2048
 
 let generate_text_capacity := 32768

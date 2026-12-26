@@ -1,0 +1,588 @@
+// More than 256 declarations, and behind them functions that pause and wait together.
+let pass_time : u32 -> u32 -> () / async
+
+let kindx := (
+  | kaa
+  | kab
+  | kac
+  | kad
+  | kae
+  | kaf
+  | kag
+  | kah
+  | kai
+  | kaj
+  | kak
+  | kal
+  | kam
+  | kan
+  | kao
+  | kap
+  | kaq
+  | kar
+  | kas
+  | kat
+  | kau
+  | kav
+  | kaw
+  | kax
+  | kay
+  | kaz
+  | ka1
+  | ka2
+  | ka3
+  | ka4
+  | kba
+  | kbb
+  | kbc
+  | kbd
+  | kbe
+  | kbf
+  | kbg
+  | kbh
+  | kbi
+  | kbj
+  | kbk
+  | kbl
+  | kbm
+  | kbn
+  | kbo
+  | kbp
+  | kbq
+  | kbr
+  | kbs
+  | kbt
+  | kbu
+  | kbv
+  | kbw
+  | kbx
+  | kby
+  | kbz
+  | kb1
+  | kb2
+  | kb3
+  | kb4
+  | kca
+  | kcb
+  | kcc
+  | kcd
+  | kce
+  | kcf
+  | kcg
+  | kch
+  | kci
+  | kcj
+  | kck
+  | kcl
+  | kcm
+  | kcn
+  | kco
+  | kcp
+  | kcq
+  | kcr
+  | kcs
+  | kct
+  | kcu
+  | kcv
+  | kcw
+  | kcx
+  | kcy
+  | kcz
+  | kc1
+  | kc2
+  | kc3
+  | kc4
+)
+
+let placex :=
+  | (kind : kindx) : u32 -> match kind with
+    | kaa -> 0
+    | kab -> 1
+    | kac -> 2
+    | kad -> 3
+    | kae -> 4
+    | kaf -> 5
+    | kag -> 6
+    | kah -> 7
+    | kai -> 8
+    | kaj -> 9
+    | kak -> 10
+    | kal -> 11
+    | kam -> 12
+    | kan -> 13
+    | kao -> 14
+    | kap -> 15
+    | kaq -> 16
+    | kar -> 17
+    | kas -> 18
+    | kat -> 19
+    | kau -> 20
+    | kav -> 21
+    | kaw -> 22
+    | kax -> 23
+    | kay -> 24
+    | kaz -> 25
+    | ka1 -> 26
+    | ka2 -> 27
+    | ka3 -> 28
+    | ka4 -> 29
+    | kba -> 30
+    | kbb -> 31
+    | kbc -> 32
+    | kbd -> 33
+    | kbe -> 34
+    | kbf -> 35
+    | kbg -> 36
+    | kbh -> 37
+    | kbi -> 38
+    | kbj -> 39
+    | kbk -> 40
+    | kbl -> 41
+    | kbm -> 42
+    | kbn -> 43
+    | kbo -> 44
+    | kbp -> 45
+    | kbq -> 46
+    | kbr -> 47
+    | kbs -> 48
+    | kbt -> 49
+    | kbu -> 50
+    | kbv -> 51
+    | kbw -> 52
+    | kbx -> 53
+    | kby -> 54
+    | kbz -> 55
+    | kb1 -> 56
+    | kb2 -> 57
+    | kb3 -> 58
+    | kb4 -> 59
+    | kca -> 60
+    | kcb -> 61
+    | kcc -> 62
+    | kcd -> 63
+    | kce -> 64
+    | kcf -> 65
+    | kcg -> 66
+    | kch -> 67
+    | kci -> 68
+    | kcj -> 69
+    | kck -> 70
+    | kcl -> 71
+    | kcm -> 72
+    | kcn -> 73
+    | kco -> 74
+    | kcp -> 75
+    | kcq -> 76
+    | kcr -> 77
+    | kcs -> 78
+    | kct -> 79
+    | kcu -> 80
+    | kcv -> 81
+    | kcw -> 82
+    | kcx -> 83
+    | kcy -> 84
+    | kcz -> 85
+    | kc1 -> 86
+    | kc2 -> 87
+    | kc3 -> 88
+    | kc4 -> 89
+
+let kindy := (
+  | kda
+  | kdb
+  | kdc
+  | kdd
+  | kde
+  | kdf
+  | kdg
+  | kdh
+  | kdi
+  | kdj
+  | kdk
+  | kdl
+  | kdm
+  | kdn
+  | kdo
+  | kdp
+  | kdq
+  | kdr
+  | kds
+  | kdt
+  | kdu
+  | kdv
+  | kdw
+  | kdx
+  | kdy
+  | kdz
+  | kd1
+  | kd2
+  | kd3
+  | kd4
+  | kea
+  | keb
+  | kec
+  | ked
+  | kee
+  | kef
+  | keg
+  | keh
+  | kei
+  | kej
+  | kek
+  | kel
+  | kem
+  | ken
+  | keo
+  | kep
+  | keq
+  | ker
+  | kes
+  | ket
+  | keu
+  | kev
+  | kew
+  | kex
+  | key
+  | kez
+  | ke1
+  | ke2
+  | ke3
+  | ke4
+  | kfa
+  | kfb
+  | kfc
+  | kfd
+  | kfe
+  | kff
+  | kfg
+  | kfh
+  | kfi
+  | kfj
+  | kfk
+  | kfl
+  | kfm
+  | kfn
+  | kfo
+  | kfp
+  | kfq
+  | kfr
+  | kfs
+  | kft
+  | kfu
+  | kfv
+  | kfw
+  | kfx
+  | kfy
+  | kfz
+  | kf1
+  | kf2
+  | kf3
+  | kf4
+)
+
+let placey :=
+  | (kind : kindy) : u32 -> match kind with
+    | kda -> 90
+    | kdb -> 91
+    | kdc -> 92
+    | kdd -> 93
+    | kde -> 94
+    | kdf -> 95
+    | kdg -> 96
+    | kdh -> 97
+    | kdi -> 98
+    | kdj -> 99
+    | kdk -> 100
+    | kdl -> 101
+    | kdm -> 102
+    | kdn -> 103
+    | kdo -> 104
+    | kdp -> 105
+    | kdq -> 106
+    | kdr -> 107
+    | kds -> 108
+    | kdt -> 109
+    | kdu -> 110
+    | kdv -> 111
+    | kdw -> 112
+    | kdx -> 113
+    | kdy -> 114
+    | kdz -> 115
+    | kd1 -> 116
+    | kd2 -> 117
+    | kd3 -> 118
+    | kd4 -> 119
+    | kea -> 120
+    | keb -> 121
+    | kec -> 122
+    | ked -> 123
+    | kee -> 124
+    | kef -> 125
+    | keg -> 126
+    | keh -> 127
+    | kei -> 128
+    | kej -> 129
+    | kek -> 130
+    | kel -> 131
+    | kem -> 132
+    | ken -> 133
+    | keo -> 134
+    | kep -> 135
+    | keq -> 136
+    | ker -> 137
+    | kes -> 138
+    | ket -> 139
+    | keu -> 140
+    | kev -> 141
+    | kew -> 142
+    | kex -> 143
+    | key -> 144
+    | kez -> 145
+    | ke1 -> 146
+    | ke2 -> 147
+    | ke3 -> 148
+    | ke4 -> 149
+    | kfa -> 150
+    | kfb -> 151
+    | kfc -> 152
+    | kfd -> 153
+    | kfe -> 154
+    | kff -> 155
+    | kfg -> 156
+    | kfh -> 157
+    | kfi -> 158
+    | kfj -> 159
+    | kfk -> 160
+    | kfl -> 161
+    | kfm -> 162
+    | kfn -> 163
+    | kfo -> 164
+    | kfp -> 165
+    | kfq -> 166
+    | kfr -> 167
+    | kfs -> 168
+    | kft -> 169
+    | kfu -> 170
+    | kfv -> 171
+    | kfw -> 172
+    | kfx -> 173
+    | kfy -> 174
+    | kfz -> 175
+    | kf1 -> 176
+    | kf2 -> 177
+    | kf3 -> 178
+    | kf4 -> 179
+
+let kindz := (
+  | kga
+  | kgb
+  | kgc
+  | kgd
+  | kge
+  | kgf
+  | kgg
+  | kgh
+  | kgi
+  | kgj
+  | kgk
+  | kgl
+  | kgm
+  | kgn
+  | kgo
+  | kgp
+  | kgq
+  | kgr
+  | kgs
+  | kgt
+  | kgu
+  | kgv
+  | kgw
+  | kgx
+  | kgy
+  | kgz
+  | kg1
+  | kg2
+  | kg3
+  | kg4
+  | kha
+  | khb
+  | khc
+  | khd
+  | khe
+  | khf
+  | khg
+  | khh
+  | khi
+  | khj
+  | khk
+  | khl
+  | khm
+  | khn
+  | kho
+  | khp
+  | khq
+  | khr
+  | khs
+  | kht
+  | khu
+  | khv
+  | khw
+  | khx
+  | khy
+  | khz
+  | kh1
+  | kh2
+  | kh3
+  | kh4
+  | kia
+  | kib
+  | kic
+  | kid
+  | kie
+  | kif
+  | kig
+  | kih
+  | kii
+  | kij
+  | kik
+  | kil
+  | kim
+  | kin
+  | kio
+  | kip
+  | kiq
+  | kir
+  | kis
+  | kit
+  | kiu
+  | kiv
+  | kiw
+  | kix
+  | kiy
+  | kiz
+  | ki1
+  | ki2
+  | ki3
+  | ki4
+)
+
+let placez :=
+  | (kind : kindz) : u32 -> match kind with
+    | kga -> 180
+    | kgb -> 181
+    | kgc -> 182
+    | kgd -> 183
+    | kge -> 184
+    | kgf -> 185
+    | kgg -> 186
+    | kgh -> 187
+    | kgi -> 188
+    | kgj -> 189
+    | kgk -> 190
+    | kgl -> 191
+    | kgm -> 192
+    | kgn -> 193
+    | kgo -> 194
+    | kgp -> 195
+    | kgq -> 196
+    | kgr -> 197
+    | kgs -> 198
+    | kgt -> 199
+    | kgu -> 200
+    | kgv -> 201
+    | kgw -> 202
+    | kgx -> 203
+    | kgy -> 204
+    | kgz -> 205
+    | kg1 -> 206
+    | kg2 -> 207
+    | kg3 -> 208
+    | kg4 -> 209
+    | kha -> 210
+    | khb -> 211
+    | khc -> 212
+    | khd -> 213
+    | khe -> 214
+    | khf -> 215
+    | khg -> 216
+    | khh -> 217
+    | khi -> 218
+    | khj -> 219
+    | khk -> 220
+    | khl -> 221
+    | khm -> 222
+    | khn -> 223
+    | kho -> 224
+    | khp -> 225
+    | khq -> 226
+    | khr -> 227
+    | khs -> 228
+    | kht -> 229
+    | khu -> 230
+    | khv -> 231
+    | khw -> 232
+    | khx -> 233
+    | khy -> 234
+    | khz -> 235
+    | kh1 -> 236
+    | kh2 -> 237
+    | kh3 -> 238
+    | kh4 -> 239
+    | kia -> 240
+    | kib -> 241
+    | kic -> 242
+    | kid -> 243
+    | kie -> 244
+    | kif -> 245
+    | kig -> 246
+    | kih -> 247
+    | kii -> 248
+    | kij -> 249
+    | kik -> 250
+    | kil -> 251
+    | kim -> 252
+    | kin -> 253
+    | kio -> 254
+    | kip -> 255
+    | kiq -> 256
+    | kir -> 257
+    | kis -> 258
+    | kit -> 259
+    | kiu -> 260
+    | kiv -> 261
+    | kiw -> 262
+    | kix -> 263
+    | kiy -> 264
+    | kiz -> 265
+    | ki1 -> 266
+    | ki2 -> 267
+    | ki3 -> 268
+    | ki4 -> 269
+
+let late :=
+  | (ms value : u32) -> (
+    pass_time 0 (ms * 1000000);
+    log "after ${ms} ms";
+    value
+  )
+
+let first_of :=
+  | () -> (race (future (late 40 1), future (late 20 2))).await
+
+let count : u32 -> u32 -> u32 / diverge :=
+  | (n : u32) (s : u32) -> match n with
+    | 0 -> s
+    | _ -> count (n - 1) (s * 31 + n)
+
+let apart :=
+  | () -> with (scope 2) (
+    let other := fork (future (count 1000 1));
+    let own   := count 1000 1;
+    other.await - own
+  )
+
+let main :=
+  | () -> (
+    let both := (join (future (late 10 (placex kad)), future (first_of ()))).await;
+    (placex kbd, placey keb, placez kie, both, apart ())
+  )

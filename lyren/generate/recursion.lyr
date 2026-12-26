@@ -18,7 +18,8 @@ let group_joined :=
   | (index : u32) : u32 -> generate_group_base + index * 4
 
 let group_caller :=
-  | (index : u32) : u32 -> generate_group_base + 1024 + index * 4
+  | (index : u32) : u32 ->
+    generate_group_base + (generate_declaration_limit + index) * 4
 
 let group_leader :=
   | (g : bytes) (index : u32) : u32 -> (
@@ -178,7 +179,8 @@ let mark_callee :=
     )
 
 let call_mark :=
-  | (caller index : u32) : u32 -> generate_call_base + caller * 256 + index
+  | (caller index : u32) : u32 ->
+    generate_call_base + caller * generate_declaration_limit + index
 
 // Zeros for the inputs that a member lacks, after count words.
 let emit_padding :=
