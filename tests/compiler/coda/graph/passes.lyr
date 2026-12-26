@@ -6,7 +6,7 @@
 // steps.txt say how long the compiled code runs before and after them.
 //
 // bounds.lyr checks what the passes know about results. sweep.txt runs each
-// operation on 8-bit inputs. Eight optimizers with a mistake show that the
+// operation on 8-bit inputs. Nine optimizers with a mistake show that the
 // suite notices one. At last it compares the interpreter with the engine on
 // generated modules, before and after the passes.
 let main :=
@@ -39,6 +39,7 @@ let main :=
     let _      := in_child dir "wrong_place" stopped;
     let _      := in_child dir "wrong_room"  answered;
     let _      := in_child dir "wrong_loop"  held;
+    let _      := in_child dir "wrong_state" reread;
     let _      := in_child dir "wrong_check" rechecked;
     let _      := show "a wrong rule was noticed, and invalid graphs dropped\n";
     let _      := every_seed dir "tame " generated 1 40;
@@ -60,6 +61,7 @@ let task := (
   | stopped
   | answered
   | held
+  | reread
   | rechecked
   | generated
 )
@@ -79,6 +81,7 @@ let answer_line :=
     | stopped   -> drop_edges  dir line
     | answered  -> notice_room dir line
     | held      -> drop_loop   dir line
+    | reread    -> notice_load dir line
     | rechecked -> notice_join dir line
     | generated -> compare_line dir line
 
@@ -91,6 +94,7 @@ let build_tools :=
     let _     := build_rows dir;
     let _     := modules_of_numbers dir;
     let _     := build_writer dir "limits";
+    let _     := build_writer dir "apart";
     let _     := build_grow dir;
     let _     := build_writer dir "sweep";
     let sweep := append_bytes dir "sweep";
@@ -275,6 +279,15 @@ let drop_loop :=
     let line  := "\nonce needed refused G1@needed.";
     let found := place_of text line 0;
     require (found < size text) "No question left a value behind"
+  )
+
+// The first block of a loop does not have the memory that was in front of it.
+let notice_load :=
+  | (dir name : bytes) : u32 -> (
+    let old := "        | false -> cells.store b (row t) mixed;";
+    let _   := build_edited dir name old "        | false -> 0;";
+    let _   := optimized dir name "write loads" (module_path dir "reread") "led.json";
+    must_run dir (append_bytes dir "led.json") "100 rounds 40 3" "return 12\n"
   )
 
 // A check that does not ask for more lets an address pass that the second one refused.

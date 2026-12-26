@@ -98,7 +98,7 @@ let {pub} cost :=
     | charging      -> 11
     | framing       -> 26
     | asking        -> 23
-    | forwarding    -> 23
+    | forwarding    -> 28
     | checking      -> 34
     | hoisting      -> 22
     | threading     -> 33
@@ -109,7 +109,8 @@ let {pub} cost :=
     | giving        -> 22
     | halting       -> 20
 
-// To read, to check and to print the module.
+// To read, to check and to print the module. One that consists of loads takes up to 35. The
+// passes that are dear for such modules, `loads` and `checks`, pay for the rest.
 let {pub} base_cost := 31
 
 // The pass whose word stands at a place.
@@ -266,7 +267,7 @@ let {pub} find :=
       | charging      -> charges.function b reached
       | framing       -> frames.function b reached count values
       | asking        -> once.function b reached count
-      | forwarding    -> loads.function b reached count
+      | forwarding    -> loads.function b reached count values
       | checking      -> checks.function b reached count values
       | hoisting      -> hoist.function b reached count values
       | threading     -> thread.function b reached count values

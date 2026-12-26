@@ -130,13 +130,13 @@ names. A new pass needs [decision A](#7-decisions-that-are-needed).
 | `thread` | C5 (not for the state of a loop) |
 | `charges`, `frames` | K5 |
 | `once` | L7 (the question at the head of a loop, if one side leaves it) |
-| `loads` | M6 (flat memory, along blocks with one way to them) |
+| `loads` | M6 (flat memory, not around a loop) |
 | `checks` | K1 (the same check, and neighbours in one block) |
 | `hoist` | L2 (pure loop-invariant code motion) |
 | `inline`, `embed`, `given`, `loop`, `halt`, `uncalled` | I1 (`inline`, `embed`); I3 (`given`); C9 (`loop`); C2, I6 (`halt`); I7 (`uncalled`) |
 | **New** | |
 | `switch-and-cfg` | S13, C5 (state of a loop), C6, C7, C8 |
-| `load-elimination` | M6 (inter-block / owned), M19, M20 |
+| `load-elimination` | M6 (around a loop / owned), M19, M20 |
 | `store-and-copy-opt` | S14, M7, M8, M9, M21 |
 | `sroa-and-slot-reuse` | M1, M2, M3, M10, M11, M12, J11 |
 | `loop-opt` | L1, L3 to L14 (and memory/call extensions of L2), K2, K3, M16, M18 |

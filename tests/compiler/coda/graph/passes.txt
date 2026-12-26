@@ -70,7 +70,12 @@ followed | followed | - | write loads | = followed_less
 followed_counted | followed | - | report loads | loads single 2; loads ways 2; loads round 2; loads twice 2; loads written 1; loads called 1; loads bytes 1; cells 298 276
 followed_again | followed_less | - | report loads | cells 276 276
 behind | behind | - | write loads | = behind_less
-behind_counted | behind | - | report loads | loads eighth 1; cells 74 72
+behind_counted | behind | - | report loads | loads eighth 1; loads ninth 1; cells 74 70
+reread | reread | - | write loads | = reread_less
+reread_counted | reread | - | report loads | loads across 1; loads one_way 1; loads beside 1; loads rounds 2; loads asks 1; loads literals 1; loads widths 2; cells 409 391
+reread_again | reread_less | - | report loads | cells 391 391
+apart_once | apart | 39 | report loads | > cells 1172808 7800
+apart_twice | apart | 29 | report loads loads | > cells 872088 5800
 rechecked | rechecked | - | write checks | = rechecked_less
 rechecked_counted | rechecked | - | report checks | checks row 2; checks fill_row 2; checks stricter 1; checks at_literal 1; checks gives_back 1; checks halves 1; checks negative 1; checks again 2; cells 1024 1020
 rechecked_again | rechecked_less | - | report checks | cells 1020 1020

@@ -197,5 +197,12 @@ Two measurements of lists gave 1.00 and 1.09, and two of the searches in text 0.
 whose instructions are the same but for 0.2 percent. So none of these numbers is sure to more
 than 5 percent. In WebAssembly 11 programs gain 1.02 in Node.js 22, from 0.94 to 1.10.
 
-The tools of the compiler take up to 0.7 percent fewer instructions, and all of them have
-0.1 percent fewer bytes. `optimize` has 439,879 bytes instead of 430,960 and takes as long.
+The tools of the compiler take up to 0.7 percent fewer instructions, and all together
+have 0.2 percent fewer bytes. `optimize` has 443,607 bytes instead of 430,960 and takes as long.
+
+[`loads`](../../coda/graph/checks.md#what-a-load-knows) looks for an access in a list for each
+address now, not among the last eight. All 27 programs keep their code. For a module whose
+loads take turns at 64 addresses it had taken up to 40,000 units of the budget for each unit
+of work, and its price was 23,000. So the tool took requests that it could not finish, such as
+one `loads` for 1,143,000 units of work, and ended without an answer. The list takes at most
+26,000, and 14,000 for that module. The price is 28,000.

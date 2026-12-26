@@ -1,9 +1,10 @@
-# Checks that ask once
+# Reads and checks that ask once
 
 A program of the full dialect checks each address before it reads or writes there. A list
 or a text has several words side by side, so a program often checks the same address again,
-or the one four bytes behind it. [`checks`](README.md#optimize-a-module) leaves the second
-check out. This block reads two neighbours of a list:
+or the one four bytes behind it, and reads a word that it already has.
+[`loads`](README.md#optimize-a-module) and [`checks`](README.md#optimize-a-module) leave the
+second one out. This block reads two neighbours of a list:
 
 ```text
 a = lt_u p 65533; check a; x = load32 p
@@ -18,6 +19,29 @@ a = lt_u p 65529; check a; x = load32 p
 q = add p 4
 y = load32 q
 ```
+
+## What a load knows
+
+The memory has a state, and each state has a number. A store, a `copy`, a `fill`, a call and
+an atomic form give a new one. Two places with the same state have the same bytes. So a load
+takes the value of an earlier one, or of a store, if
+
+- both have the same address and the same width,
+- the earlier one dominates it,
+- and both have the same state.
+
+A block starts with the state that all its edges bring. It starts with a new one if they
+disagree, even if each way did the same store. The first block of a loop does so too, since
+a round may write. Behind that block the loop knows what it has read.
+
+The access before did not trap, so all the bytes are in the memory, and the load that goes
+could not have trapped. A `store8` tells what a `load8` gives only if its word is surely
+below 256. `load16` and `load64` stay, and tell nothing.
+
+Each address has a list of its own accesses, and a load looks at the last two. A pass that
+goes through all accesses in front of a load pays for each of them. In a module whose loads
+take turns at 64 addresses that was so dear that the tool spent its budget and gave no
+answer, although it had taken the [request](README.md#size-of-a-request).
 
 ## A check that is there already
 
@@ -64,5 +88,13 @@ times fewer instructions for 27 programs of the full dialect on x86-64, from not
 search in a text up to 1.08 times for a list, and 1.2 percent fewer bytes. A processor
 foresees each of these checks, so the time gets hardly shorter.
 
-[checks.lyr](checks.lyr) is the pass. The module `rechecked` of the
-[suite](../../tests/compiler/coda/graph/README.md#passes) has a function for each rule.
+## Files
+
+| File | Contents |
+| --- | --- |
+| [loads.lyr](loads.lyr) | The states of the memory, and the facts of each block above those of its dominators |
+| [checks.lyr](checks.lyr) | Checks that are there already, and one for several |
+| [stand.lyr](stand.lyr) | Actions that go, and other numbers in comparisons |
+
+The modules `loads`, `reread` and `rechecked` of the
+[suite](../../tests/compiler/coda/graph/README.md#passes) have a function for each rule.
