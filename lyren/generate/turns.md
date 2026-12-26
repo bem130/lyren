@@ -93,6 +93,11 @@ The driver of a program makes its queue for epoll with the first descriptor. If 
 system has none or refuses a descriptor, the driver closes the queue and uses `poll` from
 then on. It can do so at any time, since the requests themselves name what they wait for.
 
+While some task can go on, the driver asks the system in one round of four only, since a
+call of the system costs more than many a turn. So the news of a deadline or a descriptor
+can come three rounds late, and never while all tasks wait. A request without a delay takes
+the time that the driver read last.
+
 ### Programs beside the tasks
 
 A started program holds one end of a pipe, whose other end is ready when that closes. So
@@ -146,8 +151,15 @@ The others stand in line, and the first hands the wait on once it has its caller
 given up. So a caller wakes one task of each worker, not all of them, and a worker is less
 likely to take several callers that come at once.
 
+A connection that a task reads stays in `epoll` from its first wait until it closes. The
+queue tells once for each arrival, and the driver then lets all tasks of the worker that
+read this connection look again. So a wait for the next bytes costs one call of the
+system. If a task closes a connection, those of its worker that read it get their answer.
+One on another worker may not hear of that, so end its task first.
+
 `epoll` takes a descriptor once, but one task may read a connection while another one
-writes to it. So each wait has a copy of the descriptor, which goes with the request.
+writes to it. So a wait for a caller or for room has a copy of the descriptor, which goes
+with the request.
 
 `tell_peer` writes when it is submitted, since a text can move until later. If there is
 no room, its answer is 0 as soon as there is some, and the library writes again.

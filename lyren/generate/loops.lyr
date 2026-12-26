@@ -100,7 +100,9 @@ let emit_request_runtime :=
     let _ := emit_text g "\nlet loop_submit :=\n";
     let _ := emit_text g "  | (m : bytes) (seconds nanos : u32) : u32 -> (\n";
     let _ := emit_text g "    let request := block_new m 10;\n";
-    let _ := emit_text g "    let (now, part) := driver_submit m request;\n";
+    let _ := emit_text g "    let (now, part) := match seconds + nanos with\n";
+    let _ := emit_text g "      | 0 -> (loop_word m 1, loop_word m 2)\n";
+    let _ := emit_text g "      | _ -> driver_submit m request;\n";
     let _ := emit_text g "    let sum    := part + nanos % 1000000000;\n";
     let _ := emit_text g "    let carry  := nanos / 1000000000 + sum / 1000000000;\n";
     let _ := emit_text g "    let left   := 4294967295 - now;\n";

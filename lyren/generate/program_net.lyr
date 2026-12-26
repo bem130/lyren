@@ -106,14 +106,17 @@ let host_read_port :=
       | false -> (0, get (place, 2) * 256 + get (place, 3))
   )
 
-// First end both ways, since a task that waits holds a second descriptor. That also
+// First end both ways, since a task that waits can hold a second descriptor. That also
 // tells what is no socket, 88 or 38, which stays open, since it is not of the program.
+// The queue forgets a closed connection, so the tasks that hear it look again.
 let host_drop_peer :=
-  | (_ : bytes) (socket : u32) : (u32, u32) ->
+  | (m : bytes) (socket : u32) : (u32, u32) -> (
+    let _ := wake_hearers m (word_at m machine_loop_base) socket;
     match 0 - host_socket (96, socket, 2, 0, "") with
       | 38 -> (1, 38)
       | 88 -> (1, 88)
       | _  -> settled (host_close socket)
+  )
 
 // Two connected ends, which any worker can use, since the process has the descriptors.
 // The first two words of the place are the ends.
@@ -207,6 +210,49 @@ let call_again :=
 // Wait on a second descriptor for the same connection. Two tasks can wait for one, and
 // epoll takes a descriptor only once.
 let wait_ready :=
+  | (m : bytes) (request : u32) : u32 -> match hears m request with
+    | true  -> begin_hearing m request
+    | false -> wait_beside m request
+
+// Whether a request waits for the octets of a connection, whose own number is then in
+// word 6. All others have a second descriptor there, since two tasks can wait for one
+// connection or port at once and the queue takes a descriptor once.
+let hears :=
+  | (m : bytes) (request : u32) : bool -> block_word m request 5 = 6
+
+let begin_hearing :=
+  | (m : bytes) (request : u32) : u32 -> (
+    let socket := block_word m request 7;
+    let _      := block_put m request 6 (socket + 1);
+    let _      := set_word m loop_waits (word_at m loop_waits + 1);
+    let queue  := queue_of m;
+    match queue with
+      | 1 -> 0
+      | _ -> match watch_long queue socket with
+        | 0 -> 0
+        | _ -> 0 * end_queue m queue
+  )
+
+let end_hearing :=
+  | (m : bytes) (request : u32) : u32 -> (
+    let _ := set_word m loop_waits (word_at m loop_waits - 1);
+    block_put m request 6 0
+  )
+
+// Each task that waits for octets of this connection looks again.
+let wake_hearers :=
+  | (m : bytes) (request socket : u32) : u32 -> match request with
+    | 0 -> 0
+    | _ -> (
+      let _ := match block_word m request 6 = socket + 1 with
+        | true  -> match hears m request with
+          | true  -> end_hearing m request
+          | false -> 0
+        | false -> 0;
+      wake_hearers m (block_word m request 4) socket
+    )
+
+let wait_beside :=
   | (m : bytes) (request : u32) : u32 -> (
     let socket := block_word m request 7;
     let second := host_socket (144, socket, 1030, 0, "");
@@ -352,6 +398,7 @@ let cancel_net :=
     let _ := match block_word m request 6 with
       | 0          -> 0
       | 4294967295 -> 0
+      | _ when hears m request -> end_hearing m request
       | _          -> end_wait m request;
     match block_word m request 5 with
       | 4 -> (
