@@ -236,3 +236,30 @@ gives some permutation, and the call still ends.
 
 A [program](../../../tests/next/vectors/laws.lyr) runs these laws on each length up to 40.
 None of them has a proof yet.
+
+## Maps in place
+
+`env.std.hash_map` changes a map m in place. `get k m` is the value under the key k, j is a
+key that is not the same as k, and f is a test of a key and its value. Two maps are equal
+here if they have the same keys with the same values, in whatever order.
+
+```text
+get k (insert k v m) = some v
+get j (insert k v m) = get j m
+insert k w (insert k v m) = insert k w m
+get k (remove k m) = none
+get j (remove k m) = get j m
+remove k (insert k v m) = m, if m has no k
+get k (retain f m) = get k m, if f passes k with its value, and none otherwise
+reserve n m = m
+size m = the number of keys that lead to a value
+look visits each key of m once
+```
+
+They hold if the test for equal keys is an equivalence and equal keys have one hash.
+Without that a key may stand in the map twice, and each call still ends. The order of
+`look` is that of the first insert of each key, but `remove` puts the last key in the place
+of the one that goes. `env.std.hash_set` has the same laws without values.
+
+A [program](../../../tests/next/hash_maps/laws.lyr) runs these laws on maps of up to 30
+keys, also where all keys have one hash. None of them has a proof yet.

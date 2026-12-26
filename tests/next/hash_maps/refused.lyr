@@ -1,0 +1,73 @@
+// A provider with little storage. An insert that it refuses fails with oom and leaves
+// the map as it was, and so does a reserve of more than any memory has.
+let env.std.hash
+let env.std.hash_map
+let env.std.hash_map.(hash_map)
+let env.std.hash_set
+let env.std.hash_set.(hash_set)
+
+let r := arena 300
+
+let q := arena 300
+
+let main :=
+  | () -> (
+    let m : hash_map u32 u32 := mut (hash_map.empty_in r);
+    log "keys refused: ${filled 0 0 m}";
+    log "keys ${hash_map.size m}, found ${found 0 0 m}, sum ${sum m}";
+    log "reserve of 1000: ${made (with (attempt oom) (hash_map.reserve 1000 m))}";
+    log "of all numbers: ${made (with (attempt oom) (hash_map.reserve 4294967295 m))}";
+    log "keys ${hash_map.size m}, found ${found 0 0 m}, sum ${sum m}";
+    log "of none: ${made (with (attempt oom) (hash_map.reserve 0 m))}";
+    let s : hash_set u32 := mut (hash_set.empty_in q);
+    log "items refused: ${joined 0 0 s}";
+    log "items ${hash_set.size s}, sum ${hash_set.look plus 0 s}"
+  )
+
+// Put in the numbers from n to 99 with their squares, and count those that do not fit.
+let filled : u32 -> u32 -> mut (hash_map u32 u32) -> u32 / alloc, state, diverge :=
+  | n lost m when n < 100 -> (
+    let done := with (attempt oom) (
+      hash_map.insert number same n (n * n) m;
+    );
+    filled (n + 1) (lost + refused done) m
+  )
+  | _ lost _ -> lost
+
+let joined : u32 -> u32 -> mut (hash_set u32) -> u32 / alloc, state, diverge :=
+  | n lost s when n < 100 -> (
+    let done := with (attempt oom) (
+      hash_set.insert number same n s;
+    );
+    joined (n + 1) (lost + refused done) s
+  )
+  | _ lost _ -> lost
+
+let refused : result () oom -> u32 :=
+  | ok _  -> 0
+  | err _ -> 1
+
+let made : result () oom -> string :=
+  | ok _  -> "made"
+  | err _ -> "refused"
+
+// How many of the numbers up to 99 have their square in the map.
+let found : u32 -> u32 -> ref (hash_map u32 u32) -> u32 / diverge :=
+  | n count m when n < 100 -> (
+    match hash_map.get number same n m with
+      | some x when u32 x = n * n -> found (n + 1) (count + 1) m
+      | _                         -> found (n + 1) count m
+  )
+  | _ count _ -> count
+
+let sum : ref (hash_map u32 u32) -> u32 / diverge :=
+  | m -> hash_map.look (| (n : u32) (_ x : ref u32) -> n + u32 x) 0 m
+
+let plus : u32 -> ref u32 -> u32 :=
+  | n x -> n + u32 x
+
+let number : ref u32 -> u64 :=
+  | n -> hash.mix (u64 n)
+
+let same : ref u32 -> ref u32 -> bool :=
+  | x y -> decide_bool (u32 x = u32 y)

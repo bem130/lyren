@@ -1,0 +1,107 @@
+// env.std.hash_map: values under keys, found by a hash and changed in place, see
+// hash_map.md.
+//
+// A map is a table of entries, see table.lyr. The policy is explicit: each function that
+// looks for a key takes the hash of a key and the test for equal keys first, and one map
+// has one of each.
+let env.std.table
+let env.std.table.(table, at, nowhere)
+
+let {pub} hash_map :=
+  | k v -> (entries : table (entry k v),)
+
+let {pub} entry :=
+  | k v -> (key : k, value : v,)
+
+// The provider serves the map as long as it lives.
+let {pub} empty_in : provider -> hash_map k v :=
+  | p -> hash_map (entries := table.empty_in p,)
+
+let {pub} size : ref (hash_map k v) -> u32 :=
+  | m -> table.size m.entries
+
+// A loan of the value under a key.
+let {pub} get :
+  (ref k -> u64 / e) -> (ref k -> ref k -> bool / e) -> ref k -> ref (hash_map k v) ->
+    option (ref v) / diverge, e :=
+  | hash same key m ->
+    match table.find (under same key) (table.mark_of (hash key)) m.entries with
+      | some x -> some x.value
+      | none   -> none
+
+let {pub} contains :
+  (ref k -> u64 / e) -> (ref k -> ref k -> bool / e) -> ref k -> ref (hash_map k v) ->
+    bool / diverge, e :=
+  | hash same key m -> table.has (under same key) (table.mark_of (hash key)) m.entries
+
+let under : (ref k -> ref k -> bool / e) -> ref k -> ref (entry k v) -> bool / e :=
+  | same key x -> same key x.key
+
+// Put a value under a key and give back the one that stood there. The key that the map
+// has stays, and the other one goes.
+let {pub} insert :
+  (ref k -> u64 / e) -> (ref k -> ref k -> bool / e) -> k -> v -> mut (hash_map k v) ->
+    option v / alloc, fail oom, state, diverge, e :=
+  | hash same key value m -> (
+    let mark := table.mark_of (hash key);
+    match table.seek (under same key) mark m.entries with
+      | at (n, _) -> exchange n value m
+      | nowhere   -> (
+        table.add mark (entry (key := key, value := value)) m.entries;
+        none
+      )
+  )
+
+let exchange : u32 -> v -> mut (hash_map k v) -> option v / state :=
+  | n value m when n < vector.len m.entries.rows ->
+    some (mem.replace m.entries.rows[n].item.value value)
+  | _ _ _ -> none
+
+// Change the value under a key where it lies. Where the map lacks the key, start goes
+// there first, so a count needs no search of its own for a new word.
+let {pub} update :
+  (ref k -> u64 / e) -> (ref k -> ref k -> bool / e) -> (mut v -> () / e) -> v -> k ->
+    mut (hash_map k v) -> () / alloc, fail oom, state, diverge, e :=
+  | hash same act start key m -> (
+    let mark := table.mark_of (hash key);
+    match table.seek (under same key) mark m.entries with
+      | at (n, _) -> changed act n m
+      | nowhere   -> (
+        table.add mark (entry (key := key, value := start)) m.entries;
+        changed act (table.size m.entries - 1) m
+      )
+  )
+
+let changed : (mut v -> () / e) -> u32 -> mut (hash_map k v) -> () / state, e :=
+  | act n m when n < vector.len m.entries.rows -> act m.entries.rows[n].item.value
+  | _ _ _ -> ()
+
+// Take a key and its value out.
+let {pub} remove :
+  (ref k -> u64 / e) -> (ref k -> ref k -> bool / e) -> ref k -> mut (hash_map k v) ->
+    option (entry k v) / state, diverge, e :=
+  | hash same key m -> table.take (under same key) (table.mark_of (hash key)) m.entries
+
+// Take in each key with its value, in the order of the rows.
+let {pub} look :
+  (b -> ref k -> ref v -> b / e) -> b -> ref (hash_map k v) -> b / diverge, e :=
+  | step start m -> (
+    let seen :=
+      | (so_far : b) (x : ref (entry k v)) -> step so_far x.key x.value;
+    table.look seen start m.entries
+  )
+
+// Keep the entries that pass, in their order.
+let {pub} retain :
+  (ref k -> ref v -> bool / e) -> mut (hash_map k v) -> () / state, diverge, e :=
+  | test m -> table.retain (| (x : ref (entry k v)) -> test x.key x.value) m.entries
+
+// Drop every entry. The map keeps its storage for the next ones.
+let {pub} clear : mut (hash_map k v) -> () / state, diverge :=
+  | m -> table.clear m.entries
+
+// Make room for n more keys at once.
+let {pub} reserve : u32 -> mut (hash_map k v) -> () / alloc, fail oom, state, diverge :=
+  | n m -> table.reserve n m.entries
+
+let env.module := env.std.hash_map

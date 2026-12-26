@@ -1,0 +1,37 @@
+let env.std.hash
+let env.std.hash_map
+let env.std.hash_map.(hash_map)
+
+let r := arena 100000
+
+let main :=
+  | () -> (
+    let counts : hash_map string u32 := mut (hash_map.empty_in r);
+    log "${count "tea" counts} ${count "milk" counts} ${count "tea" counts}";
+    let tea := "tea";
+    match hash_map.get hash_of same tea counts with
+      | some n -> log "tea ${n}"
+      | none   -> log "no tea";
+    log (hash_map.look told "all:" counts)
+  )
+
+let count :
+  string -> mut (hash_map string u32) -> u32 / alloc, fail oom, state, diverge :=
+  | word counts -> (
+    hash_map.update hash_of same one_more 0 word counts;
+    hash_map.size counts
+  )
+
+let one_more : mut u32 -> () / state :=
+  | n -> (
+    n := n + 1;
+  )
+
+let told : string -> ref string -> ref u32 -> string :=
+  | line word n -> "${line} ${word} ${n}"
+
+let hash_of : ref string -> u64 :=
+  | word -> hash.text (string.view word) hash.start
+
+let same : ref string -> ref string -> bool :=
+  | x y -> decide_bool (string.view x = string.view y)

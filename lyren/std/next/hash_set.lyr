@@ -1,0 +1,58 @@
+// env.std.hash_set: items that are there once, found by a hash and changed in place, see
+// hash_map.md. The functions take the hash and the test as those of a map do.
+let env.std.table
+let env.std.table.(table)
+
+let {pub} hash_set :=
+  | a -> (items : table a,)
+
+// The provider serves the set as long as it lives.
+let {pub} empty_in : provider -> hash_set a :=
+  | p -> hash_set (items := table.empty_in p,)
+
+let {pub} size : ref (hash_set a) -> u32 :=
+  | s -> table.size s.items
+
+let {pub} contains :
+  (ref a -> u64 / e) -> (ref a -> ref a -> bool / e) -> ref a -> ref (hash_set a) ->
+    bool / diverge, e :=
+  | hash same x s -> table.has (same x) (table.mark_of (hash x)) s.items
+
+// Put x in and tell whether it is new. An equal item that is there already stays, and x
+// goes.
+let {pub} insert :
+  (ref a -> u64 / e) -> (ref a -> ref a -> bool / e) -> a -> mut (hash_set a) ->
+    bool / alloc, fail oom, state, diverge, e :=
+  | hash same x s -> (
+    let mark := table.mark_of (hash x);
+    match table.has (same x) mark s.items with
+      | true  -> false
+      | false -> (
+        table.add mark x s.items;
+        true
+      )
+  )
+
+// Take an item out and give it back.
+let {pub} remove :
+  (ref a -> u64 / e) -> (ref a -> ref a -> bool / e) -> ref a -> mut (hash_set a) ->
+    option a / state, diverge, e :=
+  | hash same x s -> table.take (same x) (table.mark_of (hash x)) s.items
+
+// Take in a loan of each item, in the order of the rows.
+let {pub} look : (b -> ref a -> b / e) -> b -> ref (hash_set a) -> b / diverge, e :=
+  | step start s -> table.look step start s.items
+
+// Keep the items that pass, in their order.
+let {pub} retain : (ref a -> bool / e) -> mut (hash_set a) -> () / state, diverge, e :=
+  | test s -> table.retain test s.items
+
+// Drop every item. The set keeps its storage for the next ones.
+let {pub} clear : mut (hash_set a) -> () / state, diverge :=
+  | s -> table.clear s.items
+
+// Make room for n more items at once.
+let {pub} reserve : u32 -> mut (hash_set a) -> () / alloc, fail oom, state, diverge :=
+  | n s -> table.reserve n s.items
+
+let env.module := env.std.hash_set
