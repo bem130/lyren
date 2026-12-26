@@ -105,8 +105,9 @@ join these files in this order.
     [turn](ownership.md#turns-of-tasks) and goes on with it later, and
     [loops.lyr](loops.lyr) one that waits for a time.
 31. [atomics.lyr](atomics.lyr) runs the operations on atomic cells.
-32. [vectors.lyr](vectors.lyr) runs [growable vectors](storage.md#vectors), and
-    [general.lyr](general.lyr) the general `len`. [features.lyr](features.lyr) answers a
+32. [vectors.lyr](vectors.lyr) runs [growable vectors](storage.md#vectors),
+    [appends.lyr](appends.lyr) puts a slice behind one, and
+    [general.lyr](general.lyr) runs the general `len`. [features.lyr](features.lyr) answers a
     test for a [feature of the processor](../elaborate/features.md) with `none`.
 33. [stages.lyr](stages.lyr) evaluates the `comptime` expressions before
     `main` and writes their values into a tree, see

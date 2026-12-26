@@ -1,0 +1,43 @@
+// Numbers of each length, beside what a hole of a text writes. The last line counts the
+// ones that differ.
+let env.std.text.builder
+let env.std.text.builder.(builder)
+
+let r := arena 10000
+
+let main :=
+  | () -> (
+    let b := mut (builder.empty_in r);
+    builder.add_u64 0   b;
+    builder.add     " " b;
+    builder.add_u64 4294967296 b;
+    builder.add " " b;
+    builder.add_u64 18446744073709551615 b;
+    log "${builder.view b}";
+    builder.clear b;
+    builder.add_i64 (0 - 1) b;
+    builder.add " " b;
+    builder.add_i64 (0 - 9223372036854775807 - 1) b;
+    builder.add " " b;
+    builder.add_i64 9223372036854775807 b;
+    log "${builder.view b}";
+    log "${lengths 20 1 b} of 60 differ"
+  )
+
+// Powers of ten, one less and one more.
+let lengths : u32 -> u64 -> mut builder -> u32 / alloc, fail oom, state, diverge :=
+  | 0 _ _     -> 0
+  | n power b -> (
+    let here := differs (power - 1) b + differs power b + differs (power + 1) b;
+    here + lengths (n - 1) (power * 10) b
+  )
+
+let differs : u64 -> mut builder -> u32 / alloc, fail oom, state, diverge :=
+  | n b -> (
+    builder.clear b;
+    builder.add_u64 n b;
+    let want := "${n}";
+    match decide_bool (string.view want = builder.view b) with
+      | true  -> 0
+      | false -> 1
+  )

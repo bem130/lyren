@@ -19,6 +19,8 @@ let env.package.lift.out
 
 let env.package.lift.joins
 
+let env.package.lift.copies
+
 let {pub} function :=
   | (b : bytes) (n : u32) : u32 ->
     match functions.head b n |> imports.starting_at b with
@@ -64,6 +66,7 @@ let walk :=
     let _     := given b n |> out.types b;
     let _     := out.say b ",\"blocks\":[";
     let _     := enter b n;
+    let _     := copies.at_once b (functions.body b n) (functions.frame b n);
     let _     := match calls_itself b first stop with
       | false -> 0
       | true  -> functions.inputs b n |> turn b;
@@ -149,6 +152,7 @@ let finds_jump :=
 // end goes on in another one, which takes the same inputs.
 let turn :=
   | (b : bytes) (inputs : u32) : u32 -> (
+    let _ := cells.load b room.blocks |> cells.store b room.again;
     let _ := repeat b inputs;
     let _ := cells.store b room.depth 0;
     let _ := open b inputs;
@@ -162,7 +166,8 @@ let repeat :=
       | _                               -> refuse b;
     let _ := ready b inputs;
     let _ := out.ending b "jump";
-    let _ := out.say    b ",[1";
+    let _ := out.say    b ",[";
+    let _ := cells.load b room.again |> out.decimal b;
     let _ := operands b inputs;
     leave b "]]}"
   )

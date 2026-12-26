@@ -18,7 +18,7 @@ let main :=
       | _ -> named_rows (lyr, dir, moon) runs 5
   )
 
-let program_count := 6
+let program_count := 7
 
 let all_rows :=
   | (tools : (u32, u32, u32)) (runs i : u32) : u32 -> match i with
@@ -35,7 +35,8 @@ let program_name :=
     | 2 -> "search"
     | 3 -> "sweep"
     | 4 -> "tally"
-    | _ -> "names"
+    | 5 -> "names"
+    | _ -> "lines"
 
 let named_rows :=
   | (tools : (u32, u32, u32)) (runs i : u32) : u32 -> match arg i with

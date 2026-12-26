@@ -41,9 +41,52 @@ let vector_room :=
       | _                   -> 1
   )
 
+// Make room for count more elements with one request. The answer is as for one.
+let vector_reserve :=
+  | (m : bytes) (vector extent count : u32) : u32 -> (
+    let length   := vector_length   m vector;
+    let capacity := vector_capacity m vector;
+    let need     := length + count;
+    match capacity - length < count with
+      | false -> 0
+      | true  -> match true with
+        | _ when need < length -> 1
+        | _ when extent = 0    -> (
+          let _ := block_put m vector 2 4294967295;
+          0
+        )
+        | _ when need < capacity * 2 -> grow_vector m vector extent (capacity * 2)
+        | _                          -> grow_vector m vector extent need
+  )
+
+// Copy count elements of extent bytes, which stand one after another from an address
+// on, behind those of a vector. A provider that refuses leaves the vector as it was.
+let vector_append :=
+  | (m : bytes) (vector extent from count : u32) : u32 ->
+    match vector_reserve m vector extent count with
+      | 0 -> (
+        let length := vector_length m vector;
+        let whole  := count * extent;
+        let start  := part_start m (vector_buffer m vector) (length * extent) whole;
+        let _      := match extent % 4 with
+          | 0 -> copy_words m from start (whole / 4)
+          | _ -> copy_bytes m from start whole;
+        let _ := block_put m vector 1 (length + count);
+        0
+      )
+      | _ -> 1
+
+// Where so many bytes lie from an offset of a block on. The view of a vector that has
+// asked for no slot, or needs none, has no block and no bytes.
+let part_start :=
+  | (m : bytes) (block offset count : u32) : u32 -> match count with
+    | 0 -> 0
+    | _ -> block_start m block + offset
+
 // The provider grants the new buffer before the old one goes, so a refusal changes
-// nothing. The elements move in order and none of them is dropped. The space for blocks
-// has 8 MiB at most, so the bytes of twice a buffer fit a word.
+// nothing. The elements move in order and none of them is dropped. All blocks together
+// have 1 GiB at most, and so have the elements that a slice lends, so the bytes of twice
+// a buffer fit a word.
 let grow_vector :=
   | (m : bytes) (vector extent count : u32) : u32 -> (
     let provider := block_word m vector 3;
@@ -57,7 +100,7 @@ let grow_vector :=
           | 0 -> 0
           | _ -> (
             let from := block_start m old;
-            move_words m from (block_start m new) 0 (length * extent)
+            copy_words m from (block_start m new) ((length * extent + 3) / 4)
           );
         let _ := end_buffer m vector;
         let _ := block_put m vector 0 new;
@@ -65,15 +108,6 @@ let grow_vector :=
         0
       )
   )
-
-// The words that hold so many bytes.
-let move_words :=
-  | (m : bytes) (from to i extent : u32) : u32 -> match i < extent with
-    | false -> 0
-    | true  -> (
-      let _ := put4 (m, to + i, get4 (m, from + i));
-      move_words m from to (i + 4) extent
-    )
 
 let end_buffer :=
   | (m : bytes) (vector : u32) : u32 -> (

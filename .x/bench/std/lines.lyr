@@ -1,0 +1,35 @@
+// Write 1,500,000 lines of two words and a number each into one text, and read its end.
+let env.std.text
+let env.std.text.builder
+let env.std.text.builder.(builder)
+
+let r := arena 4000000000
+
+let main :=
+  | () -> (
+    let page := mut (builder.empty_in r);
+    written 1500000 1 page;
+    match text.cut_last " has " (builder.view page) with
+      | some (front, rest) -> log "${str.len front} ${text.trim_end rest}"
+      | none               -> log "no line"
+  )
+
+let written : u32 -> u32 -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | 0 _ _ -> ()
+  | n seed page -> (
+    builder.add     (word (seed >> 29)) page;
+    builder.add     " has "             page;
+    builder.add_u64 (u64 (seed >> 8))   page;
+    builder.add     "\n"                page;
+    written (n - 1) (seed * 1664525 + 1013904223) page
+  )
+
+let word : u32 -> str :=
+  | 0 -> "red"
+  | 1 -> "green"
+  | 2 -> "blue"
+  | 3 -> "yellow"
+  | 4 -> "magenta"
+  | 5 -> "white with a little grey in it"
+  | 6 -> "black"
+  | _ -> "a colour that has no name of its own, but many who know it"

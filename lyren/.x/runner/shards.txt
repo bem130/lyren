@@ -171,6 +171,7 @@ evaluation/units/texts.lyr
 evaluation/units/times.lyr
 evaluation/units/tuples.lyr
 evaluation/units/turns.lyr
+evaluation/units/vector_appends.lyr
 evaluation/units/vector_guards.lyr
 evaluation/units/vector_letters.lyr
 evaluation/units/vector_parts.lyr
@@ -292,6 +293,7 @@ ownership/allocation/escapes.lyr
 ownership/allocation/owners.lyr
 ownership/allocation/storage.lyr
 ownership/allocation/values.lyr
+ownership/allocation/vector_appends.lyr
 ownership/allocation/vector_bounds.lyr
 ownership/allocation/vector_field_guards.lyr
 ownership/allocation/vector_field_parts.lyr

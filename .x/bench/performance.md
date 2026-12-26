@@ -517,3 +517,40 @@ fewer instructions: `lsp_parse` 1.10 and 1.13, `optimize` 1.10, `lsp_settle` 1.0
 `filter` and `lower` 1.02. Together they have 10,594,333 bytes instead of 10,452,707. That
 was measured against `7292008e`. To optimize one of the 27 programs takes 8.4 ms on
 average, where it took 7.1, with the start of the process.
+
+## A text that grows · 2026-12-26
+
+The machine and the programs of the [library probe](std/README.md) are those of the
+sections above. The compiler before is the one of `fb1e8857`. `lines` writes 1,500,000
+lines with [`env.std.text.builder`](../../lyren/std/next/builder.md), 42 MB in the end.
+Before, the module had to push byte for byte. The shortest of 9 runs in turn and in
+brackets the median, with the start of the process:
+
+| Program | Before (ms) | After (ms) | Bytes before | After |
+| --- | ---: | ---: | ---: | ---: |
+| `lines` | 332.4 (340.4) | 159.2 (163.9) | 18,784 | 18,955 |
+| `sort` | 211.7 (220.5) | 210.9 (229.6) | 15,143 | 15,266 |
+| `sweep` | 84.1 (88.9) | 80.9 (83.4) | 12,251 | 12,483 |
+| `tally` | 564.1 (673.9) | 574.4 (654.0) | 23,182 | 23,414 |
+| `names` | 1,043.5 (1,579.9) | 974.8 (1,762.4) | 19,572 | 19,804 |
+| `stable` | 275.2 (283.9) | 288.5 (302.1) | 13,238 | 13,361 |
+| `search` | 341.3 (370.6) | 352.6 (362.0) | 11,894 | 12,017 |
+
+`stable` and `search` take 3 to 5 percent longer, in 21 more runs too, although `valgrind`
+counts 0.2 and 0.1 percent fewer instructions. The reason is not known. Their loops stand
+at other addresses than before.
+
+Four changes make the difference for `lines`:
+
+1. [`vector.append`](../../lyren/generate/vectors.md) asks for the slots of a whole slice
+   at once and copies its bytes in one go.
+2. Coda turns the loop of the runtime that copies bytes or words into
+   [one `copy`](../../coda/lift/README.md). That also serves texts with holes and vectors
+   that grow. A text of 23 MB made by `"${made}..."` took 44 ms instead of 54.
+3. A `u64` divided by a number of 16 bits or less takes [two divisions of
+   words](../../lyren/generate/runtime_integers.lyr) for each word of the quotient, and
+   a longer divisor finds its highest bit in 9 steps instead of 31. To write 3,000,000
+   numbers behind a text took 695 ms with the old division and 240 with the new one.
+4. The [check of UTF-8](../../lyren/generate/runtime_utf8.lyr) takes four octets of ASCII
+   in one step. Ten checks of 48 MB of ASCII took 386 ms instead of 476, and of a text
+   with other characters 1,156 instead of 1,364.

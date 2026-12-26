@@ -14,7 +14,7 @@ let env.deps.compiler.backends.native.process.(select_output)
 let env.deps.driver.native.host.(append_bytes, arg, compare_files, no_args, spawn)
 let env.package.compiler.native.checks.(expect_exit, identical, path_arg, save, show)
 let env.package.compiler.native.run.(make_program, run)
-let env.package.compiler.native.units.(join_unit)
+let env.package.compiler.native.units.(join_unit, source_paths)
 
 let main :=
   | (_ : u32) : u32 -> (
@@ -29,7 +29,7 @@ let main :=
     let _   := answers dir "sockets";
     let _   := answers dir "trees";
     let _   := answers dir "threads";
-    let _ := same_lines "swaps" (said_with "lyren/generate/program.files " dir "swaps");
+    let _   := same_lines "swaps" (raced dir "swaps");
     show "the calls for files, waits, sockets, trees and threads answer alike\n"
   )
 
@@ -52,30 +52,53 @@ let either_answers :=
 
 // The file with what a program says.
 let said :=
-  | (dir name : bytes) : bytes -> said_with "" dir name
+  | (dir name : bytes) : bytes -> said_with "./bind" "" dir name
 
-// The files in the list before stand in front of the unit. With the runtime of the
-// generator it is longer than the first binder reads, so half of each indent goes, as it
-// does from the source of that binder.
+// The same with the runtime of the generator in front of the unit. That is longer than
+// the first binder reads.
+let raced :=
+  | (dir name : bytes) : bytes ->
+    said_with (wide_binder dir) "lyren/generate/program.files " dir name
+
+// The files in the list before stand in front of the unit.
 let said_with :=
-  | (before dir name : bytes) : bytes -> (
+  | (binder before dir name : bytes) : bytes -> (
     let source := append_bytes "tests/compiler/files/" name;
     let empty  := append_bytes dir "empty";
-    let exe    := append_bytes dir name;
-    let joined := append_bytes exe ".lyr";
-    let short  := append_bytes exe ".short";
-    let table  := append_bytes exe ".lrp";
-    let lines  := append_bytes exe ".lines";
+    let lines  := append_bytes dir (append_bytes name ".lines");
     let files  := append_bytes before (append_bytes source ".lyr");
-    let _      := join_unit files joined;
-    let _      := densely dir joined short;
-    let _      := run dir "./bind" short table 0;
-    let _      := make_program dir "./link" table exe;
+    let exe    := bound dir binder files name;
     let pid    := spawn (arg (exe, arg (dir, no_args))) empty empty lines false;
     let _      := expect_exit pid 0 exe;
     lines
   )
 
+// The binder with the limits of layout_wide.lyr, as .x/boot.sh makes it.
+let wide_binder :=
+  | (dir : bytes) : bytes -> (
+    let parts  := "layout_wide lexer modules image signatures expressions variants ";
+    let names  := append_bytes parts "emit clauses";
+    let core   := source_paths "lyren/bootstrap/c0/core/" names;
+    let root   := "lyren/compiler/backends/native/";
+    let native := source_paths root "process_entry process";
+    bound dir "./bind" (append_bytes core native) "wide_bind"
+  )
+
+// Make the program with this name of some files.
+let bound :=
+  | (dir binder files name : bytes) : bytes -> (
+    let exe    := append_bytes dir name;
+    let joined := append_bytes exe ".lyr";
+    let short  := append_bytes exe ".short";
+    let table  := append_bytes exe ".lrp";
+    let _      := join_unit files joined;
+    let _      := densely dir joined short;
+    let _      := run dir binder short table 0;
+    let _      := make_program dir "./link" table exe;
+    exe
+  )
+
+// Half of each indent goes, as it does from the source of the first binder.
 let densely :=
   | (dir unit short : bytes) : u32 -> (
     let error := append_bytes dir "stderr";

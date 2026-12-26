@@ -34,8 +34,10 @@ let main :=
     let _     := in_child dir "tools" built;
     let runs  := every_line dir (lift_file "runs.txt") lifted;
     let _     := report runs " programs did the same as modules\n";
-    let _     := in_child dir "joined 2 [\"and\"" counted;
+    let _     := in_child dir "joined 2 [\"and\""       counted;
     let _     := in_child dir "multiplied 1 [\"shr_u\"" counted;
+    let _     := in_child dir "copied 0 [\"copy\""      counted;
+    let _     := in_child dir "copied 2 [\"copy\""      counted_free;
     let _     := every_line dir (lift_file "changed.txt")   changed_run;
     let asks  := every_line dir (lift_file "processes.txt") asked;
     let _     := report asks " runs of a process ended as stated\n";
@@ -52,19 +54,21 @@ let task := (
   | carried
   | refused
   | counted
+  | counted_free
   | changed_run
   | asked
 )
 
 let answer_line :=
   | (dir line : bytes) (use : task) : u32 -> match use with
-    | built       -> build_tools dir
-    | lifted      -> lift_line dir line
-    | carried     -> carry_line dir line
-    | refused     -> refuse_line dir line
-    | counted     -> count_line dir line
-    | changed_run -> change_line dir line
-    | asked       -> ask_line dir line
+    | built        -> build_tools dir
+    | lifted       -> lift_line dir line
+    | carried      -> carry_line dir line
+    | refused      -> refuse_line dir line
+    | counted      -> count_line dir line "module.json"
+    | counted_free -> count_line dir line "free.json"
+    | changed_run  -> change_line dir line
+    | asked        -> ask_line dir line
 
 let build_tools :=
   | (dir : bytes) : u32 -> (
@@ -148,12 +152,13 @@ let make_module :=
 // other ways too, so the module has the instruction as often as the lifter knows the
 // records that C0 makes.
 let count_line :=
-  | (dir line : bytes) : u32 -> (
+  | (dir line module : bytes) : u32 -> (
     let name   := find line 32 0;
     let number := find line 32 (name + 1);
     let sought := behind line 32 |> after_space;
     let _      := slice line 0 name |> program |> prepare dir;
-    let count  := append_bytes dir "module.json" |> load |> times 0 0 sought |> digits;
+    let _      := make_free dir;
+    let count  := append_bytes dir module |> load |> times 0 0 sought |> digits;
     let stated := slice line (name + 1) number;
     same count stated |> demand (append_bytes line " times ") count
   )
@@ -209,11 +214,8 @@ let must_end :=
 // spends nothing. An image that runs out of them says nothing about such a module.
 let compare_free :=
   | (dir input : bytes) (image : outcome) : u32 -> (
-    let wanted := append_bytes dir "free.b0";
-    let free   := append_bytes dir "free.json";
-    let _      := image_path dir |> load |> append_bytes "F" |> save wanted;
-    let _      := run dir (append_bytes dir "lift") wanted free 0;
-    let _      := observe_file dir (append_bytes dir "check") free 0 (alloc 0);
+    let free := make_free dir;
+    let _    := observe_file dir (append_bytes dir "check") free 0 (alloc 0);
     let outcome (text, how, _) := image;
     match get (how, 0) with
       | 101 -> 0
@@ -224,6 +226,15 @@ let compare_free :=
         let _ := same how end |> demand "the free module ended with " end;
         spent = 0 |> demand "the free module spent " (digits spent)
       )
+  )
+
+let make_free :=
+  | (dir : bytes) : bytes -> (
+    let wanted := append_bytes dir "free.b0";
+    let free   := append_bytes dir "free.json";
+    let _      := image_path dir |> load |> append_bytes "F" |> save wanted;
+    let _      := run dir (append_bytes dir "lift") wanted free 0;
+    free
   )
 
 let compare :=

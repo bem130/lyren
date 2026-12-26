@@ -43,6 +43,13 @@ value (2, 2, 7, 11)
   capacity c asks its provider for 2c slots at once, and an empty one for 1. The new
   buffer is there before the old one goes, so a refused push changes nothing. An arena
   gets no slot back. An arena of 7 slots therefore serves the capacities 1, 2 and 4.
+- **Appending.** `vector.append part xs`, in [appends.lyr](appends.lyr), runs the slice
+  and then lends the vector. The elements copy and lie in a slice as they do in a buffer,
+  so `vector_append` asks once for `max(n + k, 2c)` slots and copies all their bytes in
+  one go. Coda has [one instruction](../../coda/lift/README.md) for that. An empty slice
+  asks for nothing. The answer is `ok ()` or `err oom`, and after a refusal nothing has
+  changed. What a slice cannot hold in this way is unsupported, as an element with
+  owners.
 - **A refusal.** A push gives `ok ()`, or `err (e, oom)` with the element again.
   A match, `?` and a report read it, and discarded it drops an element that owns
   something. The provider is the only one that refuses here.
@@ -104,7 +111,7 @@ value (2, 2, 7, 11)
   or a record of these, takes no storage, so its first push gives the capacity
   4294967295 and asks for nothing. [vector_sizes.lyr](vector_sizes.lyr) tells which
   these are and gives their one value, whose tags need not be 0, to a read or a pop.
-- **Views.** `vector.view xs`, also in pops.lyr, is a [slice](slices.md): the block of
+- **Views.** `vector.view xs`, also in pops.lyr, is a [slice](arrays.md#slices): the block of
   the buffer, the place 0 and the length. The checker keeps the buffer where it is
   while something uses the slice.
 - **Owners.** A local, an input or a result owns a vector as it owns an array, so

@@ -1,0 +1,93 @@
+// vector.append part xs, chapter 43: the elements of a slice behind those of a vector,
+// with one request and one copy of all their bytes, see vector_append in
+// runtime_vectors.lyr.
+//
+// It runs the slice and then lends xs. The elements copy, as the checker proved, and a
+// slice lays them out as the buffer of a vector does wherever view_vector may lend that
+// one. The result is ok () or err oom, and its tag tells which.
+let append_elements :=
+  | (g b : bytes) (node written target at : u32) : (u32, u32) -> (
+    let unused := discarded_node g = node;
+    let known  := named_element g b target;
+    let (ty, value) := match runs_in_order g b node written target with
+      | true  -> lower g b written
+      | false -> not_lowered g at;
+    let element := match generation_failed g with
+      | true  -> 0
+      | false -> elements_lent g (shared_type ty);
+    let fits := match true with
+      | _ when element = 0     -> false
+      | _ when known = element -> lies_as_stored g element
+      | _ when known = 0       -> lies_as_stored g element
+      | _                      -> false;
+    match true with
+      | _ when generation_failed g -> (0, 0)
+      | _ when ty = type_never     -> (type_never, 0)
+      | _ when opposite fits       -> not_lowered g (node_start b written)
+      | _ -> (
+        let _ := meet_vector g b target (vector_type g element at);
+        let (found, vector) := lend_changing g b target element;
+        match generation_failed g with
+          | true  -> (0, 0)
+          | false -> (
+            let _   := note_effect g;
+            let _   := note_first g 72 at;
+            let tag := fresh_variable g at;
+            let _   := emit_binding g tag;
+            let _   := emit_append g b element vector (shared_type ty) value;
+            let _   := end_vector g found vector at;
+            match unused with
+              | true  -> (type_unit, 0)
+              | false ->
+                (outcome_type g type_unit type_oom lacking_expression at, tag)
+          )
+      )
+  )
+
+// What the elements of bytes or a slice are, or zero for any other value.
+let elements_lent :=
+  | (g : bytes) (ty : u32) : u32 -> match true with
+    | _ when ty = type_bytes -> type_u8
+    | _ when is_slice ty     -> slice_element g ty
+    | _                      -> 0
+
+let lies_as_stored :=
+  | (g : bytes) (element : u32) : bool -> match true with
+    | _ when opposite (printable element)       -> false
+    | _ when opposite (vector_contents element) -> false
+    | _ -> stored_words g element = words_of element
+
+// The first byte of a slice lies as many elements behind its block as its second word
+// says, and bytes begin with the place itself.
+let emit_append :=
+  | (g b : bytes) (element vector ty value : u32) : u32 -> (
+    let extent := match packed_bytes g element with
+      | 0 -> words_of element * 4
+      | _ -> packed_bytes g element;
+    let _ := emit_text     g "vector_append m ";
+    let _ := emit_variable g vector;
+    let _ := emit_byte     g 32;
+    let _ := emit_decimal  g extent;
+    let _ := emit_byte     g 32;
+    let _ := match ty = type_bytes with
+      | true  -> (
+        let _ := emit_operand g b value;
+        let _ := emit_byte g 32;
+        emit_operand g b (value + 1)
+      )
+      | false -> (
+        let _ := emit_text    g "(part_start m ";
+        let _ := emit_operand g b value;
+        let _ := emit_text    g " (";
+        let _ := emit_operand g b (value + 1);
+        let _ := emit_text    g " * ";
+        let _ := emit_decimal g extent;
+        let _ := emit_text    g ") (";
+        let _ := emit_operand g b (value + 2);
+        let _ := emit_text    g " * ";
+        let _ := emit_decimal g extent;
+        let _ := emit_text    g ")) ";
+        emit_operand g b (value + 2)
+      );
+    emit_byte g 59
+  )

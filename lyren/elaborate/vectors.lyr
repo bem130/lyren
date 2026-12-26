@@ -5,6 +5,7 @@
 //   empty_in : provider -> () -> vector t
 //   len, capacity : ref (vector t) -> u32
 //   push : t -> mut (vector t) -> result () (t, alloc_error) / alloc, state
+//   append : slice t -> mut (vector t) -> result () alloc_error / alloc, state
 //   pop : mut (vector t) -> option t / state
 //   view : ref (vector t) -> slice t
 //
@@ -22,7 +23,8 @@ let vector_head :=
 // A call of a member with all of its arguments. A member with fewer, or as a
 // value, is unsupported. push takes the element first, so the vector that comes
 // after it gives the element its type, as the type of an input does. The first
-// element gives an open vector its type instead. The type of the result.
+// element gives an open vector its type instead, and append does both with those of its
+// slice. The type of the result.
 let vector_call :=
   | (b e : bytes) (node argument expected : u32) : u32 -> (
     let head   := first_child b node;
@@ -58,6 +60,7 @@ let member_inputs :=
     | gives_length   -> 1
     | gives_capacity -> 1
     | pushes         -> 2
+    | appends        -> 2
     | pops           -> 1
     | gives_view     -> 1
     | no_member      -> 0
@@ -83,6 +86,15 @@ let member_type :=
         let lent    := new_type e type_mut         held    region  0 at;
         let writes  := effect_alloc + state_of region;
         new_type e type_arrow element (new_type e type_arrow lent given writes at) 0 at
+      )
+      | appends -> (
+        let region := fresh_region e;
+        let part   := slice_of e (type_first e held) 0 at;
+        let cause  := new_type e type_alloc_error 0    0      0 at;
+        let given  := new_type e type_result      unit cause  0 at;
+        let lent   := new_type e type_mut         held region 0 at;
+        let writes := effect_alloc + state_of region;
+        new_type e type_arrow part (new_type e type_arrow lent given writes at) 0 at
       )
       | pops   -> (
         let region := fresh_region e;
@@ -132,6 +144,7 @@ let finish_member :=
     | gives_length   -> 0
     | gives_capacity -> 0
     | pushes         -> keeps_element e element at
+    | appends        -> keeps_copies  e element at
     | pops           -> 0
     | gives_view     -> 0
     | no_member      -> 0
@@ -145,6 +158,15 @@ let keeps_element :=
     | _ when elaborate_failed e            -> 0
     | _ when free_of e element an_outsider -> 0
     | _                                    -> unsupported e missing_region at
+
+// A slice only lends its elements, so what append takes from it has to copy. The copy of
+// one with an array would need an array of its own.
+let keeps_copies :=
+  | (e : bytes) (element at : u32) : u32 -> match true with
+    | _ when elaborate_failed e             -> 0
+    | _ when opposite (asks_copy e element) -> refuse_copy e element at
+    | _ when keeps_array e element          -> unsupported e missing_expression at
+    | _                                     -> keeps_element e element at
 
 // Whether a pushed value is a function that brings no loan and no storage into the
 // vector, whatever its type could hide: a declared function, or a clause that runs
@@ -345,6 +367,10 @@ let place_member :=
         let _     := check_move b e (next_sibling b argument);
         marked b e ty (loosened given) at
       )
+      | appends -> (
+        let _ := check_move b e (next_sibling b argument);
+        ty
+      )
       | pops   -> marked b e ty (loosened (load_word e region_given)) at
       | gives_view -> ty
       | no_member  -> ty
@@ -417,6 +443,7 @@ let ends_vector :=
           | gives_length   -> true
           | gives_capacity -> true
           | pushes         -> false
+          | appends        -> false
           | pops           -> false
           | gives_view     -> false
           | no_member      -> false;

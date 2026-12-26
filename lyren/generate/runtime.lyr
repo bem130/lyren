@@ -198,12 +198,22 @@ let part_extend :=
         part_put m start length
       )
 
+// The lifter knows this function and copy_words by their records and writes one copy for
+// all turns, see coda/lift/copies.lyr. A change here has to change it there.
 let copy_bytes :=
   | (m : bytes) (from to count : u32) : u32 -> match count with
     | 0 -> 0
     | _ -> (
       let _ := put (m, to, get (m, from));
       copy_bytes m (from + 1) (to + 1) (count - 1)
+    )
+
+let copy_words :=
+  | (m : bytes) (from to count : u32) : u32 -> match count with
+    | 0 -> 0
+    | _ -> (
+      let _ := put4 (m, to, get4 (m, from));
+      copy_words m (from + 4) (to + 4) (count - 1)
     )
 
 let text_put :=

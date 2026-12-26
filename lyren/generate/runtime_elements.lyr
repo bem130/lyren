@@ -41,10 +41,8 @@ let half_put :=
 
 // Where the octets of a block from element first on lie, and their number, as bytes.
 let octets_of :=
-  | (m : bytes) (block first count : u32) : (u32, u32) -> (
-    block_start m block + first,
-    count
-  )
+  | (m : bytes) (block first count : u32) : (u32, u32) ->
+    (part_start m block first count, count)
 
 // A block whose words are all zero, for stack.array. One that serves again has the
 // words of the array before it.
@@ -63,7 +61,7 @@ let bytes_zeros :=
 let block_copy :=
   | (m : bytes) (block extent : u32) : u32 -> (
     let copy := bytes_new m extent;
-    let _    := move_words m (block_start m block) (block_start m copy) 0 extent;
+    let _ := copy_words m (block_start m block) (block_start m copy) ((extent + 3) / 4);
     copy
   )
 
@@ -72,7 +70,8 @@ let block_copy :=
 let block_part :=
   | (m : bytes) (block from extent : u32) : u32 -> (
     let part := bytes_new m extent;
-    let _    := move_words m (block_start m block + from) (block_start m part) 0 extent;
+    let _    :=
+      copy_words m (block_start m block + from) (block_start m part) ((extent + 3) / 4);
     part
   )
 
@@ -82,17 +81,9 @@ let block_fill :=
     let source := block_start m part;
     let target := block_start m block + from;
     let whole  := extent - extent % 4;
-    let _      := move_words m source target 0 whole;
-    move_bytes m source target whole extent
+    let _      := copy_words m source target (extent / 4);
+    copy_bytes m (source + whole) (target + whole) (extent % 4)
   )
-
-let move_bytes :=
-  | (m : bytes) (from to i extent : u32) : u32 -> match i < extent with
-    | false -> 0
-    | true  -> (
-      let _ := put (m, to + i, get (m, from + i));
-      move_bytes m from to (i + 1) extent
-    )
 
 let clear_words :=
   | (m : bytes) (at stop : u32) : u32 -> match at < stop with
