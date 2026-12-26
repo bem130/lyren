@@ -342,6 +342,10 @@ the load:
   [copies a function to its calls][copies] if that reads its inputs in their order and
   keeps none in a slot. In a program for Linux on x86-64
   the check of the address takes [three instructions](../compiler/backends/native/README.md#compact-linux-programs).
+- **Neighbors.** An element of several words names the spot of its first one for each of
+  them and adds 4, 8 and so on behind it, as in `word_spot (v3) v1 + 4`, see
+  `emit_word_spot`. So Coda sees one address and numbers beside it. Its pass
+  [`checks`](../../coda/graph/checks.md) keeps the test of the last word alone.
 - **Last levels.** C0 reads expressions up to a depth of 48, and a load in place nests up
   to two levels deeper than a call. From 40 levels on a function calls `block_word`,
   `octet_word` and the like, see `reads_in_place`.

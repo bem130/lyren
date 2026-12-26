@@ -11,7 +11,7 @@ let packed_bytes :=
     | _ when is_array ty    -> packed_bytes g (array_element g ty)
     | _ when ty = type_bool -> 1
     | _ when ty = type_u8   -> 1
-    | _ when is_fin ty      -> match true with
+    | _ when is_fin ty -> match true with
       | _ when fin_bound g ty < 257   -> 1
       | _ when fin_bound g ty < 65537 -> 2
       | _                             -> 0
@@ -19,7 +19,7 @@ let packed_bytes :=
       | 8  -> 1
       | 16 -> 2
       | _  -> 0
-    | _ -> 0
+    | _                      -> 0
 
 // The bytes of count elements.
 let elements_size :=
@@ -87,11 +87,22 @@ let emit_loaded :=
       | true  -> (
         let (before, after) := loading g ty;
         let _ := emit_text g before;
-        let _ := emit_spot g b start place width i;
-        let _ := emit_byte g 32;
-        let _ := emit_holder g b whole;
+        let _ := emit_word_spot g b ty whole start place width i;
         emit_text g after
       )
+
+// The words of an element lie behind the place of its first one. Written like that,
+// Coda sees that they are neighbors, and one check of the last address does for all.
+let emit_word_spot :=
+  | (g b : bytes) (ty : u32) (whole : holder) (start place width i : u32) : u32 -> (
+    let behind := match packed_bytes g ty with
+      | 0 -> i
+      | _ -> 0;
+    let _ := emit_spot g b start place width (i - behind);
+    let _ := emit_byte g 32;
+    let _ := emit_holder g b whole;
+    emit_offset g " + " (4 * behind)
+  )
 
 // What stands before the place in a load, and what stands behind the block.
 let loading :=
@@ -120,23 +131,24 @@ let emit_stored :=
         emit_operand g b value
       )
       | true  -> match packed_bytes g ty with
-        | 0 -> put_at g b "put4 (m, word_spot " whole start place width i value ")"
-        | 1 -> put_at g b "put (m, octet_spot " whole start place width i value low_byte
+        | 0 -> put_at g b ty "put4 (m, word_spot " whole start place width i value ")"
+        | 1 -> (
+          let octet := "put (m, octet_spot ";
+          put_at g b ty octet whole start place width i value low_byte
+        )
         | _ -> (
           let low   := "put (m, half_spot ";
           let high  := " + put (m, 1 + half_spot ";
           let upper := " / 256 % 256)";
-          let _     := put_at g b low whole start place width i value low_byte;
-          put_at g b high whole start place width i value upper
+          let _     := put_at g b ty low whole start place width i value low_byte;
+          put_at g b ty high whole start place width i value upper
         )
 
 let put_at :=
-  | (g b before : bytes) (whole : holder) (start place width i value : u32)
-    (after : bytes) : u32 -> (
+  | (g b : bytes) (ty : u32) (before : bytes) (whole : holder)
+    (start place width i value : u32) (after : bytes) : u32 -> (
     let _ := emit_text g before;
-    let _ := emit_spot g b start place width i;
-    let _ := emit_byte g 32;
-    let _ := emit_holder g b whole;
+    let _ := emit_word_spot g b ty whole start place width i;
     let _ := emit_text g ", ";
     let _ := emit_operand g b value;
     emit_text g after
@@ -155,8 +167,8 @@ let element_place :=
     | _ -> (
       let value := fresh_variable g at;
       let _     := emit_binding g value;
-      let _     := emit_loaded  g b element (of_vector vector) 0 word 1 0;
-      let _     := emit_byte    g 59;
+      let _     := emit_loaded g b element (of_vector vector) 0 word 1 0;
+      let _     := emit_byte g 59;
       value
     )
 
