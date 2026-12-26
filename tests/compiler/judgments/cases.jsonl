@@ -367,3 +367,5 @@
 {"id": "refined_atomic", "neighbor": "refined_guard", "expect": {"status": "unsupported", "feature": "type"}}
 {"id": "callback_told", "neighbor": "parameter_piped", "expect": {"status": "accepted"}}
 {"id": "callback_untold", "neighbor": "callback_told", "expect": {"status": "unsupported", "feature": "binder"}}
+{"id": "captured_told", "neighbor": "sum_failed", "expect": {"status": "accepted"}}
+{"id": "captured_alike", "neighbor": "captured_told", "expect": {"status": "accepted", "run": "unsupported"}}

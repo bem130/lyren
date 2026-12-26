@@ -1,0 +1,205 @@
+// The error of an attempt around failures of several types is a sum of them, such as
+// inr (inl x), whose order the checker decided, see lyren/elaborate/captures.lyr. It
+// hands over where each such attempt starts and the type of its error. A record holds
+// the place, the type and the next record. One of a type holds its class and its head, as
+// type_class gives them, or the first of its parts, and the type beside it.
+let first_capture :=
+  | (v : bytes) : u32 -> value_first v (shared_value shared_captures)
+
+// Read the attempts up to a zero.
+let read_captures :=
+  | (b v : bytes) : bool -> (
+    let place := read_image_word 0;
+    match place with
+      | 0 -> true
+      | _ -> (
+        let ty   := read_caught b v 64;
+        let next := first_capture v;
+        let made := new_value v value_answers place ty next place;
+        let _    := store_word v (shared_value shared_captures + 4) made;
+        match ty with
+          | 0 -> false
+          | _ -> read_captures b v
+      )
+  )
+
+// A type that nests as deep as left, or zero. The class zero is one that any value may
+// have here. Only an option, a result, a sum without a name and a product keep what
+// they hold.
+let read_caught :=
+  | (b v : bytes) (left : u32) : u32 -> (
+    let kind  := read_image_word 0;
+    let own   := read_image_word 0;
+    let parts := read_image_word 0;
+    let (labels, class) := match kind with
+      | 5              -> (0, value_some)
+      | 6 when own = 0 -> (0, value_result)
+      | 6              -> (0, value_either)
+      | 7              -> (0, value_product)
+      | 11             -> (parts / 2, value_product)
+      | _              -> (parts, 0);
+    match true with
+      | _ when left = 0 -> 0
+      | _ when opposite (skip_caught labels (left - 1)) -> 0
+      | _ when class = 0 -> (
+        let (known, head) := caught_class b v kind own;
+        new_value v value_answers known head 0 0
+      )
+      | _ -> (
+        let first := read_beside b v (parts - labels) (left - 1);
+        match first with
+          | 0 -> 0
+          | _ -> new_value v value_answers class first 0 0
+      )
+  )
+
+// The first of so many types, each of which leads to the next one, or zero.
+let read_beside :=
+  | (b v : bytes) (count left : u32) : u32 -> match count with
+    | 0 -> 0
+    | _ -> (
+      let first := read_caught b v left;
+      let rest  := match first with
+        | 0 -> 0
+        | _ -> read_beside b v (count - 1) left;
+      match true with
+        | _ when first = 0 -> 0
+        | _ when count = 1 -> first
+        | _ when rest = 0  -> 0
+        | _ -> (
+          let _ := store_word v (first + 12) rest;
+          first
+        )
+    )
+
+// Read so many types that nothing here asks for.
+let skip_caught :=
+  | (count left : u32) : bool -> match count with
+    | 0               -> true
+    | _ when left = 0 -> false
+    | _ -> (
+      let _     := read_image_word 0;
+      let _     := read_image_word 0;
+      let parts := read_image_word 0;
+      match skip_caught parts (left - 1) with
+        | true  -> skip_caught (count - 1) left
+        | false -> false
+    )
+
+let caught_class :=
+  | (b v : bytes) (kind own : u32) : (u32, u32) -> match kind with
+    | 1 -> (
+      let word := formed_word own;
+      (word_class word, word)
+    )
+    | 3 -> caught_nominal b v own 0
+    | 4 when own = 1 -> (value_bool,   0)
+    | 4 when own = 4 -> (value_unit,   0)
+    | 4              -> (value_string, 0)
+    | 8 when own < 6 -> (word_class (84 + own), 0)
+    | 10             -> (value_box,   0)
+    | 13             -> (value_array, 0)
+    | 14             -> (value_u32,   0)
+    | _              -> (0, 0)
+
+let caught_nominal :=
+  | (b v : bytes) (name i : u32) : (u32, u32) -> match true with
+    | _ when i = run_declaration_count v -> (0, 0)
+    | _ when opposite (run_declaration_name v i = name) ->
+      caught_nominal b v name (i + 1)
+    | _ when declares_nominal b v i -> (value_nominal, i + 1)
+    | _                             -> (value_sum,     i + 1)
+
+// The error for a failure that the attempt at this place took: the failure itself or
+// its place in the sum. A value does not hold its type, so the place is known only if
+// one type of the sum may be that of the failure and no other one.
+let captured_error :=
+  | (b v : bytes) (failure at : u32) : u32 -> (
+    let types := captures_at v (first_capture v) at;
+    match types with
+      | 0 -> failure
+      | _ -> match fitting_types b v types failure with
+        | 1 -> injected_failure b v types failure at
+        | _ -> run_fail v outcome_unsupported lacking_expression at
+  )
+
+let captures_at :=
+  | (v : bytes) (record at : u32) : u32 -> match true with
+    | _ when record = 0                -> 0
+    | _ when value_first v record = at -> value_second v record
+    | _                                -> captures_at v (value_third v record) at
+
+// The checker lets no failure be such a sum itself, so each sum here goes on.
+let fitting_types :=
+  | (b v : bytes) (ty failure : u32) : u32 -> (
+    let first := value_second v ty;
+    match value_first v ty = value_either with
+      | false -> match fits_type b v ty failure with
+        | true  -> 1
+        | false -> 0
+      | true  -> match fits_type b v first failure with
+        | true  -> 1 + fitting_types b v (value_third v first) failure
+        | false -> fitting_types b v (value_third v first) failure
+  )
+
+let injected_failure :=
+  | (b v : bytes) (ty failure at : u32) : u32 -> (
+    let first := value_second v ty;
+    match value_first v ty = value_either with
+      | false -> failure
+      | true  -> match fits_type b v first failure with
+        | true  -> made_result v word_inl failure at
+        | false -> (
+          let inner := injected_failure b v (value_third v first) failure at;
+          match inner with
+            | 0 -> 0
+            | _ -> made_result v word_inr inner at
+        )
+  )
+
+// Whether a value may be one of this type.
+let fits_type :=
+  | (b v : bytes) (ty value : u32) : bool -> (
+    let class  := value_first  v ty;
+    let head   := value_second v ty;
+    let number := match class with
+      | 2  -> true
+      | 24 -> true
+      | _  -> false;
+    match class with
+      | 0                -> true
+      | _ when value = 0 -> true
+      | _ when unsettled_number v value               -> number
+      | _ when opposite (class = value_class v value) -> false
+      | 2  -> may_take (same_scalar head (value_second v value))
+      | 24 -> may_take (same_scalar head (value_second v value))
+      | 5  -> may_take (same_declared b v head (value_first v value + 1))
+      | 22 -> may_take (same_declared b v head (sum_of b v (value_first v value) 0))
+      | 23 -> fits_parts b v head value
+      | 7 when value_kind v value = value_none -> true
+      | 7  -> fits_type b v head (value_first v value)
+      | 26 -> fits_side b v head value word_ok
+      | 47 -> fits_side b v head value word_inl
+      | _  -> true
+  )
+
+let may_take :=
+  | (chosen : selection) : bool -> match chosen with
+    | takes_failure  -> true
+    | cannot_tell    -> true
+    | passes_failure -> false
+
+// The first of two types is that of the payload of this constructor.
+let fits_side :=
+  | (b v : bytes) (first value constructor : u32) : bool ->
+    match value_first v value = result_base + constructor with
+      | true  -> fits_type b v first (value_second v value)
+      | false -> fits_type b v (value_third v first) (value_second v value)
+
+let fits_parts :=
+  | (b v : bytes) (ty component : u32) : bool -> match true with
+    | _ when ty = 0        -> component = 0
+    | _ when component = 0 -> false
+    | _ -> match fits_type b v ty (value_first v component) with
+      | true  -> fits_parts b v (value_third v ty) (value_second v component)
+      | false -> false
