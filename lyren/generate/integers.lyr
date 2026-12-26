@@ -137,6 +137,7 @@ let expect_within :=
   | (g b : bytes) (node ty : u32) : u32 -> (
     let kind  := node_kind b node;
     let first := child_of b node;
+    let at    := node_start b node;
     match true with
       | _ when kind = tree_sequence -> expect_last g b first (node_detail b node) ty
       | _ when kind = tree_match    ->
@@ -149,6 +150,7 @@ let expect_within :=
           | calls_named -> 0
           | calls_value -> 0
       | _ when expects_part ty kind -> expect_lent g b node ty
+      | _ when lent_result g b node ty -> marked_node b node (type_mark g ty at)
       | _ when is_shown ty           -> expect g b node (owner_of ty)
       | _ when is_stored ty -> (
         let mark := type_mark g ty (node_start b node);

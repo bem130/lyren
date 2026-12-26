@@ -84,9 +84,10 @@ What is left, in the order of what it costs:
   region`, in a vector of vectors as in `hash_map u32 (vector u32)`. The type of the
   container has [no place](../elaborate/vectors.md) for the provider that serves the inner
   one. So a program cannot group items under a key yet.
-- **A letter for a loan of an owner.** `texts |> by (| (x : ref string) -> string.view x)`
-  orders texts, and `a` is `ref string` in it. A native program has no instance for that, nor
-  for a `ref (box u32)`, so the order has to be written out. A loan of a record works.
+- **A letter for a loan of a box.** `texts |> by (| (x : ref string) -> string.view x)`
+  orders texts, and `a` is `ref string` in it. A native program has no instance for a
+  `ref (box u32)`, so an order by what a box holds has to be written out. A loan of a
+  record works.
 - **A literal as a key.** `hash_map.get hash same "tea" m` is an `unsupported region`, since
   `get` gives a loan and the checker cannot tell that it is not one of the new text. A `let`
   in front of the call gives the text a name, and then it works.

@@ -30,6 +30,7 @@ evaluator say of them.
 | lent_returned | A function gives the loan of a tuple back. | `heap+1 heap-1`, then `value 3` |
 | lent_behind | A tuple made for a loan behind an owned argument. | unsupported expression at its first `box` |
 | lent_letter | `ref a` takes an owner. | `heap+N heap-N`, then `value 7` |
+| generic_text_loan | A letter stands for a `ref string` where an argument is one, also behind a call, and for a string that the call makes. 300 turns. | `log rice7`, then `value (54454, 21748200, "tea7", "rice7")` |
 | lent_shared | A shared loan where an exclusive one is asked for. | rejected type at `xs` |
 | lent_written | A pointer that would write a list. | unsupported expression at `xs` |
 | lent_place | A function gives a `mut u32` back. | unsupported expression at `n` |

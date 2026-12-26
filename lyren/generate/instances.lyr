@@ -329,12 +329,13 @@ let bind_letter :=
 
 let stands_for_letter :=
   | (ty : u32) : bool -> match true with
-    | _ when ty = type_alloc   -> false
-    | _ when ty = type_attempt -> false
-    | _ when ty = type_never   -> false
-    | _ when is_result ty      -> false
-    | _ when is_slice ty       -> false
-    | _                        -> opposite (is_loan ty)
+    | _ when ty = loan_type type_string -> true
+    | _ when ty = type_alloc            -> false
+    | _ when ty = type_attempt          -> false
+    | _ when ty = type_never            -> false
+    | _ when is_result ty               -> false
+    | _ when is_slice ty                -> false
+    | _                                 -> opposite (is_loan ty)
 
 // The instance of code that a filled row asks for, which is made when no
 // earlier call did, or the declaration itself without a row.
