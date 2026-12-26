@@ -276,7 +276,7 @@ let behind :=
       | words.trap     -> 0
       | words.endless  -> 0
       | words.jump     -> 0
-      | words.switch   -> learn b last
+      | words.switch   -> learn b n last
   )
 
 let tell :=
@@ -289,25 +289,28 @@ let tell :=
     )
 
 // The edge for "not less" tells that there is so much, if no other one leads to its block.
-// The way back to a loop comes from a block that knows it too.
+// The way back to a loop comes from a block that knows it too, unless it is this edge. Then
+// the block knows nothing.
 let learn :=
-  | (b : bytes) (last : u32) : u32 -> (
+  | (b : bytes) (n last : u32) : u32 -> (
     let key := cells.load b (last + 2);
     let at  := stand.definition b key;
     match at with
       | 0 -> 0
       | _ -> match is_question b at with
         | false -> 0
-        | true  -> learn_from b last at
+        | true  -> learn_from b n last at
   )
 
 let learn_from :=
-  | (b : bytes) (last at : u32) : u32 -> (
+  | (b : bytes) (n last at : u32) : u32 -> (
     let count := cells.load b (last + 4);
     let way   := fold.chosen b (last + 6) count 0;
-    let place := cells.load b way |> row;
+    let t     := cells.load b way;
+    let place := row t;
     match cells.load b (place + 20) with
       | 1 when way = fold.chosen b (last + 6) count 1 -> 0
+      | 1 when flow.order b n < flow.order b t + 1 -> 0
       | 1 -> (
         let taken := cells.load4 b (asked + 4 * cells.load b (at + 2));
         let least := cells.load b (at + 4) |> stand.resolve b |> stand.low b;

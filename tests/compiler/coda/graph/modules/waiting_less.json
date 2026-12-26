@@ -1,4 +1,4 @@
-{"version":1,"room":100,"exports":["leaf","rounds","finds","tells","less","more","reads","meets","ends","never"],"functions":[
+{"version":1,"room":100,"exports":["leaf","rounds","finds","tells","less","more","reads","meets","ends","never","turns","again"],"functions":[
   {"name":"leaf","results":["i32"],"blocks":[
     {"args":[],"body":[["room"]],"end":["return",0]}
   ]},
@@ -46,5 +46,17 @@
     {"args":[],"body":[],"end":["jump",[4]]},
     {"args":[],"body":[],"end":["jump",[4]]},
     {"args":[],"body":[["leave",40]],"end":["return"]}
+  ]},
+  {"name":"turns","results":["i32"],"blocks":[
+    {"args":["i32"],"body":[],"end":["jump",[1]]},
+    {"args":[],"body":[["room"],["const","i32",120],["lt_u",1,2]],"end":["switch",3,[[0,1]],[2]]},
+    {"args":[],"body":[["enter",80],["enter",40],["leave",120]],"end":["return",0]}
+  ]},
+  {"name":"again","results":["i32"],"blocks":[
+    {"args":["i32"],"body":[],"end":["jump",[1,0]]},
+    {"args":["i32"],"body":[],"end":["switch",1,[[1,3]],[2]]},
+    {"args":[],"body":[["room"],["const","i32",120],["lt_u",2,3],["const","i32",1]],"end":["switch",4,[[0,1,5]],[4]]},
+    {"args":[],"body":[["enter",80],["enter",40],["leave",120]],"end":["return",0]},
+    {"args":[],"body":[],"end":["trap"]}
   ]}
 ]}

@@ -57,7 +57,8 @@ and at the same place among the actions.
 
 An `enter` surely finds enough if an earlier one on every way asked for as many bytes, or if
 a question has told so. A block that is only reached where `lt_u room 24` gave 0 has at
-least 24 bytes.
+least 24 bytes. The first block of a loop is no such block if a round leads back to it with
+that answer, since the first way into the loop has not asked.
 
 A question need not wait for the charges. If 8 bytes are still to be taken, then
 `lt_u room 24` becomes `lt_u room 32`. If 8 are still to be given back it becomes
