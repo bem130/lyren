@@ -12,6 +12,7 @@ lent_holder passed
 lent_late passed
 lent_letter passed
 lent_made passed
+lent_option passed
 lent_owner passed
 lent_place unsupported expression at n
 lent_record passed
