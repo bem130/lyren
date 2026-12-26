@@ -214,6 +214,7 @@ reread_literals_1 | reread | 100 literals 0 | return 0
 reread_literals_2 | reread | 100 literals 9 | return 9
 reread_widths_1 | reread | 100 widths 40 258 | return 518
 reread_widths_2 | reread | 100 widths 65533 1 | trap
+summed_number | summed | 100 main > AEIM | return 16
 rechecked_row_1 | rechecked | 100 row 65524 | return 0
 rechecked_row_2 | rechecked | 100 row 65525 | trap
 rechecked_row_3 | rechecked | 100 row -4 | trap

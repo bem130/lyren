@@ -481,9 +481,9 @@ A program of C0 needs fewer of them. The line `all` stands for `some` with these
 
 ```text
 ranges halt inputs inline fold share thread line embed uncalled
-fold share thread line embed inline uncalled
-loads given fold share ranges thread dead line embed inline uncalled
-fold share ranges thread dead frames once line loads share ranges checks hoist charges dead
+fold share thread line embed inline uncalled loads given
+fold share ranges thread dead line embed inline uncalled fold share ranges thread dead
+given frames once line fold loads share ranges checks hoist charges dead
 ```
 
 `./x boot` and [`lyr build`](../arch/x64/README.md#programs-of-lyr-build) use it.
@@ -507,7 +507,7 @@ A request has a price, and 72,000,000 is the most. To read, check and print the 
 costs 31 times its [work](#refusals), and 3 for each byte of start data. Each pass costs
 6 to 40 times the work of the module at that moment, as `cost` in
 [passes.lyr](passes.lyr) says. So any single pass fits for 1,000,000 units of work, all
-passes in the first order above fit for 202,000 and those of `all` for 67,000.
+passes in the first order above fit for 202,000 and those of `all` for 65,000.
 
 Passes that change one function without a look at others go over each function together
 if they follow one another, so it is only read, checked and written once. `dead`,
@@ -559,11 +559,11 @@ The usual order runs it three times. A program consists of small functions that 
 other, so the passes in between find more to decide, and more functions are light each time.
 
 `given` counts an input that a function hands on as what its own callers give it, so a
-number goes through chains and rings of calls. An export can get any input, and its
-inputs stay. The calls and the functions only fit each other after all of them have
-changed. So the verifier looks at the whole module then, and if it refuses one
-function, all of them stay as they were. The report says `given refused` and the
-place.
+number goes through chains and rings of calls. An export can get any input, and its inputs
+stay. So do all in a module with more than 8,192. The calls and the functions only fit each
+other after all of them have changed. So the verifier looks at the whole module then, and if
+it refuses one function, all stay as they were. The report says `given refused` and the
+place. The size of a region is often a sum of calls, so `all` runs this pass twice.
 
 A number can also go through the memory. The `main` of a [lifted](../lift/README.md)
 program stores where its free memory starts and calls the function that loads this

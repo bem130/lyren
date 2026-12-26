@@ -250,4 +250,36 @@ The tools of the compiler that a lifted program became gain on fixed inputs: `c0
 `lsp_parse` and `lift` 1.04, `filter` and `lower` 1.03. `x64_linux` takes 1.3 percent fewer
 instructions, although it has more to do. `optimize`, `lsp_check` and `next_generate` keep
 their code. Their addresses are a sum of two values, and nothing says how large one of them
-is.
+is. For `optimize` the [next section](#numbers-that-every-call-gives--2026-12-26) changes that.
+
+## Numbers that every call gives · 2026-12-26
+
+The machine is the one above, and the compiler before is the one of `4f05e63b`. `all` runs
+[`given`](../../coda/graph/README.md#passes-on-calls) once more behind its last `embed`, and
+`fold` with the passes for loads.
+
+The tools hand a region on as its address and its size. The size is often a sum of numbers
+that small functions return, so it is only a literal once `embed` has written all of them out.
+`optimize` had 618 functions that got the same 7,816,700 from every call. Now each of them has
+it as a literal, `ranges` decides more checks, and an access holds
+[its distance](../../coda/arch/x64/README.md#distances).
+
+| Tool | Times fewer instructions | Bytes before | After |
+| --- | ---: | ---: | ---: |
+| `optimize` | 1.17 to 1.21 | 443,607 | 381,106 |
+| `lsp_settle` | 1.03 to 1.05 | 563,740 | 535,686 |
+| `next_collect` | 1.01 | 172,881 | 165,680 |
+| `next_coda` | 1.00 to 1.01 | 424,548 | 354,019 |
+| `next_run` | not measured | 606,003 | 556,698 |
+| All tools together | | 10,760,742 | 10,507,967 |
+
+The numbers for `optimize` count the two more passes that it does. All tools that build a
+program with a map take 1.09 times fewer instructions together, and 1.10 for one that splits
+text. The time gets shorter by less, since a processor foresees each check that goes. The
+shortest of 120 runs of `optimize` takes 28.1 ms in place of 29.1 for the map, and of 150 runs
+13.2 in place of 13.4 for the other program.
+
+The 27 programs of the sections above take as many instructions as before and have 0.6 percent
+fewer bytes. `lsp_check` and `next_generate` keep their code, since `given` has no
+[room for so many inputs](../../coda/graph/README.md#passes-on-calls). With twice the room they
+would take less than 0.1 percent fewer.
