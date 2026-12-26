@@ -1,0 +1,9 @@
+$ exec --native owner.lyr
+value ok (some ("a is kept, aa is kept", "b is kept, bb is kept", 6))
+[0]
+$ exec --native lines.lyr
+value ok ("Hello, Ada", "nothing more")
+[0]
+$ exec --native long.lyr
+value ok (true, true, 500)
+[0]

@@ -11,6 +11,8 @@
 //   host_socket (96, socket, how, 0, "")       shutdown
 //   host_socket (100, socket, count, 0, "")    listen
 //   host_socket (102, socket, name, size, place) getsockname
+//   host_socket (106, 1, 1, 0, place)          socketpair, two streams of this machine,
+//                                              whose numbers fill eight octets of place
 //   host_socket (108, socket, 1, 2, word)      setsockopt, SO_REUSEADDR
 //   host_socket (144, file, what, word, "")    fcntl, F_DUPFD_CLOEXEC and F_SETFL
 //

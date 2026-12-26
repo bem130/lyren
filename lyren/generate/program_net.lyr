@@ -115,6 +115,25 @@ let host_drop_peer :=
       | 88 -> (1, 88)
       | _  -> settled (host_close socket)
 
+// Two connected ends, which any worker can use, since the process has the descriptors.
+// The first two words of the place are the ends.
+let host_pair_peers :=
+  | (_ : bytes) : (u32, u32, u32) -> (
+    let place  := waiting_records 8;
+    let answer := host_socket (106, 1, 1, 0, place);
+    match host_failed answer with
+      | true  -> (1, 0 - answer, 0)
+      | false -> (0, lone_end (word_at place 0), lone_end (word_at place 4))
+  )
+
+// The end closes at exec and does not block. Its number is the answer.
+let lone_end :=
+  | (socket : u32) : u32 -> (
+    let _ := host_socket (144, socket, 2, 1,    "");
+    let _ := host_socket (144, socket, 4, 2048, "");
+    socket
+  )
+
 let driver_net :=
   | (m : bytes) (request first second third : u32) : u32 ->
     match block_word m request 5 with

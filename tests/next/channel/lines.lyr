@@ -1,0 +1,31 @@
+// Two tasks of one worker talk over a line, and its end is no text.
+let env.std.channel
+let env.std.channel.(line)
+
+let main :=
+  | () -> channel.open work
+
+let work : line -> line -> (string, string) / async, net, alloc, state, diverge :=
+  | near far ->
+    (join (future (told near), future (answered far))).await
+
+let told : line -> string / async, net, alloc, state, diverge :=
+  | near -> (
+    let answer := channel.ask near "Ada";
+    let _      := channel.finish near;
+    said answer
+  )
+
+let answered : line -> string / async, net, alloc, state, diverge :=
+  | far -> match channel.receive far with
+    | ok (some name) -> (
+      let answer := "Hello, ${name}";
+      let _      := channel.send far (string.view answer);
+      said (channel.receive far)
+    )
+    | _ -> "no question"
+
+let said : result (option string) a -> string :=
+  | ok (some text) -> text
+  | ok none        -> "nothing more"
+  | err _          -> "an error"

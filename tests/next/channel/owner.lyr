@@ -1,0 +1,54 @@
+// One worker owns a list of words, and two others ask it by a line each. The list never
+// leaves its owner, so nobody needs a lock.
+let env.std.channel
+let env.std.channel.(line)
+
+let main :=
+  | () -> channel.open first
+
+let first :
+  line -> line ->
+    option (string, string, u32) / async, net, alloc, state, diverge :=
+  | asks answers -> (
+    match channel.open (| more others -> shop asks answers more others) with
+      | ok said -> some said
+      | err _   -> none
+  )
+
+let shop :
+  line -> line -> line -> line ->
+    (string, string, u32) / async, net, alloc, state, diverge :=
+  | asks answers more others -> with (scope 3) (
+    let one := fork (future (asker asks "a"));
+    let two := fork (future (asker more "b"));
+    let words := cell 0;
+    let _     := (
+      join (future (keeper answers words), future (keeper others words))
+    ).await;
+    (one.await, two.await, cell.get words)
+  )
+
+let keeper :
+  line -> ref (cell u32) -> () / async, net, alloc, state, diverge :=
+  | end words -> match channel.receive end with
+    | ok (some text) -> (
+      cell.set words (cell.get words + u32 (str.len (string.view text)));
+      let answer := "${text} is kept";
+      let _      := channel.send end (string.view answer);
+      keeper end words
+    )
+    | _ -> ()
+
+let asker : line -> string -> string / async, net, alloc, state, diverge :=
+  | end word -> (
+    let first  := said (channel.ask end (string.view word));
+    let twice  := "${word}${word}";
+    let second := said (channel.ask end (string.view twice));
+    let _      := channel.finish end;
+    "${first}, ${second}"
+  )
+
+let said : result (option string) a -> string :=
+  | ok (some text) -> text
+  | ok none        -> "nothing"
+  | err _          -> "an error"

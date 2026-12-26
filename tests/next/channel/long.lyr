@@ -1,0 +1,44 @@
+// A text that is longer than a line holds comes through whole, in both directions, and
+// an empty one too.
+let env.std.channel
+let env.std.channel.(line)
+
+let main :=
+  | () -> channel.open work
+
+let work : line -> line -> (bool, bool, u32) / async, net, alloc, state, diverge :=
+  | near far -> with (scope 2) (
+    let other := fork (future (echo far));
+    let text  := doubled 17 "aé";
+    let long  := match channel.ask near (string.view text) with
+      | ok (some back) -> decide_bool (back = text)
+      | _              -> false;
+    let empty := match channel.ask near "" with
+      | ok (some "") -> true
+      | _            -> false;
+    let many := asks near 500 0;
+    let _    := channel.finish near;
+    other.await;
+    (long, empty, many)
+  )
+
+let asks : line -> u32 -> u32 -> u32 / async, net, alloc, state, diverge :=
+  | _ 0 found        -> found
+  | near count found -> (
+    let word := "${count}";
+    match channel.ask near (string.view word) with
+      | ok (some back) when back = word -> asks near (count - 1) (found + 1)
+      | _                               -> asks near (count - 1) found
+  )
+
+let echo : line -> () / async, net, alloc, state, diverge :=
+  | far -> match channel.receive far with
+    | ok (some text) -> (
+      let _ := channel.send far (string.view text);
+      echo far
+    )
+    | _ -> ()
+
+let doubled : u32 -> string -> string / diverge :=
+  | 0 text -> text
+  | n text -> doubled (n - 1) "${text}${text}"

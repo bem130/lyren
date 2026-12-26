@@ -28,6 +28,7 @@ the module header that gives its import path.
 | [fs/path.lyr](fs/path.lyr) | `env.std.fs.path`, see [paths of files](path.md) |
 | [process.lyr](process.lyr) | `env.std.process`, see [programs beside the tasks](process.md) |
 | [net/tcp.lyr](net/tcp.lyr) | `env.std.net.tcp`, see [connections over TCP](tcp.md) |
+| [channel.lyr](channel.lyr) | `env.std.channel`, see [texts between tasks](channel.md) |
 | [cmp.lyr](cmp.lyr) | `env.std.cmp` |
 | [algebra.lyr](algebra.lyr) | `env.std.algebra`, see [monoids](algebra.md) |
 | [iter.lyr](iter.lyr) | `env.std.iter`, see [fold consumers](iter.md) |
@@ -620,14 +621,13 @@ as native programs, and the first two in the reference evaluator.
 
 ## Still missing
 
-- **The types themselves.** `option` and `result` are words of the prelude, and
-  the modules pass them on with their constructors. `checked.add` and
-  `slice.get` answer with an option and `attempt` with a result, so a sum of a
-  module's own would be a second type of the same name. A type can move here
-  once these answer with the declared sum, and once the cases and test programs
-  that write its constructors without an import have one, as
-  [chapter 17](../../.x/spec/17-library.md#discovery-and-scope) asks. About 200
-  of them write `some`.
+- **The types themselves.** `option` and `result` are words of the prelude, and the
+  modules pass them on with their constructors. `checked.add` and `slice.get` answer
+  with an option and `attempt` with a result, so a sum of a module's own would be a
+  second type of the same name. A type can move here once these answer with the declared
+  sum, and once the cases and test programs that write its constructors without an
+  import have one, as [chapter 17](../../.x/spec/17-library.md#discovery-and-scope)
+  asks. About 200 of them write `some`.
 - **Finding the file.** No command looks for the file of an import yet, so
   the command line names it.
 - **Functions without a type.** As an argument, the operator `(_ - _)` and the

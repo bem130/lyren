@@ -34,6 +34,7 @@ let host_operation := (
   | op_open_port
   | op_read_port
   | op_drop_peer
+  | op_pair_peers
   | op_take_peer
   | op_call_peer
   | op_hear_peer
@@ -78,11 +79,12 @@ let asked_operation :=
     | 229 -> op_open_port
     | 230 -> op_read_port
     | 231 -> op_drop_peer
-    | 232 -> op_take_peer
-    | 233 -> op_call_peer
-    | 234 -> op_hear_peer
-    | 235 -> op_tell_peer
-    | 236 -> op_pass_command
-    | 237 -> op_pass_file
-    | 238 -> op_pass_text
+    | 232 -> op_pair_peers
+    | 233 -> op_take_peer
+    | 234 -> op_call_peer
+    | 235 -> op_hear_peer
+    | 236 -> op_tell_peer
+    | 237 -> op_pass_command
+    | 238 -> op_pass_file
+    | 239 -> op_pass_text
     | _   -> op_none

@@ -13,6 +13,7 @@ let socket_calls :=
     let _ := socket_flags b;
     let _ := socket_connect b (index + 6);
     let _ := socket_places  b (index + 8);
+    let _ := socket_pair    b (index + 11);
     // Any other call: mov w0,#-22
     let _ := arm b "\xa0\x02\x80\x12";
     scalar (b, 6)
@@ -157,6 +158,18 @@ let socket_places :=
     let _     := socket_place   b;
     let _     := socket_address b;
     end_call b (index + 2) binds
+  )
+
+// socketpair writes the numbers of the two ends to the start of the place.
+let socket_pair :=
+  | (b : bytes) (index : u32) : u32 -> (
+    let other := when_call b 106;
+    // cmp w12,#8
+    let _ := arm b "\x9f\x21\x00\x71";
+    let _ := condition b below trap;
+    // ldp w0,w1,[x20,#-20] / ldur w2,[x20,#-12] / mov x3,x11
+    let _ := arm b "\x80\x86\x7d\x29\x82\x42\x5f\xb8\xe3\x03\x0b\xaa";
+    end_call b index other
   )
 
 // The socket, the part of the place and its size in x0, x1 and x2, and no flags in x3.

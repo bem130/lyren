@@ -1,0 +1,59 @@
+# Texts between tasks
+
+[Library modules of the next dialect](README.md)
+
+`env.std.channel` sends texts from one task to another, also to one on another
+[worker](../../generate/turns.md#tasks-on-other-workers). Workers share no memory. So if
+several need one value that changes, one worker owns it, and the others ask that one:
+
+```text
+let keeper : line -> ref (cell u32) -> () / async, net, alloc, state, diverge :=
+  | end words -> match channel.receive end with
+    | ok (some text) -> (
+      cell.set words (cell.get words + u32 (str.len (string.view text)));
+      let answer := "${text} is kept";
+      let _      := channel.send end (string.view answer);
+      keeper end words
+    )
+    | _ -> ()
+```
+
+[owner.lyr](../../../tests/next/channel/owner.lyr) is the whole program, with one worker
+that owns the value and two that ask.
+
+| Function | What it does |
+| --- | --- |
+| `open body` | Makes a line and gives both of its ends to `body`. They close when `body` returns |
+| `pair ()` | Makes a line and returns both ends, for tasks that outlive the function. The program has to close them |
+| `close end` | Closes an end. No task may use it any more |
+| `send end text` | Sends a text. The task waits while the line is full |
+| `receive end` | Waits for the next text. The answer is `none` once the other end has finished |
+| `ask end text` | Sends a text and receives the one that answers it |
+| `finish end` | Says that no text follows. The other end can still send |
+
+Both ends can send. The texts come out whole and in the order in which they went in.
+
+- **An end belongs to one task at a time.** A long text takes several calls of the system.
+  If two tasks send at one end, their texts can mix. So give each task that asks a line of
+  its own. That is also faster than taking turns.
+- **A line that is full makes the sender wait.** The system decides how much fits. Two
+  tasks that both send long texts and do not receive can wait for each other forever.
+- **A task leaves its worker only without `fail` in its effects**, as
+  [turns.md](../../generate/turns.md#tasks-on-other-workers) says. So `receive` answers
+  with an error if it has no memory. If the task allocates itself, put
+  `with (attempt oom)` around that.
+- **What a program receives stays in its memory** until it ends, as with
+  [connections](tcp.md#what-this-version-does-not-do).
+- **The evaluator does not run it yet**, since `receive` pauses inside of an `attempt`. Use
+  `lyr exec --native`.
+
+The effect is `net`, since a line is a pair of connected sockets of this machine, see
+[`pair_peers`](../../elaborate/host.md#connections).
+
+## What is missing
+
+[Chapter 21](../../.x/spec/21-resources.md) has a channel for every type that may
+go to another task. Its ends are owned values that close themselves, and the program says
+how many values fit. This version takes texts only, so a program has to write its values
+as texts and read them again. Values need the generator, which already writes the result
+of a `fork` for another worker.
