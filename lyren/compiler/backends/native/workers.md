@@ -65,7 +65,7 @@ let start_job :=
 
 ## Shared memory
 
-A program with workers has 8 MiB that all of its threads share, zero at the start. No
+An LRPE program has 8 MiB that all of its threads share, zero at the start. No
 address of B0 leads there. Four numbers of `host_socket` that no system has copy octets in
 and out, read a word, and put a word while they return the one before, see
 [socket_process.lyr](socket_process.lyr). What a thread wrote before it put a word is there

@@ -64,12 +64,15 @@ let linux_first :=
     | _ -> elf_pad (elf_jump first_at) 64
 
 // Select the standard output, write down the edges of the return stack and
-// hold the streams before the program starts.
+// hold the streams before the program starts. Only a program with sockets shares memory.
 let linux_prepare :=
-  | (at : u32) : u32 -> (
+  | (at : u32) (sockets : bool) : u32 -> (
     // mov r13d, 1
-    let start := elf_two 65 189 + elf_word 1 + linux_edges 0 + linux_map_shared 0;
-    start + linux_hold_streams (at + start)
+    let start  := elf_two 65 189 + elf_word 1 + linux_edges 0;
+    let shared := match sockets with
+      | true  -> linux_map_shared 0
+      | false -> 0;
+    start + shared + linux_hold_streams (at + start + shared)
   )
 
 // The memory that all threads share, see socket_process.lyr. It lies behind the memory of
