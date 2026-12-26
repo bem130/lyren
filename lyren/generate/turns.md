@@ -1,7 +1,7 @@
 # Turns of tasks in native code
 
 A task that calls `give_turn`, `pass_time`, an operation of a
-[connection](../elaborate/host.md#connections) that waits, or a `run_command`, `take_file`
+[connection](../elaborate/host.md#connections) that waits, or a `run_command`, `pour_file`
 or `take_text` with `async` in its row, see
 [operations of the host](../elaborate/host.md), pauses in the order that the
 [evaluator](../interpret/ownership.md#turns-of-tasks) has too. A unit without them has none of what follows, and neither has a function that never pauses.
@@ -133,6 +133,9 @@ always does so, and many containers do not allow io_uring, and a Linux before 6.
 rings of this kind. So do not read a pipe with a name this way if another task starts
 its writer later: where the driver reads at once, the program would wait forever.
 
+The octets for `pour_file` go to the vector once the task goes on. So a task that is given
+up before leaves the vector as it was.
+
 If the request is given up, the driver asks the system to stop and does not wait for it.
 The place for the pieces stays taken until the system has answered.
 
@@ -165,7 +168,8 @@ with the request.
 no room, its answer is 0 as soon as there is some, and the library writes again.
 
 `pour_peer` has a vector on loan while the task waits. The driver makes room in it at the
-turn of the task and lets the system write there, so no byte is copied and none stays.
+turn of the task and lets the system write there, so what comes is not copied and none of it
+stays. A vector that grows copies the bytes that it had.
 A recorded run makes the room when the task asks, and puts the bytes there once it goes on.
 
 This way waits alike with `epoll` and `poll`. A driver that hands accept, read and write

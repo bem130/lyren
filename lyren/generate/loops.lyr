@@ -1,6 +1,6 @@
 // Tasks that wait for a request, the event loop of chapter 29. pass_time, run_command,
-// take_file and take_text submit one and pause. The request is a block of the machine and the frame of that
-// pause, so its words are
+// pour_file and take_text submit one and pause. The request is a block of the machine and
+// the frame of that pause, so its words are
 //
 //   0   loop_point
 //   1   the seconds of its deadline and 2 the nanoseconds
@@ -11,6 +11,7 @@
 //       waits for something else. The driver sets it to zero once the system has an
 //       answer. The deadline is over by then
 //   7   three words of the driver
+//  10   the vector that gets the octets of a file
 //
 // Whoever gives the task its turn asks the request whether it is due. A request that
 // was asked in this round already begins a new one. If nothing moved on in the last
@@ -99,7 +100,7 @@ let emit_request_runtime :=
   | (g : bytes) : u32 -> (
     let _ := emit_text g "\nlet loop_submit :=\n";
     let _ := emit_text g "  | (m : bytes) (seconds nanos : u32) : u32 -> (\n";
-    let _ := emit_text g "    let request := block_new m 10;\n";
+    let _ := emit_text g "    let request := block_new m 11;\n";
     let _ := emit_text g "    let (now, part) := match seconds with\n";
     let _ := emit_text g "      | 0 when nanos = 0 -> (loop_word m 1, loop_word m 2)\n";
     let _ := emit_text g "      | _                -> driver_submit m request;\n";
@@ -149,6 +150,10 @@ let emit_file_runtime :=
     let _ := emit_text g "    let request := loop_submit m 0 0;\n";
     let _ := emit_text g "    let _ := block_put m request 5 kind;\n";
     let _ := emit_text g "    let _ := driver_file m request path;\n";
+    let _ := emit_text g "    request\n  )\n\nlet loop_pour :=\n";
+    let _ := emit_text g "  | (m : bytes) (path vector : u32) : u32 -> (\n";
+    let _ := emit_text g "    let request := loop_file m 2 path;\n";
+    let _ := emit_text g "    let _ := block_put m request 10 vector;\n";
     emit_text g "    request\n  )\n"
   )
 

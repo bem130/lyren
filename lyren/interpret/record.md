@@ -7,7 +7,7 @@ result everywhere:
 
 ```text
 argument 0 = some "a.txt"
-take_file "a.txt" = ok (bytes "one\n")
+pour_file "a.txt" = ok (bytes "one\n")
 give_bytes 1 (bytes "one\n") = ok ()
 argument 1 = none
 ```
@@ -31,7 +31,7 @@ unsupported, detail 6, at the declaration of the operation:
 ```text
 $ lyr exec --host short.run cat.lyr
 cat.lyr:1:5  warning[N35] Not evaluated yet: unsupported operation of the host
-  | let take_file : string -> result bytes u32 / fs.read
+  | let pour_file : ref string -> mut (vector u8) -> result u32 u32 / alloc, fs.read, state
   |     ^
   = help: Run it natively or on a recorded run, with --native or --host RECORD.
 ```
@@ -50,7 +50,7 @@ so its length has no limit. It is joined twice:
   answers. Texts and bytes go to the evaluator's [texts](texts.md).
 - A compiled test reads the record from its standard input with
   [test_host.lyr](../generate/test_host.lyr). There a request without an answer is
-  a fault, as in `fault: no answer for take_file`.
+  a fault, as in `fault: no answer for pour_file`.
 
 A case of the [test corpus](../.x/tests/README.md#authoring) holds its record in
 `host`, and both of them must give the value that it claims.

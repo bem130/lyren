@@ -56,37 +56,13 @@ let name_bytes :=
     alloc count
   )
 
-// The next octets of the standard input, as the words of a result with an option.
-let host_input :=
-  | (m : bytes) : (u32, u32, u32, u32) -> (
-    let at    := built_room m 1;
-    let left  := machine_built_bytes + built_capacity m - at;
-    let count := match left < 65536 with
+// How many octets one read may put behind the built texts, from the place at on.
+let input_room :=
+  | (m : bytes) (at : u32) : u32 -> (
+    let left := machine_built_bytes + built_capacity m - at;
+    match left < 65536 with
       | true  -> left
-      | false -> 65536;
-    let n := host_read (0, at, count, m);
-    match n with
-      | 0 -> (0, 0, 0, 0)
-      | _ when host_failed n -> (1, 0 - n, 0, 0)
-      | _                    -> (0, 2, built_octets m n, n)
-  )
-
-let host_file :=
-  | (m : bytes) (path : u32) : (u32, u32, u32) -> (
-    let file := open_named m path 0 0;
-    match host_failed file with
-      | true  -> (1, 0 - file, 0)
-      | false -> read_text m file
-  )
-
-// The whole file, as the words of a result. It closes the file.
-let read_text :=
-  | (m : bytes) (file : u32) : (u32, u32, u32) -> (
-    let count := read_whole m file 0;
-    let _     := host_close file;
-    match host_failed count with
-      | true  -> (1, 0 - count, 0)
-      | false -> (0, built_octets m count, count)
+      | false -> 65536
   )
 
 // The octets become the file, which a new one gets the access that the system gives
@@ -116,13 +92,20 @@ let host_put_text :=
   )
 
 // The system would end a path at a zero octet and open another file, so such a path
-// is EINVAL.
+// is EINVAL. The system has read the path once the file is open, so all paths but very
+// long ones take the same room, and a program can open files as long as it runs.
 let open_named :=
   | (m : bytes) (path flags mode : u32) : u32 -> (
     let record := text_record m path;
     let start  := word_at m record;
     let length := word_at m (record + 4);
     match count_zeros m start (start + length) 0 with
+      | 0 when length < 4096 -> (
+        let name := waiting_records (length / 8 + 1);
+        let _    := copy_out m name start 0 length;
+        let _    := put (name, length, 0);
+        host_open (flags, mode, name)
+      )
       | 0 -> host_open (flags, mode, copy_behind m start length (length + 1))
       | _ -> 0 - 22
   )
@@ -171,6 +154,87 @@ let read_whole :=
       | 0 -> count
       | _ when host_failed n -> n
       | _                    -> read_whole m file (count + n)
+  )
+
+let host_pour_file :=
+  | (m : bytes) (path vector : u32) : (u32, u32) -> (
+    let file := open_named m path 0 0;
+    match host_failed file with
+      | true  -> (1, 0 - file)
+      | false -> pour_opened m file vector
+  )
+
+// The whole file goes behind the bytes of a vector. If that fails, the vector has the
+// bytes that it had. This closes the file.
+let pour_opened :=
+  | (m : bytes) (file vector : u32) : (u32, u32) -> (
+    let length := vector_length m vector;
+    let cause  := pour_rest m file vector;
+    let _      := host_close file;
+    match cause with
+      | 0 -> (0, vector_length m vector - length)
+      | _ -> (1, cause + 0 * block_put m vector 1 length)
+  )
+
+// The system writes to the room that the vector has. Once that is full, the next octets
+// lie behind the built texts until the vector has room for them. So it asks for no more
+// than a file needs, and the end of the file asks for nothing. Return zero or the error,
+// which is 12 if its provider grants no room.
+let pour_rest :=
+  | (m : bytes) (file vector : u32) : u32 -> (
+    let length := vector_length m vector;
+    let left   := vector_capacity m vector - length;
+    match left with
+      | 0 -> (
+        let at := built_room m 1;
+        let n  := host_read (file, at, input_room m at, m);
+        match true with
+          | _ when n = 0         -> 0
+          | _ when host_failed n -> 0 - n
+          | _ when 0 < append_read m vector n -> 12
+          | _                                 -> pour_rest m file vector
+      )
+      | _ -> (
+        let at := block_start m (vector_buffer m vector) + length;
+        let n  := host_read (file, at, left, m);
+        match true with
+          | _ when n = 0         -> 0
+          | _ when host_failed n -> 0 - n
+          | _ -> (
+            let _ := block_put m vector 1 (length + n);
+            pour_rest m file vector
+          )
+      )
+  )
+
+// The octets count as built ones while the vector grows, or its new block could lie over
+// them.
+let append_read :=
+  | (m : bytes) (vector count : u32) : u32 -> (
+    let used    := word_at m 28;
+    let at      := built_octets m count;
+    let refused := vector_append m vector 1 at count;
+    let _       := set_word m 28 used;
+    refused
+  )
+
+// The vector has room for all that the task wants before anything is taken.
+let host_pour_input :=
+  | (m : bytes) (wanted vector : u32) : (u32, u32) -> (
+    let count := match wanted < 65536 with
+      | true  -> wanted
+      | false -> 65536;
+    match true with
+      | _ when count = 0 -> (0, 0)
+      | _ when 0 < vector_reserve m vector 1 count -> (1, 12)
+      | _ -> (
+        let length := vector_length m vector;
+        let at     := block_start m (vector_buffer m vector) + length;
+        let n      := host_read (0, at, count, m);
+        match host_failed n with
+          | true  -> (1, 0 - n)
+          | false -> (0, n + 0 * block_put m vector 1 (length + n))
+      )
   )
 
 // Write octets or a text to the output, 1, or the error stream, 2. Each log entry is
@@ -466,20 +530,24 @@ let host_time :=
   | (_ : bytes) : (u32, u32) -> host_monotonic 0
 
 // Octets from the entropy of the system, which nobody can guess from earlier ones.
-let host_random :=
-  | (m : bytes) (count : u32) : (u32, u32, u32) -> (
-    let at   := built_room m count;
-    let file := host_open (0, 0, "/dev/urandom\x00");
-    match host_failed file with
-      | true  -> (1, 0 - file, 0)
-      | false -> (
-        let cause := fill_from file m at count;
-        let _     := host_close file;
-        match cause with
-          | 0 -> (0, built_octets m count, count)
-          | _ -> (1, cause, 0)
-      )
-  )
+let host_pour_random :=
+  | (m : bytes) (count vector : u32) : (u32, u32) -> match true with
+    | _ when count = 0 -> (0, 0)
+    | _ when 0 < vector_reserve m vector 1 count -> (1, 12)
+    | _ -> (
+      let length := vector_length m vector;
+      let at     := block_start m (vector_buffer m vector) + length;
+      let file   := host_open (0, 0, "/dev/urandom\x00");
+      match host_failed file with
+        | true  -> (1, 0 - file)
+        | false -> (
+          let cause := fill_from file m at count;
+          let _     := host_close file;
+          match cause with
+            | 0 -> (0, count + 0 * block_put m vector 1 (length + count))
+            | _ -> (1, cause)
+        )
+    )
 
 // Read count octets to the place at. Return zero, or the error.
 let fill_from :=

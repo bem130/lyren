@@ -102,19 +102,27 @@ let pausing_unanswered := (
   ),
 )
 
-// take_file and take_text pause in the same way. The tasks take the answers of the
+// pour_file and take_text pause in the same way. The tasks take the answers of the
 // record in the order in which they start to read.
 let files_beside := (
   id := "EFF.HOST.054",
   source := raw """
-    let take_file : string -> result bytes u32 / async, fs.read
+    let pour_file :
+      ref string -> mut (vector u8) -> result u32 u32 / alloc, async, fs.read, state
+
+    let desk := arena 8
 
     let take_text : string -> result string u32 / async, fs.read
 
     let main :=
       | () -> (join (
         future (log "start"; let a := take_text "/a"; log "text"; a),
-        future (let b := take_file "/b"; log "bytes"; b),
+        future (
+          let data := mut (vector.empty_in desk ());
+          let b := pour_file "/b" data;
+          log "${vector.len data} bytes";
+          b
+        ),
         future (log "last"; take_text "/c"),
       )).await
     """,
@@ -127,10 +135,10 @@ let files_beside := (
     status := pass,
     host := raw """
       take_text "/a" = ok "one"
-      take_file "/b" = ok (bytes "\xff")
+      pour_file "/b" = err 21
       take_text "/c" = err 2
       """,
-    trace := ("start", "last", "text", "bytes"),
+    trace := ("start", "last", "text", "0 bytes"),
     native := pass,
   ),
 )
@@ -361,6 +369,58 @@ let poured_too_late := (
     host := raw """
       pour_peer 5 3 = ok (bytes "abc")
       pour_peer 5 3 = ok (bytes "de")
+      """,
+    value := "(7, 2, none, some 101)",
+    native := pass,
+  ),
+)
+
+// The same for the bytes of a file.
+let file_too_late := (
+  id := "EFF.HOST.068",
+  source := raw """
+    let pour_file :
+      ref string -> mut (vector u8) -> result u32 u32 / alloc, async, fs.read, state
+
+    let desk := arena 8
+
+    let read :
+      mut (vector u8) -> u32 / alloc, async, fs.read, state :=
+      | data -> match pour_file "/a" data with
+        | ok n  -> n
+        | err e -> e
+
+    let quick : () -> u32 / async :=
+      | () -> 7
+
+    let first :
+      mut (vector u8) -> u32 / alloc, async, fs.read, state :=
+      | data -> (
+        let one := future (read data);
+        let two := future (quick ());
+        (race (one, two)).await
+      )
+
+    let main :
+      () -> (u32, u32, option u8, option u8) / alloc, async, fs.read, state :=
+      | () -> (
+        let data := mut (vector.empty_in desk ());
+        let won  := first data;
+        let none := vector.pop data;
+        let next := read data;
+        (won, next, none, vector.pop data)
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    host := raw """
+      pour_file "/a" = ok (bytes "abc")
+      pour_file "/a" = ok (bytes "de")
       """,
     value := "(7, 2, none, some 101)",
     native := pass,

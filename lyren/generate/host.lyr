@@ -53,6 +53,32 @@ let lower_asked :=
       )
   )
 
+// The inputs of an operation wait for the handlers. known tells whether it is one of the
+// host.
+let wait_copies :=
+  | (g b : bytes) (node : u32) (known : bool) (count : u32) : u32 -> match true with
+    | _ when node = 0            -> count
+    | _ when generation_failed g -> count
+    | _ -> (
+      let (_, words) := match known with
+        | true  -> wait_lent g b node
+        | false -> wait_copy g b node;
+      wait_copies g b (next_sibling b node) known (count + words)
+    )
+
+// An operation of the host has a vector only on loan, see pouring_type of the checker. So
+// that goes along as its word, and nothing here drops it.
+let wait_lent :=
+  | (g b : bytes) (node : u32) : (u32, u32) -> (
+    let at := node_start b node;
+    let (ty, operand) := lower g b node;
+    match true with
+      | _ when generation_failed g -> (0, 0)
+      | _ when is_loan ty          -> (ty, push_words g ty operand 0 0 at)
+      | _ when owns_more g ty      -> failed_pair (lacking g lacking_input at)
+      | _                          -> wait_lowered g ty operand at
+  )
+
 // A request that no handler answers goes to the host. The answer lands where that of a
 // clause does. If main cannot ask the host, the handlers have answered everything.
 let emit_unanswered :=
@@ -178,15 +204,15 @@ let lower_inputs :=
 let operation_function :=
   | (asked : host_operation) : bytes -> match asked with
     | op_argument    -> "host_argument m"
-    | op_take_input  -> "host_input m"
-    | op_take_file   -> "host_file m"
+    | op_pour_input  -> "host_pour_input m"
+    | op_pour_file   -> "host_pour_file m"
     | op_give_bytes  -> "host_give_bytes m"
     | op_give_text   -> "host_give_text m"
     | op_put_file    -> "host_put_file m"
     | op_put_text    -> "host_put_text m"
     | op_run_program -> "host_run m"
     | op_take_time   -> "host_time m"
-    | op_take_random -> "host_random m"
+    | op_pour_random -> "host_pour_random m"
     | op_take_text   -> "host_text m"
     | op_take_facts  -> "host_facts m"
     | op_take_names  -> "host_names m"
@@ -223,18 +249,15 @@ let operation_function :=
 let answer_type :=
   | (g : bytes) (asked : host_operation) (at : u32) : u32 -> match asked with
     | op_argument    -> option_type g type_string lacking_instance at
-    | op_take_input  -> (
-      let next := option_type g type_bytes lacking_instance at;
-      outcome_type g next type_word lacking_instance at
-    )
-    | op_take_file   -> outcome_type g type_bytes type_word lacking_instance at
+    | op_pour_input  -> outcome_type g type_word  type_word lacking_instance at
+    | op_pour_file   -> outcome_type g type_word  type_word lacking_instance at
     | op_give_bytes  -> outcome_type g type_unit  type_word lacking_instance at
     | op_give_text   -> outcome_type g type_unit  type_word lacking_instance at
     | op_put_file    -> outcome_type g type_unit  type_word lacking_instance at
     | op_put_text    -> outcome_type g type_unit  type_word lacking_instance at
     | op_run_program -> outcome_type g type_word  type_word lacking_instance at
     | op_take_time   -> words_product g 2 0 at
-    | op_take_random -> outcome_type g type_bytes type_word lacking_instance at
+    | op_pour_random -> outcome_type g type_word  type_word lacking_instance at
     | op_take_facts  -> (
       let facts := words_product g 6 0 at;
       outcome_type g facts type_word lacking_instance at
@@ -264,10 +287,10 @@ let answer_type :=
     )
     | op_take_peer    -> answer_type g op_open_port at
     | op_call_peer    -> answer_type g op_open_port at
-    | op_hear_peer    -> answer_type g op_take_file at
+    | op_hear_peer    -> outcome_type g type_bytes type_word lacking_instance at
     | op_tell_peer    -> answer_type g op_open_port at
     | op_pour_peer    -> answer_type g op_open_port at
-    | op_pass_file    -> answer_type g op_take_file at
+    | op_pass_file    -> answer_type g op_pour_file at
     | op_pass_text    -> answer_type g op_take_text at
     | op_run_command  -> (
       let _     := keep_part g type_word   lacking_instance at;

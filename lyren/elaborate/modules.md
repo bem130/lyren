@@ -77,8 +77,8 @@ gives as their child, which `denoted_name` in
 The effects of the [host](host.md), as `io` and `fs.read`, are read by their text, see `host_effect_of` in
 [tree.lyr](tree.lyr). So a program may import a module `fs`, or call another
 function `read`, and `/ fs.read` still names the effect. An import gives no
-effect these names either. Where the imported module `fs` has no `read`,
-`/ fs.read` is the missing feature `effects`, at `read`.
+effect these names either, and an imported module `fs` need not have a `read`: `env.std.fs`
+has none.
 
 These are rejected for `scope`: a name that its module does not give, at
 the name; a local name imported twice, or both imported and declared, at the

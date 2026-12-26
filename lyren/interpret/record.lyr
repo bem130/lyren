@@ -1,7 +1,7 @@
 // Read a recorded run: what a program asked of the host and what the host answered,
 // one request a line and in the order of the run, as in
 //
-//   take_file "a.txt" = ok (bytes "one\n")
+//   pour_file "a.txt" = ok (bytes "one\n")
 //
 // A value is spelled as the observer prints it. The evaluator and the runtime of a
 // test read the record from their standard input while the program runs, and both

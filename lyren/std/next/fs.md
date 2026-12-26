@@ -37,7 +37,7 @@ backup: absent.txt: there is no such file
 
 | Function | Effect | What it does |
 | --- | --- | --- |
-| `read path` | `fs.read` | All bytes of a file |
+| `read_into path data` | `fs.read` and those of `vector.append` | Puts all bytes of a file behind those of `data`, a `mut (vector u8)`, and gives their number. If its provider has no room for all of them, it fails with `oom` |
 | `read_to_string path` | `fs.read` | The text of a file, or `no_text` if it is no UTF-8 |
 | `write path data`, `write_text path text` | `fs.write` | The bytes or the text become the whole file |
 | `append path data`, `append_text path text` | `fs.write` | They go to the end of the file, which is new if there is none |
@@ -89,9 +89,9 @@ it only reads, which is an effect error.
 - `symlink_to` is `std::os::unix::fs::symlink`. The name `symlink` belongs to the kind.
 - The order of `read_dir` is that of the system, as in Rust. A name that is no UTF-8
   makes it fail with `no_text`.
-- What a program reads and the names in its directories stay in its memory until it ends,
-  [6 MiB in all](../../generate/program.md#operations-of-the-host). `copy` takes none of
-  it, so it can copy a file of any size.
+- `read_into` takes the place of `fs::read`. The bytes end with their vector, and a
+  program that clears it reads the next file into the same memory. `copy` takes no memory
+  for a file, so it can copy one of any size.
 - Neither system locks a tree. Another program can change it between two calls.
 
 ## Another program in the same tree

@@ -5,7 +5,10 @@
 // read beside the tasks, the program waits in the reader and gives the same.
 let run_command : u32 -> u32 -> string -> result (u32, string) u32 / async, process
 
-let take_file : string -> result bytes u32 / async, fs.read
+let pour_file :
+  ref string -> mut (vector u8) -> result u32 u32 / alloc, async, fs.read, state
+
+let desk := arena 64
 
 let take_text : string -> result string u32 / async, fs.read
 
@@ -22,11 +25,20 @@ let main :=
       join (
         future (run       "sleep 0.05; echo late > lyren-aside/pipe"),
         future (take_text "lyren-aside/pipe"),
-        future (take_file "lyren-aside/file"),
+        future (poured "lyren-aside/file"),
         future (take_text "lyren-aside/none"),
         future (take_text "lyren-aside/octet"),
       )
     ).await;
     let _ := run "rm -r lyren-aside";
     (made, kept, read)
+  )
+
+// How many bytes the file has, and the last one.
+let poured :
+  string -> (result u32 u32, option u8) / alloc, async, fs.read, state :=
+  | path -> (
+    let data := mut (vector.empty_in desk ());
+    let read := pour_file path data;
+    (read, vector.pop data)
   )

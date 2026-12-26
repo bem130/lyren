@@ -191,7 +191,7 @@ let spread_pause :=
   )
 
 // give_turn, for which nobody holds a frame, or a call that submits a request, which is
-// one: pass_time, run_command, take_file, take_text or one of those for a connection.
+// one: pass_time, run_command, pour_file, take_text or one of those for a connection.
 let turn_kind := (
   | waits_turn
   | waits_time
@@ -209,7 +209,7 @@ let submitted_by : turn_kind -> bytes :=
   | waits_turn    -> ""
   | waits_time    -> "(3, loop_submit m"
   | waits_command -> "(3, loop_command m"
-  | waits_file    -> "(3, loop_file m 2"
+  | waits_file    -> "(3, loop_pour m"
   | waits_text    -> "(3, loop_file m 3"
   | waits_take    -> "(3, loop_net m 4 0 0"
   | waits_call    -> "(3, loop_net m 5 0"
@@ -245,7 +245,7 @@ let answer_after :=
     | waits_turn    -> type_unit
     | waits_time    -> type_unit
     | waits_command -> answer_type g op_run_command at
-    | waits_file    -> answer_type g op_take_file at
+    | waits_file    -> answer_type g op_pour_file at
     | waits_text    -> answer_type g op_take_text at
     | waits_take    -> answer_type g op_take_peer at
     | waits_call    -> answer_type g op_call_peer at
