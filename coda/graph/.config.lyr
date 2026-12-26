@@ -130,7 +130,9 @@ let pure      := lib (name := "pure",      deps := [stand, summary])
 
 let inputs    := lib (name := "inputs",    deps := [stand])
 
-let line      := lib (name := "line",      deps := [stand])
+let arms      := lib (name := "arms",      deps := [stand])
+
+let line      := lib (name := "line",      deps := [arms])
 
 let charges   := lib (name := "charges",   deps := [dead])
 
@@ -159,8 +161,8 @@ let halt      := lib (name := "halt",      deps := [names, stand, starts])
 let passes := lib (
   name := "passes",
   deps := [
-    ranges, dead, share, pure, inputs, line, charges, level, frames, once, loads,
-    hoist, thread, given, inline, embed, loop, uncalled, halt,
+    ranges, dead, share, pure, inputs, arms, line, charges, level, frames, once,
+    loads, hoist, thread, given, inline, embed, loop, uncalled, halt,
   ],
 )
 
@@ -171,9 +173,9 @@ let {pub} project := package (
     request, number, floats, bounds, state, atomics, run, shape, octets, host_call,
     table, real_ops, atomic_ops, wasm, host_type, library, preview1, filled, stand,
     interface, given, pen, shorter, graft, detours, rewrite, print, fold, notes, ranges,
-    summary, ink, wide, helpers, halves, dead, share, pure, inputs, line, charges,
-    level, frames, once, loads, hoist, thread, inline, embed, loop, uncalled, halt,
-    passes,
+    summary, ink, wide, helpers, halves, dead, share, pure, inputs, arms, line,
+    charges, level, frames, once, loads, hoist, thread, inline, embed, loop, uncalled,
+    halt, passes,
     binary (
       name   := "verify",
       source := "check_main.lyr",

@@ -48,6 +48,9 @@ let tool_sizes :=
 // 10 KiB, lsp_parse 20 and next_arms 28, where 9, 11 and 15 were free.
 // The passes frames and once, see coda/graph/frames.md, cost optimize 45 KiB, where 21
 // were free.
+// embed goes round a third time, once the other passes have made the functions lighter, see
+// coda/graph/README.md. The tools take up to 4 % fewer instructions for it. That costs
+// x64_linux 16 KiB, where 7 were free, and leaves lsp_syntax and next_collect one.
 let limits : [(bytes, u32)] := [
   ("arms", 128),
   ("bind", 160),
@@ -81,7 +84,7 @@ let limits : [(bytes, u32)] := [
   ("lsp_render", 352),
   ("lsp_server", 160),
   ("lsp_settle", 608),
-  ("lsp_syntax", 224),
+  ("lsp_syntax", 240),
   ("lyr", 928),
   ("lyr-check", 160),
   ("lyr-sys", 32),
@@ -89,7 +92,7 @@ let limits : [(bytes, u32)] := [
   ("mutation", 72),
   ("next_arms", 160),
   ("next_coda", 544),
-  ("next_collect", 176),
+  ("next_collect", 192),
   ("next_generate", 1312),
   ("next_groups", 192),
   ("next_module", 224),
@@ -108,7 +111,7 @@ let limits : [(bytes, u32)] := [
   ("types", 160),
   ("wasi", 32),
   ("wasm", 32),
-  ("x64_linux", 352),
+  ("x64_linux", 400),
 ]
 
 // The names of the executables, one on each line, in the order of the table. The

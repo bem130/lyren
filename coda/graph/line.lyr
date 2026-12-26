@@ -1,5 +1,5 @@
-// Straighten the graph. A switch whose edges are all equal becomes a jump.
-// Code that only one jump leads to follows in its place. An edge to a block
+// Straighten the graph. A switch whose edges all do the same becomes a jump, see
+// arms.lyr. Code that only one jump leads to follows in its place. An edge to a block
 // that only jumps goes where that jump goes.
 let env.package.graph.cells
 
@@ -11,80 +11,120 @@ let env.package.graph.flow
 
 let env.package.graph.stand
 
+let env.package.graph.arms
+
 // Return how many endings and blocks change.
 let {pub} function :=
   | (b : bytes) (reached count : u32) : u32 -> (
-    let ways := decide b reached 0 0;
     let _    := forget b 0 count;
-    let _    := count_edges b reached 0;
     let _    := arrive b 0;
+    let _    := count_edges b reached 0;
+    let ways := decide b reached reached 0;
     each b joining reached 0 ways |> each b passing reached 0
   )
 
+// The last block comes first, so what stands in an arm is decided before its switch.
 let decide :=
-  | (b : bytes) (reached k found : u32) : u32 -> match k with
-    | _ when k = reached -> found
+  | (b : bytes) (reached left found : u32) : u32 -> match left with
+    | 0 -> found
     | _ -> (
-      let n    := flow.nth b reached k;
+      let n    := flow.nth b reached (left - 1);
       let at   := flow.ending b n;
       let more := match code.finish b at with
-        | words.switch   -> (
-          let (way, left) := code.first_edge b at;
-          one_way b n way way left
-        )
+        | words.switch   -> switch b n at
         | words.return   -> 0
         | words.jump     -> 0
         | words.tail     -> 0
         | words.trap     -> 0
         | words.tail_ref -> 0
         | words.endless  -> 0;
-      decide b reached (k + 1) (found + more)
+      decide b reached (left - 1) (found + more)
     )
+
+let switch :=
+  | (b : bytes) (n at : u32) : u32 -> (
+    let (way, left) := code.first_edge b at;
+    match left with
+      | 2 -> two_ways b n at way (code.after_edge b way)
+      | _ -> (
+        let (following, rest) := code.next_edge b way left;
+        one_way b n way following rest
+      )
+  )
+
+// A comparison is 0 or 1, and the only case says which of them the first edge is for.
+let two_ways :=
+  | (b : bytes) (n at case default : u32) : u32 ->
+    match cells.load4 b (at + 6) with
+      | 1 -> choose b n (compared b at) default case
+      | _ -> choose b n (compared b at) case    default
+
+let choose :=
+  | (b : bytes) (n key zero one : u32) : u32 ->
+    match arms.compare b key zero one with
+      | 0 -> 0
+      | _ -> (
+        let _ := stand.set_way b n one;
+        let _ := arms.drop b zero;
+        1
+      )
+
+// The value that decides a switch and 1 more, if it is a comparison.
+let compared :=
+  | (b : bytes) (at : u32) : u32 -> (
+    let key   := cells.load b (at + 2);
+    let place := stand.definition b key;
+    match place with
+      | 0 -> 0
+      | _ when code.operation b place - words.first_comparison < 4 ->
+        match cells.load4 b (at + 6) < 2 with
+          | true  -> key + 1
+          | false -> 0
+      | _                                                          -> 0
+  )
 
 let one_way :=
-  | (b : bytes) (n first way left : u32) : u32 -> match left with
-    | 0 -> (
+  | (b : bytes) (n first way left : u32) : u32 -> match all_alike b first way left with
+    | false -> 0
+    | true  -> (
       let _ := stand.set_way b n first;
+      let _ := drop_all b way left;
       1
     )
-    | _ when same_edge b first way (code.after_edge b first) -> (
+
+// Whether the edges from `way` on do the same as the first one.
+let all_alike :=
+  | (b : bytes) (first way left : u32) : bool -> match left with
+    | 0 -> true
+    | _ -> match arms.compare b 0 first way with
+      | 0 -> false
+      | _ -> (
+        let (following, rest) := code.next_edge b way left;
+        all_alike b first following rest
+      )
+
+let drop_all :=
+  | (b : bytes) (way left : u32) : u32 -> match left with
+    | 0 -> 0
+    | _ -> (
+      let _ := arms.drop b way;
       let (following, rest) := code.next_edge b way left;
-      one_way b n first following rest
+      drop_all b following rest
     )
-    | _                                                      -> 0
 
-// Edges to the same block have the same number of inputs.
-let same_edge :=
-  | (b : bytes) (at there stop : u32) : bool -> match at with
-    | _ when cells.load b at = cells.load b there ->
-      same_values b (at + 4) stop (there + 4)
-    | _                                           -> false
-
-let same_values :=
-  | (b : bytes) (at stop there : u32) : bool -> match at with
-    | _ when at = stop -> true
-    | _ when cells.load b at = cells.load b there ->
-      same_values b (at + 2) stop (there + 2)
-    | _                                           -> false
-
-// Two bytes for each block with the number of edges to it. The entry has
-// one more, so it never follows a jump. A block that others are left out
-// for has to stay.
-let arrivals :=
-  | (n : u32) : u32 -> stand.spare + 2 * n
-
+// Two bytes for each block. A block that others are left out for has to stay.
 let must_stay :=
   | (n : u32) : u32 -> stand.spare + 8192 + 2 * n
 
 let arrive :=
   | (b : bytes) (n : u32) : u32 ->
-    cells.store b (arrivals n) (cells.load b (arrivals n) + 1)
+    cells.store b (arms.arrivals n) (cells.load b (arms.arrivals n) + 1)
 
 let forget :=
   | (b : bytes) (n count : u32) : u32 -> match n with
     | _ when n = count -> 0
     | _ -> (
-      let _ := cells.store b (arrivals  n) 0;
+      let _ := cells.store b (arms.arrivals n) 0;
       let _ := cells.store b (must_stay n) 0;
       forget b (n + 1) count
     )
@@ -120,21 +160,31 @@ let each :=
       let place := match this with
         | joining -> k
         | passing -> reached - 1 - k;
-      let n := flow.nth b reached place;
-      let (way, left) := stand.edges b n;
-      let more := match left with
-        | 1 -> match this with
-          | joining -> join b way
-          | passing -> pass b n way
-        | _ -> 0;
+      let more := flow.nth b reached place |> look b this;
       each b this reached (k + 1) (found + more)
     )
+
+// No edge leads to a block of an arm that went.
+let look :=
+  | (b : bytes) (this : round) (n : u32) : u32 -> (
+    let edges := cells.load b (arms.arrivals n);
+    match edges with
+      | 0 -> 0
+      | _ -> (
+        let (way, left) := stand.edges b n;
+        match left with
+          | 1 -> match this with
+            | joining -> join b way
+            | passing -> pass b n way
+          | _ -> 0
+      )
+  )
 
 // Let the target follow if this jump is the only edge to it.
 let join :=
   | (b : bytes) (way : u32) : u32 -> (
     let n := cells.load b way;
-    match cells.load b (arrivals n) with
+    match cells.load b (arms.arrivals n) with
       | 1 -> (
         let _ := stand.set_fate b n stand.follows;
         let _ := flow.first_value b n |> bind b (way + 4) (code.after_edge b way);

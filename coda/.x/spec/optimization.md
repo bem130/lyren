@@ -126,7 +126,7 @@ names. A new pass needs [decision A](#7-decisions-that-are-needed).
 | `share`, `pure` (with `summary`) | S3, S4 (including pure calls), I6 |
 | `dead` (with `summary`) | S5, S6, I6 |
 | `ranges` | S7, S12, C4, K1, K7 |
-| `inputs`, `line` | C3; C1, C2 |
+| `inputs`, `line` | C3; C1, C2, S13 (a 0 and a 1 that a comparison decides) |
 | `thread` | C5 (not for the state of a loop) |
 | `charges`, `frames` | K5 |
 | `once` | L7 (the question at the head of a loop, if one side leaves it) |
