@@ -1,0 +1,29 @@
+let env.std.text.builder
+let env.std.text.builder.(builder)
+
+let r := arena 100000
+
+let main :=
+  | () -> (
+    let line := mut (builder.empty_in r);
+    walk 6 line;
+    log "${builder.view line}";
+    builder.clear line;
+    walk 7 line;
+    log "${builder.view line} in ${builder.len line} bytes"
+  )
+
+let walk : u64 -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | n line -> (
+    builder.add_u64 n line;
+    match n with
+      | 1 -> ()
+      | _ -> (
+        builder.add_char 8594 line;
+        walk (follow n) line
+      )
+  )
+
+let follow : u64 -> u64 :=
+  | n when n & 1 = 0 -> n >> 1
+  | n                -> 3 * n + 1

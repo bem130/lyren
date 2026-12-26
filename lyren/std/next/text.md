@@ -55,7 +55,7 @@ value "[width: 88][title: 1 + 1 = 2]"
 - A native program has [room](../../generate/runtime.md) for 262,144 texts in one run and
   stops with `fault: text space full` beyond them. A search takes none, and neither does a
   part, a line or a word that a fold gives. `repeat` takes one for each time and
-  `replace` one for each gap.
+  `replace` one for each gap. A [builder](builder.md) takes one for the whole text.
 - There is no list of parts yet, so `split`, `lines` and `words` are folds. `step` takes
   what the parts before made, and then a part.
 
@@ -210,8 +210,8 @@ value ()
 - What a reader sees as one letter can be several characters. An e and the accent U+0301
   count as two, and é as one.
 - `cut`, `next` and `within` copy nothing. A `fold` reads each character once.
-- The language has no operation that makes a text of a number yet, so neither has this
-  module.
+- A [builder](builder.md) goes the other way. Its `add_char` puts the character with a
+  number behind a text.
 
 ```text
 count (x + y) = count x + count y

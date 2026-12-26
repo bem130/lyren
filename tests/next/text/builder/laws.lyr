@@ -1,0 +1,86 @@
+// The laws of a builder on twelve texts and all pairs of them, against what a hole of a
+// text and the module for characters give.
+let env.std.text.builder
+let env.std.text.builder.(builder)
+let env.std.text.utf8
+
+let r := arena 60000000
+
+let main :=
+  | () -> log "${singles 12 + pairs 12 12} laws are broken"
+
+let singles : u32 -> u32 / alloc, fail oom, state, diverge :=
+  | 0 -> 0
+  | n -> single (sample n) + singles (n - 1)
+
+let pairs : u32 -> u32 -> u32 / alloc, fail oom, state, diverge :=
+  | 0 _ -> 0
+  | n 0 -> pairs (n - 1) 12
+  | n k -> pair (sample n) (sample k) + pairs n (k - 1)
+
+let single : str -> u32 / alloc, fail oom, state, diverge :=
+  | s -> (
+    let b     := mut (builder.empty_in r);
+    let empty := broken (builder.is_empty b) + unlike "" (builder.view b);
+    spelled s b;
+    let letters := unlike s (builder.view b);
+    let copy    := builder.text b;
+    let copied  := unlike s (string.view copy);
+    let cuts    := cut_at (str.len s + 2) s;
+    builder.clear b;
+    empty + letters + copied + cuts + unlike "" (builder.view b)
+  )
+
+// The characters of a text, one after another.
+let spelled : str -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | s b -> match utf8.next s with
+    | none -> ()
+    | some (c, rest) -> (
+      builder.add_char c b;
+      spelled rest b
+    )
+
+let cut_at : u32 -> str -> u32 / alloc, fail oom, state, diverge :=
+  | n s -> (
+    let b := mut (builder.empty_in r);
+    builder.add s b;
+    builder.truncate n b;
+    let (front, _) := utf8.within n s;
+    let here := unlike front (builder.view b);
+    match n with
+      | 0 -> here
+      | _ -> here + cut_at (n - 1) s
+  )
+
+let pair : str -> str -> u32 / alloc, fail oom, state, diverge :=
+  | s t -> (
+    let b := mut (builder.empty_in r);
+    builder.add s b;
+    builder.add t b;
+    let both   := "${s}${t}";
+    let joined := unlike (string.view both) (builder.view b);
+    let size   := broken (decide_bool (builder.len b = str.len s + str.len t));
+    builder.truncate (str.len s) b;
+    joined + size + unlike s (builder.view b)
+  )
+
+let unlike : str -> str -> u32 :=
+  | s t -> broken (decide_bool (s = t))
+
+let broken : bool -> u32 :=
+  | true  -> 0
+  | false -> 1
+
+let sample : u32 -> str :=
+  | 1  -> ""
+  | 2  -> "a"
+  | 3  -> "é"
+  | 4  -> "日"
+  | 5  -> "😀"
+  | 6  -> "two words"
+  | 7  -> "naïve café"
+  | 8  -> "日本語の文"
+  | 9  -> "a😀é日b"
+  | 10 -> "e\u{301}"
+  | 11 -> "a line of more than sixteen bytes, which is about as long as most of them\n"
+  | _  -> "ünïcödé all över the pläce, so that no wörd of four bytes is plain for löng"
