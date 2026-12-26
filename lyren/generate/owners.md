@@ -83,6 +83,13 @@ is the word of the part, as the exclusive loan `f p.xs` is, and needs no place. 
 holds for a vector in a unit that writes no local. Unsupported is such a name for a part
 that is a slice or a function.
 
+To read `p.x` of a place asks for the records of `x` alone, see `held_field`, and a call
+that takes a copy of `p.x` leaves the other fields where they are. The index of a path such
+as `vs[f ()].x` runs once, so a field is looked up once too. A write is `place_put`, and
+`place_free` gives the record back. In the program of a user each is one or two stores,
+since a record of a place owns nothing. In that of a test both ask whether the record is
+live, so a write to a place that is gone is a fault there.
+
 ## Places
 
 In a unit that writes a local or names `mem`, `let p := mut e;` keeps a value with owners

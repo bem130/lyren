@@ -196,7 +196,7 @@ let write_records :=
     | 0 -> (type_unit, 0)
     | _ -> (
       let _ := note_effect g;
-      let _ := note_cells  g;
+      let _ := note_cell_use g uses_place;
       let _ := reserve_wildcard g at;
       let _ := emit_on_line g 0 "let _ := ";
       let _ := emit_writes g b record operand count;
@@ -207,7 +207,7 @@ let write_records :=
 // One statement writes all words, since each statement takes a level of its function.
 let emit_writes :=
   | (g b : bytes) (record operand count : u32) : u32 -> (
-    let _ := emit_text     g "cell_set m ";
+    let _ := emit_text     g "place_put m ";
     let _ := emit_variable g record;
     let _ := emit_byte     g 32;
     let _ := emit_operand g b operand;
@@ -452,7 +452,8 @@ let empty_words :=
 // The end of a place gives its records back.
 let emit_place_drop :=
   | (g : bytes) (record count : u32) : u32 -> (
-    let _ := emit_cell_drop g;
+    let _ := note_cell_use g uses_place;
+    let _ := emit_text     g "place_free m ";
     let _ := emit_variable g record;
     match count with
       | 1 -> 0
@@ -460,6 +461,29 @@ let emit_place_drop :=
         let _ := emit_text g " + ";
         emit_place_drop g (record + 1) (count - 1)
       )
+  )
+
+// A record of a place owns nothing, so a write is one store. The program of a test asks
+// each time whether the record is live, as for any other cell.
+let emit_place_helpers :=
+  | (g : bytes) : u32 -> (
+    let checks := load_word g generate_call_rooms = 0;
+    let _      := emit_text g "\nlet place_put :=\n";
+    let _      := emit_text g "  | (m : bytes) (cell contents : u32) : u32 ->\n    ";
+    let _ := match checks with
+      | true  -> emit_text g "cell_set m cell contents\n"
+      | false -> (
+        let _ := emit_small_way  g "small_set m cell contents";
+        let _ := emit_text       g "set_word m (";
+        let _ := emit_word_place g;
+        emit_text g ") contents\n"
+      );
+    let _ := emit_text g "\nlet place_free :=\n";
+    let _ := emit_text g "  | (m : bytes) (cell : u32) : u32 -> (\n    let _ := ";
+    let _ := match checks with
+      | true  -> emit_text g "cell_replace m cell 0 (word_at m 40);\n"
+      | false -> emit_text g "set_word m (cell_word cell) (word_at m 40);\n";
+    emit_text g "    set_word m 40 cell\n  )\n"
   )
 
 // The inputs of a function from the local index on, each of which is a place of the

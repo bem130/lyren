@@ -28,9 +28,9 @@ let bind_origin :=
     match true with
       | _ when wildcard_name b name -> 0
       | _ when 0 < place            -> push_place g name place record at
-      | _ when names_block ty       ->
+      | _ when names_block ty ->
         push_local g name (exclusive_type ty) operand 0 at
-      | _                           -> lacking g lacking_expression at
+      | _                     -> lacking g lacking_expression at
   )
 
 // Whether a part is an array or a vector. Its word is the number of a block, which stays
@@ -61,7 +61,7 @@ let origin_of :=
 // Whether count words were read from the records from record on.
 let from_place :=
   | (g : bytes) (operand record count : u32) : bool -> match true with
-    | _ when count = 0                             -> true
+    | _ when count = 0 -> true
     | _ when opposite (origin_of g operand = record) -> false
     | _ -> from_place g (operand + 1) (record + 1) (count - 1)
 
@@ -117,18 +117,18 @@ let number_inside :=
       let value := fresh_variable g at;
       let _     := set_region g value (region_of g handle);
       let _     := emit_binding g value;
-      let _     := emit_text g "inner_place (";
+      let _     := emit_text    g "inner_place (";
       let far   := word - block_word_base;
       let _     := match word < block_word_base with
         | true  -> (
-          let _ := emit_text   g "slot_record ";
+          let _ := emit_text g "slot_record ";
           let _ := emit_handle g b handle above;
           emit_offset g " + " (4 + word * 4)
         )
         | false -> (
-          let _ := emit_text      g "block_spot m (";
+          let _ := emit_text g "block_spot m (";
           let _ := emit_slot_word g b handle above (far / block_word_room);
-          let _ := emit_text      g ") ";
+          let _ := emit_text g ") ";
           emit_decimal g (far % block_word_room * 4)
         );
       let _ := emit_text g ");";
@@ -141,14 +141,14 @@ let places_inside :=
 let emit_inner_helpers :=
   | (g : bytes) : u32 -> (
     let small := mask_has (get (g, 127)) uses_small;
-    let _ := match small with
+    let _     := match small with
       | true  -> emit_small_helpers g
       | false -> emit_text g "\nlet inner_base := 1073741824\n";
     let _ := emit_text g "\nlet inner_place :=\n";
     let _ := emit_text g "  | (at : u32) : u32 -> inner_base + at / 4\n";
     let _ := emit_text g "\nlet word_place :=\n";
     let _ := emit_text g "  | (cell : u32) : u32 -> match cell < inner_base with\n";
-    let _ := emit_text g "    | true  -> cell_record cell + 4\n";
+    let _ := emit_text g "    | true  -> cell_word cell\n";
     emit_text g "    | false -> (cell - inner_base) * 4\n"
   )
 
@@ -156,7 +156,7 @@ let emit_inner_helpers :=
 let emit_word_place :=
   | (g : bytes) : u32 -> match places_inside g with
     | true  -> emit_text g "word_place cell"
-    | false -> emit_text g "cell_record cell + 4"
+    | false -> emit_text g "cell_word cell"
 
 // Whether an argument gives the loan itself: a call, a block and a match.
 let gives_place :=
@@ -237,3 +237,48 @@ let lend_unwritten :=
       (exclusive_type lent, operand)
     )
     | false -> lower_argument g b argument lent
+
+// The words that a path of fields names, also the block that an array in a field of a
+// place has now. An assignment may give the field another one, so p.xs[i] := e; asks
+// again once e is done.
+let held_field :=
+  | (g b : bytes) (argument : u32) : (u32, u32) -> asked_field g b argument false
+
+// The same for what stays in its field when it is lent, and (0, 0) for any other field of
+// a place. The place may have an index, so this names it once.
+let asked_field :=
+  | (g b : bytes) (argument : u32) (lent : bool) : (u32, u32) -> (
+    let (held, record) := part_records g b (unwrapped b argument);
+    let asked := match lent with
+      | true  -> stays_in_field held
+      | false -> true;
+    match true with
+      | _ when generation_failed g -> (0, 0)
+      | _ when held = 0            -> lent_path g b argument
+      | _ when opposite asked      -> (0, 0)
+      | _ -> (
+        let word := load_word g 36 + 1;
+        let _    := read_records g record (words_of held) (node_start b argument);
+        (held, word)
+      )
+  )
+
+// What stays in a field is lent there, and any other field is read. Neither reads the
+// fields beside it.
+let lend_field :=
+  | (g b : bytes) (argument : u32) : (u32, u32) -> (
+    let (own, operand) := asked_field g b argument true;
+    match true with
+      | _ when generation_failed g -> (0, 0)
+      | _ when is_loan own         -> (own, operand)
+      | _ when stays_in_field own  -> (loan_of own, operand)
+      | _                          -> lower g b argument
+  )
+
+let stays_in_field :=
+  | (ty : u32) : bool -> match true with
+    | _ when is_loan ty   -> true
+    | _ when is_array ty  -> true
+    | _ when is_vector ty -> true
+    | _ when is_cell ty   -> true
+    | _                   -> ty = type_string
