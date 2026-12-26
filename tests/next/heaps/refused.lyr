@@ -1,0 +1,49 @@
+// A provider with little storage. A push that it refuses fails with oom and leaves the
+// heap as it was. push_pop, pop and update take none, so they work in a full heap too.
+let env.std.cmp.(ordering, words)
+let env.std.heap
+let env.std.heap.(heap)
+
+let r := arena 200
+
+let main :=
+  | () -> (
+    let h : heap u32 := mut (heap.empty_in r);
+    log "pushes refused: ${filled 100 0 h}";
+    log "items ${heap.size h}, sum ${sum h}";
+    log "push of 7: ${made (with (attempt oom) (heap.push rising 7 h))}";
+    log "items ${heap.size h}, sum ${sum h}";
+    log "push_pop of 200 gives ${heap.push_pop rising 200 h}";
+    heap.update rising (
+      | (x : mut u32) -> (
+        x := x + 100;
+      )
+    ) h;
+    match heap.pop rising h with
+      | none   -> log "empty"
+      | some x -> log "then ${x}";
+    log "push of 7: ${made (with (attempt oom) (heap.push rising 7 h))}";
+    log "items ${heap.size h}, sum ${sum h}"
+  )
+
+// Put in the numbers from n down to 1, and count those that do not fit.
+let filled : u32 -> u32 -> mut (heap u32) -> u32 / alloc, state, diverge :=
+  | 0 lost _ -> lost
+  | n lost h -> (
+    let done := with (attempt oom) (heap.push rising n h);
+    filled (n - 1) (lost + refused done) h
+  )
+
+let refused : result () oom -> u32 :=
+  | ok _  -> 0
+  | err _ -> 1
+
+let made : result () oom -> string :=
+  | ok _  -> "made"
+  | err _ -> "refused"
+
+let sum : ref (heap u32) -> u32 / diverge :=
+  | h -> heap.look (| (n : u32) (x : ref u32) -> n + u32 x) 0 h
+
+let rising : ref u32 -> ref u32 -> ordering :=
+  | x y -> words (u32 x) (u32 y)

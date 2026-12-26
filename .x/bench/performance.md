@@ -620,3 +620,47 @@ for `stable` and 1.35 for `tally`, by the faster of two runs.
 
 To optimize one of the 27 programs takes 9.4 ms on average, where it took 8.6, with the
 start of the process. `optimize` has 417,590 bytes instead of 371,707.
+
+## The first of many · 2026-12-26
+
+The machine and the programs are those of the sections above. The compiler before is the one
+of `15902e17`. `timers` takes the first of 100,000 numbers out of an
+[`env.std.heap`](../../lyren/std/next/heap.lyr) and puts a later one in, 2,000,000 times.
+Both compilers get the same source of it. The shortest of 9 runs in turn and in brackets the
+median, with the start of the process, and the instructions that `valgrind` counted:
+
+| Program | Before (ms) | After (ms) | Instructions | Bytes before | After |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `timers` | 396.8 (415.0) | 235.5 (249.7) | 0.71 of before | 16,430 | 16,640 |
+| `search` | 336.3 (343.6) | 250.3 (254.6) | 0.62 | 14,425 | 14,259 |
+| `sort` | 206.2 (210.9) | 185.2 (191.7) | 0.93 | 17,784 | 17,592 |
+| `stable` | 270.1 (278.8) | 264.4 (270.1) | 0.98 | 15,879 | 16,118 |
+| `sweep` | 74.1 (76.6) | 71.2 (73.2) | 0.91 | 14,793 | 14,919 |
+| `tally` | 494.7 (511.8) | 455.8 (485.1) | 0.92 | 25,524 | 24,714 |
+| `names` | 970.6 (1,148.5) | 1,041.3 (1,097.0) | 0.98 | 22,508 | 23,521 |
+| `lines` | 150.8 (156.7) | 153.1 (158.2) | 0.90 | 20,964 | 20,557 |
+
+The runs of `names` differ among themselves by more than its two columns do.
+
+A heap compares two children on its way down and takes the one that comes first. No
+processor can foresee which one that is, so a branch there goes wrong half of the time. Two
+changes make a number of it, and they need each other:
+
+1. [`line`](../../coda/graph/arms.lyr) looks at all the ways behind a switch. If they do the
+   same, one is enough. If one hands on a 0 and the other a 1 where a comparison decides,
+   the comparison is that number. Without this change `timers` takes 319 ms.
+2. [The order for `all`](../../coda/graph/README.md#optimize-a-module) has a third round of
+   `embed`, `inline` and `uncalled`. A comparison that gives an `ordering` and the `match`
+   on it only come together there. Without that round `timers` takes 378 ms and `search` 333.
+
+[`loads`](../../coda/graph/loads.lyr) knows more too: a block to which only one other leads
+starts with what that one has read and written. That takes 0 to 2 percent of the
+instructions of these programs and no time that the runs could show. It makes the tools of
+the compiler 63 KB smaller. Its price was 12,000 units of the
+[budget](../../coda/graph/README.md#refusals) for each unit of work, and a module with many
+accesses to one object took up to 144,000. A load asks the last eight accesses now, which
+takes at most 22,000, and the price is 23,000.
+
+The tools of the compiler take 0.1 to 3.9 percent fewer instructions on fixed inputs. The
+third round makes them larger, 11.07 MB in place of 10.87, and
+[three limits](../tool_sizes.lyr) rose for it.

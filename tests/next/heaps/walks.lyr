@@ -1,0 +1,90 @@
+// Twelve walks of a hundred steps over a heap of numbers. A line has the number of items
+// and a hash of what each step of a walk answers, as Python has them for a sorted list.
+let env.std.cmp.(ordering, words)
+let env.std.heap
+let env.std.heap.(heap)
+let env.std.vector
+
+let r := arena 100000
+
+let main :=
+  | () -> walk_from 1
+
+let walk_from : u32 -> () / log, alloc, fail oom, state, diverge :=
+  | seed when seed < 13 -> (
+    let h : heap u32 := mut (heap.empty_in r);
+    log (walk 100 (seed * 7919) 0 h);
+    walk_from (seed + 1)
+  )
+  | _                   -> ()
+
+let walk :
+  u32 -> u32 -> u64 -> mut (heap u32) -> string / alloc, fail oom, state, diverge :=
+  | 0 _ hash h    -> "${heap.size h} ${hash}"
+  | n seed hash h -> (
+    let next := seed * 1664525 + 1013904223;
+    let x    := next >> 16;
+    let told := step (rem x 12) (rem (x >> 4) 50) h;
+    walk (n - 1) next (taken (taken hash told) (hash_of h)) h
+  )
+
+let taken : u64 -> u64 -> u64 :=
+  | hash x -> hash * 1099511628211 + x
+
+// The sum and the first item, since the others lie in no order that a user may count on.
+let hash_of : ref (heap u32) -> u64 / diverge :=
+  | h -> (
+    let sum := heap.look (| (n : u64) (x : ref u32) -> n + u64 x) 7 h;
+    match heap.first h with
+      | none   -> sum * 64
+      | some x -> sum * 64 + u64 x + 1
+  )
+
+// Do one of twelve things with a small number, and tell what it answers.
+let step : u32 -> u32 -> mut (heap u32) -> u64 / alloc, fail oom, state, diverge :=
+  | 0 _ h -> told (heap.pop rising h)
+  | 1 _ h -> told (heap.pop rising h)
+  | 2 k h -> u64 (heap.push_pop rising k h)
+  | 3 k h -> u64 (heap.push_pop rising k h)
+  | 4 k h -> (
+    heap.update rising (
+      | (x : mut u32) -> (
+        x := x + k;
+      )
+    ) h;
+    1
+  )
+  | 5 k h -> (
+    heap.update rising (
+      | (x : mut u32) -> (
+        x := x >> 1;
+      )
+    ) h;
+    2
+  )
+  | 6 k h when k < 4 -> (
+    heap.clear h;
+    3
+  )
+  | 7 k h -> (
+    several (rem k 7) k h;
+    4
+  )
+  | _ k h -> (
+    heap.push rising k h;
+    5
+  )
+
+let several : u32 -> u32 -> mut (heap u32) -> () / alloc, fail oom, state, diverge :=
+  | 0 _ _ -> ()
+  | n k h -> (
+    heap.push rising (rem (k * n) 50) h;
+    several (n - 1) k h
+  )
+
+let told : option u32 -> u64 :=
+  | none   -> 0
+  | some x -> u64 x + 1
+
+let rising : ref u32 -> ref u32 -> ordering :=
+  | x y -> words (u32 x) (u32 y)
