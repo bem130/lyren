@@ -74,6 +74,22 @@ let hold_streams :=
     condition b below next
   )
 
+// The memory that all threads share, see socket_process.lyr. Its address lies at x25 + 16,
+// and a spawn copies that. The caller asks for it with the first use or the first spawn,
+// so every worker has it. The system gives a page of it with the first use.
+let share_memory :=
+  | (b : bytes) : u32 -> (
+    // ldr x9,[x25,#16]
+    let _    := arm b "\x29\x0b\x40\xf9";
+    let held := pending b nonzero_x9;
+    // calloc (1, 8 MiB) / str x0,[x25,#16]
+    let _ := arm b "\x20\x00\x80\xd2\x01\x10\xa0\xd2";
+    let _ := library_call b 1;
+    let _ := condition b zero_x0 trap;
+    let _ := arm b "\x20\x0b\x00\xf9";
+    resolve b held
+  )
+
 // A worker frame stores argv as NULL. Refuse there before any shared
 // routine runs.
 let refuse_words :=
@@ -189,6 +205,7 @@ let spawn_worker :=
     let cleanup := spawn_cleanup b;
     let entry   := host_position b;
     let _       := worker_guard b (import_rule 21);
+    let _       := share_memory b;
     // x10 = table, x11 = index / ldr x9,[x10,x11,lsl #3] / cbz x9,free
     let _    := arm b "\x2a\x03\x01\x91\x0b\x00\x80\xd2";
     let scan := host_position b;
@@ -212,10 +229,11 @@ let spawn_worker :=
     let _ := library_call b 1;
     let _ := condition b zero_x0 cleanup;
 
-    // Then memcpy(rest, memory end, 0xc010) also takes the scratch slice at x25 + 8.
+    // Then memcpy(rest, memory end, 0xc018) also takes the scratch slice at x25 + 8
+    // and the address of the memory that all threads share.
     let _ := arm b "\xe0\x0b\x00\xf9";
     let _ := copy_memory b;
-    let _ := arm b "\xe0\x03\x0a\xaa\xe1\x03\x09\xaa\x02\x02\x98\xd2";
+    let _ := arm b "\xe0\x03\x0a\xaa\xe1\x03\x09\xaa\x02\x03\x98\xd2";
     let _ := thread_call b 25;
 
     // Record the block, the stack offsets x20 - x19 and x21 - x19 and the argument, then

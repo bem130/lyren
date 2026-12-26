@@ -266,6 +266,25 @@ time, and these rules hold for it alone:
   pipes as well. After a trap or without fuel it cannot, and then waits for the tasks.
 - One that waits for a time alone, without `net`, stays, since it needs no thread.
 
+### Lines between workers
+
+`pair_peers` gives two ends that tasks on different workers can use, and
+[`env.std.channel`](../std/next/channel.md) stands on it. Each way is a ring of 32,768
+octets in the memory that all threads [share](../compiler/backends/native/workers.md#shared-memory),
+see [program_lines.lyr](program_lines.lyr). No thread takes a lock:
+
+- Only the sender writes how many octets went in, and only the receiver how many came out.
+- A task that finds the ring empty, or full, says so in the ring and then looks once more.
+  So the other side either sees that somebody waits or has put its octets in time.
+- Each worker says whether it is awake or sleeps. To tell an awake one takes a word in
+  memory. Only one that sleeps gets a byte on a socket, which its `epoll` watches.
+- Before a worker sleeps it looks for news up to about 2,000 times. The number doubles
+  each time that a line wakes the worker and halves each time that something else does. So
+  a worker that uses no line does not look at all.
+
+On a machine with 4 cores a text of 60 bytes and its answer took 24 microseconds this way,
+and 74 without the last rule.
+
 ### What a thread costs
 
 The copy has its price for each task: about 0.3 milliseconds on a server of 2025, and up to

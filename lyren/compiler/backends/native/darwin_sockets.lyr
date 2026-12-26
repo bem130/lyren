@@ -14,6 +14,7 @@ let socket_calls :=
     let _ := socket_connect b (index + 6);
     let _ := socket_places  b (index + 8);
     let _ := socket_pair    b (index + 11);
+    let _ := shared_calls   b;
     // Any other call: mov w0,#-22
     let _ := arm b "\xa0\x02\x80\x12";
     scalar (b, 6)
@@ -170,6 +171,75 @@ let socket_pair :=
     // ldp w0,w1,[x20,#-20] / ldur w2,[x20,#-12] / mov x3,x11
     let _ := arm b "\x80\x86\x7d\x29\x82\x42\x5f\xb8\xe3\x03\x0b\xaa";
     end_call b index other
+  )
+
+// The four calls on the memory that all threads share. A program without workers has none
+// and goes on to the error.
+let shared_calls :=
+  | (b : bytes) : u32 -> match 0 < load_word b 12 with
+    | false -> 0
+    | true  -> (
+      // ldur w9,[x20,#-24] / cmp w9,#2048
+      let _     := arm b "\x89\x82\x5e\xb8\x3f\x01\x20\x71";
+      let other := pending b below;
+      let _     := share_memory b;
+      let _     := region (b, 6);
+      let _     := resolve b other;
+      let swaps := when_call b 2048;
+      let _     := shared_word b;
+      // ldur w1,[x20,#-16] / swpal w1,w0,[x9]
+      let _     := arm b "\x81\x02\x5f\xb8\x20\x81\xe1\xb8";
+      let _     := scalar (b, 6);
+      let _     := resolve b swaps;
+      let reads := when_call b 2050;
+      let _     := shared_word b;
+      // ldar w0,[x9]
+      let _    := arm b "\x20\xfd\xdf\x88";
+      let _    := scalar (b, 6);
+      let _    := resolve b reads;
+      let puts := when_call b 2049;
+      let _    := shared_place b;
+      let _    := thread_call b 25;
+      let _    := shared_done b;
+      let _    := resolve b puts;
+      let gets := when_call b 2051;
+      let _    := shared_place b;
+      // mov x9,x0 / mov x0,x1 / mov x1,x9
+      let _    := arm b "\xe9\x03\x00\xaa\xe0\x03\x01\xaa\xe1\x03\x09\xaa";
+      let _    := thread_call b 25;
+      let _    := shared_done b;
+      resolve b gets
+    )
+
+// The address of the word in x9.
+let shared_word :=
+  | (b : bytes) : u32 -> (
+    // ldur w10,[x20,#-20] / tst w10,#3
+    let _ := arm b "\x8a\xc2\x5e\xb8\x5f\x05\x00\x72";
+    let _ := condition b unequal trap;
+    // cmp w10,#2048,lsl #12
+    let _ := arm b "\x5f\x01\x60\x71";
+    let _ := condition b at_least trap;
+    // ldr x9,[x25,#16] / add x9,x9,x10
+    arm b "\x29\x0b\x40\xf9\x29\x01\x0a\x8b"
+  )
+
+// The address there in x0, that in the place in x1 and the size in x2.
+let shared_place :=
+  | (b : bytes) : u32 -> (
+    let _ := socket_place b;
+    // add x10,x0,x2 / cmp x10,#2048,lsl #12
+    let _ := arm b "\x0a\x00\x02\x8b\x5f\x01\x60\xf1";
+    let _ := condition b above trap;
+    // ldr x9,[x25,#16] / add x0,x9,x0
+    arm b "\x29\x0b\x40\xf9\x20\x01\x00\x8b"
+  )
+
+let shared_done :=
+  | (b : bytes) : u32 -> (
+    // mov w0,#0
+    let _ := arm b "\x00\x00\x80\x52";
+    scalar (b, 6)
   )
 
 // The socket, the part of the place and its size in x0, x1 and x2, and no flags in x3.

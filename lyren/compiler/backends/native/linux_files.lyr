@@ -236,27 +236,61 @@ let linux_socket_name :=
       kind + fits + length + name
     )
 
+// The four calls from 2048 on work on the memory that all threads share and ask nothing of
+// the system. Without workers there is none, and the system refuses these numbers.
+let linux_shared :=
+  | (b : bytes) : u32 -> match get (b, code_threads) with
+    | 0 -> 0
+    | _ -> (
+      // cmp eax, 2048 / jb the calls of the system / mov ebp, a
+      let kind := elf_one 61 + elf_word 2048 + elf_two 114 74;
+      let at   := linux_access b 139 107 236;
+      // test al, 1 / jnz end / push 4 / pop rdx, the size of a word
+      let word := code_text "\xa8\x01\x75\x03\x6a\x04\x5a";
+      // end: lea r11, [rbp + rdx] / cmp r11, room / test al, 1 / jz word
+      let end  := code_text "\x4c\x8d\x5c\x15\x00\x49\x81\xfb";
+      let room := elf_word shared_room + elf_guard 118 + code_text "\xa8\x01\x74\x15";
+      // lea rdi, [rbp + start] / mov ecx, edx
+      let to   := code_text "\x48\x8d\xbd" + elf_word shared_start + elf_two 137 209;
+      // test al, 2 / jz in / xchg rsi, rdi / in: rep movsb
+      let copy := code_text "\xa8\x02\x74\x03\x48\x87\xfe\xf3\xa4";
+      // xchg eax, ecx, which is zero / jmp done
+      let none := code_text "\x91\xeb\x13";
+      // word: test al, 2 / jnz read / xchg [rbp + start], esi / xchg eax, esi / jmp done
+      let swap := code_text "\xa8\x02\x75\x09\x87\xb5" + elf_word shared_start;
+      let old  := code_text "\x96\xeb\x06";
+      // read: mov eax, [rbp + start]
+      let look := code_text "\x8b\x85" + elf_word shared_start;
+      // done: jmp behind the calls of the system
+      let done := elf_two 235 33;
+      let octets := to + copy + none;
+      kind + at + word + end + room + octets + (swap + old + look) + done
+    )
+
 // The call of a socket with three words, or with one and a part of the place.
+// Its last 33 bytes in front of the answer are the call, which linux_shared passes over.
 let linux_socket :=
   | (b : bytes) : u32 -> (
     let place := elf_require 6 + linux_literal b;
     let words := linux_access b 139 115 240 + linux_access b 139 83 244;
     let number := linux_access b 139 67 232 + linux_socket_name b;
+    // test al, 1 / jz whole / lea r11, [rsi + rdx] / cmp rcx, r11 / add rsi, rdi
+    let part := elf_two 168 1 + elf_two 116 15;
+    let end  := elf_two 76 141 + elf_two 28 22;
+    let fits := elf_three 76 57 217 + elf_guard 115 + elf_three 72 1 254;
+    let ours := linux_shared b;
     // push r8, the fuel / push r10, the trap / mov r10, rdi / mov r8, rcx
     let keep   := elf_two 65 80 + elf_two 65 82;
     let option := elf_three 73 137 250 + elf_three 73 137 200;
     // shr eax, 1 / jnc call
-    let kind := elf_two 209 232 + elf_two 115 24;
-    // lea r8, [rsi + rdx] / cmp rcx, r8 / add rsi, rdi
-    let end  := elf_two 76 141 + elf_two 4 22;
-    let fits := elf_three 76 57 193 + elf_guard 115 + elf_three 72 1 254;
+    let kind := elf_two 209 232 + elf_two 115 9;
     // No signal and no other address: mov r10d, 16384 / xor r8d, r8d
     let sent := elf_one 65 + elf_immediate 186 16384 + elf_three 69 49 192;
     // call: mov edi, a / syscall / pop r10 / pop r8
     let call := linux_access b 139 123 236 + elf_two 15 5;
     let back := elf_two 65 90 + elf_two 65 88;
-    let head := place + words + number + (keep + option + kind);
-    head + (end + fits + sent) + (call + back) + linux_result b 6
+    let head := place + words + number + (part + end + fits) + ours;
+    head + (keep + option + kind) + (sent + call + back) + linux_result b 6
   )
 
 // openat or unlinkat with a name that ends in the slice. 720896 is O_DIRECTORY,

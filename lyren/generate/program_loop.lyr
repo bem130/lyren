@@ -17,6 +17,18 @@ let loop_queue := machine_loop_base + 20
 
 let loop_waits := machine_loop_base + 24
 
+// The next three are for the lines between workers, see program_lines.lyr.
+// One more than the number of this worker, or zero before its first task waits for a line.
+let loop_worker := machine_loop_base + 40
+
+// One more than the descriptor that wakes it, and how often it did.
+let loop_wakes := machine_loop_base + 44
+
+let loop_woken := machine_loop_base + 48
+
+// How often it looks for news before it sleeps, see line_linger.
+let loop_looks := machine_loop_base + 52
+
 // The word of the queue is zero before the first descriptor, two more than the one of
 // the queue, or this once the driver uses poll.
 let uses_poll := 1
@@ -247,6 +259,7 @@ let queue_of :=
 let wanted_mode :=
   | (m : bytes) (request : u32) : u32 -> match block_word m request 5 with
     | 5 -> 4
+    | 7 when hears m request -> 1
     | 7 -> 4
     | _ -> 1
 
@@ -300,8 +313,17 @@ let end_wait :=
 // many a turn.
 let driver_wait :=
   | (m : bytes) (seconds nanos idle : u32) : u32 -> match idle with
-    | 0 when 0 < word_at m loop_round % 4 -> 0
-    | _ -> look_around m seconds nanos idle
+    | 0 when 0 < word_at m loop_round % 4 -> line_listen m
+    | 0 -> (
+      let _ := line_listen m;
+      look_around m seconds nanos 0
+    )
+    | _ -> match line_busy m with
+      | true  -> 0
+      | false -> (
+        let _ := look_around m seconds nanos idle;
+        line_woke m
+      )
 
 // A signal can end the wait early, and a long one is cut, so the clock and the
 // answers decide.
@@ -324,11 +346,7 @@ let look_around :=
         match ready with
           | 0 when left = 0 -> note_time m now part
           | 0               -> look_around m seconds nanos idle
-          | _ when left = 0 -> note_time m now part
-          | _ -> (
-            let (later, after) := host_monotonic 0;
-            note_time m later after
-          )
+          | _               -> note_time m now part
       )
   )
 
@@ -366,10 +384,16 @@ let end_marked :=
       let how     := word_at records (count * 12 - 4);
       let _       := end_marked m records (count - 1);
       match request with
-        | _ when how = by_number -> wake_hearers m (word_at m machine_loop_base) request
+        | _ when how = by_number -> look_again m request
         | 0 -> take_answers m
         | _ -> end_wait m request
     )
+
+// The descriptor that wakes this worker stands for its lines.
+let look_again :=
+  | (m : bytes) (file : u32) : u32 -> match file + 1 = word_at m loop_wakes with
+    | true  -> line_rang m
+    | false -> wake_hearers m (word_at m machine_loop_base) file
 
 // The rings have the last record.
 let ask_poll :=
@@ -387,6 +411,7 @@ let ask_poll :=
           | 0 -> 0
           | _ -> take_answers m;
         let _ := note_ready m records (word_at m machine_loop_base) 0;
+        let _ := line_still m;
         ready
       )
   )

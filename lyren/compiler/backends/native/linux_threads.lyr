@@ -68,8 +68,28 @@ let linux_first :=
 let linux_prepare :=
   | (at : u32) : u32 -> (
     // mov r13d, 1
-    let start := elf_two 65 189 + elf_word 1 + linux_edges 0;
+    let start := elf_two 65 189 + elf_word 1 + linux_edges 0 + linux_map_shared 0;
     start + linux_hold_streams (at + start)
+  )
+
+// The memory that all threads share, see socket_process.lyr. It lies behind the memory of
+// the largest program, and the system gives a page of it with the first use.
+let shared_start := 1342177280
+
+let shared_room  := 8388608
+
+let linux_map_shared :=
+  | (_ : u32) : u32 -> (
+    // push r8 / push r10 / mmap(start, room, 3, flags, -1, 0), where the flags are those
+    // of a private mapping without a file or a reserve, at this place and no other
+    let keep  := code_text "\x41\x50\x41\x52";
+    let place := elf_immediate 191 shared_start + elf_immediate 190 shared_room;
+    let kind  := elf_immediate 186 3 + elf_one 65 + elf_immediate 186 1064994;
+    let file  := code_text "\x49\x83\xc8\xff\x45\x31\xc9";
+    let call := linux_kernel 9;
+    // pop r10 / pop r8 / cmp eax, edi / without the memory trap
+    let back := code_text "\x41\x5a\x41\x58\x39\xf8" + elf_guard 116;
+    keep + place + kind + file + call + back
   )
 
 // A file takes the lowest free number, and a worker can do nothing with 0, 1

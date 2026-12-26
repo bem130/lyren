@@ -25,7 +25,7 @@ $ curl -X DELETE http://127.0.0.1:8080/notes/1
 
 Four [workers](../../../generate/turns.md#tasks-on-other-workers) with eight seats each
 serve 32 connections at a time. Workers share no memory, so one of them owns the notes. A
-seat sends it each request that is about notes, over a line of
+seat sends it the method, the path and the body of each request that is about notes, over a line of
 [`env.std.channel`](../../../std/next/channel.md), and gets the finished reply. All other
 requests stay with the worker of the seat.
 
@@ -34,11 +34,12 @@ the mean of three runs on 26 December 2026:
 
 | Request | One worker | Four workers |
 | --- | --- | --- |
-| `/` | 21,000 | 50,000 |
-| `/notes/1` | 18,000 | 13,000 |
+| `/` | 22,000 | 67,000 |
+| `/notes/1` | 17,000 | 19,000 |
 
-A note is so little work that the way to another worker and back costs more than it. An
-owner pays off where most requests do not need it, or where each worker has more to do.
+A note is so little work that the way to another worker and back costs about as much. So
+four workers answer hardly more of these than one, and need more than twice the time of the
+processors for it. An owner pays off where most requests do not need it, or where each worker has more to do.
 
 | File | What it holds | What it may do, by its types |
 | --- | --- | --- |

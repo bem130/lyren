@@ -33,10 +33,10 @@ that owns the value and two that ask.
 
 Both ends can send. The texts come out whole and in the order in which they went in.
 
-- **An end belongs to one task at a time.** A long text takes several calls of the system.
+- **An end belongs to one task at a time.** A long text goes over the line in several steps.
   If two tasks send at one end, their texts can mix. So give each task that asks a line of
   its own. That is also faster than taking turns.
-- **A line that is full makes the sender wait.** The system decides how much fits. Two
+- **A line that is full makes the sender wait.** 32,768 bytes fit each way. Two
   tasks that both send long texts and do not receive can wait for each other forever.
 - **A task leaves its worker only without `fail` in its effects**, as
   [turns.md](../../generate/turns.md#tasks-on-other-workers) says. So `receive` answers
@@ -47,7 +47,16 @@ Both ends can send. The texts come out whole and in the order in which they went
 - **The evaluator does not run it yet**, since `receive` pauses inside of an `attempt`. Use
   `lyr exec --native`.
 
-The effect is `net`, since a line is a pair of connected sockets of this machine, see
+## How it works
+
+A line between workers is a queue in memory that all threads of the program share, and
+only the runtime can reach it. A text goes there and comes out again without the system.
+The system has a part only if the receiver sleeps, and then the sender wakes it. The
+receiver first looks for the answer for a moment, since that is often sooner there than a
+thread wakes. [turns.md](../../generate/turns.md#lines-between-workers) has the details.
+
+A program without workers uses a pair of connected sockets instead, and so does one that
+has more than 120 lines open, from the next line on. That is why the effect is `net`. See
 [`pair_peers`](../../elaborate/host.md#connections).
 
 ## What is missing

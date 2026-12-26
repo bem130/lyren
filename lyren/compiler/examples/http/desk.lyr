@@ -1,12 +1,11 @@
 // The notes belong to one worker. The seats of all workers send it the requests that are
-// about notes, as they came, and it sends the finished replies back.
+// about notes, and it sends the finished replies back.
 let env.package.examples.http.app
 let env.package.examples.http.message
 let env.package.examples.http.message.(head)
 let env.package.examples.http.notes.(log_book)
 let env.std.channel
 let env.std.channel.(line)
-let env.std.text
 
 // The lines between the seats of a worker and the owner, one for each seat, so none waits
 // for another. A seat has the first end.
@@ -35,15 +34,14 @@ let {pub} owner_end : u32 -> ref lines -> line :=
       | 0 -> counter
       | _ -> owner_end (place - 1) more
 
-// How long the reply waits, and the reply as it goes to the client. top is the head as it
-// came.
+// How long the reply waits, and the reply as it goes to the client.
 let {pub} decided :
-  line -> string -> ref head -> str ->
+  line -> ref head -> str ->
     (u32, string) / net, async, state, alloc, diverge :=
-  | owner top asked body -> match app.plain asked with
+  | owner asked body -> match app.plain asked with
     | some ready -> (ready.delay, message.written ready asked.keep asked.bare)
     | none       -> (
-      let whole := "${top}${body}";
+      let whole := "${message.short asked}${body}";
       match channel.ask owner (string.view whole) with
         | ok (some text) -> (0, text)
         | _              -> (0, "")
@@ -86,14 +84,9 @@ let answer_seat :
 
 let settled :
   ref (cell log_book) -> str -> string / state, alloc, fail oom, diverge :=
-  | book question -> match text.cut "\r\n\r\n" question with
+  | book question -> match message.read_short question with
     | none -> ""
-    | some (top, body) -> (
-      let whole := "${top}\r\n\r\n";
-      match with attempt (message.read_head (string.view whole)) with
-        | err _    -> ""
-        | ok asked -> (
-          let answer := app.answer book asked body;
-          message.written answer asked.keep asked.bare
-        )
+    | some (asked, body) -> (
+      let answer := app.answer book asked body;
+      message.written answer asked.keep asked.bare
     )

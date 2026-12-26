@@ -68,9 +68,7 @@ let vector_append :=
         let length := vector_length m vector;
         let whole  := count * extent;
         let start  := part_start m (vector_buffer m vector) (length * extent) whole;
-        let _      := match extent % 4 with
-          | 0 -> copy_words m from start (whole / 4)
-          | _ -> copy_bytes m from start whole;
+        let _      := copy_octets m from start whole;
         let _ := block_put m vector 1 (length + count);
         0
       )

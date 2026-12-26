@@ -24,7 +24,7 @@ let put_bytes :=
     match built_capacity m < used + length with
       | true  -> machine_full m "text space"
       | false -> (
-        let _ := copy_bytes m from (machine_built_bytes + used) length;
+        let _ := copy_octets m from (machine_built_bytes + used) length;
         set_word m 28 (used + length)
       )
   )
