@@ -41,10 +41,8 @@ let half_put :=
 
 // Where the octets of a block from element first on lie, and their number, as bytes.
 let octets_of :=
-  | (m : bytes) (block first count : u32) : (u32, u32) -> (
-    block_start m block + first,
-    count
-  )
+  | (m : bytes) (block first count : u32) : (u32, u32) ->
+    (part_start m block first count, count)
 
 // A block whose words are all zero, for stack.array. One that serves again has the
 // words of the array before it.

@@ -217,3 +217,31 @@ let any_element := (
     native := pass,
   ),
 )
+
+// The bytes of a vector that has asked for no slot are a text.
+let empty_text := (
+  id := "RUN.STORE.078",
+  source := raw """
+    let r := arena 0
+
+    let main :=
+      | () -> (
+        let none : vector u8 := mut (vector.empty_in r ());
+        match str.from_utf8 (vector.view none) with
+          | ok text -> str.len text
+          | err n   -> 100 + n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "0",
+    drops := ("main",),
+    destroys := ("vector",),
+    native := pass,
+  ),
+)
