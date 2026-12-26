@@ -1,0 +1,84 @@
+// What reads a text and does not take it: a hole, an operator, log and string.view. The
+// text of a name or of a field stays with its owner. One that is made for the reader
+// alone waits on the unwind stack, so a failure before the reader is done drops it, and
+// end_reading does so after it. The text of a literal has no owner, see emit_undoing.
+//
+// The entry of a text to drop, and that of one which a caller lends to a call.
+let unwind_text      := 16
+
+let unwind_text_lent := 17
+
+let read_value :=
+  | (g b : bytes) (node : u32) : (u32, u32) -> (
+    let at := node_start b node;
+    let (found, first) := lend_local g b node;
+    let (ty, operand)  := match is_storage found with
+      | true  -> read_place g found first at
+      | false -> (found, first);
+    match true with
+      | _ when generation_failed g -> (0, 0)
+      | _ when ty = type_string    -> (
+        let _ := push_unwind g unwind_text operand at;
+        (ty, operand)
+      )
+      | _ -> (lent_text ty, operand)
+  )
+
+// The type of a text that is lent, or any other type as it is.
+let lent_text :=
+  | (ty : u32) : u32 -> match ty = loan_type type_string with
+    | true  -> type_string
+    | false -> ty
+
+// Drop the texts above an entry, which only the reader had.
+let end_reading :=
+  | (g : bytes) (base at : u32) : u32 -> match generation_failed g with
+    | true  -> 0
+    | false -> drop_above g base at
+
+// End a line with these drops, so that they take no names of their own. text_drop gives
+// zero, which leaves the value of the line as it is.
+let end_with :=
+  | (g : bytes) (base : u32) : u32 -> match generation_failed g with
+    | true  -> 0
+    | false -> (
+      let held := unwind_count g;
+      let _    := match count_entries g base held 0 with
+        | 0 -> 0
+        | _ -> (
+          let _ := emit_text g " + ";
+          emit_undoings g held base 2
+        );
+      let _ := emit_byte g 59;
+      pop_unwind g (held - base)
+    )
+
+// Whether a literal starts with the text of a local that nothing reads behind it. The
+// new text then goes on from that one, so a loop that adds to the end of a text does not
+// copy it each time.
+let grows_text :=
+  | (g b : bytes) (hole : u32) : bool -> (
+    let expression := first_child b hole;
+    let local      := named_owner g b expression;
+    match true with
+      | _ when source_byte b (node_start b hole - 1) - 34 < 1 -> match local with
+        | 0 -> false
+        | _ when opposite (local_type g (local - 1) = type_string) -> false
+        | _ when local_borrowed g (local - 1)  -> false
+        | _ when local_entry g (local - 1) = 0 -> false
+        | _ -> used_last g b (unwrapped b expression)
+      | _ -> false
+  )
+
+let taken_text :=
+  | (g b : bytes) (node : u32) : (u32, u32) -> (
+    let (ty, operand) := lower g b node;
+    let _ := push_unwind g unwind_text operand (node_start b node);
+    (ty, operand)
+  )
+
+// Whether a value owns anything but texts.
+let owns_more :=
+  | (g : bytes) (ty : u32) : bool -> match owned ty with
+    | true  -> opposite (owns_texts g ty)
+    | false -> false

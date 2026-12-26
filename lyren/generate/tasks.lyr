@@ -268,7 +268,7 @@ let start_frame :=
     let _     := note_call g index at;
     let _     := mark_callee g index;
     let _     := refuse_pause g index pause_scopes at;
-    let _     := match copies_result given with
+    let _     := match copies_result g given with
       | true  -> 0
       | false -> lacking g lacking_expression at;
     let _     := add_flag g index pause_started;

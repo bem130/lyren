@@ -46,7 +46,7 @@ let filter :=
 // What every generated program follows, then what one with floating numbers adds.
 let runtimes :=
   | (dir : bytes) : u32 -> (
-    let first  := "runtime runtime_integers runtime_quotients ";
+    let first  := "runtime runtime_texts runtime_integers runtime_quotients ";
     let last   := "runtime_elements runtime_vectors runtime_utf8 runtime_events";
     let shared := append_bytes first last;
     let files  := source_paths "lyren/generate/" shared;

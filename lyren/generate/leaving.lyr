@@ -72,7 +72,7 @@ let check_inputs :=
     | _ when generation_failed g -> 0
     | _ -> (
       let (_, ty) := typed_input g b pattern;
-      let _ := match printable ty with
+      let _ := match owns_texts g ty with
         | true  -> 0
         | false -> lacking g lacking_input at;
       check_inputs g b (next_sibling b pattern) at
@@ -198,7 +198,7 @@ let answered_type :=
   | (g : bytes) (ty cause inputs at : u32) : u32 -> (
     let given := match inputs with
       | _ when generation_failed g -> 0
-      | _ when owned ty            -> lacking g lacking_handler at
+      | _ when opposite (gives_words g ty) -> lacking g lacking_handler at
       | 0 -> ty
       | _ when ty = type_never -> lacking g lacking_handler at
       | _ -> (
@@ -209,6 +209,11 @@ let answered_type :=
       | true  -> 0
       | false -> outcome_type g given cause lacking_handler at
   )
+
+let gives_words :=
+  | (g : bytes) (ty : u32) : bool -> match owned ty with
+    | true  -> owns_texts g ty
+    | false -> true
 
 let without_answered :=
   | (g b : bytes) (name raised : u32) : u32 -> match name with

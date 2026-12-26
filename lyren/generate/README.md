@@ -98,7 +98,7 @@ output and a verdict. These files follow.
 | | [cells.lyr](cells.lyr) lowers `cell e`, `cell.set` and the loans of a cell, and writes the helpers they call. |
 | | [host.lyr](host.lyr) calls the [operations of the host](../elaborate/host.md), which [host_words.lyr](../elaborate/host_words.lyr) lists, and finds the `exit` of a `main`. [requests.lyr](requests.lyr) does so for [those of the program](../elaborate/handlers.md#in-native-code) and finds their handlers, [leaving.lyr](leaving.lyr) for one that never comes back, and [settled.lyr](settled.lyr) for what a clause does after the rest. |
 | | [elements.lyr](elements.lyr) says how many bytes an element takes in a block and writes its [load and its store](arrays.md#loads-and-stores), also behind the check of an index of a vector. |
-| | [places.lyr](places.lyr) has the types of places, and [pointers.lyr](pointers.lyr) lowers the members of `ptr` and keeps the locals that they or `x := e;` write. |
+| | [places.lyr](places.lyr) has the types of places, and [pointers.lyr](pointers.lyr) lowers the members of `ptr` and keeps the locals that they or `x := e;` write. [last_calls.lyr](last_calls.lyr) ends what a function owns before its last call. |
 | | [exchanges.lyr](exchanges.lyr) lowers `mem.replace x e` and `mem.swap x y` of elements that hold words, and of locals, inputs and fields that may also [own something](owners.md#places). |
 | | [lent_elements.lyr](lent_elements.lyr) lends `xs[i]` and `xs[i].y` to a `mut` input, and [lent_rows.lyr](lent_rows.lyr) an `xs[i]` that is an array. [small_places.lyr](small_places.lyr) has the places of elements of one or two bytes. |
 | | [arrays.lyr](arrays.lyr) lowers `[x, y]` and `xs[i]` and writes the helper that prints an [array](arrays.md). [nested.lyr](nested.lyr) does so for [arrays of arrays](arrays.md#inner-arrays), [flat_elements.lyr](flat_elements.lyr) for [records with arrays as elements](arrays.md#records-with-arrays-as-elements), and [shown_arrays.lyr](shown_arrays.lyr) prints a tuple with arrays. |
@@ -127,7 +127,7 @@ no partial table or program escapes, and a verdict of the collect filter is the
 generator's: the first verdict wins, as in one filter. The request names the build
 restriction: `G` none, `H` `no_heap`, `A` `no_alloc`. `V` has none, and its program also
 prints main's value after the outcome, see [Values](#values). These four write the
-program of a test. Join [runtime.lyr](runtime.lyr),
+program of a test. Join [runtime.lyr](runtime.lyr), [runtime_texts.lyr](runtime_texts.lyr),
 [runtime_integers.lyr](runtime_integers.lyr),
 [runtime_quotients.lyr](runtime_quotients.lyr), [runtime_utf8.lyr](runtime_utf8.lyr),
 [runtime_elements.lyr](runtime_elements.lyr),

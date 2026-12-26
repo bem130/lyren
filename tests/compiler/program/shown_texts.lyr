@@ -1,0 +1,55 @@
+// Texts in a stored function, in the view of a vector and in what main gives.
+//
+// The rounds build more texts than a program with 16 MiB has room for, so each of them
+// has to end with its owner.
+let shape := (
+  | named string
+  | pair (string, string)
+  | maybe (option string)
+  | plain
+)
+
+let ask := (
+  run  : u32 -> option string,
+  most : u32,
+)
+
+let size : ref string -> u32 :=
+  | t -> str.len (string.view t)
+
+let total : slice string -> u32 -> u32 -> u32 / diverge :=
+  | xs i sum when i < slice.len xs -> total xs (i + 1) (sum + size xs[i])
+  | _ _ sum -> sum
+
+let answer : ask -> u32 :=
+  | a -> (
+    let run := a.run;
+    match run a.most with
+      | none   -> 0
+      | some t -> size t
+  )
+
+let viewed : u32 -> u32 / alloc, state, diverge, fail :=
+  | n -> (
+    let r  := arena 100;
+    let xs := mut (vector.empty_in r ());
+    vector.push "a" xs;
+    vector.push "b${n}" xs;
+    vector.push "cc${n}" xs;
+    total (vector.view xs) 0 0
+  )
+
+let again : u32 -> u32 -> u32 / alloc, state, diverge, fail :=
+  | 0 sum -> sum
+  | n sum -> (
+    let k := answer (ask (run := (| m -> some "x${m + n}"), most := 3));
+    again (n - 1) (sum + k + viewed n)
+  )
+
+let main :=
+  | () -> (
+    let n := u32 3;
+    log "${again 100000 0}";
+    let sure : array (result string never) 2 := [ok "a", ok "b"];
+    (named "a${n}", pair ("x", "y${n}"), maybe (some "q${n}"), plain, sure)
+  )

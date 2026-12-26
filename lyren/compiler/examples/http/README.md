@@ -52,10 +52,10 @@ $ curl -X DELETE http://127.0.0.1:8080/notes/1
 
 Observed on 26 December 2026:
 
-- **The program ends.** Nothing gives back a text that was built. With the two-word `str` in
-  [#3583](https://github.com/ubugeeei-prod/lyren/pull/3583), after about 419,000
-  answers of `/` the server stops with `the text space is full` and status 3. With
-  `lyr build --memory 1024` the estimate is about four times as many.
+- **The program ends.** Its texts end with their owners, so they no longer fill its room.
+  But the process linker gives it a budget of instructions. With `lyr build --memory 1024`
+  it stops with `Out of fuel after 5120 billion steps` after about 2,040,000 answers of `/`.
+  The bytes of the requests stay until then, about 25 for each answer.
 - **`tcp.accept` takes no handler with `state`.** That is unsupported `sync` for any function
   that waits and takes another one. So a seat asks the operations of the host itself, and
   the promise that a connection is closed is gone.

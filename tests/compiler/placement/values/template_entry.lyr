@@ -10,5 +10,5 @@ let main :=
   | () -> (
     let first  := swap (entry (key := u8 4,  value := true));
     let second := swap (entry (key := "one", value := u64 5000000001));
-    (first, second.key, second.value)
+    (first, second)
   )

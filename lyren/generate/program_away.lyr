@@ -276,15 +276,18 @@ let away_join :=
     let _ := match ended / away_reason with
       | 0 -> 0
       | _ -> away_said m (block_word m block 3) (ended % away_reason);
+    let _ := match status with
+      | 0 -> (
+        let count := block_word m block 0 + 1;
+        let _     := away_result m block words count;
+        away_take m block words 0 count (block_word m block 2)
+      )
+      | _ -> 0;
     let _ := close_pipe (block_word m block 3) 0;
     let _ := close_stop m block;
     match status with
       | 2 when 0 < once -> machine_full m "text space"
       | 0 -> (
-        let count := block_word m block 0 + 1;
-        let _     := away_result m block words count;
-        let start := machine_built_bytes + word_at m 28;
-        let _     := away_take m block words 0 count (block_word m block 2) start;
         let _ := block_put m request 7 0;
         block_put m scope 5 (block_word m scope 5 + 1)
       )
@@ -312,12 +315,12 @@ let away_result :=
       away_result m block words (count - 1)
     )
 
-// Read the octets of the new texts behind those of the caller. If they have no room
-// there, the task runs again and says so itself.
+// Whether the new texts have room beside those of the caller. If not, the task runs
+// again and says so itself.
 let away_octets :=
   | (m : bytes) (block : u32) (words : bytes) : u32 -> (
     let next   := block_word m block 0 + 1;
-    let length := away_length words next (block_word m block 2) 0;
+    let length := away_length m words 0 next (block_word m block 2) 0;
     let used   := word_at m 28;
     let file   := block_word m block 3;
     match true with
@@ -325,38 +328,68 @@ let away_octets :=
       | _ when built_capacity m < used             -> 2
       | _ when built_capacity m - used < length    -> 2
       | _ when host_failed (host_seek (file, 0, 0)) -> 2
-      | _ -> match fill_from file m (machine_built_bytes + used) length with
-        | 0 -> 0
-        | _ -> 2
+      | _                                          -> 0
   )
 
+// The rooms that the texts of a result take, also the copies that away_text_kept makes.
 let away_length :=
-  | (words : bytes) (next texts sum : u32) : u32 -> match true with
+  | (m words : bytes) (i next texts sum : u32) : u32 -> match true with
     | _ when texts = 0     -> sum
-    | _ when texts % 2 = 0 -> away_length words next (texts / 2) sum
+    | _ when texts % 2 = 0 -> away_length m words (i + 1) next (texts / 2) sum
     | _ -> (
       let length := word_at words (next * 4);
       let fresh  := match length = away_known with
-        | true  -> 0
-        | false -> length;
-      away_length words (next + 1) (texts / 2) (sum + fresh)
+        | true  -> away_copied m (word_at words (i * 4))
+        | false -> (
+          let (extent, _) := text_room length;
+          extent
+        );
+      away_length m words (i + 1) (next + 1) (texts / 2) (sum + fresh)
     )
 
-// Give each new text its key in this memory. Its octets are there already.
+let away_copied :=
+  | (m : bytes) (key : u32) : u32 -> match text_owned m key with
+    | false -> 0
+    | true  -> (
+      let (_, length) := text_span m key;
+      let (extent, _) := text_room length;
+      extent
+    )
+
+// Read the octets of each new text and give it its key in this memory.
 let away_take :=
-  | (m : bytes) (block : u32) (words : bytes) (i next texts start : u32) : u32 -> (
+  | (m : bytes) (block : u32) (words : bytes) (i next texts : u32) : u32 -> (
     let length := match texts % 2 with
       | 0 -> away_known
       | _ -> word_at words (next * 4);
     match true with
-      | _ when texts = 0      -> set_word m 28 (start - machine_built_bytes)
-      | _ when texts % 2 = 0  ->
-        away_take m block words (i + 1) next (texts / 2) start
-      | _ when length = away_known ->
-        away_take m block words (i + 1) (next + 1) (texts / 2) start
+      | _ when texts = 0      -> 0
+      | _ when texts % 2 = 0  -> away_take m block words (i + 1) next (texts / 2)
+      | _ when length = away_known -> (
+        let _ := away_text_kept m block (i + 5);
+        away_take m block words (i + 1) (next + 1) (texts / 2)
+      )
       | _ -> (
+        let start := built_octets m length;
+        let _     := match fill_from (block_word m block 3) m start length with
+          | 0 -> 0
+          | _ -> machine_stop m "The text of a worker is lost" "" "" 1;
         let _ := block_put m block (i + 5) (text_over m start length);
-        away_take m block words (i + 1) (next + 1) (texts / 2) (start + length)
+        away_take m block words (i + 1) (next + 1) (texts / 2)
+      )
+  )
+
+// A text that the task had from its caller goes with the task here, so the result has
+// one of its own.
+let away_text_kept :=
+  | (m : bytes) (block place : u32) : u32 -> (
+    let key := block_word m block place;
+    match text_owned m key with
+      | false -> 0
+      | true  -> (
+        let _ := text_open m;
+        let _ := text_put  m key;
+        block_put m block place (text_close m)
       )
   )
 

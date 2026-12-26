@@ -45,6 +45,7 @@ let lower_comparison :=
     let exact := match computed with
       | true  -> untyped_operands b left
       | false -> false;
+    let base := unwind_count g;
     let ((left_type, first), (right_type, second)) := lower_operands g b left;
     match true with
       | _ when generation_failed g -> (0, 0)
@@ -54,8 +55,12 @@ let lower_comparison :=
         | true  -> match float_type left_type with
           | true  -> float_compared g b left_type operator first second at
           | false -> (type_bool, compared g b left_type operator first second at)
-      | _ when is_text left_type     ->
-        text_compared g b left operator (left_type, first) (right_type, second)
+      | _ when is_text left_type     -> (
+        let (ty, order) :=
+          text_compared g b left operator (left_type, first) (right_type, second);
+        let _ := end_reading g base at;
+        (ty, order)
+      )
       | _ when number_type right_type -> mistyped g b left
       | _                             -> not_lowered g at
   )
@@ -98,6 +103,7 @@ let lower_equality :=
     let right := sibling_of b left;
     let at    := node_start b node;
     let alone := untyped_operands b left;
+    let base  := unwind_count g;
     let ((left_type, first), (right_type, second)) := lower_operands g b left;
     let known := match left_type = type_bool with
       | true  -> true
@@ -108,8 +114,11 @@ let lower_equality :=
     match true with
       | _ when generation_failed g -> (0, 0)
       | _ when alone               -> not_lowered g (node_start b left)
-      | _ when texts ->
-        (type_statement, equated g b (compared_text g b left left_type) first second at)
+      | _ when texts -> (
+        let same := equated g b (compared_text g b left left_type) first second at;
+        let _    := end_reading g base at;
+        (type_statement, same)
+      )
       | _ when opposite known -> not_lowered g at
       | _ when right_type = left_type ->
         (type_statement, equated g b left_type first second at)

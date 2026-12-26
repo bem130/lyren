@@ -87,8 +87,10 @@ lyren/generate/vector_sizes.lyr
 lyren/generate/pops.lyr
 lyren/generate/appends.lyr
 lyren/generate/texts.lyr
+lyren/generate/read_texts.lyr
 lyren/generate/octets.lyr
 lyren/generate/pointers.lyr
+lyren/generate/last_calls.lyr
 lyren/generate/lent_elements.lyr
 lyren/generate/lent_rows.lyr
 lyren/generate/flat_elements.lyr

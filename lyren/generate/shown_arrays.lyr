@@ -6,8 +6,7 @@
 let shown_value :=
   | (g : bytes) (ty : u32) : bool -> match true with
     | _ when is_array ty       -> prints_items g ty
-    | _ when ty = type_never   -> true
-    | _ when printable ty      -> true
+    | _ when owns_texts g ty   -> true
     | _ when shows_arrays g ty -> true
     | _                        -> shows_boxes g ty
 
@@ -34,6 +33,7 @@ let box_part_shown :=
   | (g : bytes) (ty : u32) : bool -> match true with
     | _ when ty = type_never -> true
     | _ when printable ty    -> true
+    | _ when ty = type_string -> true
     | _                      -> shows_boxes g ty
 
 let boxes_shown :=
@@ -54,6 +54,7 @@ let emit_claims :=
 let emit_claim :=
   | (g : bytes) (ty word : u32) : u32 -> match true with
     | _ when opposite (owned ty) -> 0
+    | _ when ty = type_string    -> 0
     | _ when is_box ty -> (
       let _ := emit_text g "\n        let _ := claim m";
       let _ := emit_said g word (word + 1);
@@ -102,7 +103,7 @@ let say_box :=
 let prints_items :=
   | (g : bytes) (ty : u32) : bool -> match is_array ty with
     | true  -> prints_items g (array_element g ty)
-    | false -> printable ty
+    | false -> owns_texts g ty
 
 // The word of a small element stands behind those of the value, see keep_packed.
 let shows_arrays :=
@@ -120,7 +121,7 @@ let arrays_shown :=
       let part  := part_type g ty index;
       let shown := match true with
         | _ when is_array part  -> prints_items g part
-        | _ when printable part -> true
+        | _ when owns_texts g part -> true
         | _                     -> shows_arrays g part;
       match shown with
         | true  -> arrays_shown g ty (index + 1)

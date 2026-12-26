@@ -190,7 +190,8 @@ let word_operation :=
 // a string, so a str or a word is a type error at the argument.
 let lower_log :=
   | (g b : bytes) (argument at : u32) : (u32, u32) -> (
-    let (ty, text) := lower g b argument;
+    let base       := unwind_count g;
+    let (ty, text) := read_value g b argument;
     match true with
       | _ when generation_failed g         -> (0, 0)
       | _ when opposite (ty = type_string) -> mistyped g b argument
@@ -199,7 +200,7 @@ let lower_log :=
         let _ := reserve_wildcard g at;
         let _ := emit_on_line g 0 "let _ := machine_log m ";
         let _ := emit_operand g b text;
-        let _ := emit_byte g 59;
+        let _ := end_with g base;
         (type_unit, 0)
       )
   )

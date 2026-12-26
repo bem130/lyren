@@ -297,8 +297,9 @@ value. Status 1 means it failed and already dropped what it held.
   unsupported, as for a match arm. The requests of `b` count under
   `no_heap` and `no_alloc` whether it runs or not, and a call in `b` is
   checked, so it is no tail call.
-- **Text.** A text value is a word that names its text in the machine, so it copies, and
-  it takes no variable: a literal is its place in the table of texts, counted from
+- **Text.** A `string` is a word that names its text in the machine. It moves, and the end
+  of its owner [frees](runtime.md#room-of-texts) a text that the program built. A literal
+  takes no variable, since it is its place in the table of texts, counted from
   65,536. S0 copies a literal each time it evaluates one, so `load_text m "hey"` puts
   the text into the machine once, before `main` runs. The text is what the collect filter
   decoded with [fragments.lyr](../syntax/fragments.lyr): escapes read, a multiline
@@ -328,9 +329,8 @@ value. Status 1 means it failed and already dropped what it held.
   `put_decimal`, `put_signed`, `put_wide` or `put_wide_signed` writes an integer in
   decimal. A `u128` goes through `put_u128`, which the program writes for itself. A
   literal that starts with a text in a hole starts with `text_extend`
-  instead: if that text is the newest one, its bytes are the last ones already and the
-  new text goes on behind them. So a loop that gives `"${made}${part}"` to its next
-  turn copies each byte once. A fragment is a text under
+  instead, if this is the last use of that text. The new text then goes on behind its bytes.
+  So a loop that gives `"${made}${part}"` to its next turn does not copy all of it again. A fragment is a text under
   the node of the hole after it, or of the literal for the last one, and
   an empty one puts nothing. A hole of another type is unsupported, and
   so is a literal with holes where a `str` is checked, which cannot hold

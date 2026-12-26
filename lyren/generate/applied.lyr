@@ -294,7 +294,7 @@ let copied_words :=
         | _ -> payload_fields g b (payload_of b alternative);
       let words := match true with
         | _ when 0 < second      -> 99
-        | _ when printable first -> words_of first
+        | _ when owns_texts g first -> words_of first
         | _                      -> 99;
       copied_words g b (next_sibling b alternative) (larger_of most words)
     )
@@ -378,8 +378,8 @@ let payload_fields :=
       | _ when next_sibling b second = 0 -> (
         let left  := field_type g b first;
         let right := field_type g b second;
-        let plain := match printable left with
-          | true  -> printable right
+        let plain := match owns_texts g left with
+          | true  -> owns_texts g right
           | false -> false;
         match true with
           | _ when generation_failed g -> (0, 0)

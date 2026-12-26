@@ -9,11 +9,11 @@ let takes_copy :=
       | true  -> owned_in ty
       | false -> ty;
     match true with
-      | _ when is_array own                       -> false
-      | _ when opposite (owned own)               -> false
+      | _ when is_array own         -> false
+      | _ when opposite (owned own) -> false
       | _ when opposite (arrays_own g b own 0 0 32) -> false
-      | _ when array_moves g b name               -> false
-      | _                                         -> opposite (used_last g b name)
+      | _ when array_moves g b name                 -> false
+      | _                                           -> opposite (used_last g b name)
   )
 
 // Whether every owner in a value of this type, from the part at an index on, is an
@@ -26,13 +26,13 @@ let arrays_own :=
     | _ when left = 0            -> false
     | _ when ty = around         -> false
     | _ when is_nominal g b ty   -> false
-    | _ when sum_kind ty         ->
+    | _ when sum_kind ty ->
       payloads_own g b ty (constructor_after g (sum_index g ty) (sum_index g ty)) left
     | _ when opposite (in_line ty)   -> false
     | _ when index = part_count g ty -> 0 < index
     | _ when arrays_own g b (part_type g ty index) 0 around (left - 1) ->
       arrays_own g b ty (index + 1) around left
-    | _ -> false
+    | _                                                                -> false
 
 // The same for the payloads of a sum from one constructor on. The constructors of a sum
 // stand in a row, somewhere behind it. To pass over all declarations for each of them
@@ -58,37 +58,40 @@ let constructor_after :=
 // Whether a value is a row of words, from the part at an index on, that copied_word copies.
 let words_copy :=
   | (g : bytes) (ty index : u32) : bool -> match true with
-    | _ when opposite (owned ty)             -> true
-    | _ when is_array ty                     -> true
-    | _ when opposite (in_line ty)           -> false
-    | _ when index = part_count g ty         -> true
+    | _ when opposite (owned ty)     -> true
+    | _ when is_array ty             -> true
+    | _ when opposite (in_line ty)   -> false
+    | _ when index = part_count g ty -> true
     | _ when words_copy g (part_type g ty index) 0 -> words_copy g ty (index + 1)
-    | _                                      -> false
+    | _                                            -> false
 
 // Whether nothing reads the value after this use. A statement before the one with the
 // use has ended. What it found may still lead into the value only through a local, so
 // each local in scope has to hold all that it says.
 let used_last :=
   | (g b : bytes) (name : u32) : bool -> (
+    let given := is_input g (find_local g b name - 1);
     let whole := declared_value g (load_word g 92 - 1);
     let body  := match node_kind b whole = tree_clauses with
       | true  -> body_around b (child_of b whole) name
       | false -> whole;
     match true with
-      | _ when opposite (lies_in b whole name)          -> false
-      | _ when body = 0                                 -> false
-      | _ when opposite (lies_in b body name)           -> false
-      | _ when leads_from g b name (local_floor g)      -> false
+      | _ when opposite (lies_in b whole name) -> false
+      | _ when body = 0 -> false
+      | _ when opposite (lies_in b body name)            -> false
+      | _ when leads_from g b name given (local_floor g) -> false
       | _ -> opposite (named_after b body name)
   )
 
-// Whether a local other than the one of this name may lead into another value.
+// Whether a local other than the one of this name may lead into its value. No input
+// leads into another one before the body starts.
 let leads_from :=
-  | (g b : bytes) (name index : u32) : bool -> match true with
-    | _ when index = local_count g                     -> false
+  | (g b : bytes) (name : u32) (given : bool) (index : u32) : bool -> match true with
+    | _ when index = local_count g -> false
     | _ when same_spelling b (local_name g index) name ->
-      leads_from g b name (index + 1)
-    | _ when local_stored g index                      -> true
+      leads_from g b name given (index + 1)
+    | _ when local_stored g index     -> true
+    | _ when both_given g given index -> leads_from g b name given (index + 1)
     | _ -> (
       let ty   := local_type g index;
       let held := match is_storage ty with
@@ -100,9 +103,14 @@ let leads_from :=
             (constructor_after g (sum_index g held) (sum_index g held))
         | false -> leads_nowhere g held;
       match safe with
-        | true  -> leads_from g b name (index + 1)
+        | true  -> leads_from g b name given (index + 1)
         | false -> true
     )
+
+let both_given :=
+  | (g : bytes) (given : bool) (index : u32) : bool -> match given with
+    | true  -> is_input g index
+    | false -> false
 
 // Whether each payload of a sum holds all that it says, from one constructor on.
 let sum_leads_nowhere :=
@@ -131,13 +139,13 @@ let named_after :=
       | _ when node_with b node tree_sequence 0 -> match named_after b own name with
         | true  -> true
         | false -> named_beside b (next_sibling b own) name true
-      | _ when node_kind b node = tree_group           -> named_after b own name
-      | _ when binds_step b node                       -> named_after b own name
+      | _ when node_kind b node = tree_group    -> named_after b own name
+      | _ when binds_step b node -> named_after b own name
       | _ when opposite (node_kind b node = tree_match) -> named_within b node name true
-      | _ when own = first                             -> named_within b node name true
-      | _ when named_within b first name true          -> true
-      | _ when lies_in b last name                     -> named_after b last name
-      | _                                              -> named_within b node name true
+      | _ when own = first -> named_within b node name true
+      | _ when named_within b first name true -> true
+      | _ when lies_in b last name            -> named_after b last name
+      | _                                     -> named_within b node name true
   )
 
 let binds_step :=
@@ -154,9 +162,9 @@ let moved_copy :=
 
 let parts_copied :=
   | (g b : bytes) (ty index : u32) : bool -> match true with
-    | _ when index = part_count g ty                   -> true
+    | _ when index = part_count g ty               -> true
     | _ when moved_copy g b (part_type g ty index) -> parts_copied g b ty (index + 1)
-    | _                                                -> false
+    | _                                            -> false
 
 let copy_local :=
   | (g b : bytes) (index at : u32) : (u32, u32) -> (
@@ -164,7 +172,7 @@ let copy_local :=
     let place := local_operand g index;
     let last  := load_word g (local_record index + 12);
     match true with
-      | _ when last = 0               -> failed_pair (moved_away g b ty at)
+      | _ when last = 0                 -> failed_pair (moved_away g b ty at)
       | _ when opposite (is_storage ty) -> copy_value g b ty place at
       | _ -> (
         let (_, first) := read_place g ty place at;
@@ -214,16 +222,16 @@ let copy_names :=
       let ty  := local_type g index;
       let own := owner_of ty;
       let _   := match true with
-        | _ when generation_failed g                  -> 0
-        | _ when opposite (is_shown ty)               -> 0
+        | _ when generation_failed g    -> 0
+        | _ when opposite (is_shown ty) -> 0
         | _ when opposite (arrays_own g b own 0 0 32) -> 0
         | _ -> (
-          let at         := node_start b (local_name g index);
+          let at := node_start b (local_name g index);
           let (_, first) := copy_part g b own (local_operand g index) at;
-          let record     := local_record index;
-          let _          := store_word g (record + 4) own;
-          let _          := store_word g (record + 8) first;
-          let entry      := push_unwind g (drop_action own) first at;
+          let record := local_record index;
+          let _      := store_word g (record + 4) own;
+          let _      := store_word g (record + 8) first;
+          let entry  := push_unwind g (drop_action own) first at;
           store_word g (record + 12) entry
         );
       copy_names g b (index + 1)
@@ -251,10 +259,10 @@ let push_copy :=
 let copied_word :=
   | (g b : bytes) (ty operand i at : u32) : u32 -> (
     let made := fresh_variable g at;
-    let _    := set_region   g made (region_of g (operand + i));
+    let _    := set_region g made (region_of g (operand + i));
     let _    := emit_binding g made;
-    let _    := emit_copied  g b ty 0 operand i at;
-    let _    := emit_byte    g 59;
+    let _    := emit_copied g b ty 0 operand i at;
+    let _    := emit_byte g 59;
     made
   )
 
@@ -262,12 +270,12 @@ let copied_word :=
 let emit_copied :=
   | (g b : bytes) (ty index operand i at : u32) : u32 -> match true with
     | _ when opposite (owned ty) -> emit_operand g b (operand + i)
-    | _ when is_array ty -> (
+    | _ when is_array ty   -> (
       let extent := elements_size g (array_element g ty) (array_length g ty);
-      let _      := emit_text     g "(block_copy m ";
-      let _      := emit_operand  g b operand;
-      let _      := emit_byte     g 32;
-      let _      := emit_decimal  g extent;
+      let _      := emit_text g "(block_copy m ";
+      let _      := emit_operand g b operand;
+      let _      := emit_byte    g 32;
+      let _      := emit_decimal g extent;
       emit_byte g 41
     )
     | _ when sum_kind ty   -> lacking g lacking_expression at
@@ -280,12 +288,12 @@ let emit_copied :=
     )
     | _ when i = 0 -> emit_operand g b operand
     | _ -> (
-      let _ := emit_text     g "(match ";
-      let _ := emit_operand  g b operand;
-      let _ := emit_text     g " with | 0 -> ";
-      let _ := emit_carried  g b ty 0 operand i at;
-      let _ := emit_text     g " | _ -> ";
-      let _ := emit_carried  g b ty 1 operand i at;
+      let _ := emit_text g "(match ";
+      let _ := emit_operand g b operand;
+      let _ := emit_text g " with | 0 -> ";
+      let _ := emit_carried g b ty 0 operand i at;
+      let _ := emit_text g " | _ -> ";
+      let _ := emit_carried g b ty 1 operand i at;
       emit_byte g 41
     )
 

@@ -56,9 +56,7 @@ let take_words :=
         let _ := match in_block element with
           | false -> 0
           | true  -> free_taken g vector tag at;
-        let _ := match owned element with
-          | true  -> set_region g tag (region_of g vector)
-          | false -> 0;
+        let _ := set_region g tag (reached_by g element (region_of g vector));
         (option_type g element lacking_expression at, tag)
       )
   )
@@ -132,6 +130,7 @@ let view_vector :=
       | false -> 0;
     let whole := match element with
       | 0 -> false
+      | _ when element = type_string -> true
       | _ -> match printable element with
         | true  -> stored_words g element = words_of element
         | false -> false;

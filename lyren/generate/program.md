@@ -31,7 +31,8 @@ Join [program.lyr](program.lyr), [program_host.lyr](program_host.lyr),
 `signal_process.lyr`, `poll_process.lyr`, `queue_process.lyr`, `ring_process.lyr`,
 `socket_process.lyr` and `tree_process.lyr` of the
 [native backends](../compiler/backends/native/), runtime.lyr,
-runtime_integers.lyr, runtime_quotients.lyr, runtime_elements.lyr, runtime_vectors.lyr,
+runtime_texts.lyr, runtime_integers.lyr, runtime_quotients.lyr, runtime_elements.lyr,
+runtime_vectors.lyr,
 runtime_utf8.lyr,
 the files of [floats.files](floats.files) if the first
 line of the program says `with floats`, those of [workers.files](workers.files) if it
@@ -86,7 +87,7 @@ them, so a task needs about 0.01 milliseconds more to start for each MiB that th
 
 | | 16 MiB | 256 MiB | 1,024 MiB |
 | --- | --- | --- | --- |
-| Slots, and as many built texts | 262,144 | 4,194,304 | 16,777,216 |
+| Slots, and as many built texts at once | 262,144 | 4,194,304 | 16,777,216 |
 | Cells | 65,536 | 1,048,576 | 4,194,304 |
 | Room for texts and blocks | 9 MB | 158 MB | 636 MB |
 
@@ -118,8 +119,9 @@ vector can take them in some seconds.
 [operations of the host](../elaborate/host.md). What it reads goes straight behind
 the built texts, and the text or the bytes that the program gets are a record of it.
 What it writes is written from there without a copy, so `cat` moves each byte once.
-Nothing gives this room back: a program that reads more than 158 MB in all, less what its
-arrays take, ends with
+The room of a text comes [back](runtime.md#room-of-texts) with the end of its owner, and
+that of `bytes` does not: a program that reads more than 158 MB of them in all, less what
+its arrays take, ends with
 `Not completed: the text space is full`. The system reads a path and the words of a
 command from bytes of their own, for which 355,000 bytes are left. Each call takes
 the length of its path and 16 bytes from them, `take_facts` 144 more and `take_link`

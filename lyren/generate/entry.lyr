@@ -118,6 +118,7 @@ let emit_finish :=
 let claimed_kind :=
   | (g : bytes) (ty : u32) : u32 -> match true with
     | _ when is_array ty       -> 2
+    | _ when owns_texts g ty   -> 0
     | _ when shows_arrays g ty -> 2 + arrays_in g ty 0
     | _ when holds_owner ty    -> 0
     | _ when owned ty          -> 1

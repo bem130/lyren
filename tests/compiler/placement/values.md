@@ -58,7 +58,7 @@ run prints, then what the [checker](../../../lyren/elaborate/) and the
 | text_hole_nested | Holes of a call that builds a text, of a literal, and in a log. | `log n=4`, then `value "ab7cd"` |
 | text_hole_str | A literal with holes for a str input. | unsupported expression |
 | text_built | 256 turns that build the 256 texts the runtime holds. | 256 logs, then `value 0` |
-| text_growth | 250 texts that each go on where the one before ends. Copied, they do not fit. | `value 251` |
+| text_growth | 250 texts that each go on in the room of the one before. | `value 251` |
 | text_shared | Two texts that start with the same one, and one that starts with a part. | `value ("ab10", "ab10c", "ab10d", "b1!", "b1!-7-922337203685477580818446744073709551615")` |
 | signed_texts | Functions whose signatures type their clauses, as RUN.UNIT.024. | `value "(((((((((((((((x)))))))))))))))"` |
 | signed_word | Signatures of a word and of the unit input. | `value 4` |

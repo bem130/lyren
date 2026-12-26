@@ -54,6 +54,8 @@ Each of these changes makes the suite fail:
 - Functions that all ask for room: leaf stops before its first entry.
 - A call that ends a sequence but gives no tail call: lines ends with status 3
   before its last line.
+- A text that stays although its owner ends: freed_texts, freed_states, freed_items
+  or shown_texts stops with a full text space.
 - A `stack.array` that keeps the words of its block: unwritten ends with `value 6`.
 - Texts that do not count the blocks of arrays: shared completes.
 - A block that has the word of its size within its power of two: tables stops before
