@@ -77,10 +77,11 @@ let answer_seat :
   | book asker -> match channel.receive asker with
     | ok (some question) -> (
       let answer := settled book (string.view question);
-      let _      := channel.send asker (string.view answer);
-      answer_seat book asker
+      match channel.send asker (string.view answer) with
+        | ok _  -> answer_seat book asker
+        | err _ -> channel.close asker
     )
-    | _ -> ()
+    | _ -> channel.close asker
 
 let settled :
   ref (cell log_book) -> str -> string / state, alloc, fail oom, diverge :=

@@ -182,7 +182,7 @@ let shared_calls :=
       // ldur w9,[x20,#-24] / cmp w9,#2048
       let _     := arm b "\x89\x82\x5e\xb8\x3f\x01\x20\x71";
       let other := pending b below;
-      let _     := share_memory b;
+      let _     := share_memory b trap;
       let _     := region (b, 6);
       let _     := resolve b other;
       let swaps := when_call b 2048;

@@ -64,7 +64,7 @@ let talk :
     | none when 8192 < input.size so_far -> refuse peer 431 "the head is too long"
     | some n when 8192 < n               -> refuse peer 431 "the head is too long"
     | none   -> (
-      match hear peer with
+      match hear peer (input.count so_far) with
         | data part -> talk peer owner (input.after (so_far, part))
         | silent    -> ()
     )
@@ -82,7 +82,7 @@ let reply_to :
     let n := str.len (string.view top);
     match input.size so_far < n + asked.length with
       | true  -> (
-        match hear peer with
+        match hear peer (input.count so_far) with
           | data part -> reply_to peer owner top asked (input.after (so_far, part))
           | silent    -> ()
       )
@@ -109,8 +109,10 @@ let hang_up : tcp.stream -> reply -> () / net, async, diverge :=
     ()
   )
 
-// Send a reply, and tell whether the connection goes on.
+// Send a reply, and tell whether the connection goes on. An empty one says that the owner
+// of the notes gave none.
 let send : tcp.stream -> string -> bool -> bool / net, async, diverge :=
+  | _ "" _         -> false
   | peer text keep -> match tcp.write peer (str.bytes (string.view text)) with
     | ok _  -> keep
     | err _ -> false
@@ -127,9 +129,10 @@ let heard := (
 )
 
 // The next bytes of a client, unless it says nothing for ten seconds. An error and the
-// end of the connection count as silence.
-let hear : tcp.stream -> heard / net, async :=
-  | peer -> (
+// end of the connection count as silence, and so does a request in too many pieces.
+let hear : tcp.stream -> u32 -> heard / net, async :=
+  | _ count when 500 < count -> silent
+  | peer _ -> (
     let news  := future (listen_to peer);
     let limit := future (patience ());
     (race (news, limit)).await

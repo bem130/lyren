@@ -11,6 +11,12 @@ let {pub} size : ref pieces -> u32 :=
   | start                 -> 0
   | (after (front, last)) -> size front + slice.len last
 
+// How many pieces there are. The functions here go through them by recursion, so a client
+// that sends each byte alone could fill the call stack.
+let {pub} count : ref pieces -> u32 :=
+  | start              -> 0
+  | (after (front, _)) -> count front + 1
+
 // Where the head of the first request ends, once it is there. One piece is read where it
 // lies. Several are poured into one vector first, whose arena ends with the function.
 let {pub} head_size : ref pieces -> option u32 / alloc, state :=

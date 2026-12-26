@@ -86,6 +86,8 @@ Observed on 26 December 2026:
 - **A cell takes no value from the heap** through a `ref` in native code. The log lies in
   a declared arena for that reason, which holds 1,000 entries and gets none back. So a
   removal needs an entry, too.
+- **A connection stays open if its seat runs out of memory.** The seat should catch that and
+  close it. But with one more `attempt` in `seat` the generator stops with `Out of fuel`.
 - **A handler cannot be the store.** Its clauses may not fail, so they cannot allocate,
   and they hold no loan of a cell. A function with an open handler may not wait either.
 - **The seats are counted in the source.** A `join` has a fixed number of children. One of
@@ -98,4 +100,5 @@ Observed on 26 December 2026:
   fields of a record again.
 
 It is no server for the open network: there is no TLS, no `Transfer-Encoding`, no answer
-to `Expect`, and a client that sends its head byte by byte costs more than it should.
+to `Expect`, and a client that sends its head byte by byte costs more than it should. A
+request in more than 500 pieces ends its connection.

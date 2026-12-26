@@ -352,9 +352,9 @@ let guarded_routine :=
     )
 
 let thread_routine :=
-  | (b : bytes) (slot : u32) -> match slot with
+  | (b : bytes) (slot : u32) (sockets : bool) -> match slot with
     | 4               -> process_target 4
-    | 21              -> spawn_worker b
+    | 21              -> spawn_worker b sockets
     | 22              -> join_worker b
     | 23              -> finish_worker b
     | 24              -> thread_identity b
@@ -374,11 +374,11 @@ let exit_path :=
 
 let routine_offset :=
   | (host : bytes) (slot slots : u32) : u32 -> match true with
-    | _ when slots = 25 -> thread_routine host slot
+    | _ when slots = 25 -> thread_routine host slot false
     | _ when slots = 45 -> match true with
-      | _ when slot < 21 -> thread_routine host slot
+      | _ when slot < 21 -> thread_routine host slot true
       | _ when slot < 41 -> named_routine host slot 21 23
-      | _                -> thread_routine host (slot - 20)
+      | _                -> thread_routine host (slot - 20) true
     | _ when slot < 5   -> process_target slot
     | _ when slots = 28 -> named_routine host slot 16 16
     | _ when slots = 33 -> named_routine host slot 21 23

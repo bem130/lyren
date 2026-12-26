@@ -27,7 +27,7 @@ that owns the value and two that ask.
 | `pair ()` | Makes a line and returns both ends, for tasks that outlive the function. The program has to close them |
 | `close end` | Closes an end. No task may use it any more |
 | `send end text` | Sends a text. The task waits while the line is full |
-| `receive end` | Waits for the next text. The answer is `none` once the other end has finished |
+| `receive end` | Waits for the next text. The answer is `none` once after the other end has finished, and always if it is closed |
 | `ask end text` | Sends a text and receives the one that answers it |
 | `finish end` | Says that no text follows. The other end can still send |
 
@@ -38,6 +38,10 @@ Both ends can send. The texts come out whole and in the order in which they went
   its own. That is also faster than taking turns.
 - **A line that is full makes the sender wait.** 32,768 bytes fit each way. Two
   tasks that both send long texts and do not receive can wait for each other forever.
+- **`none` comes once for a `finish`.** An end is a number and keeps no state, so a task
+  that receives again then waits until the other end closes.
+- **`open` does not close the ends if `body` fails.** A function cannot catch a failure whose
+  type it does not know. If you catch one around `open`, use `pair` and close both ends.
 - **A task leaves its worker only without `fail` in its effects**, as
   [turns.md](../../generate/turns.md#tasks-on-other-workers) says. So `receive` answers
   with an error if it has no memory. If the task allocates itself, put

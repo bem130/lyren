@@ -436,7 +436,7 @@ let load_declarations :=
   )
 
 let load_products :=
-  | (g : bytes) (types : u32) : bool -> match type_place_limit < types with
+  | (g : bytes) (types : u32) : bool -> match generate_product_words < types with
     | true  -> false
     | false -> (
       let _    := read_image_bytes g (product_word 0) (product_word types);
