@@ -113,7 +113,8 @@ let plain_words :=
     | _ when number_type ty   -> true
     | _ when is_fin ty        -> true
     | _ when enum_kind ty     -> true
-    | _ when is_text ty       -> true
+    // Only owned strings are copied back. A view may point into worker memory.
+    | _ when ty = type_string -> true
     | _ when ty = type_bool   -> true
     | _ when ty = type_unit   -> true
     | _ when shows_product ty -> false
@@ -129,7 +130,7 @@ let plain_parts :=
 // The bits of the words that are texts.
 let text_words :=
   | (g : bytes) (ty : u32) : u32 -> match true with
-    | _ when is_text ty    -> 1
+    | _ when ty = type_string -> 1
     | _ when is_product ty -> text_parts g ty 0
     | _                    -> 0
 
@@ -278,6 +279,7 @@ let emit_away_runtime :=
       let _ := emit_text g "    match away_spawn m request child scope further texts ";
       let _ := emit_text g "once with\n";
       let _ := emit_text g "      | 0 -> (\n";
+      let _ := emit_text g "        let _ := text_fork m held;\n";
       let _ := emit_text g "        let (status, first) := resume m child 0;\n";
       let _ := emit_text g "        let value := away_alone m request status first;\n";
       let _ := emit_text g "        away_end m value further texts held\n      )\n";

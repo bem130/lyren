@@ -1,0 +1,15 @@
+// attack: the twin of captured_labels, where the types under the labels tell the order
+// source: own
+// expect: value 2
+let point : () -> (x : u8, y : u16) :=
+  | () -> (x := 1, y := 2)
+
+let f : u32 -> u32 / fail (x : u8, y : u16), fail (x : u8, y : bool) :=
+  | 0 -> fail (point ())
+  | n -> n
+
+let main :=
+  | () -> match with attempt (f 0) with
+    | err (inl _) -> 1
+    | err (inr _) -> 2
+    | ok n        -> n

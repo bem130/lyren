@@ -1,8 +1,8 @@
 // Text literals, what they render in their holes, and the operations on texts of
-// chapters 14 and 43. A text stays one word, the key of
-// its record in the machine, and a part of it is a record over the same bytes, so no
-// operation copies a byte. What each one does is in runtime.lyr, which never stops a
-// program over an offset.
+// chapters 14 and 43. A string is one word, the key of its record in the machine. A str
+// is two, where its bytes start and how many there are, as bytes has them. So a part of
+// a text takes no room, and no operation copies a byte. What each one does is in
+// runtime.lyr, which never stops a program over an offset.
 
 // str.len s, str.get i s, str.slice i j s and string.view s take all of their
 // arguments at once, as the evaluator does.
@@ -14,23 +14,18 @@ let lower_text :=
     match text_member_of b (first_child b head) with
       | counts_bytes  -> match arguments_left b argument with
         | 1 -> (
-          let text  := text_operand g b argument type_str;
-          let count := fresh_variable g at;
-          let _     := emit_binding g count;
-          let _     := emit_text    g "text_length m ";
-          let _     := emit_operand g b text;
-          let _     := emit_byte g 59;
-          generated g type_word count
+          let text := text_operand g b argument type_str;
+          generated g type_word (text + 1)
         )
         | _ -> failed_pair (lacking g lacking_input at)
       | lends_text    -> match arguments_left b argument with
-        | 1 -> generated g type_str (text_operand g b argument type_string)
+        | 1 -> text_place g b type_str (text_operand g b argument type_string) at
         | _ -> failed_pair (lacking g lacking_input at)
       | reads_byte    -> match arguments_left b argument with
         | 2 -> (
           let (offset, text) := cut_operands g b node argument 1;
           let ty    := option_type g type_u8 lacking_expression at;
-          let first := text_step g b "text_byte m " text offset 1 at;
+          let first := text_step g b 2 "text_byte m" text offset 1 at;
           generated g ty first
         )
         | _ -> failed_pair (lacking g lacking_input at)
@@ -38,12 +33,12 @@ let lower_text :=
         | 3 -> (
           let (offset, text) := cut_operands g b node argument 2;
           let ty    := outcome_type g type_str type_word lacking_expression at;
-          let first := text_step g b "text_part m " text offset 2 at;
+          let first := text_step g b 3 "text_part m" text offset 2 at;
           generated g ty first
         )
         | _ -> failed_pair (lacking g lacking_input at)
       | gives_octets  -> match arguments_left b argument with
-        | 1 -> text_octets g b (text_operand g b argument type_str) at
+        | 1 -> generated g type_bytes (text_operand g b argument type_str)
         | _ -> failed_pair (lacking g lacking_input at)
       | checks_octets -> match arguments_left b argument with
         | 1 -> checked_octets g b argument at
@@ -101,23 +96,23 @@ let push_offsets :=
 // which has the word of the string that it lends.
 let text_operand :=
   | (g b : bytes) (argument expected : u32) : u32 -> (
-    let (ty, operand) := lower g b argument;
-    let lent := match is_loan ty with
-      | true  -> lent_contents ty
-      | false -> ty;
+    let (ty, operand) := match expected = type_string with
+      | true  -> lend_local g b argument
+      | false -> lower g b argument;
+    let lent := lent_text ty;
     let _ := match generation_failed g with
       | true  -> 0
       | false -> checked_type g b argument lent expected;
     operand
   )
 
-// Two words from a call of the runtime with a text and count offsets, of which the
+// Some words from a call of the runtime with a text and count offsets, of which the
 // first one waited at an entry of the unwind stack.
 let text_step :=
-  | (g b call : bytes) (text offset count at : u32) : u32 -> (
-    let first := begin_words g 2 at;
-    let _     := emit_text g call;
-    let _     := emit_operand g b text;
+  | (g b : bytes) (words : u32) (call : bytes) (text offset count at : u32) : u32 -> (
+    let first := begin_words g words at;
+    let _     := emit_text   g call;
+    let _     := emit_values g b text 2;
     let _     := emit_offsets g b offset count;
     let _     := emit_byte g 59;
     first
@@ -156,46 +151,53 @@ let lower_holes :=
     let first := first_child b node;
     let at    := node_start b node;
     let _     := note_effect g;
-    let count := hole_values g b first 0;
-    let entry := unwind_count g - count + 1;
+    let base  := unwind_count g;
+    let _     := hole_values g b first;
+    let entry := base + 1;
     let grows := match node_start b first = at + 1 with
-      | true  -> is_text (unwind_operand g entry)
+      | true  -> unwind_action g (entry + 1) = unwind_text
       | false -> false;
     let _ := match generation_failed g with
       | true  -> 0
       | false -> match grows with
         | true  -> (
-          let _ := emit_put g "text_extend m " at;
+          let _ := emit_put     g "text_extend m " at;
           let _ := emit_operand g b (unwind_operand g (entry + 1));
-          let _ := emit_byte g 59;
+          let _ := emit_byte    g 59;
+          let _ := forget_entry g (entry + 1);
           put_fragments g b node (next_sibling b first) (entry + 2)
         )
         | false -> (
           let _ := emit_put g "text_open m;" at;
           put_fragments g b node first entry
         );
-    let _ := pop_unwind g count;
     match generation_failed g with
       | true  -> (0, 0)
       | false -> (
         let value := fresh_variable g at;
         let _     := emit_binding g value;
-        let _     := emit_text    g "text_close m;";
+        let _     := emit_text    g "text_close m";
+        let _     := end_with     g base;
         (type_string, value)
       )
   )
 
-// The type and the value of each hole from hole on, on the unwind stack. Return how
-// many entries there are.
+// The type and the value of each hole from hole on, on the unwind stack. A text that
+// only the hole has is a live entry.
 let hole_values :=
-  | (g b : bytes) (hole count : u32) : u32 -> match true with
-    | _ when hole = 0            -> count
-    | _ when generation_failed g -> count
+  | (g b : bytes) (hole : u32) : u32 -> match true with
+    | _ when hole = 0            -> 0
+    | _ when generation_failed g -> 0
     | _ -> (
       let expression := first_child b hole;
       let at         := node_start b expression;
       let exact      := computed_numerals b expression;
-      let (ty, operand) := lower_number g b expression;
+      let before        := unwind_count g;
+      let (ty, operand) := match grows_text g b hole with
+        | true  -> taken_text g b expression
+        | false -> read_value g b expression;
+      let made          := unwind_count g - before;
+      let _             := pop_unwind g made;
       let _ := match true with
         | _ when generation_failed g -> 0
         | _ when is_text ty          -> 0
@@ -203,13 +205,14 @@ let hole_values :=
         | _ when integer_type ty     -> 0
         | _                          -> lacking g lacking_expression at;
       let _ := push_unwind g 0 ty at;
-      let _ := push_unwind g 0 operand at;
-      hole_values g b (next_sibling b hole) (count + 2)
+      let _ := push_unwind g (made * unwind_text) operand at;
+      hole_values g b (next_sibling b hole)
     )
 
 // The fragment before a hole, then the hole's value, whose type is the entry of the
 // unwind stack, and so on, then the last fragment. A fragment is under its hole's
-// node, the last one under the literal's, and an empty one puts nothing.
+// node, the last one under the literal's, and an empty one puts nothing. A fragment and
+// its hole share a line, since each line takes a name.
 let put_fragments :=
   | (g b : bytes) (node hole entry : u32) : u32 -> (
     let key := match hole with
@@ -217,20 +220,27 @@ let put_fragments :=
       | _ -> hole;
     let record := text_record g key;
     let at     := node_start b node;
-    let _      := match true with
+    let begun  := match true with
       | _ when record = 0 -> lacking g lacking_expression at
       | _ when load_word g (record + 8) = 0 -> 0
       | _ -> (
         let _ := emit_put g "text_put m " at;
         let _ := emit_literal g key;
-        emit_byte g 59
+        1
       );
     match hole with
-      | 0 -> 0
+      | 0 -> match begun with
+        | 0 -> 0
+        | _ -> emit_byte g 59
       | _ -> (
         let ty      := unwind_operand g entry;
         let operand := unwind_operand g (entry + 1);
-        let _       := emit_put g (hole_step ty) (node_start b hole);
+        let _       := match begun with
+          | 0 -> emit_put  g (hole_step ty) (node_start b hole)
+          | _ -> (
+            let _ := emit_text g " + ";
+            emit_text g (hole_step ty)
+          );
         let _       := match 2 < words_of ty with
           | true  -> (
             let _ := call_helper g helper_put (integer_form ty);
@@ -248,6 +258,7 @@ let put_fragments :=
 // a helper.
 let hole_step :=
   | (ty : u32) : bytes -> match true with
+    | _ when ty = type_str     -> "part_put m"
     | _ when is_text ty        -> "text_put m"
     | _ when 2 < words_of ty   -> ""
     | _ when ty = type_u64     -> "put_wide m"
@@ -291,10 +302,12 @@ let text_compared :=
       | true  -> (
         let result := fresh_variable g (node_start b left);
         let _      := emit_binding g result;
-        let _      := emit_text    g "match text_order m ";
-        let _      := emit_operand g b one;
-        let _      := emit_byte g 32;
-        let _      := emit_operand g b other;
+        let words  := words_of (compared_text g b left left_type);
+        let _      := match words with
+          | 1 -> emit_text g "match text_order m"
+          | _ -> emit_text g "match part_order m";
+        let _ := emit_values g b one   words;
+        let _ := emit_values g b other words;
         let _      := emit_text g (order_arms operator);
         (type_bool, result)
       )

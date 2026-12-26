@@ -6,13 +6,12 @@
 //   4   slots granted
 //   8   heap requests granted
 //
-// Providers start at 64 with 32 bytes each: the capacity, the label length,
-// up to 23 label bytes and the closed flag.
-// Slots start at 1088 with 16 bytes each: the provider, the layout, the
-// tag and the state, then two payload words and one that slot_drop uses.
-// Generations start at 66624, the numbers of live vectors at 66752, built texts at
-// 71616 and their bytes at 73664. The texts of literals come last, first their records
-// and then their bytes.
+// Providers start at 64 with 32 bytes each: the capacity, the label length, up to 23
+// label bytes and the closed flag. Slots start at 1088 with 16 bytes each: the
+// provider, the layout, the tag and the state, then two payload words and one that
+// slot_drop uses. Generations start at 66624, the numbers of live vectors at 66752,
+// built texts at 71616 and their bytes at 73664. The texts of literals come last, first
+// their records and then their bytes.
 let machine_provider_limit  := 32
 
 let machine_slot_limit      := 4096
@@ -58,7 +57,12 @@ let machine_text_capacity := 32768
 
 let machine_loop_base     := 213184
 
-let machine_size          := 213360
+// The free texts, see runtime_texts.lyr. A test finds a text that is read behind its end.
+let machine_text_free     := 213360
+
+let machine_spoils_texts  := true
+
+let machine_size          := 213488
 
 // The heap grants as many slots as the table has.
 let heap_capacity := 4096
@@ -217,8 +221,7 @@ let block_drop :=
 let check_blocks :=
   | (m : bytes) (outcome result held : u32) : u32 -> (
     let owned := match held with
-      | 0 -> 0
-      | 1 -> 0
+      | _ when held < 2    -> 0
       | _ when outcome = 1 -> 0
       | 2 -> 1
       | _ -> held - 2;
@@ -232,16 +235,15 @@ let check_blocks :=
       | _                           -> machine_fault m "a live array has no owner"
   )
 
-// The key of a built text is its record counted from one.
+// The key of a built text is its record counted from one, up to the built limit. Any
+// other key is that of a literal.
 let built_key :=
   | (index : u32) : u32 -> index + 1
 
-// The offset and the length of the text that a key names, as two words: a
-// key up to the built limit is a built text, its record counted from one,
-// and any other key is a literal's.
+// The record of a text has its offset and its length.
 let text_record :=
   | (m : bytes) (key : u32) : u32 -> match key < machine_built_limit + 1 with
-    | true  -> machine_built_base + (key - 1) * 8
+    | true  -> text_there m (machine_built_base + (key - 1) * 8)
     | false -> text_entry (key - literal_base)
 
 // A log entry is an event of its own: log, a space and the text, spelled as a value's.
@@ -254,13 +256,11 @@ let machine_log :=
 
 // A slot is held while it is live or reserved.
 let held_slot :=
-  | (m : bytes) (index : u32) : bool -> (
-    let state := get (m, machine_slot_base + index * 16 + 3);
-    match state with
+  | (m : bytes) (index : u32) : bool ->
+    match get (m, machine_slot_base + index * 16 + 3) with
       | 1 -> true
       | 4 -> true
       | _ -> false
-  )
 
 let live_in :=
   | (m : bytes) (provider index : u32) : bool -> match index < word_at m 4 with

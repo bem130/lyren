@@ -96,7 +96,10 @@ let host_read_port :=
     let place  := waiting_records 8;
     let _      := set_word place 0  0;
     let _      := set_word place 32 28;
-    let at     := host_ring (0, 0, 0, place);
+    // A worker has no host_ring. Its socket call takes both addresses from place.
+    let at := match word_at m machine_away with
+      | 0 -> host_ring (0, 0, 0, place)
+      | _ -> 0;
     let answer := host_socket (102, socket, at, at + 32, place);
     match host_failed answer with
       | true  -> (1, 0 - answer)

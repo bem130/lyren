@@ -99,6 +99,7 @@ let counts_vector :=
       | gives_view     -> false
       | makes_empty    -> false
       | pushes         -> false
+      | appends        -> false
       | pops           -> false
       | no_member      -> false
 

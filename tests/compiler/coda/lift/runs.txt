@@ -20,6 +20,23 @@ joined | joined | 1000000 < 3735928559 2596069104 > 2595004128,1047610751,259500
 joined_small | joined | 1000000 < 6 3 > 2,4294967287,3,2,2,258,2, | return
 joined_all | joined | 1000000 < 4294967295 4294967295 > 4294967295,5,4294967292,4294967295,4294965759,4294966783,4294967295, | return
 joined_none | joined | 1000000 < 2863311530 1431655765 > 0,2863311531,1,32,0,256,0, | return
+multiplied | multiplied | 1000000 < 3735928559 2596069104 > 2258161247:1811563024,1569179536:4070908160,2258161247:1811563024,2258174269:2961588752,2258061961:1811563024,2258161248:1811563024,57006:2644360944, | return
+multiplied_small | multiplied | 1000000 < 6 3 > 0:18,0:9,0:18,0:1179666,0:18,1:18,0:458759, | return
+multiplied_largest | multiplied | 1000000 < 4294967295 4294967295 > 4294967294:1,4294967294:1,4294967295:1,4294967294:1,4294836226:1,4294967295:1,0:0, | return
+multiplied_none | multiplied | 1000000 < 0 7 > 0:0,0:49,0:0,0:0,0:0,1:0,0:65537, | return
+copied | copied | 1000000 < 0 12 3 > abcdefghijklabcpqrstuvwx,abcdefghijklabcdefghijkl,abcdefghijklanbpcrstuvwx,mnodefghijklmnopqrstuvwx,abcdefghijklabcpqrstuvwx,abcdefghijklbcdpqrstuvwx,abcdefghijklabcdefstuvwx, | return
+copied_down | copied | 1000000 < 9 5 3 > abcdejklijklmnopqrstuvwx,abcdejklmnopqrsturstuvwx,abcdejgkilklmnopqrstuvwx,abcdefghifghmnopqrstuvwx,abcdejklijklmnopqrstuvwx,abcdeklmijklmnopqrstuvwx,abcdejklmnolmnopqrstuvwx, | return
+copied_over | copied | 1000000 < 0 1 5 > aaaaaaghijklmnopqrstuvwx,aabcddfghhjkllnopprstvwx,aacaecgaieklmnopqrstuvwx,bcdeffghijklmnopqrstuvwx,aaaaaaghijklmnopqrstuvwx,abcdefghijklmnopqrstuvwx,aaaaaabcdjklmnopqrstuvwx, | return
+copied_touching | copied | 1000000 < 2 5 3 > abcdecdeijklmnopqrstuvwx,abcdecdefdefjefjnrstuvwx,abcdecgdieklmnopqrstuvwx,abfghfghijklmnopqrstuvwx,abcdecdeijklmnopqrstuvwx,abcdedefijklmnopqrstuvwx,abcdecdecdelmnopqrstuvwx, | return
+copied_whole | copied | 1000000 < 0 0 5 > abcdefghijklmnopqrstuvwx,abcdefghijklmnopqrstuvwx,abbdbfdhbjklmnopqrstuvwx,abcdefghijklmnopqrstuvwx,abcdefghijklmnopqrstuvwx,bcdeffghijklmnopqrstuvwx,abcdefghijklmnopqrstuvwx, | return
+copied_none | copied | 1000000 < 90 80 0 > abcdefghijklmnopqrstuvwx,abcdefghijklmnopqrstuvwx,abcdefghijklmnopqrstuvwx,abcdefghijklmnopqrstuvwx,abcdefghijklmnopqrstuvwx,abcdefghijklmnopqrstuvwx,abcdefghijklmnopqrstuvwx, | return
+copied_to_end | copied | 1000000 < 0 16 2 > abcdefghijklmnopabstuvwx,abcdefghijklmnopabcdefgh,abcdefghijklmnoparbtuvwx,qrcdefghijklmnopqrstuvwx,abcdefghijklmnopabstuvwx,abcdefghijklmnopbcstuvwx,abcdefghijklmnopabcdevwx, | return
+copied_from_end | copied | 1000000 < 16 0 2 > qrcdefghijklmnopqrstuvwx,qrstuvwxijklmnopqrstuvwx,qbrdefghijklmnopqrstuvwx,abcdefghijklmnopabstuvwx,qrcdefghijklmnopqrstuvwx,rscdefghijklmnopqrstuvwx,qrstufghijklmnopqrstuvwx, | return
+copied_past_end | copied | 1000000 < 0 20 5 | trap
+copied_from_past | copied | 1000000 < 21 2 4 | trap
+copied_words_past | copied | 1000000 < 0 13 3 > abcdefghijklmabcqrstuvwx, | trap
+copied_far | copied | 1000000 < 4294967295 3 1 | trap
+copied_around | copied | 1000000 < 0 4294967290 9 | trap
 bytes_ends | bytes | 1000000 < a > a0cfi | return
 bytes_behind | bytes | 1000000 < b | trap
 bytes_put_behind | bytes | 1000000 < c | trap

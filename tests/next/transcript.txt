@@ -373,6 +373,14 @@ $ exec function_loans.lyr
 Ada and Bob
 value ()
 [0]
+$ exec function_places.lyr
+9 2 b
+value ()
+[0]
+$ exec --native function_places.lyr
+9 2 b
+value ()
+[0]
 $ check laws.lyr function_order.lyr
 function_order.lyr:7:17  error[N30] Expected size, found a number
   |   | () -> 30 |> compose measure weigh

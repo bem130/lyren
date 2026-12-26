@@ -36,6 +36,13 @@ let main :=
   with the cause and raises nothing. The type of `xs` decides the type of `e`,
   so 250 is an octet above, and the first element decides it for a vector
   without a written type.
+- **Appending.** `vector.append part xs` takes a `slice t`, as `ys[0..3]`,
+  `vector.view ys` or `str.bytes text`, and then lends `xs` exclusively. It puts a copy of
+  each element behind those of `xs`, with one request for all slots, and gives a
+  `result () alloc_error`. If the provider refuses, `xs` stays as it was. The slice only
+  lends its elements, so an element type that moves is an error for `copy`, and a view of
+  `xs` itself is one for `ownership`. An element with an array in it is unsupported. For a
+  vector without a written type the slice decides the type.
 - **Shrinking.** `vector.pop xs` lends `xs` exclusively and gives the last element as
   an `option t`, or `none`. The element belongs to the caller then, and may come from
   any arena that the vector's elements may.
@@ -155,8 +162,9 @@ accesses raise `bounds` when they run.
 [MEM.ALLOC](../.x/tests/ownership/allocation/vectors.lyr) shows each case from
 101 on, and its cases of
 [regions](../.x/tests/ownership/allocation/vector_regions.lyr) show what outlives
-an arena. Those of [functions](../.x/tests/ownership/allocation/vector_functions.lyr)
-show which one may be an element. Those of [bounds](../.x/tests/ownership/allocation/vector_bounds.lyr)
+an arena. Those of [slices](../.x/tests/ownership/allocation/vector_appends.lyr) show which one an
+append takes, and those of [functions](../.x/tests/ownership/allocation/vector_functions.lyr)
+which function may be an element. Those of [bounds](../.x/tests/ownership/allocation/vector_bounds.lyr)
 show which index is refuted, and those of
 [loans](../.x/tests/ownership/allocation/vector_lent.lyr) which element may be lent.
 Those of [fields](../.x/tests/ownership/allocation/vector_fields.lyr) show a write in an

@@ -99,7 +99,18 @@ A started program holds one end of a pipe, whose other end is ready when that cl
 its request is complete once the program has ended, and all that it started and that kept
 the descriptor. Its output goes to a file without a name, so it never waits for a reader.
 If the request is given up, the program runs on, and nobody reads its output or its
-status. A program that does not start completes its request at once with the error.
+status. A command can ask for its [end](../elaborate/host.md#how-a-program-starts)
+instead. Then the driver kills the program and takes it from the system, but not what the
+program itself has started. The kill is one more program, `kill` of `/bin/sh`, since the
+runtime has no call for a signal to another process. If the system can start no shell, as
+without a free descriptor, the program runs on.
+
+A command can also hand its output to the next one. The driver makes a pipe between the
+two, and the request keeps its reading end until the next command starts. So both have to
+start one right after the other, as the first two children of a `join` do. If the next one
+does not ask for the end, the driver closes it. It also closes with the request.
+
+A program that does not start completes its request at once with the error.
 
 ### Files beside the tasks
 
@@ -177,7 +188,7 @@ does so if
 - its effects are at most `async`, `diverge`, `state`, `alloc` and `net`. A `log`, a failure
   or another request to the host would be lost,
 - it changes no place that it captures and does not own. It may read them,
-- its result is a number, a `fin`, a `bool`, `()`, an enumeration, a text or a product of
+- its result is a number, a `fin`, a `bool`, `()`, an enumeration, a `string` or a product of
   these with at most 32 words,
 - it never pauses, or it has [connections](#tasks-with-connections).
 
@@ -189,7 +200,10 @@ The scope waits for the thread like for a [program](#programs-beside-the-tasks):
 thread closes a pipe at its end, whatever ends it. If the scope fails, it waits for the
 threads too, and nobody takes their results.
 
-A text is a number that names its place in the memory. One that was there before the thread
+A task returning a `str`, even inside a product, stays local. The view can name bytes
+that exist only in the worker’s private memory.
+
+A `string` is a number that names its place in the memory. One that was there before the thread
 began has the same number in both memories. The thread writes the octets of a new one to a
 file without a name, which the caller made before, and the caller reads them behind its
 own texts. What the task built on its way stays with the thread, so the caller has more

@@ -1,0 +1,15 @@
+// attack: no chapter orders two labels, so neither tuple may take the first place
+// source: own
+// expect: unsupported effects
+let point : () -> (x : u8, y : bool) :=
+  | () -> (x := 1, y := true)
+
+let f : u32 -> u32 / fail (x : u8, y : bool), fail (x : u8, z : bool) :=
+  | 0 -> fail (point ())
+  | n -> n
+
+let main :=
+  | () -> match with attempt (f 0) with
+    | err (inl _) -> 1
+    | err (inr _) -> 2
+    | ok n        -> n

@@ -6,7 +6,7 @@
 // steps.txt say how long the compiled code runs before and after them.
 //
 // bounds.lyr checks what the passes know about results. sweep.txt runs each
-// operation on 8-bit inputs. Two optimizers with a mistake show that the
+// operation on 8-bit inputs. Seven optimizers with a mistake show that the
 // suite notices one. At last it compares the interpreter with the engine on
 // generated modules, before and after the passes.
 let main :=
@@ -35,6 +35,10 @@ let main :=
     let _      := in_child dir "wrong_rule"  noticed;
     let _      := in_child dir "wrong_graph" dropped;
     let _      := in_child dir "wrong_calls" undone;
+    let _      := in_child dir "wrong_way"   misled;
+    let _      := in_child dir "wrong_place" stopped;
+    let _      := in_child dir "wrong_room"  answered;
+    let _      := in_child dir "wrong_loop"  held;
     let _      := show "a wrong rule was noticed, and invalid graphs dropped\n";
     let _      := every_seed dir "tame " generated 1 40;
     let _      := every_seed dir "wild " generated 1 40;
@@ -51,6 +55,10 @@ let task := (
   | noticed
   | dropped
   | undone
+  | misled
+  | stopped
+  | answered
+  | held
   | generated
 )
 
@@ -65,6 +73,10 @@ let answer_line :=
     | noticed   -> notice_rule dir line
     | dropped   -> drop_graph  dir line
     | undone    -> drop_module dir line
+    | misled    -> notice_way  dir line
+    | stopped   -> drop_edges  dir line
+    | answered  -> notice_room dir line
+    | held      -> drop_loop   dir line
     | generated -> compare_line dir line
 
 let build_tools :=
@@ -210,6 +222,56 @@ let drop_module :=
     let again := with_request dir "report given" input;
     report_ends dir exe again
       "given refused G3@begin.0.3\ncells 313 313\n"
+  )
+
+// An edge that passes a switch the wrong way leads to other code, and only a run can
+// notice it.
+let notice_way :=
+  | (dir name : bytes) : u32 -> (
+    let old := "stand.low b key |> fold.chosen b (at + 6)";
+    let new := "stand.low b key + 1 |> fold.chosen b (at + 6)";
+    let _   := build_edited dir name old new;
+    let _   := optimized dir name "write thread" (module_path dir "detours") "led.json";
+    must_run dir (append_bytes dir "led.json") "100 cases 1" "trap\n"
+  )
+
+// If an edge passes a value that is needed behind it, the function stays as it was.
+let drop_edges :=
+  | (dir name : bytes) : u32 -> (
+    let old   := "is_free b r step t with";
+    let _     := build_edited dir name old "is_free b r 0 t with";
+    let exe   := append_bytes dir name;
+    let whole := module_path dir "detours" |> with_request dir "report thread";
+    let path  := append_bytes dir "report.txt";
+    let _     := run dir exe whole path 0;
+    let text  := load_within 4096 path;
+    let line  := "\nthread later refused G1@later.6.0\n";
+    let found := place_of text line 0;
+    require (found < size text) "No edge passed a value that is needed"
+  )
+
+// A question whose number does not grow with the charge that waits gets another answer.
+let notice_room :=
+  | (dir name : bytes) : u32 -> (
+    let old := "grown n more |> stand.compare_with b at";
+    let _   := build_edited dir name old "grown n 0 |> stand.compare_with b at";
+    let _   := optimized dir name "write frames" (module_path dir "waiting") "led.json";
+    must_run dir (append_bytes dir "led.json") "100 less 0" "return 0 0 1\n"
+  )
+
+// If a block behind a loop needs a value of its first block, the function stays as it was.
+let drop_loop :=
+  | (dir name : bytes) : u32 -> (
+    let old   := "        | false -> give_up b h";
+    let _     := build_edited dir name old "        | false -> 0";
+    let exe   := append_bytes dir name;
+    let whole := module_path dir "asking" |> with_request dir "report once";
+    let path  := append_bytes dir "report.txt";
+    let _     := run dir exe whole path 0;
+    let text  := load_within 4096 path;
+    let line  := "\nonce needed refused G1@needed.";
+    let found := place_of text line 0;
+    require (found < size text) "No question left a value behind"
   )
 
 let build_edited :=

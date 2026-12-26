@@ -124,7 +124,7 @@ let take_type :=
     let copied := match true with
       | _ when is_function ty -> true
       | _ when is_array ty    -> opposite (holds_owner (array_element g ty))
-      | _                     -> printable ty;
+      | _                     -> owns_texts g ty;
     match true with
       | _ when generation_failed g -> 0
       | _ when opposite copied     -> lacking g lacking_instance at
@@ -221,9 +221,10 @@ let match_type :=
     match true with
       | _ when opposite fits  -> false
       | _ when moves          -> false
-      | _ when is_storage ty  -> match applied with
-        | true  -> ty = expected
-        | false -> bind_letter g b row written ty at
+      | _ when is_storage ty  -> match true with
+        | _ when opposite applied -> bind_letter g b row written ty at
+        | _ when 0 < expected     -> ty = expected
+        | _                       -> match_place g b row written ty at
       | _ when 0 < template ->
         match_arguments g b row (declared_meaning g (template - 1)) first ty at
       | _ when 0 < inner    -> match_known g b row inner  (option_payload g ty) at
@@ -235,6 +236,19 @@ let match_type :=
       | _ when 0 < lent         -> bind_letter g b row argument lent at
       | _ when is_cell ty       -> true
       | _                       -> bind_letter g b row argument (option_payload g ty) at
+  )
+
+// A place against mut a, which tells what a stands for before any argument names a place,
+// as where a function from mut u32 comes first.
+let match_place :=
+  | (g b : bytes) (row written ty at : u32) : bool -> (
+    let head  := first_child b written;
+    let inner := match prelude_code b head = word_mut with
+      | true  -> lent_node b head (next_sibling b head)
+      | false -> 0;
+    match inner with
+      | 0 -> false
+      | _ -> match_known g b row inner (owned_in ty) at
   )
 
 // The arguments of a sum that is written against those of the instance ty.

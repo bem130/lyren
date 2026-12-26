@@ -18,7 +18,13 @@ lyr=$(cat .work/boot-path)
 
 `./x boot` は，同梱のコンパイラとネイティブコードへの変換ツールを使って，手元のソースからツールチェーンをビルドします．生成されたドライバ `lyr` のパスは `.work/boot-path` に記録されます．ビルドに失敗した場合は，先に `.work/x.log` を確認してください．ソースを更新したら，もう一度ビルドします．
 
-## 実行方法による出力の違い {#section-3}
+## ドライバが選んだ方言を確かめる {#dialect}
+
+なぜ `check` はこの例をどの方言で読めばよいとわかるのでしょうか．`frames.lyr` と同じ場所にある[パッケージ設定](https://github.com/ubugeeei-prod/lyren/blob/main/lyren/compiler/examples/next/.config.lyr)を見ると，`full` が指定されています．`reject/` の例もこの指定を引き継ぎます．ファイルの内容がまったく同じでも，S0 のパッケージにコピーすると診断が変わることがあります．
+
+コピー先で検査に失敗したら，`check` の直後，ファイル名の前に `--dialect full` を挟んで再度検査します．これで通るなら，方言を指定している最寄りの設定ファイルを探します．コマンドで明示した方言が設定より優先されます．複数のファイルを一度に指定した場合は，最後のファイルの場所から探します．
+
+## 2 通りの実行結果を比べる {#section-3}
 
 ```sh
 "$lyr" exec lyren/compiler/examples/next/frames.lyr
@@ -26,9 +32,15 @@ lyr=$(cat .work/boot-path)
 .work/next/frames
 ```
 
-どちらの方法でも，最初にパケットの長さが 300 バイトであること，次に入力が短すぎることを示すメッセージが出ます．`exec` で実行すると，最後に `main` の戻り値も表示されます．`build` で作った実行ファイルを起動すると，表示されるのは 2 行のメッセージだけです．
+どちらの方法でも，最初にパケットの長さが 300 バイトであること，次に入力が短すぎることを示すメッセージが出ます．最後に `main` の戻り値も表示されることを確認します．
 
 コンパイラはまだ開発の初期段階にあります．サンプルとドライバは同じリビジョンのものを使ってください．Lyren の `full` モードには，仕様にあっても未実装の機能があります．ブラウザのチュートリアルでは S0 revision 7 を使います．
+
+## 出力の各行をコードと照らし合わせる {#transcript}
+
+[サンプル](https://github.com/ubugeeei-prod/lyren/blob/main/lyren/compiler/examples/next/frames.lyr)と[実行記録](https://github.com/ubugeeei-prod/lyren/blob/main/lyren/compiler/examples/next/transcript.txt#L44-L53)を見比べます．最初のスライスにはヘッダーが 2 バイトとも含まれるので，最初の `log` には `the frame has 300 bytes` が渡ります．次のスライスは 1 バイトで終わるので，次の `log` には `the packet is too short` が渡ります．どちらも同じ配列を使うため，標準入力に何を打ち込んでも結果は変わりません．
+
+`value ()` は戻り値の表示です．3 回目の `log` はありません．実行記録のその下にある `[0]` は終了ステータスなので，出力を比べるときは除きます．同様に `Built` や `Reused` は[ビルドコマンド](https://github.com/ubugeeei-prod/lyren/blob/main/lyren/build/next.md#native-programs)の表示です．プログラムの出力だけを記録するには `.work/next/frames` を単独で実行します．
 
 ## どの段階で止まったかを調べる {#diagnose}
 
@@ -37,6 +49,48 @@ lyr=$(cat .work/boot-path)
 `check` で止まる場合は，使用中の方言と最初の診断を確認します．`exec` が成功して実行ファイルだけが異なる場合は，同じ入力を使い，標準出力と戻り値を分けて記録します．
 
 次の実験には[スライス](/ja/learn/native/)が向いています．今ビルドした例のガードを 1 文字変えると，検査器が何を根拠に読み取りを許可したかを確認できます．
+
+## 予想どおりの失敗かを見分ける {#status}
+
+比較のために[ガードを弱めた例](/ja/learn/native/#section-2)を使います．`reject/frames.lyr` を検査すると `xs[1]` で N30 が出て，終了ステータスは 1 になります．この例の `main` は単に 0 を返します．そこから呼ばれなくても，`length` の定義は検査の対象です．元の実行ファイルが正常に動いても，検査で拒否された定義の動作を確認したことにはなりません．
+
+次に[評価器の診断を 2 件](https://github.com/ubugeeei-prod/lyren/blob/main/tests/next/transcript.txt#L84-L94)比べます．`wide.lyr` の N35 と終了ステータス 2 は，評価器がこの式に未対応だという意味です．`budget.lyr` の N36 と終了ステータス 3 は，評価のステップ数が上限に達したことを示します．後者なら入力を小さくして調べられます．前者ではステップ数を減らしても未対応の演算を実行できるようにはなりません．
+
+## 実習　二つのファイルで一つのプログラムを作る {#scale-unit}
+
+小さな計算ライブラリを別のファイルから使えるか，ビルドしたドライバで確かめます．[scale.lyr](https://github.com/ubugeeei-prod/lyren/blob/main/tests/next/scale.lyr) の末尾には `let env.module := env.demo.scale` とあります．この宣言がモジュールの名前を決めます．先頭に戻ると，`double` に付いた `{pub}` が，ほかのファイルから使える名前を示しています．
+
+[uses.lyr](https://github.com/ubugeeei-prod/lyren/blob/main/tests/next/uses.lyr) の一行目を，モジュールを指定する `env.demo.scale` と，そこから取り出す `(double)` に分けます．まず宣言と照らし合わせ，次に呼び出しの 21 が `double` の引数の型 `u32` に合うことを確かめてください．これで三か所のうち一つだけを変えたとき，どこまで検査が進むかを予想できます．
+
+## 戻り値が同じ二つの例を区別する {#scale-control}
+
+[先ほどのドライバ](#section-2)を使い，リポジトリのルートで `"$lyr" exec tests/next/scale.lyr tests/next/uses.lyr` を実行します．`main` が `twice` と表示し，`double` が 21 と 21 を足すので，次の行は `value 42` です．[実行記録](https://github.com/ubugeeei-prod/lyren/blob/main/tests/next/transcript.txt#L136-L149)のファイル名には，共通の `tests/next/` が省かれています．
+
+今度は同じディレクトリの `steps.lyr` と `climb.lyr` をこの順に指定します．40 に 1 を二回足すので，こちらも `value 42` ですが，`twice` は出ません．二つの例を区別するテストには，最初の一行も残しましょう．`steps.lyr` は宣言を省き，ファイル名から `env.steps` という名前を得ています．
+
+## 読み込みに必要な情報を一つずつ外す {#scale-import}
+
+まず `"$lyr" exec tests/next/uses.lyr` として，ライブラリの指定を外します．[記録の 175 行目](https://github.com/ubugeeei-prod/lyren/blob/main/tests/next/transcript.txt#L175-L180)では N31，終了ステータス 2 です．同じディレクトリに `scale.lyr` があっても，`env.demo.scale` という名前からその場所を見つけられません．ファイルを明示すると，配置を変えずに末尾の宣言を使えます．
+
+次に `"$lyr" check tests/next/stray.lyr tests/next/scale.lyr` とします．今度はモジュールが見つかりますが，読み込もうとした `triple` が公開されていません．診断は一行目の 21 列目を指す N30，終了ステータスは 1 です．ファイルを探し直す前に，公開された名前の一覧と見比べます．
+
+## 練習　どちらのファイルを直すか {#scale-argument}
+
+`"$lyr" check tests/next/scale.lyr tests/next/misuse.lyr` でも N30 が出ます．ライブラリに公開名を追加すれば直るでしょうか．
+
+[診断の位置](https://github.com/ubugeeei-prod/lyren/blob/main/tests/next/transcript.txt#L160-L164)は `misuse.lyr` の 4 行目，18 列目の `true` です．ここまで来れば `double` の型は分かっています．必要なのは `u32` で，渡したのは `bool` です．呼び出し側で引数を 21 に替えると計算結果は 42 になります．このファイルにはログを出す文がないので，実行しても `twice` は表示されません．
+
+## Blacksmith でのビルド時間と容量 {#blacksmith}
+
+2026 年 12 月 26 日に [Blacksmith のジョブ](https://github.com/ubugeeei-prod/lyren/actions/runs/51964605682/job/160665371729) で観測した 1 回分の値です．Ubuntu 24.04，4 vCPU を使いました．ベンチマークの中央値や性能保証ではありません．
+
+チェックアウト後の `./x boot` は約 5.13 秒．その後に `./x check` を挟んでから実行した `./x build` は約 0.17 秒でした．この 2 つはジョブの各ステップの開始から次のステップ開始までをログの時刻から求めた概算です．後者には 86 件の Built と 2 件の Reused が記録されています．
+
+次にソースを変更せず，構築済みのドライバで `lyr build` を実行しました．前後で取得した時刻の差は約 38 ミリ秒です．再ビルド直前の `du -sk .work` は 65,176 KiB，約 63.65 MiB でした．ツールと検査の生成物も含む作業ディレクトリの使用量です．配布するプログラムやチェックアウト全体の大きさとは区別してください．
+
+## 最初のコンパイラを何から作るか {#seeds}
+
+このリビジョンで Linux x86-64 に必要な種は，コンパイラのイメージ 175,744 バイトと変換器 70,696 バイトです．これにソースとホスト側の道具を合わせて出発します．依存する別言語のコンパイラが増えないことと，OS の助けが要らないことは別です．[ブートストラップの手順](https://github.com/ubugeeei-prod/lyren/blob/main/lyren/bootstrap/c0/core/README.md) では，再構築したイメージが元のバイト列に戻るところまで追えます．
 
 ## 参照資料 {#section-4}
 

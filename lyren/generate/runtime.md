@@ -47,11 +47,12 @@ of each literal before `main` runs, so a literal in a loop takes
 no more room. Limit 12 keeps every generated program within the table,
 so a full table, which would be a fault, stays out of reach. A text that
 the program builds lives in a second table, of 256 texts and 16,384
-bytes, and a part that `str.slice` gives takes one of the 256 and none of the bytes. Built texts copy, as every text does, so nothing frees them yet,
-and the 257th built text or the 16,385th byte is a fault: `log "${n}"`
-builds one text a turn, so 256 turns fit and a 257th stops with
-`fault: text space full`. A text that goes on where the newest one ends shares its
-bytes. The program of a user, which `exec --native` runs, has
+bytes. Its value is one word, the key of its record. A `str` is two words, where its
+bytes start and how many there are, so `string.view` reads the record once and a part that
+`str.slice` gives takes neither a record nor bytes. The end of its owner gives the record
+and the bytes [back](#room-of-texts), so 256 built texts can live at once, and one more or
+too many bytes is a fault, `fault: text space full`. The program of a user, which
+`exec --native` runs, has
 [more room](program.lyr): 4,194,304 built texts with up to 158 MB. A cell keeps its contents in a third table, of
 1,024 records, and its drop gives the record back. One cell more at the same
 time is a fault: `fault: cell space full`.
@@ -92,3 +93,34 @@ generator refuses a local provider that leaves its scope before that. A loop tha
 runs as long as it likes, while at most 15 providers, declared and
 local, are open at once. A reserved slot is filled once or returned,
 and one left reserved at the end is a fault too.
+
+## Room of texts
+
+[runtime_texts.lyr](runtime_texts.lyr) says where the bytes of a built text lie.
+
+- **Owner.** A `string` owns its text. Its entry on the unwind stack is `text_drop`, so
+  whatever ends another owner ends a text too: a scope, a failure, a write over it, a
+  cell or a vector around it. No event tells of it. The text of a literal stays.
+- **Rooms.** A text takes a room of 16 bytes or of a power of two times that. A room that
+  comes back is in the list of its size, and the next text of this size takes it. The last
+  room of all goes back to the free space behind it. So a text can take almost twice its
+  bytes, and a room never serves a text of another size.
+- **Records.** A free record has 4,294,967,295 as its length. The table takes no more
+  records than the most texts that lived at once.
+- **Growth.** `"${made}…"` at the last use of `made` keeps the room and the record of `made`
+  if the new text still fits the room, or if no other text lies behind it. Otherwise it
+  moves to a room of the next size, so a loop that adds to the end of a text seldom copies
+  all of it. The new part is written behind all rooms first and needs free space there.
+- **Tests.** The runtime of a test writes `#` over the bytes of a text that ends, and
+  a read by its old key is `a text is read behind its end`, until a new text takes the
+  record.
+- **Workers.** A worker starts with a copy of the texts. `text_fork` keeps those there
+  whatever drops them, since a result may name one by its key.
+
+Some of them end late or only with the program:
+
+- what a task gives that nobody awaits,
+- a text in a field of a slot, until another value takes the slot,
+- the elements of an array of texts,
+- a text made for `string.view` alone,
+- `bytes` that the host gives, as those of `tcp.read`.

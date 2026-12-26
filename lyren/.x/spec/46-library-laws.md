@@ -236,3 +236,55 @@ gives some permutation, and the call still ends.
 
 A [program](../../../tests/next/vectors/laws.lyr) runs these laws on each length up to 40.
 None of them has a proof yet.
+
+## Maps in place
+
+`env.std.hash_map` changes a map m in place. `get k m` is the value under the key k, j is a
+key that is not the same as k, and f is a test of a key and its value. Two maps are equal
+here if they have the same keys with the same values, in whatever order.
+
+```text
+get k (insert k v m) = some v
+get j (insert k v m) = get j m
+insert k w (insert k v m) = insert k w m
+get k (remove k m) = none
+get j (remove k m) = get j m
+remove k (insert k v m) = m, if m has no k
+get k (retain f m) = get k m, if f passes k with its value, and none otherwise
+reserve n m = m
+size m = the number of keys that lead to a value
+look visits each key of m once
+```
+
+They hold if the test for equal keys is an equivalence and equal keys have one hash.
+Without that a key may stand in the map twice, and each call still ends. The order of
+`look` is that of the first insert of each key, but `remove` puts the last key in the place
+of the one that goes. `env.std.hash_set` has the same laws without values.
+
+A [program](../../../tests/next/hash_maps/laws.lyr) runs these laws on maps of up to 30
+keys, also where all keys have one hash. None of them has a proof yet.
+
+## Texts in place
+
+`env.std.text.builder` changes a text b in place. `view b` is the text so far, "" the empty
+one, and + puts one text behind another. s is any text and c the number of a character.
+`within` is the [cut of a text by bytes](../../std/next/text.md#characters).
+
+```text
+view (empty_in r) = ""
+view (add s b) = view b + s
+view (add_char c b) = view b + the character c
+view (add_u64 n b) = view b + the digits of n
+view (truncate n b) = the first part of within n (view b)
+view (clear b) = ""
+text b = view b
+len b = the number of bytes of view b
+```
+
+A builder whose provider refuses an `add` stays as it was. The numbers that have no
+character stand for 65533.
+
+A [program](../../../tests/next/text/builder/laws.lyr) runs these laws on twelve texts, on
+all pairs of them and on every cut. The
+[numbers](../../../tests/next/text/builder/numbers.lyr) have one of their own. None of the
+laws has a proof yet.

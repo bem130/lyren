@@ -33,7 +33,9 @@ let file_head :=
 // line says that it computes with floating numbers also after theirs.
 let join_program :=
   | (unit generated : bytes) : bytes -> (
-    let shared   := append_bytes (generator_source "runtime.lyr") " ";
+    let base     := append_bytes (generator_source "runtime.lyr") " ";
+    let texts    := append_bytes (generator_source "runtime_texts.lyr") " ";
+    let shared   := append_bytes base texts;
     let words    := append_bytes (generator_source "runtime_integers.lyr")  " ";
     let longer   := append_bytes (generator_source "runtime_quotients.lyr") " ";
     let scalars  := append_bytes (generator_source "runtime_utf8.lyr")      " ";

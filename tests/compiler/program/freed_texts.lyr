@@ -1,0 +1,128 @@
+// Texts that end with their owners.
+//
+// With 16 MiB a program has room for 262,144 texts and for 9 MB of them, of which the text
+// of main leaves about one. Each loop builds more than that, so an owner that keeps its
+// text would end the program with a full space. What the loops add up says that no text
+// took the room of one that is still read.
+let shelf := (
+  | empty
+  | named (string, u32)
+  | pair  (string, string)
+)
+
+let page := (title : string, lines : u32, body : string)
+
+let size : ref string -> u32 :=
+  | t -> str.len (string.view t)
+
+// A text of n times as many letters, which is what makes the others long.
+let doubled : string -> u32 -> string / diverge :=
+  | made 0 -> made
+  | made n -> doubled "${made}${made}" (n - 1)
+
+let many : u32 -> u32 -> u32 / diverge :=
+  | 0 sum -> sum
+  | n sum -> (
+    let t := "n${n}";
+    many (n - 1) (sum + size t)
+  )
+
+let fields : ref string -> u32 -> u32 -> u32 / diverge :=
+  | _ 0 sum   -> sum
+  | big n sum -> (
+    let p := page (title := "t${n}", lines := n, body := "${n}${big}");
+    let (a, _) := ("${big}${n}", p.lines);
+    fields big (n - 1) (sum + size p.body + size p.title + size a)
+  )
+
+let choose : ref string -> u32 -> option string :=
+  | big n -> match rem n 3 with
+    | 0 -> none
+    | _ -> some "${big}${n}"
+
+let options : ref string -> u32 -> u32 -> u32 / diverge :=
+  | _ 0 sum   -> sum
+  | big n sum -> match choose big n with
+    | none   -> options big (n - 1) sum
+    | some t -> options big (n - 1) (sum + size t)
+
+let shelved : ref string -> u32 -> shelf / alloc, fail oom :=
+  | big n -> match rem n 3 with
+    | 0 -> empty
+    | 1 -> named ("${big}${n}", n)
+    | _ -> pair ("a${n}", "${n}${big}")
+
+let shelves : ref string -> u32 -> u32 -> u32 / diverge, alloc, fail oom :=
+  | _ 0 sum   -> sum
+  | big n sum -> (
+    let more := match shelved big n with
+      | empty        -> 0
+      | named (_, k) -> rem k 2
+      | pair (a, _)  -> size a;
+    shelves big (n - 1) (sum + more)
+  )
+
+let checked : ref string -> u32 -> string / fail string :=
+  | big n -> match rem n 2 with
+    | 0 -> fail "odd ${n}${big}"
+    | _ -> "even ${n}${big}"
+
+// A failure drops what the calls that it ends held.
+let failing : ref string -> u32 -> u32 -> u32 / diverge :=
+  | _ 0 sum   -> sum
+  | big n sum -> (
+    let more := match with attempt (
+      let held := "${big}${n}";
+      let text := checked big n;
+      size held + size text
+    ) with
+      | ok k  -> k
+      | err t -> size t;
+    failing big (n - 1) (sum + more)
+  )
+
+let written : mut string -> ref string -> u32 -> u32 / state, diverge :=
+  | t _   0 -> size t
+  | t big n -> (
+    t := "${n}${big}";
+    written t big (n - 1)
+  )
+
+let held : ref {r} (cell string) -> ref string -> u32 -> () / state r, diverge :=
+  | _ _ 0   -> ()
+  | c big n -> (
+    cell.set c "${big}${n}";
+    held c big (n - 1)
+  )
+
+// The text goes on in its own room, so it is not copied each time.
+let grown : string -> u32 -> string / diverge :=
+  | made 0 -> made
+  | made n -> grown "${made}${rem n 10}" (n - 1)
+
+// Every text is still the one that it was, although others came and went.
+let beside : () -> string / diverge :=
+  | () -> (
+    let a := "a${1}";
+    let b := grown "${a}:" 40;
+    let c := "${a}|${b}|${a}";
+    let _ := many 100 0;
+    "${c} ${b} ${a}"
+  )
+
+let main :=
+  | () -> (
+    let most := doubled "0123456789abcdef" 18;
+    let big  := doubled "0123456789abcdef" 8;
+    log "${many 270000 0}";
+    log "${fields big 600 0}";
+    log "${options big 900 0}";
+    log "${shelves big 900 0}";
+    log "${failing big 600 0}";
+    let t := mut "first";
+    log "${written t big 600}";
+    let c := cell "none";
+    held c big 600;
+    log "${size (grown "" 100000)} ${size most}";
+    beside ()
+  )

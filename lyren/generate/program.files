@@ -17,6 +17,7 @@ lyren/generate/program_net.lyr
 lyren/generate/program_files.lyr
 lyren/generate/program_tree.lyr
 lyren/generate/runtime.lyr
+lyren/generate/runtime_texts.lyr
 lyren/generate/runtime_integers.lyr
 lyren/generate/runtime_quotients.lyr
 lyren/generate/runtime_elements.lyr

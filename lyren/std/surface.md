@@ -101,7 +101,7 @@ evaluator where it says *eval* and the code generator where it says *gen*.
 | Module | Takes over | Today | Needs | Effect | Size |
 | --- | --- | --- | --- | --- | --- |
 | `text` | `string.h`, `strings.h`, Go `strings` | Next dialect: [finding, cutting and changing](next/text.md). Library: [checked views and slices](text/README.md#borrowed-text), [copies, places and parts](text/README.md#modules) | `views`, `storage` | none | medium |
-| `text.builder` | `open_memstream` of `stdio.h`, `strcat` of `string.h`, Go `strings.Builder` | None | `storage`, `destructors`, `failure` | alloc | medium |
+| `text.builder` | `open_memstream` of `stdio.h`, `strcat` of `string.h`, Go `strings.Builder` | Next dialect: [adding texts, characters and numbers](next/builder.md) | `storage`, `destructors`, `failure` | alloc | medium |
 | `bytes` | `memchr`, `memcmp` and `memmem` of `string.h`, Go `bytes` | Library: [the text modules](text/README.md#modules), which take any bytes | `storage`, `views` | none | small |
 | `text.ascii` | `ctype.h` | Next dialect: [classes, case and comparison](next/text.md#ascii). Library: [classes](text/README.md#modules) | `integers` | none | small |
 | `text.utf8` | `uchar.h`, `wchar.h`, Go `unicode/utf8` | Next dialect: [reading, counting and cutting by characters](next/text.md#characters). Library: [longest valid prefix](README.md), [scalars](iter/README.md) and [the bytes of one](text/README.md#modules) | `views`, `storage` | none | small |
@@ -150,8 +150,8 @@ A function on a type of numbers belongs into the module of that type, as
 | `tree` | `tsearch` of `search.h`, C++ `std::set` and `std::map` | Next dialect: [`insert`, `remove`, `find`, `pop` and eight more](next/tree.md) | `storage`, `destructors` | alloc | medium |
 | `non_empty` | Haskell `Data.List.NonEmpty` | Next dialect: [`group`, `least`, `merge` and five more](next/non_empty.md) | `storage`, `destructors` | alloc | small |
 | `queue` | `STAILQ` of BSD `sys/queue.h`, Haskell `Data.Sequence` | Next dialect: [`push`, `pop`, `peek` and five more](next/queue.md) | `storage`, `destructors` | alloc | small |
-| `map` | `hsearch` and `tsearch` of `search.h`, Go `maps` | Next dialect: [`insert`, `remove`, `get` and four more](next/map.md), in the order of the keys. Library: [sorted and hashed word maps](collections/README.md#ordered-maps-and-sets) | `parameters`, `dictionaries`, `storage`, `views` | alloc for growth | large |
-| `set` | none, Go uses maps | Next dialect: [`insert`, `remove`, `contains` and three more](next/map.md). Library: [sorted word set](collections/README.md#ordered-maps-and-sets) | as `map` | alloc for growth | small |
+| `map` | `hsearch` and `tsearch` of `search.h`, Go `maps` | Next dialect: [`insert`, `remove`, `get` and four more](next/map.md), in the order of the keys, and [`hash_map`](next/hash_map.md), which changes in place. Library: [sorted and hashed word maps](collections/README.md#ordered-maps-and-sets) | `parameters`, `dictionaries`, `storage`, `views` | alloc for growth | large |
+| `set` | none, Go uses maps | Next dialect: [`insert`, `remove`, `contains` and three more](next/map.md), and [`hash_set`](next/hash_map.md), which changes in place. Library: [sorted word set](collections/README.md#ordered-maps-and-sets) | as `map` | alloc for growth | small |
 | `hash` | Go `hash`, `hash/fnv`, `hash/maphash` | Library: [a word hash](collections/README.md#ordered-maps-and-sets), [FNV-1a](checksum/README.md). Next dialect: [texts, numbers and parts](next/hash.md) | `integers`, `dictionaries`, `storage` | none | medium |
 | `intern` | Go `unique` | None | `storage`, `views` | alloc, state | small |
 
@@ -182,7 +182,7 @@ A function on a type of numbers belongs into the module of that type, as
 | Module | Takes over | Today | Needs | Effect | Size |
 | --- | --- | --- | --- | --- | --- |
 | `process` | `getenv`, `exit` of `stdlib.h`, process ids of `unistd.h`, Go `os` | Tool: [arguments and exit](../build/native_darwin.md#process-boundary) | `services`, `views` | process | medium |
-| `process.command` | `spawn.h`, `sys/wait.h`, `fork` and `exec` of `unistd.h`, `system` of `stdlib.h`, `popen` of `stdio.h`, Go `os/exec` | Tool: [pipe, start, wait](../build/native_darwin.md#process-boundary) | `services`, `destructors`, `tasks` | process | medium |
+| `process.command` | `spawn.h`, `sys/wait.h`, `fork` and `exec` of `unistd.h`, `system` of `stdlib.h`, `popen` of `stdio.h`, Go `os/exec` | Next dialect: [run, pipes, time limits](next/process.md). Tool: [pipe, start, wait](../build/native_darwin.md#process-boundary) | `services`, `destructors`, `tasks` | process | medium |
 | `process.signal` | `signal.h`, Go `os/signal` | None | `services`, `tasks` | process | medium |
 | `process.usage` | `sys/resource.h`, `sys/times.h` | None | `services` | process | small |
 | `flags` | `getopt` of `unistd.h`, `getsubopt` of `stdlib.h`, Go `flag` | Library: [switches and settings](flags/README.md). Tool: [options of the command line](../build/) | `parameters`, `views`, `parse` module | none | small |

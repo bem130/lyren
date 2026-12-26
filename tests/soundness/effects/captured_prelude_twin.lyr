@@ -1,0 +1,17 @@
+// attack: the twin of captured_prelude_beside, where bounds stands in front
+// source: own
+// expect: value (1, 7)
+let zeta := new u32
+
+let f : array u32 3 -> u64 -> u32 / fail zeta, fail bounds :=
+  | _ 9  -> fail (zeta 7)
+  | xs i -> xs[i]
+
+let show :=
+  | (i : u64) -> match with attempt (f [1, 2, 3] i) with
+    | ok n               -> n
+    | err (inl _)        -> 1
+    | err (inr (zeta n)) -> n
+
+let main :=
+  | () -> (show 3, show 9)

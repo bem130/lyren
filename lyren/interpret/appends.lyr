@@ -1,0 +1,76 @@
+// vector.append part xs, chapter 43, puts a copy of each element of a slice behind the
+// elements of a vector.
+//
+// It runs the slice and then xs, asks for all slots at once and changes nothing where
+// the provider refuses them. The elements copy, so they need no owner of their own, and
+// the slice still lends its own ones.
+let append_argument :=
+  | (b v : bytes) (first at : u32) : u32 -> (
+    let part := lent_value v (evaluate b v first take_loan);
+    let (vector, from) := match run_halted v with
+      | true  -> (0, place_lends)
+      | false -> changed_vector b v (next_sibling b first);
+    let count := element_count b v part (node_start b first);
+    let found := match run_halted v with
+      | true  -> slot_refused
+      | false -> find_slots b v vector part count at;
+    let _ := match found with
+      | slot_refused -> 0
+      | slot_granted -> append_from b v (value_first v vector) part 0 count at;
+    match run_halted v with
+      | true  -> 0
+      | false -> (
+        let _ := end_lent v vector from at;
+        match found with
+          | slot_granted -> made_result v word_ok (shared_value shared_unit) at
+          | slot_refused -> made_result v word_err (plain_value v value_oom 0 at) at
+      )
+  )
+
+// Room for so many more elements, which a vector without enough of it asks for in one
+// request. More than an index can count find none, and nobody is asked.
+let find_slots :=
+  | (b v : bytes) (vector part count at : u32) : grant -> (
+    let slots    := value_first  v vector;
+    let length   := value_second v slots;
+    let capacity := slots_capacity v slots;
+    let need     := length + count;
+    match true with
+      | _ when need < length         -> slot_refused
+      | _ when need < capacity + 1   -> slot_granted
+      | _ when capacity = most_slots -> slot_granted
+      | _ when 0 < capacity -> request_slots v vector (larger_room need capacity) at
+      | _ -> (
+        let element := value_first v (element_at b v part 0 at);
+        match element_footprint b v (slots_type v slots) element at with
+          | takes_bytes   -> request_slots v vector need at
+          | takes_nothing -> grow_to v slots most_slots
+          | takes_unknown -> slot_refused
+      )
+  )
+
+let larger_room :=
+  | (need capacity : u32) : u32 -> match capacity < 2147483648 with
+    | true  -> greater need (capacity * 2)
+    | false -> most_slots
+
+let append_from :=
+  | (b v : bytes) (slots part i count at : u32) : u32 -> match i = count with
+    | true  -> 0
+    | false -> (
+      let _       := take_steps v 1;
+      let element := value_first v (element_at b v part i at);
+      let _       := match element with
+        | 0 -> lacking v lacking_expression at
+        | _ -> admit_element b v slots element at;
+      let row := match run_halted v with
+        | true  -> 0
+        | false -> next_row v slots at;
+      match run_halted v with
+        | true  -> 0
+        | false -> (
+          let _ := store_word v (row + 4) element;
+          let _ := store_word v (slots + 8) (value_second v slots + 1);
+          append_from b v slots part (i + 1) count at
+        )
+    )

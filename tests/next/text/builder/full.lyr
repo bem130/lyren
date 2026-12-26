@@ -1,0 +1,21 @@
+// A builder whose provider has room for ten bytes and no more keeps what it had.
+let env.std.text.builder
+let env.std.text.builder.(builder)
+
+let r := arena 10
+
+let main :=
+  | () -> (
+    let b := mut (builder.empty_in r);
+    tell (with attempt (builder.add      "abc"  b)) b;
+    tell (with attempt (builder.add      "defg" b)) b;
+    tell (with attempt (builder.add_char 26085  b)) b;
+    tell (with attempt (builder.add_i64 (0 - 12) b)) b;
+    tell (with attempt (builder.add "" b)) b;
+    builder.truncate 2 b;
+    tell (with attempt (builder.add "hijkl" b)) b
+  )
+
+let tell : result () oom -> ref builder -> () / log :=
+  | (ok  _) b -> log "kept: ${builder.view b}"
+  | (err _) b -> log "refused: ${builder.view b}"

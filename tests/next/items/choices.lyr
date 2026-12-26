@@ -21,9 +21,12 @@ let told : random.source -> () / log, diverge, alloc, fail :=
 
 let later : string -> random.source -> () / log, diverge, alloc, fail :=
   | sofar s -> match chosen 10 s with
-    | (d, s) -> match chosen 33 s with
-      | (e, s) -> match random.next s with
-        | (n, _) -> log "${sofar} ${d} ${e} ${n}"
+    | (d, s) -> last "${sofar} ${d}" s
+
+let last : string -> random.source -> () / log, diverge, alloc, fail :=
+  | sofar s -> match chosen 33 s with
+    | (e, s) -> match random.next s with
+      | (n, _) -> log "${sofar} ${e} ${n}"
 
 let chosen : u32 -> random.source -> (string, random.source) / diverge, alloc, fail :=
   | n s -> match items.choice (build n same) s with

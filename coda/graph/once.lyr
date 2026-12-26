@@ -1,0 +1,344 @@
+// Ask a question only once if its answer is the same in every round of a loop.
+//
+// The first block of a loop often asks whether there is still room for a frame, and leaves
+// the loop if not. A round gives back all that it takes, so the next one gets the same
+// answer. Then the ways into the loop ask before they enter it, each in a new block, and in
+// the loop the question is decided. The code of the first block stands in the new blocks
+// too, so it has to be short and do nothing that somebody could notice.
+//
+// The key of the switch can only come from literals, from values that are older than the
+// loop, and from `room` if level.lyr holds.
+let env.package.graph.places
+
+let env.package.graph.cells
+
+let env.package.graph.words
+
+let env.package.graph.homes
+
+let env.package.graph.code
+
+let env.package.graph.flow
+
+let env.package.graph.stand
+
+let env.package.graph.dead
+
+let env.package.graph.level
+
+let env.package.graph.detours
+
+// The most instructions that a new block can take from a loop.
+let most_length := 8
+
+// The new blocks can have an eighth of the bytes of the code, and some more. This is what
+// a block counts beside its own.
+let few_blocks := 256
+
+let block_cost := 32
+
+// Eight bytes for each block: the edge of a loop's first block that stays in the loop or 0
+// if nothing can be done, 1 more than a block with a way back to it, and how many other
+// edges lead to it.
+let rows    := detours.stop
+
+// 1 for each value of a first block that can be another one in the next round.
+let varying := rows + 8 * places.block_room
+
+let row :=
+  | (n : u32) : u32 -> rows + 8 * n
+
+// The edge that stays in the loop.
+let inner :=
+  | (b : bytes) (n : u32) : u32 -> row n |> cells.load4 b
+
+let give_up :=
+  | (b : bytes) (n : u32) : u32 -> cells.store4 b (row n) 0
+
+// Return how many loops ask before.
+let {pub} function :=
+  | (b : bytes) (reached count : u32) : u32 -> (
+    let _ := detours.begin b;
+    let _ := cells.clear b rows (row count);
+    let left := survey b reached 0 0 / 8 + few_blocks;
+    match choose b reached 0 0 left with
+      | 0 -> 0
+      | _ -> (
+        let _ := test b reached 0;
+        decide b reached 0 0
+      )
+  )
+
+// Count the edges to each block, and return the bytes of the code.
+let survey :=
+  | (b : bytes) (reached k sum : u32) : u32 -> match k with
+    | _ when k = reached -> sum
+    | _ -> (
+      let n := flow.nth b reached k;
+      let (way, left) := flow.ending b n |> code.first_edge b;
+      let _ := count_edges b n way left;
+      survey b reached (k + 1) (sum + length_of b n)
+    )
+
+let length_of :=
+  | (b : bytes) (n : u32) : u32 ->
+    (flow.ending b n |> code.after_ending b) - flow.start b n + block_cost
+
+let is_back :=
+  | (b : bytes) (n t : u32) : bool -> match flow.order b t < flow.order b n with
+    | true  -> false
+    | false -> true
+
+let count_edges :=
+  | (b : bytes) (n way left : u32) : u32 -> match left with
+    | 0 -> 0
+    | _ -> (
+      let (following, rest) := code.next_edge b way left;
+      let _     := detours.forget b way;
+      let t     := cells.load b way;
+      let place := row t;
+      let _     := match is_back b n t with
+        | true  -> cells.store b (place + 4) (n + 1)
+        | false -> cells.store b (place + 6) (cells.load b (place + 6) + 1);
+      count_edges b n following rest
+    )
+
+// Find the loops whose first block could ask before, as long as there is enough left for
+// the new blocks. No function that has so much needs more rows than there are.
+let choose :=
+  | (b : bytes) (reached k found left : u32) : u32 -> match k with
+    | _ when k = reached -> found
+    | _ -> (
+      let n     := flow.nth b reached k;
+      let end   := cells.load b (row n + 4);
+      let cost  := cells.load b (row n + 6) * length_of b n;
+      let stays := match end with
+        | 0                  -> 0
+        | _ when left < cost -> 0
+        | _                  -> staying b n (end - 1);
+      match stays with
+        | 0 -> choose b reached (k + 1) found left
+        | _ -> (
+          let _ := cells.store4 b (row n) stays;
+          choose b reached (k + 1) (found + 1) (left - cost)
+        )
+    )
+
+// The edge of a first block that leads on to its end, or 0 if the other one does not leave
+// the loop or if the answer can change.
+let staying :=
+  | (b : bytes) (n end : u32) : u32 -> (
+    let last := flow.ending b n;
+    match code.finish b last with
+      | words.switch   -> match cells.load b (last + 4) with
+        | 1 -> last + 10 |> alone b |> one_of b n end
+        | _ -> 0
+      | words.return   -> 0
+      | words.jump     -> 0
+      | words.tail     -> 0
+      | words.trap     -> 0
+      | words.tail_ref -> 0
+      | words.endless  -> 0
+  )
+
+// The first of two edges if no other ones lead to their blocks, or else 0.
+let alone :=
+  | (b : bytes) (first : u32) : u32 -> match is_only b first with
+    | false -> 0
+    | true  -> match code.after_edge b first |> is_only b with
+      | false -> 0
+      | true  -> first
+
+// Whether no other edge leads to a block, not even from a loop.
+let is_only :=
+  | (b : bytes) (way : u32) : bool ->
+    cells.load4 b (row (cells.load b way) + 4) = 65536
+
+let one_of :=
+  | (b : bytes) (n end first : u32) : u32 -> match first with
+    | 0 -> 0
+    | _ -> match is_steady b n with
+      | false -> 0
+      | true  -> (
+        let second := code.after_edge b first;
+        match first with
+          | _ when flow.dominates b (cells.load b first)  end -> first
+          | _ when flow.dominates b (cells.load b second) end -> second
+          | _                                                 -> 0
+      )
+
+// Whether a first block does nothing that somebody could see twice, and always finds the
+// same key.
+let is_steady :=
+  | (b : bytes) (n : u32) : bool -> (
+    let from  := flow.start b n;
+    let first := flow.first_value b n;
+    let v     := first + cells.load b from;
+    let last  := flow.ending b n;
+    let _     := vary b first v;
+    match look b n (code.after_list b from) last v 0 with
+      | false -> false
+      | true  -> varies b n (last + 2) (last + 4) = 0
+  )
+
+let vary :=
+  | (b : bytes) (v stop : u32) : u32 -> match v with
+    | _ when v = stop -> 0
+    | _ -> (
+      let _ := put (b, varying + v, 1);
+      vary b (v + 1) stop
+    )
+
+let look :=
+  | (b : bytes) (n at last v length : u32) : bool -> match at with
+    | _ when at = last            -> true
+    | _ when length = most_length -> false
+    | _ when dead.may_trap b at   -> false
+    | _ -> match code.form b at with
+      | words.literal     -> goes_on b n at last v length
+      | words.pair        -> goes_on b n at last v length
+      | words.single      -> goes_on b n at last v length
+      | words.on_floats   -> goes_on b n at last v length
+      | words.referring   -> goes_on b n at last v length
+      | words.acting      -> match knows_room b at with
+        | true  -> goes_on b n at last v length
+        | false -> false
+      | words.charging    -> false
+      | words.calling     -> false
+      | words.calling_ref -> false
+      | words.atomic      -> false
+      | words.formless    -> false
+
+// Whether this reads the room, and it is the same in each round.
+let knows_room :=
+  | (b : bytes) (at : u32) : bool -> match code.operation b at with
+    | 30 -> level.holds b
+    | _  -> false
+
+let goes_on :=
+  | (b : bytes) (n at last v length : u32) : bool -> (
+    let (_, from, stop) := code.operands b at;
+    let _ := put (b, varying + v, varies b n from stop);
+    look b n (code.after b at) last (v + 1) (length + 1)
+  )
+
+let varies :=
+  | (b : bytes) (n from stop : u32) : u32 -> match from with
+    | _ when from = stop -> 0
+    | _ -> (
+      let v := cells.load b from;
+      match homes.block b v with
+        | _ when homes.block b v = n -> match get (b, varying + v) with
+          | 0 -> varies b n (from + 2) stop
+          | _ -> 1
+        | _                          -> varies b n (from + 2) stop
+    )
+
+// A loop stays as it is if a block needs a value of the first one without coming from the
+// edge that stays in the loop, or if a way back does not come from there.
+let test :=
+  | (b : bytes) (reached k : u32) : u32 -> match k with
+    | _ when k = reached -> 0
+    | _ -> (
+      let n    := flow.nth b reached k;
+      let last := flow.ending b n;
+      let _    := test_code b n (flow.start b n |> code.after_list b) last;
+      let (one, from, stop) := code.last_operands b last;
+      let _    := test_one b n one;
+      let _    := test_values b n from stop;
+      let (way, left) := code.first_edge b last;
+      let _    := test_edges b n way left;
+      test b reached (k + 1)
+    )
+
+let test_code :=
+  | (b : bytes) (n at last : u32) : u32 -> match at with
+    | _ when at = last -> 0
+    | _ -> (
+      let (one, from, stop) := code.operands b at;
+      let _ := test_one b n one;
+      let _ := test_values b n from stop;
+      test_code b n (code.after b at) last
+    )
+
+let test_one :=
+  | (b : bytes) (n at : u32) : u32 -> match at with
+    | 0 -> 0
+    | _ -> test_values b n at (at + 2)
+
+let test_values :=
+  | (b : bytes) (n from stop : u32) : u32 -> match from with
+    | _ when from = stop -> 0
+    | _ -> (
+      let h := cells.load b from |> homes.block b;
+      let _ := match h with
+        | _ when h = n -> 0
+        | _            -> test_place b n h;
+      test_values b n (from + 2) stop
+    )
+
+let test_place :=
+  | (b : bytes) (n h : u32) : u32 -> (
+    let way := inner b h;
+    match way with
+      | 0 -> 0
+      | _ -> match flow.dominates b (cells.load b way) n with
+        | true  -> 0
+        | false -> give_up b h
+  )
+
+let test_edges :=
+  | (b : bytes) (n way left : u32) : u32 -> match left with
+    | 0 -> 0
+    | _ -> (
+      let (following, rest) := code.next_edge b way left;
+      let t := cells.load b way;
+      let _ := test_values b n (way + 4) (code.after_edge b way);
+      let _ := match is_back b n t with
+        | true  -> test_place b n t
+        | false -> 0;
+      test_edges b n following rest
+    )
+
+let decide :=
+  | (b : bytes) (reached k found : u32) : u32 -> match k with
+    | _ when k = reached -> found
+    | _ -> (
+      let n    := flow.nth b reached k;
+      let (way, left) := flow.ending b n |> code.first_edge b;
+      let _    := take b n way left 0 |> stand.set_guests b n;
+      let more := match inner b n with
+        | 0 -> 0
+        | _ -> (
+          let _ := inner b n |> stand.set_way b n;
+          1
+        );
+      decide b reached (k + 1) (found + more)
+    )
+
+// Give a new block to each edge that goes into a loop. Return how many there are.
+let take :=
+  | (b : bytes) (n way left count : u32) : u32 -> match left with
+    | 0 -> count
+    | _ -> (
+      let (following, rest) := code.next_edge b way left;
+      let t := cells.load b way;
+      match is_back b n t with
+        | true  -> take b n following rest count
+        | false -> match inner b t with
+          | 0 -> take b n following rest count
+          | _ -> (
+            let r := detours.free_row b;
+            let _ := detours.take_entry b way (outer b t) r (count + 1);
+            take b n following rest (count + 1)
+          )
+    )
+
+// The other edge of a first block.
+let outer :=
+  | (b : bytes) (n : u32) : u32 -> (
+    let first := flow.ending b n + 10;
+    match first with
+      | _ when first = inner b n -> code.after_edge b first
+      | _                        -> first
+  )

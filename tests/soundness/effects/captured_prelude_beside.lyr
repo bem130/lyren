@@ -1,10 +1,14 @@
-// attack: a declared failure stands beside bounds, and no chapter tells their order
+// attack: a declared failure is read in front of bounds, which the prelude gives
 // source: own
-// expect: unsupported effects
+// expect: rejected type
 let zeta := new u32
 
 let f : array u32 3 -> u64 -> u32 / fail zeta, fail bounds :=
   | _ 9  -> fail (zeta 7)
   | xs i -> xs[i]
 
-let main := | () -> with attempt (f [1, 2, 3] 9)
+let main :=
+  | () -> match with attempt (f [1, 2, 3] 3) with
+    | ok n               -> n
+    | err (inl (zeta n)) -> n
+    | err (inr _)        -> 1

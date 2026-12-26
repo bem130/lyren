@@ -1,0 +1,53 @@
+# Edges that pass a decision
+
+One block often decides twice. A test gives 1 to the next block on one side and 0 on the
+other, and that block looks at the number again. The same happens to the tag of a result
+once `embed` has written the function that makes it next to the match that reads it.
+
+[`thread`](README.md#optimize-a-module) follows each edge that gives a literal. With the
+values of the edge it computes what the block behind it would compute, by the rules of
+[fold.lyr](fold.lyr). If that decides the switch at the end, the edge leads to a new
+block instead:
+
+```text
+block 0 (x)   { switch x { 0 -> block 1 (0); default -> block 1 (1) } }
+block 1 (v)   { spend 5; switch v { 1 -> block 2; default -> block 3 } }
+```
+
+becomes
+
+```text
+block 0 (x)   { switch x { 0 -> block 4; default -> block 5 } }
+block 4       { spend 5; jump block 3 }
+block 5       { spend 5; jump block 2 }
+```
+
+The new block has the code of all blocks on the way, with their charges and actions in
+the same order. So the program does what it did, with one switch less, and a division by
+0 still traps where it did. An edge can pass up to eight blocks. If the last decision
+that it knows is not the last block of its way, it passes the blocks up to that one.
+
+| An edge does not pass | Why |
+| --- | --- |
+| A block with a call, an [atomic form](atomics.md) or a fence | Their copies would cost more than the switch |
+| More than eight instructions on its way, without literals and charges, or more than 32 of any kind in a block | The same |
+| The first block of a loop | The loop would get a second entry, and `hoist` needs a single one |
+| A block with a value that somebody needs behind the place where the edge would lead | The new block has values of its own, and no block passes them on |
+
+A literal is no such value. If somebody needs it there, it moves to the end of the first
+block of the function, where all others have it.
+
+To find out who needs a value takes a search through the code behind that place.
+[thread.lyr](thread.lyr) looks at four times the code of a function at most, for all
+edges together, and its new blocks take a quarter of the code and 256 bytes. When either
+is spent, the other edges stay as they are. This bounds the
+[price](README.md#size-of-a-request) of the pass. Each number on the way is computed
+once, also one that many others need.
+
+[detours.lyr](detours.lyr) keeps the way of each such edge until
+[rewrite.lyr](rewrite.lyr) writes the function. If a mistake in the search let an edge
+pass a value that is needed, the verifier would refuse the new code, and the function
+would stay.
+
+The pass is C5 of the [plan](../optimizations/values.md), but for a state machine in a
+loop: its switch stands in the first block of the loop.

@@ -170,10 +170,12 @@ let emit_kind :=
     | _ when opposite (owned element) -> emit_text g " 0 "
     | _ when is_cell element          -> emit_text g " 2 "
     | _ when in_block element         -> emit_text g " 3 "
+    | _ when element = type_string    -> emit_text g " 4 "
     | _                               -> emit_text g " 1 "
 
 let emit_end_of :=
   | (g : bytes) (element : u32) : u32 -> match true with
     | _ when is_cell element  -> emit_text g "end_cell m "
     | _ when in_block element -> emit_text g "end_row m "
+    | _ when element = type_string -> emit_text g "text_drop m "
     | _                       -> emit_text g "slot_drop m "

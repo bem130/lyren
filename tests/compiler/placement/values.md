@@ -48,6 +48,7 @@ run prints, then what the [checker](../../../lyren/elaborate/) and the
 | octets_spelled | A `bytes` literal with octets that are no text. | the value with `\xHH` for what is no printable ASCII character |
 | octets_kept | `bytes` in a product, an option, a result and through a function. | parentheses around `bytes` inside `some` and `ok` |
 | octets_match | A match on `bytes` with `_` alone. | `value 1` |
+| octets_stopped | `str.from_utf8` of twelve octets with a wrong one, half a scalar or a whole one at each place, from four starts and to five ends. | 36 lines that Python's decoder gives |
 | octets_text | A `string` where `bytes` is expected. | rejected |
 | text_raw | `raw "a\nb"` keeps its backslash, as RUN.UNIT.023. | `value "a\\nb"` |
 | text_lines | A multiline literal without its framing and closing indentation. | `value "line one\n  line two"` |
@@ -57,7 +58,7 @@ run prints, then what the [checker](../../../lyren/elaborate/) and the
 | text_hole_nested | Holes of a call that builds a text, of a literal, and in a log. | `log n=4`, then `value "ab7cd"` |
 | text_hole_str | A literal with holes for a str input. | unsupported expression |
 | text_built | 256 turns that build the 256 texts the runtime holds. | 256 logs, then `value 0` |
-| text_growth | 250 texts that each go on where the one before ends. Copied, they do not fit. | `value 251` |
+| text_growth | 250 texts that each go on in the room of the one before. | `value 251` |
 | text_shared | Two texts that start with the same one, and one that starts with a part. | `value ("ab10", "ab10c", "ab10d", "b1!", "b1!-7-922337203685477580818446744073709551615")` |
 | signed_texts | Functions whose signatures type their clauses, as RUN.UNIT.024. | `value "(((((((((((((((x)))))))))))))))"` |
 | signed_word | Signatures of a word and of the unit input. | `value 4` |
@@ -176,6 +177,7 @@ run prints, then what the [checker](../../../lyren/elaborate/) and the
 | wide_option | `some (u64 3)`, whose payload takes two words. | `value some 3` |
 | wide_box | `box (i64 3)`. | `heap+3`, then `value box 3` |
 | wide_more | `u128 3`. | `value 3` |
+| wide_divided | `div` and `mod` of a `u64` by every power of two, one less and one more, folded into a line for each of ten dividends, and six pairs. | the lines that Python's integers give |
 | wide_field | A constructor's field of type `u64`. | `value 3` |
 | wide_bits | `u64 5 & 1`. | `value 1` |
 | wide_word | `u64 1 + n` after `let n := 4294967296;`. | unsupported expression at the numeral |

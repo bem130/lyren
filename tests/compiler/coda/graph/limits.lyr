@@ -171,7 +171,6 @@ let content :=
       let _ := show "[\"call\",\"f1\",0]],\"end\":[\"return\"]}]},";
       let _ := open 1;
       let _ := forked 0;
-      let _ := write 44;
       let _ := charges 2 20000;
       let _ := write 44;
       charges 3 20000
@@ -229,20 +228,13 @@ let content :=
     | 120 -> charges 0 count
     | 121 -> across count
     | 122 -> (
-      let _ := content 114 72;
+      let _ := content 114 65;
+      let _ := mixed_callers 66;
+      let _ := charges 76 1;
       let _ := write 44;
-      let _ := open 73;
-      let _ := show "{\"args\":[\"i32\"],\"body\":[";
-      let _ := repeat "[\"call\",\"f74\",0],[\"call\",\"f75\",0]," 299;
-      let _ := show "[\"call\",\"f74\",0],[\"call\",\"f75\",0]],";
-      let _ := show "\"end\":[\"return\"]}]},";
-      let _ := open 74;
-      let _ := show "{\"args\":[\"i32\"],\"body\":[[\"add\",0,0]],";
-      let _ := show "\"end\":[\"return\"]}]},";
-      let _ := open 75;
+      let _ := open 77;
       let _ := forked 0;
-      let _ := write 44;
-      charges 76 count
+      charges 78 count
     )
     | _   -> (
       let _ := passing 0 1800;
@@ -404,14 +396,26 @@ let open :=
     show "\",\"results\":[],\"blocks\":["
   )
 
-// The three blocks of a function that looks at its input.
+// The three blocks of a function that looks at its input. Another one follows.
 let forked :=
   | (_ : u32) : u32 -> (
-    let _ := show "{\"args\":[\"i32\"],\"body\":[],";
-    let _ := show "\"end\":[\"switch\",0,[[0,1]],[2]]},";
-    let _ := show "{\"args\":[],\"body\":[],\"end\":[\"return\"]},";
-    show "{\"args\":[],\"body\":[],\"end\":[\"return\"]}]}"
+    let _ := show "{\"args\":[\"i32\"],\"body\":[],\"end\":[\"switch\",0,[[0,1]],[2]]}";
+    let _ := repeat ",{\"args\":[],\"body\":[],\"end\":[\"return\"]}" 2;
+    show "]},"
   )
+
+// Ten functions with 30 calls each to a light and to a heavier one.
+let mixed_callers :=
+  | (n : u32) : u32 -> match n with
+    | 76 -> write 44
+    | _  -> (
+      let _ := write 44;
+      let _ := open n;
+      let _ := show "{\"args\":[\"i32\"],\"body\":[";
+      let _ := repeat "[\"call\",\"f76\"],[\"call\",\"f77\",0]," 29;
+      let _ := show "[\"call\",\"f76\"],[\"call\",\"f77\",0]],\"end\":[\"return\"]}]}";
+      mixed_callers (n + 1)
+    )
 
 let charges :=
   | (n count : u32) : u32 -> (

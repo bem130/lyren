@@ -119,7 +119,7 @@ let wait_value :=
 let wait_copy :=
   | (g b : bytes) (node : u32) : (u32, u32) -> (
     let (ty, words) := wait_value g b node;
-    match owned ty with
+    match owns_more g ty with
       | true  -> failed_pair (lacking g lacking_input (node_start b node))
       | false -> (ty, words)
   )
@@ -139,7 +139,7 @@ let lower_request :=
         | false -> 0;
     match true with
       | _ when generation_failed g     -> (0, 0)
-      | _ when opposite (printable ty) -> failed_pair (lacking g lacking_result at)
+      | _ when opposite (owns_texts g ty) -> failed_pair (lacking g lacking_result at)
       | _ when opposite (entry_known g b) -> failed_pair (lacking g lacking_instance at)
       | _ -> (
         let last   := unwind_count g;

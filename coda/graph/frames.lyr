@@ -1,0 +1,624 @@
+// Take and give back the room for frames only where somebody can tell.
+//
+// The room that is left can be read by `room`, by a function that is called, and by an
+// `enter` that does not find enough of it. Everywhere else an `enter` that surely finds
+// enough and each `leave` can wait. So the charges between two places that can tell become
+// one, and those that cancel out go. A program of the full dialect takes a frame in each
+// round of a loop and gives it back.
+//
+// Most programs only ask whether the room is less than a number. They need not wait for
+// the charges either: the number grows by what is still to be taken.
+//
+// All of this counts from the start of the function, so level.lyr has to hold. `taken` is
+// what the function had asked for at a place, `lost` what the new code took until then, and
+// `there` what was surely there at the start. A function that has taken n found n, and the
+// one that was told that there are at least m left found n + m.
+let env.package.graph.places
+
+let env.package.graph.cells
+
+let env.package.graph.words
+
+let env.package.graph.code
+
+let env.package.graph.flow
+
+let env.package.graph.stand
+
+let env.package.graph.fold
+
+let env.package.graph.level
+
+// Twenty-four bytes for each block, behind the new amounts: what is taken at its start,
+// what is surely there, first at its start and then at its end, 1 more than what is lost at
+// its start or 0, what is taken at its end, 1 more than what is lost at its end or 0 if that
+// depends on its start, how many edges lead to it but those back to a loop, and two marks.
+let rows     := stand.charge_stop
+
+let row_size := 24
+
+// 1 if a block or one behind it has to know what is lost.
+let caring   := 22
+
+// 1 if a block pays the difference before its ending.
+let paying   := 23
+
+// Four bytes for each result of `room`: what is taken there, and later how much more that
+// is than what is lost.
+let asked    := rows + row_size * places.block_room
+
+// 1 for a value that is read for anything else than to compare it with a literal.
+let seen     := asked + 4 * places.value_room
+
+// How often the blocks can look at what those before them lost. Then each pays for itself.
+let most_rounds := 12
+
+let row :=
+  | (n : u32) : u32 -> rows + row_size * n
+
+let {pub} function :=
+  | (b : bytes) (reached count values : u32) : u32 -> match level.holds b with
+    | false -> 0
+    | true  -> match find_charge b reached 0 with
+      | false -> 0
+      | true  -> (
+        let last := flow.ending b (count - 1);
+        let _ := code.after_ending b last |> stand.open_fronts b;
+        let _ := cells.clear b rows (row count);
+        let _ := cells.clear b seen (seen + values + values % 2);
+        let _ := look b reached 0;
+        let _ := cells.store4 b (row 0 + 8) 1;
+        let _ := forward b reached 0;
+        let _ := backward b reached reached;
+        let _ := agree b reached most_rounds;
+        write_all b reached 0 0
+      )
+
+// Whether there is anything to put off.
+let find_charge :=
+  | (b : bytes) (reached k : u32) : bool -> match k with
+    | _ when k = reached -> false
+    | _ -> (
+      let n := flow.nth b reached k;
+      match has_charge b (flow.start b n |> code.after_list b) (flow.ending b n) with
+        | true  -> true
+        | false -> find_charge b reached (k + 1)
+    )
+
+let has_charge :=
+  | (b : bytes) (at last : u32) : bool -> match at with
+    | _ when at = last                        -> false
+    | _ when code.operation b at - 36 < 2     -> true
+    | _ -> has_charge b (code.after b at) last
+
+// Note which values are read, and count the edges to each block. In the order of the
+// blocks a way back to a loop goes up.
+let look :=
+  | (b : bytes) (reached k : u32) : u32 -> match k with
+    | _ when k = reached -> 0
+    | _ -> (
+      let n    := flow.nth b reached k;
+      let last := flow.ending b n;
+      let _    := reads b (flow.start b n |> code.after_list b) last;
+      let (one, from, stop) := code.last_operands b last;
+      let _ := note_all b one from stop;
+      let (way, left) := code.first_edge b last;
+      let _ := edges_read b n way left;
+      look b reached (k + 1)
+    )
+
+let reads :=
+  | (b : bytes) (at last : u32) : u32 -> match at with
+    | _ when at = last -> 0
+    | _ -> (
+      let _ := match is_question b at with
+        | true  -> 0
+        | false -> (
+          let (one, from, stop) := code.operands b at;
+          note_all b one from stop
+        );
+      reads b (code.after b at) last
+    )
+
+let note_all :=
+  | (b : bytes) (one from stop : u32) : u32 -> (
+    let _ := match one with
+      | 0 -> 0
+      | _ -> note b one (one + 2);
+    note b from stop
+  )
+
+let note :=
+  | (b : bytes) (from stop : u32) : u32 -> match from with
+    | _ when from = stop -> 0
+    | _ -> (
+      let _ := put (b, seen + cells.load b from, 1);
+      note b (from + 2) stop
+    )
+
+let edges_read :=
+  | (b : bytes) (n way left : u32) : u32 -> match left with
+    | 0 -> 0
+    | _ -> (
+      let (following, rest) := code.next_edge b way left;
+      let t     := cells.load b way;
+      let place := row t + 20;
+      let _     := match flow.order b t < flow.order b n with
+        | true  -> cells.load b place + 1 |> cells.store b place
+        | false -> mark b t caring;
+      let _     := note b (way + 4) (code.after_edge b way);
+      edges_read b n following rest
+    )
+
+// Whether an instruction compares a value from `room` with a literal.
+let is_question :=
+  | (b : bytes) (at : u32) : bool -> match code.operation b at with
+    | 16 -> match cells.load b (at + 4) |> stand.resolve b |> stand.meaning_of with
+      | stand.known       -> cells.load b (at + 2) |> is_room b
+      | stand.other_value -> false
+    | _  -> false
+
+let is_room :=
+  | (b : bytes) (v : u32) : bool -> (
+    let at := stand.definition b v;
+    match at with
+      | 0 -> false
+      | _ -> code.operation b at = words.room
+  )
+
+// Find what is taken and what is there. An `enter` that finds enough can go.
+let forward :=
+  | (b : bytes) (reached k : u32) : u32 -> match k with
+    | _ when k = reached -> 0
+    | _ -> (
+      let n     := flow.nth b reached k;
+      let taken := row n |> cells.load4 b;
+      let over  := match k with
+        | 0 -> 0
+        | _ -> row (flow.parent b n) + 4 |> cells.load4 b;
+      let there := row n + 4 |> cells.load4 b |> greater over |> greater taken;
+      let from  := flow.start b n |> code.after_list b;
+      let last  := flow.ending b n;
+      let _     := match cells.load b (row n + 20) with
+        | 1 -> 0
+        | _ -> mark b n caring;
+      let v     := flow.first_value b n + cells.load b (flow.start b n);
+      let _     := ahead b n from last v taken there;
+      forward b reached (k + 1)
+    )
+
+let greater :=
+  | (x y : u32) : u32 -> match x < y with
+    | true  -> y
+    | false -> x
+
+let mark :=
+  | (b : bytes) (n which : u32) : u32 -> put (b, row n + which, 1)
+
+let is_marked :=
+  | (b : bytes) (n which : u32) : bool -> get (b, row n + which) = 1
+
+// From here on so much is lost, whatever it was before.
+let settle :=
+  | (b : bytes) (n lost : u32) : u32 -> (
+    let _ := mark b n caring;
+    cells.store4 b (row n + 16) (lost + 1)
+  )
+
+let ahead :=
+  | (b : bytes) (n at last v taken there : u32) : u32 -> match at with
+    | _ when at = last -> behind b n last taken there
+    | _ -> (
+      let next := code.after b at;
+      let more := v + code.defined b at;
+      match code.form b at with
+        | words.charging    -> charge b n at last v taken there
+        | words.calling     -> (
+          let _ := settle b n taken;
+          ahead b n next last more taken there
+        )
+        | words.calling_ref -> (
+          let _ := settle b n taken;
+          ahead b n next last more taken there
+        )
+        | words.acting      -> match code.operation b at with
+          | 30 -> (
+            let _ := question b n v taken;
+            ahead b n next last more taken there
+          )
+          | _  -> ahead b n next last more taken there
+        | words.literal     -> ahead b n next last more taken there
+        | words.pair        -> ahead b n next last more taken there
+        | words.single      -> ahead b n next last more taken there
+        | words.on_floats   -> ahead b n next last more taken there
+        | words.referring   -> ahead b n next last more taken there
+        | words.atomic      -> ahead b n next last more taken there
+        | words.formless    -> ahead b n next last more taken there
+    )
+
+let question :=
+  | (b : bytes) (n v taken : u32) : u32 -> (
+    let _ := cells.store4 b (asked + 4 * v) taken;
+    match get (b, seen + v) with
+      | 0 -> mark b n caring
+      | _ -> settle b n taken
+  )
+
+let charge :=
+  | (b : bytes) (n at last v taken there : u32) : u32 -> (
+    let next   := code.after b at;
+    let amount := cells.load4 b (at + 2);
+    match code.operation b at |> words.charge_of with
+      | words.spend -> ahead b n next last v taken there
+      | words.leave -> ahead b n next last v (taken - amount) there
+      | words.enter -> match there < taken + amount with
+        | false -> (
+          let _ := stand.drop_charge b at;
+          ahead b n next last v (taken + amount) there
+        )
+        | true  -> (
+          let _ := settle b n (taken + amount);
+          ahead b n next last v (taken + amount) (taken + amount)
+        )
+  )
+
+// Tell the blocks behind this one.
+let behind :=
+  | (b : bytes) (n last taken there : u32) : u32 -> (
+    let _ := cells.store4 b (row n + 4)  there;
+    let _ := cells.store4 b (row n + 12) taken;
+    let (way, left) := code.first_edge b last;
+    let _ := tell b taken way left;
+    match code.finish b last with
+      | words.return   -> mark b n caring
+      | words.tail     -> mark b n caring
+      | words.tail_ref -> mark b n caring
+      | words.trap     -> 0
+      | words.endless  -> 0
+      | words.jump     -> 0
+      | words.switch   -> learn b last
+  )
+
+let tell :=
+  | (b : bytes) (taken way left : u32) : u32 -> match left with
+    | 0 -> 0
+    | _ -> (
+      let (following, rest) := code.next_edge b way left;
+      let _ := cells.store4 b (cells.load b way |> row) taken;
+      tell b taken following rest
+    )
+
+// The edge for "not less" tells that there is so much, if no other one leads to its block.
+// The way back to a loop comes from a block that knows it too.
+let learn :=
+  | (b : bytes) (last : u32) : u32 -> (
+    let key := cells.load b (last + 2);
+    let at  := stand.definition b key;
+    match at with
+      | 0 -> 0
+      | _ -> match is_question b at with
+        | false -> 0
+        | true  -> learn_from b last at
+  )
+
+let learn_from :=
+  | (b : bytes) (last at : u32) : u32 -> (
+    let count := cells.load b (last + 4);
+    let way   := fold.chosen b (last + 6) count 0;
+    let place := cells.load b way |> row;
+    match cells.load b (place + 20) with
+      | 1 when way = fold.chosen b (last + 6) count 1 -> 0
+      | 1 -> (
+        let taken := cells.load4 b (asked + 4 * cells.load b (at + 2));
+        let least := cells.load b (at + 4) |> stand.resolve b |> stand.low b;
+        match least < level.most with
+          | true  -> cells.store4 b (place + 4) (taken + least)
+          | false -> 0
+      )
+      | _ -> 0
+  )
+
+// A block has to know what is lost if one behind it has to. Where ways meet they have to
+// agree, or level.lyr would not hold for the new code. The first block of a loop is such a
+// place.
+let backward :=
+  | (b : bytes) (reached left : u32) : u32 -> match left with
+    | 0 -> 0
+    | _ -> (
+      let n := flow.nth b reached (left - 1);
+      let _ := match is_marked b n caring with
+        | true  -> 0
+        | false -> (
+          let (way, some) := flow.ending b n |> code.first_edge b;
+          match leads_on b way some with
+            | true  -> mark b n caring
+            | false -> 0
+        );
+      backward b reached (left - 1)
+    )
+
+let leads_on :=
+  | (b : bytes) (way left : u32) : bool -> match left with
+    | 0 -> false
+    | _ -> (
+      let (following, rest) := code.next_edge b way left;
+      match is_marked b (cells.load b way) caring with
+        | true  -> true
+        | false -> leads_on b following rest
+    )
+
+// The first way to a block says what is lost there. Where another one says something else,
+// nothing waits: each way pays the difference. So the numbers of a block change at most
+// twice, but a long chain could take many rounds.
+let agree :=
+  | (b : bytes) (reached left : u32) : u32 -> match left with
+    | 0 -> give_up b reached 0
+    | _ -> match round b reached 0 0 with
+      | 0 -> 0
+      | _ -> agree b reached (left - 1)
+
+let round :=
+  | (b : bytes) (reached k changes : u32) : u32 -> match k with
+    | _ when k = reached -> changes
+    | _ -> (
+      let n    := flow.nth b reached k;
+      let more := match is_marked b n caring with
+        | false -> 0
+        | true  -> (
+          let (way, left) := flow.ending b n |> code.first_edge b;
+          let lost := lost_after b n;
+          match hand_on b lost way left with
+            | true  -> 0
+            | false -> (
+              let _ := owe b n lost;
+              pay_at b way left
+            )
+        );
+      round b reached (k + 1) (changes + more)
+    )
+
+// A block pays if that makes a difference.
+let owe :=
+  | (b : bytes) (n lost : u32) : u32 -> (
+    let whole := lost_level b n;
+    match whole with
+      | _ when whole = lost -> 0
+      | _                   -> mark b n paying
+  )
+
+// 1 more than what is lost at the end of a block, and 1 more than what is taken there.
+let lost_after :=
+  | (b : bytes) (n : u32) : u32 -> match is_marked b n paying with
+    | true  -> lost_level b n
+    | false -> match row n + 16 |> cells.load4 b with
+      | 0 -> row n + 8  |> cells.load4 b
+      | _ -> row n + 16 |> cells.load4 b
+
+let lost_level :=
+  | (b : bytes) (n : u32) : u32 -> cells.load4 b (row n + 12) + 1
+
+// Whether all blocks behind can go on with what is lost now.
+let hand_on :=
+  | (b : bytes) (lost way left : u32) : bool -> match left with
+    | 0 -> true
+    | _ -> (
+      let (following, rest) := code.next_edge b way left;
+      let t    := cells.load b way;
+      let here := row t + 8 |> cells.load4 b;
+      match here with
+        | _ when here = lost -> hand_on b lost following rest
+        | 0 -> (
+          let _ := match is_marked b t caring with
+            | true  -> cells.store4 b (row t + 8) lost
+            | false -> 0;
+          hand_on b lost following rest
+        )
+        | _ -> false
+    )
+
+let pay_at :=
+  | (b : bytes) (way left : u32) : u32 -> match left with
+    | 0 -> 1
+    | _ -> (
+      let (following, rest) := code.next_edge b way left;
+      let place := cells.load b way |> row;
+      let _     := cells.store4 b (place + 8) (cells.load4 b place + 1);
+      pay_at b following rest
+    )
+
+let give_up :=
+  | (b : bytes) (reached k : u32) : u32 -> match k with
+    | _ when k = reached -> 0
+    | _ -> (
+      let n := flow.nth b reached k;
+      let _ := mark b n paying;
+      let _ := cells.store4 b (row n + 8) (cells.load4 b (row n) + 1);
+      give_up b reached (k + 1)
+    )
+
+// Say what becomes of each charge, and return how many instructions change. Where nobody
+// has to know, all of them go.
+let write_all :=
+  | (b : bytes) (reached k found : u32) : u32 -> match k with
+    | _ when k = reached -> found
+    | _ -> (
+      let n     := flow.nth b reached k;
+      let from  := flow.start b n |> code.after_list b;
+      let last  := flow.ending b n;
+      let taken := row n |> cells.load4 b;
+      let v     := flow.first_value b n + cells.load b (flow.start b n);
+      let more  := match is_marked b n caring with
+        | true  -> written b n from last v taken (cells.load4 b (row n + 8) - 1) 0 0
+        | false -> gone b from last 0;
+      write_all b reached (k + 1) (found + more)
+    )
+
+let gone :=
+  | (b : bytes) (at last count : u32) : u32 -> match at with
+    | _ when at = last                    -> count
+    | _ when code.operation b at - 36 < 2 -> (
+      let _ := stand.drop_charge b at;
+      gone b (code.after b at) last (count + 1)
+    )
+    | _ when is_question b at -> gone b (code.after b at) last (count + compare b at)
+    | _                       -> gone b (code.after b at) last count
+
+// `open` is the last charge that was put off if nobody could tell since then, or 0.
+let written :=
+  | (b : bytes) (n at last v taken lost open found : u32) : u32 -> match at with
+    | _ when at = last -> found + ending b n last taken lost open
+    | _ -> (
+      let next := code.after b at;
+      let more := v + code.defined b at;
+      match code.form b at with
+        | words.charging    -> change b n at last v taken lost open found
+        | words.calling     -> (
+          let count := pay b at taken lost open;
+          written b n next last more taken taken 0 (found + count)
+        )
+        | words.calling_ref -> (
+          let count := pay b at taken lost open;
+          written b n next last more taken taken 0 (found + count)
+        )
+        | words.acting      -> match code.operation b at with
+          | 30 -> (
+            let (now, count) := ask b at v taken lost open;
+            written b n next last more taken now 0 (found + count)
+          )
+          | _  -> written b n next last more taken lost open found
+        | words.pair        -> match is_question b at with
+          | true  -> (
+            let count := compare b at;
+            written b n next last more taken lost open (found + count)
+          )
+          | false -> written b n next last more taken lost open found
+        | words.literal     -> written b n next last more taken lost open found
+        | words.single      -> written b n next last more taken lost open found
+        | words.on_floats   -> written b n next last more taken lost open found
+        | words.referring   -> written b n next last more taken lost open found
+        | words.atomic      -> written b n next last more taken lost open found
+        | words.formless    -> written b n next last more taken lost open found
+    )
+
+let ending :=
+  | (b : bytes) (n last taken lost open : u32) : u32 -> match code.finish b last with
+    | words.return   -> pay b last taken lost open
+    | words.tail     -> pay b last taken lost open
+    | words.tail_ref -> pay b last taken lost open
+    | words.trap     -> 0
+    | words.endless  -> 0
+    | words.jump     -> pay_marked b n last taken lost open
+    | words.switch   -> pay_marked b n last taken lost open
+
+let pay_marked :=
+  | (b : bytes) (n last taken lost open : u32) : u32 -> match is_marked b n paying with
+    | true  -> pay b last taken lost open
+    | false -> 0
+
+// Charge the difference in front of a place, or where the last charge was that waits for
+// it. Return how many more instructions change.
+let pay :=
+  | (b : bytes) (at taken lost open : u32) : u32 -> match open with
+    | _ when taken = lost -> 0
+    | 0 -> (
+      let _ := match lost < taken with
+        | true  -> stand.enter_before b at (taken - lost)
+        | false -> stand.leave_before b at (lost - taken);
+      1
+    )
+    | _ -> replace b open taken lost - 1
+
+// Let a charge bring what is lost to what is taken. Return 1 if it is another one then.
+let replace :=
+  | (b : bytes) (at taken lost : u32) : u32 -> (
+    let had := cells.load4 b (at + 2);
+    match code.operation b at |> words.charge_of with
+      | words.spend -> 0
+      | words.enter -> match lost < taken with
+        | true  -> set b at had (taken - lost)
+        | false -> turn b at (lost - taken)
+      | words.leave -> match taken < lost with
+        | true  -> set b at had (lost - taken)
+        | false -> turn b at (taken - lost)
+  )
+
+let set :=
+  | (b : bytes) (at had amount : u32) : u32 -> match amount with
+    | _ when amount = had -> (
+      let _ := stand.keep_charge b at;
+      0
+    )
+    | _ -> (
+      let _ := stand.set_charge b at amount;
+      1
+    )
+
+// An equal difference makes nothing of the charge.
+let turn :=
+  | (b : bytes) (at amount : u32) : u32 -> (
+    let _ := match amount with
+      | 0 -> stand.drop_charge b at
+      | _ -> stand.turn_charge b at amount;
+    1
+  )
+
+let change :=
+  | (b : bytes) (n at last v taken lost open found : u32) : u32 -> (
+    let next   := code.after b at;
+    let amount := cells.load4 b (at + 2);
+    match code.operation b at |> words.charge_of with
+      | words.spend -> written b n next last v taken lost open found
+      | words.leave -> (
+        let _ := stand.drop_charge b at;
+        written b n next last v (taken - amount) lost at (found + 1)
+      )
+      | words.enter -> (
+        let whole := taken + amount;
+        match stand.charge_of b at with
+          | stand.charge_gone  -> written b n next last v whole lost at (found + 1)
+          | stand.charge_stays -> (
+            let count := replace b at whole lost;
+            written b n next last v whole whole 0 (found + count)
+          )
+          | stand.charge_changed _ -> found
+          | stand.charge_turned  _ -> found
+      )
+  )
+
+// Answer what is lost behind a `room`. Only comparisons can live with a difference.
+let ask :=
+  | (b : bytes) (at v taken lost open : u32) : (u32, u32) ->
+    match get (b, seen + v) with
+      | 0 -> (
+        let _ := cells.store4 b (asked + 4 * v) (taken - lost);
+        (lost, 0)
+      )
+      | _ -> (
+        let count := pay b at taken lost open;
+        let _     := cells.store4 b (asked + 4 * v) 0;
+        (taken, count)
+      )
+
+// More is still there by the difference than the program would see. What is less than
+// nothing is never there, and more than any number of 32 bits always is.
+let compare :=
+  | (b : bytes) (at : u32) : u32 -> (
+    let more := cells.load4 b (asked + 4 * cells.load b (at + 2));
+    let n    := cells.load b (at + 4) |> stand.resolve b |> stand.low b;
+    match more with
+      | 0 -> 0
+      | _ -> (
+        let _ := grown n more |> stand.compare_with b at;
+        1
+      )
+  )
+
+// The sum of a number and a difference, which is less than nothing if its upper bit is set.
+let grown :=
+  | (n more : u32) : u32 -> match n + more < n with
+    | false -> match level.most < more with
+      | true  -> 0
+      | false -> n + more
+    | true  -> match level.most < more with
+      | true  -> n + more
+      | false -> 4294967295

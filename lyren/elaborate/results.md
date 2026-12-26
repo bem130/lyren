@@ -164,22 +164,38 @@ let main :=
 
 The order of the alternatives follows from the types and from nothing else, so another
 order of the requests or of the row gives the same type, and a type that is expected
-there changes no tag. The types of the prelude come in the order of their names, which
-is `bool`, `bounds`, `int`, `invalid_shift`, `oom`, `out_of_range`, `string`, `uint` and
-`zero_divisor`. `u8` is `uint 8`, so `u8`, `u16` and `u32` come in the order of their
-widths. The types that one module declares come in the order of the bytes of their
-names.
+there changes no tag. The types of the prelude come first, in the order of their names,
+which is `array`, `bool`, `bounds`, `box`, `fin`, `int`, `invalid_shift`, `oom`, `option`,
+`out_of_range`, `result`, `string`, `uint`, `vector` and `zero_divisor`. `u8` is `uint 8`,
+so `u8`, `u16` and `u32` come in the order of their widths. Declared types follow, in the order of the paths of their modules and then of
+their names, so `env.demo.a.zeta` is before `env.demo.b.alpha`. Paths compare name by
+name. The last module of a unit has no path and is before the others. An import that
+renames a type does not move it. The tree does not hold the path of a module, so the
+checker reads it in the [header](../modules/headers.lyr) behind the last declaration.
+Tuples are the last.
+
+Two types with one head compare by what they hold, from left to right, and numbers among
+that compare as numbers. So `option bool` is before `option u8`, `array u8 2` before
+`array u8 10`, and `(bool, u8)` before `(u8, bool)`. A tuple that begins another one is
+before it. [Held](../.x/tests/effects/failure/held.lyr) has a case for each of these. A
+part that is not known, as in `option a` beside `option u8`, leaves the order open, while
+`option a` is before `u8` whatever `a` becomes.
 
 [captures.lyr](captures.lyr) finds this order, and the evaluator and the generator read
-it from the [answers](README.md) of the settling filter. These bodies are unsupported
+it from the [answers](README.md) of the settling filter. The evaluator keeps no types. If
+a value may be of two types of the sum, as `none` of two options, its run is unsupported.
+These bodies are unsupported
 `effects`, since the order or the type is not known:
 
-- A type of the prelude beside one that the program declares, or two types of different
-  modules. The chapter compares fully qualified names, and no chapter spells that of a
-  type of the prelude or of one in a module without a header.
-- A type that holds others, as a tuple, an option, a declared type with an argument or
-  such a sum itself, beside another type.
-- A name with letters beyond ASCII beside another one.
+- Such a sum itself beside another type. Those that read the type of the error would take
+  its alternatives for those of the error.
+- A function, or a type that holds a loan, a function or a parameter of the declaration
+  around the attempt. The error would keep loans whose place in the sum nothing notes.
+- `()`, a floating number or `str` where it decides the order, and two tuples whose
+  labels differ. No chapter gives these a place, see
+  [captured_labels](../../tests/soundness/effects/captured_labels.lyr).
+- A name with letters beyond ASCII beside another one of its module, since nothing here
+  normalizes names, and two modules one of whose paths has a capital or such a letter.
 - A parameter of the declaration, a numeral without a type of its own or an effect
   variable, which may stand for one more failure.
 

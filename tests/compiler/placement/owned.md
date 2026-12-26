@@ -28,10 +28,10 @@ evaluator say of them.
 | owned_captured | A function value takes such an option, and drops it when it ends. | `heap+4 heap-4`, then `value 3` |
 | owned_state | A handler has an option and a result as inputs when its computation fails. | `heap-3 heap-2 heap-1`, then `value err 7` |
 
-The checker accepts all but three. It leaves owned_region unsupported `region` and
-owned_raised unsupported `effects`, and rejects owned_lent_taken too. Where a program passes the evaluator gives the same
-value, except that it runs neither owned_captured nor owned_state. It runs
-owned_raised too: `err (box 7)`.
+The checker accepts all but two. It leaves owned_region unsupported `region`, and rejects
+owned_lent_taken too. Where a program passes the evaluator gives the same value, except
+that it runs neither owned_captured nor owned_state. It runs owned_raised too. The box is
+one of two failures beside `oom`, so its value is `err (inl (box 7))`.
 
 ## Declared sums
 

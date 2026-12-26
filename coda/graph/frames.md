@@ -1,0 +1,118 @@
+# Room that waits
+
+A program takes room for a frame with `enter` and gives it back with `leave`. Before it
+calls a function whose frame may not fit, it asks for the `room` that is left. A producer
+writes this for each call and each round of a loop. Once `inline` and `embed` have put the
+functions in place of the calls, most of it only counts up and down.
+
+[`frames`](README.md#optimize-a-module) and [`once`](README.md#optimize-a-module) take
+that out of the way. `block 2` here is the body of a function that was a call before:
+
+```text
+block 0 (n)     { jump block 1 (n, 0) }
+block 1 (i, s)  { r = room; q = lt_u r 24; switch q { 0 -> block 2; default -> block 4 } }
+block 2         { enter 8; enter 16; t = add s i; j = sub i 1; leave 16; leave 8;
+                  switch i { 0 -> block 3; default -> block 1 (j, t) } }
+block 3         { return s }
+block 4         { trap }
+```
+
+becomes
+
+```text
+block 0 (n)     { r = room; q = lt_u r 24; switch q { 0 -> block 1 (n, 0); default -> block 4 } }
+block 1 (i, s)  { t = add s i; j = sub i 1;
+                  switch i { 0 -> block 3; default -> block 1 (j, t) } }
+block 3         { return s }
+block 4         { trap }
+```
+
+## What has to hold
+
+Both passes need that [each function gives back what it takes](level.lyr):
+
+- It has taken as much at a block whichever way led there.
+- It never gives back more than it took.
+- It has given back everything where it returns or calls another function in its place.
+
+Then a call leaves as much room as it found, and the room at a place depends only on the
+room at the start of the function and the charges on the way. The programs of C0 and of
+the full dialect are like that. If one function of a module is not, `frames` changes
+nothing, and `once` leaves each question for `room` alone. No pass changes the answer, so
+a run finds it out once.
+
+## Charges that wait
+
+Somebody can tell how much room is left at four places only:
+
+- in a function that is called
+- where a `room` is read, but for a comparison with a literal
+- at an `enter` that may not find enough
+- at a `return`, a `tail` or a `tail_ref`
+
+An `enter` that surely finds enough waits until one of them comes, and so does each
+`leave`. What waits becomes one charge, or none if it comes to 0. An `enter` that may trap
+takes what waits together with its own amount. So it traps for the same rooms as before,
+and at the same place among the actions.
+
+An `enter` surely finds enough if an earlier one on every way asked for as many bytes, or if
+a question has told so. A block that is only reached where `lt_u room 24` gave 0 has at
+least 24 bytes.
+
+A question need not wait for the charges. If 8 bytes are still to be taken, then
+`lt_u room 24` becomes `lt_u room 32`. If 8 are still to be given back it becomes
+`lt_u room 16`. A number below 0 becomes 0, for which the answer is always 0. One above
+4294967295 becomes 4294967295.
+
+Where ways meet, as much has to wait on each of them. If they disagree, each pays before it
+goes on. That can cost a block that had no charge before, but none pays more often than it
+did in 120,000 runs of random modules that were compared.
+
+## A question asked once
+
+The first block of a loop often asks something that no round changes. The answer is the same
+each time if the question depends only on literals, on values from outside of the loop and on
+`room`: a round gives back what it takes.
+
+`once` puts the code of that block in front of the loop, once for each edge that leads into
+it, with a switch that decides there. Inside of the loop the switch becomes a jump, and
+`line` and `dead` take the rest.
+
+| It leaves a loop alone | Why |
+| --- | --- |
+| Whose first block has more than eight instructions | Each way in gets a copy |
+| Whose first block has an action other than `room`, a charge, a call or an instruction that can trap | It would come at another time or less often |
+| Whose switch has more than two edges, or whose edges both stay in the loop or both leave it | Nothing is decided for the rest of the loop |
+| If other edges lead to one of the two blocks behind the switch | Values would have to come from two places |
+| If the way out needs a value of the first block | It is another one before the loop. A value that the edge passes on is fine |
+| If the function would grow by more than an eighth and 256 bytes | Loops inside of loops could double it each time |
+
+This is [unswitching](../optimizations/loops.md#loops) for the case that needs no second
+loop.
+
+## Order
+
+`dead` comes first. `fold` leaves questions behind that nobody reads, such as a division by
+a literal that was checked, and a `room` that is read keeps the charges in front of it. Then
+`frames` makes the numbers of the questions the same in each round, so `once` can move
+them. `line` joins what has become one way.
+
+## What it brings
+
+The [measurements](../../.x/bench/performance.md#charges-for-frames-in-loops--2026-12-26)
+count 1.13 times fewer instructions for programs of the full dialect on x86-64, whose
+lowerer [puts charges off](../arch/x64/README.md#room) by itself. In WebAssembly each charge
+reads and writes a global. Nine programs with text and lists take 1.57 times less time there.
+
+## Files
+
+| File | Contents |
+| --- | --- |
+| [level.lyr](level.lyr) | Whether each function gives back what it takes |
+| [frames.lyr](frames.lyr) | What each block has taken, what it still owes and what is surely there |
+| [once.lyr](once.lyr) | Which loops ask a question that no round changes |
+| [stand.lyr](stand.lyr) | Charges in front of an instruction, and other numbers in comparisons |
+| [detours.lyr](detours.lyr) | The new blocks in front of a loop |
+
+The modules `waiting` and `asking` of the
+[suite](../../tests/compiler/coda/graph/README.md#passes) have a function for each rule.

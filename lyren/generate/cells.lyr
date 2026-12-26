@@ -20,6 +20,7 @@ let drop_action :=
     | _ when is_place ty    -> unwind_cell
     | _ when is_array ty    -> unwind_block
     | _ when is_vector ty   -> unwind_vector
+    | _ when ty = type_string -> unwind_text
     | _                     -> unwind_drop
 
 // The type of an input that takes a loan of an owner.
@@ -63,7 +64,9 @@ let lower_cell :=
         let word := stage_cell g b ty operand at;
         let kind := match cell_in_block ty with
           | true  -> 2
-          | false -> owned_count ty;
+          | false -> match ty = type_string with
+            | true  -> 3
+            | false -> owned_count ty;
         let cell := fresh_variable g at;
         let _    := note_effect g;
         let _    := note_cells  g;
@@ -149,6 +152,7 @@ let lend_field :=
       | _ when is_array own        -> (loan_of own, operand)
       | _ when is_vector own       -> (loan_of own, operand)
       | _ when is_cell own         -> (loan_of own, operand)
+      | _ when own = type_string   -> (loan_of own, operand)
       | _                          -> lower g b argument
   )
 
@@ -171,6 +175,7 @@ let borrowed_type :=
   | (ty : u32) : u32 -> match true with
     | _ when is_cell ty  -> loan_type ty
     | _ when in_line ty  -> loan_of   ty
+    | _ when ty = type_string -> loan_type ty
     | _ when lendable ty -> exclusive_type ty
     | _                  -> ty
 
@@ -344,6 +349,7 @@ let waiting_action :=
       | _ when opposite lent          -> drop_action found
       | _ when is_array found         -> unwind_block_lent
       | _ when silent found           -> unwind_lent
+      | _ when found = type_string    -> unwind_text_lent
       | _ when owned_waiting g (top - count) top -> lacking g lacking_expression at
       | _ when is_cell found   -> unwind_lent
       | _ when is_vector found -> unwind_vector_lent
@@ -354,7 +360,9 @@ let waiting_action :=
 // A cell whose drop nothing shows, since it owns no other value.
 let silent :=
   | (found : u32) : bool -> match is_cell found with
-    | true  -> opposite (owned (cell_inside found))
+    | true  -> match cell_inside found = type_string with
+      | true  -> true
+      | false -> opposite (owned (cell_inside found))
     | false -> false
 
 let owned_waiting :=
@@ -373,7 +381,7 @@ let owned_waiting :=
         | true  -> owned_waiting g floor (entry - 1)
         | false -> true
 
-// Whether an entry from entry down to floor is such a cell or array.
+// Whether an entry from entry down to floor is such a cell, array or text.
 let lends_made :=
   | (g : bytes) (floor entry : u32) : bool -> match floor < entry with
     | false -> false
@@ -384,6 +392,7 @@ let lends_made :=
       | 113 -> true
       | 10 -> true
       | 12 -> true
+      | 17 -> true
       | _ when shows_product (unwind_action g entry) -> true
       | _ when waits_element (unwind_action g entry) -> true
       | _ when copies_part   (unwind_action g entry) -> true
@@ -456,6 +465,7 @@ let keep_lent :=
         | 113 -> unwind_row
         | 10 -> unwind_drop
         | 12 -> unwind_vector
+        | 17 -> unwind_text
         | _ when shows_product action -> action - lent_mark
         | _ when waits_element action -> action - 3
         | _ when shows_part    action -> action
@@ -579,6 +589,7 @@ let emit_cell_replace :=
     let _ := emit_text g "      | 0 -> machine_fault m ";
     let _ := emit_text g "\"use of a cell that is not live\"\n";
     let _ := emit_text g "      | 1 -> 0\n      | 2 -> slot_drop m old\n";
+    let _ := emit_text g "      | 4 -> text_drop m old\n";
     emit_text g "      | _ -> end_row m old\n  )\n"
   )
 

@@ -30,6 +30,7 @@ let main :=
 
 let more : u32 -> u32 -> () / async, net, alloc, state, log, diverge :=
   | port number -> (
+    log "same port ${same_port port number}";
     log "again ${again port number 1100 0}";
     log "at home ${at_home port number}";
     let _ := drop_peer port;
@@ -39,6 +40,25 @@ let more : u32 -> u32 -> () / async, net, alloc, state, log, diverge :=
 let number_of : result u32 u32 -> u32 :=
   | ok n  -> n
   | err e -> e + 100000
+
+// The worker reads the port chosen by the system before it waits for a caller.
+// It must see the same number as the parent, also on Linux without host_ring.
+let same_port : u32 -> u32 -> string / async, net :=
+  | port number -> with (scope 2) (
+    let guest := fork (future (reported_port port));
+    let n     := call number "hello";
+    let seen  := guest.await;
+    match n with
+      | 2 when seen = number -> "yes"
+      | _                    -> "no"
+  )
+
+let reported_port : u32 -> u32 / async, net :=
+  | port -> (
+    let seen := number_of (read_port port);
+    let _    := serves_one port;
+    seen
+  )
 
 // Three tasks take twelve callers, whoever comes first. A caller that sends an x ends the
 // task that takes it.

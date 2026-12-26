@@ -531,7 +531,9 @@ let lower_arm :=
     let words     := aliases_used g;
     let outer     := held_entries g;
     let consuming := match opens_slot subject with
-      | false -> holds_owner subject
+      | false -> match subject = type_string with
+        | true  -> true
+        | false -> holds_owner subject
       | true  -> load_word g 108 = operand;
     let _ := emit_on_line g 2 "| ";
     let _ := match number with
@@ -601,6 +603,7 @@ let bind_names :=
     let patterns := child_of b clause;
     let (head, _) := pattern_parts b patterns;
     match true with
+      | _ when ty = type_string -> bind_text g b head operand consuming
       | _ when is_text ty     -> bind_word g b head ty operand
       | _ when number_type ty -> bind_word g b head ty operand
       | _                     -> bind_arm g b patterns ty operand consuming
@@ -612,3 +615,13 @@ let bind_word :=
     match node_kind b head = tree_name with
       | true  -> bind_copy g b head ty operand
       | false -> 0
+
+// A guard has a loan of the text, and the arm that runs owns it.
+let bind_text :=
+  | (g b : bytes) (head operand : u32) (consuming : bool) : u32 -> match consuming with
+    | false -> bind_word g b head (loan_type type_string) operand
+    | true  -> (
+      let mark := local_count g;
+      let _    := take_value g b head type_string operand;
+      own_names g b mark
+    )

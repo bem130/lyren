@@ -50,11 +50,12 @@ $ curl -X DELETE http://127.0.0.1:8080/notes/1
 
 ## What gets in the way
 
-Observed on 26 December 2026 at `ef86996`:
+Observed on 26 December 2026:
 
-- **The program ends.** Nothing gives back a text that was built. After about 140,000
-  answers of `/` the server stops with `the text space is full` and status 3. With
-  `lyr build --memory 1024` it is 559,000.
+- **The program ends.** Its texts end with their owners, so they no longer fill its room.
+  But the process linker gives it a budget of instructions. With `lyr build --memory 1024`
+  it stops with `Out of fuel after 5120 billion steps` after about 2,040,000 answers of `/`.
+  The bytes of the requests stay until then, about 25 for each answer.
 - **`tcp.accept` takes no handler with `state`.** That is unsupported `sync` for any function
   that waits and takes another one. So a seat asks the operations of the host itself, and
   the promise that a connection is closed is gone.

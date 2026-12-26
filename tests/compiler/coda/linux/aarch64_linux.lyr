@@ -2,7 +2,7 @@
 let target := "aarch64_linux"
 
 // Whether its programs can send bytes to any stream and stop with a status.
-let sends := false
+let sends := true
 
 // Whether its lowerer binds imports to system calls, and the numbers of those in the
 // module `system` that are others here.
@@ -29,6 +29,14 @@ let links := false
 
 // Whether its lowerer knows references.
 let refers := true
+
+// Whether its lowerer knows atomic forms.
+let shares := true
+
+// Whether what runs its programs keeps a sequentially consistent store in front of the
+// loads behind it, also for another process. The processor does. qemu 8.2 on x86-64 has no
+// barrier between `stlr` and `ldar`, so there the load can come first.
+let keeps_stores := false
 
 let starter :=
   | (exe : bytes) : argv -> arg ("/usr/bin/qemu-aarch64-static", arg (exe, no_args))

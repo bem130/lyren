@@ -7,36 +7,81 @@ language from any page to keep the current chapter or buffer.
 
 ## Build from this checkout
 
-From the repository root on a trusted Linux x86-64 machine with Bash, GNU
-coreutils and procfs, run the following. The tests use Python 3 and Node 22.14+
-and compare Linux listings to GNU objdump when available.
+Run [site-boot](tools/boot.lyr) from the repository root on a trusted
+Linux x86-64 host. These commands assume a previously compiled launcher
+on PATH. See [the cold start guide](BOOT.md) for the trust boundary. The launcher requires a fresh directory for each invocation.
 
-```sh
-bash site/build.sh
-node --test site/tests/*.cjs site/tests/*.mjs
-python3 -m http.server 8787 --bind 127.0.0.1 --directory site/public
+```text
+site-boot .work/site-host
 ```
 
-Open <http://127.0.0.1:8787/ja/>. Serve over HTTP for ES modules and workers.
-The default tests run without a browser.
+For the compiler tools and examples alone use
+`site-boot .work/play-host --wasm`. Add `--prepare` instead of `--wasm`
+to stop after preparing the native tools and site driver.
 
-[The launcher](build.sh) verifies the Linux seed and uses the repository's
-[first stage](../.x/first_stage.sh) to compile the [Lyren build](tools/build.lyr).
-It builds the Playground tools, then the [static generator](tools/ssg.lyr)
-expands the UI sources and renders both languages. Generated files in
-`site/public` are served directly. Server Wasm modules stay in `site/.generated`
-and local test fixtures in `site/.work`.
+[The build](tools/build.lyr) packages the Playground tools, then
+[the generator](tools/ssg.lyr) renders both languages. Serve
+`site/public` at the HTTP origin root for modules and workers. Keep
+`site/.generated` and `site/.work` outside the public directory.
 
-The build runs [macro tests](tests/macros.lyr), [client protocol
+The build runs [resolver tests](tests/resolution.lyr), [macro tests](tests/macros.lyr), [client protocol
 tests](tests/protocol.lyr), [rendering and cache frame tests](tests/frames.lyr)
 and [asset checks](tests/assets.lyr). The [markup linter](../lyren/std/doc/markup.md)
-checks all 30 rendered pages. Run the Node command above for the browser
-adapters, Worker and Wasm tests.
+checks all 30 rendered pages. Run `node --test site/tests/*.cjs site/tests/*.mjs` for the browser
+adapters, Worker and Wasm tests. Use Node 22.14+ with the built-in `node:sqlite` module.
+The [dataset](tests/dataset.lyr) and
+[infrastructure](tests/infra.lyr) suites run inside the native build.
+[Their driver](tests/probes.lyr) compares native results and interpreted
+Wasm, including malformed inputs and traps.
 
-For the Playground toolchain alone, run `bash site/build_wasm.sh`. It
-updates `public/playground/wasm/` and the compiler examples without rebuilding
-the pages. Pass an optional directory to retain the Linux host tools, for
-example `bash site/build_wasm.sh .work/playground-tools`.
+## Test the SQL plans
+
+After the site build, run `node --test site/tests/sql.mjs` from the repository
+root. The [Node bridge](tests/sql.mjs) launches `site/.work/sql` and supplies
+a fresh WebAssembly instance for each request. The [Lyren suite](tests/sql.lyr)
+owns the cases, SQLite sessions and assertions. The build joins it with
+`--full` to lower the standard library dependencies before binding and linking.
+
+- [Frame checks](tests/sql_wire.lyr) compare native and Wasm output byte for
+  byte. Native exit 1 must pair with a Wasm runtime trap. Discard all partial
+  output on rejection, including descriptors preceding a malformed binding.
+- [SQLite sessions](tests/sqlite.lyr) keep one in-memory database open per
+  scenario. Only trusted plans from [the demo](../lyren/std/sql/demo.lyr)
+  reach SQLite. [Project operations](tests/sql_projects.lyr) bind the indexed
+  values separately. Hex transport preserves text through NUL and line breaks
+  in both directions. The row returned by SQLite goes back to the demo.
+- [Migration checks](tests/sql_history.lyr) compare the ordered DDL prefix and
+  latest schema snapshot inside a write transaction. The suite checks rollback
+  and caller-owned transactions on the same connection that saw the failure.
+
+Each run keeps its last request, output and diagnostics in a private
+`site/.work/sql-*` directory. To use a separate build, point `LYREN_SITE` at
+its site directory. The tests read the C0 type-checking fixture from the
+current checkout.
+
+## Resolve a site unit
+
+Once the site process has its native compiler, filter, binder and linker,
+[the first step](tools/first.lyr) builds a resolver from a fixed source
+list. The [compactor](tools/compact.lyr) reads the flat unit before import
+discovery is available. It accepts single-line named imports and strings.
+Keep that unit under 256 KiB.
+
+[The resolver](tools/join.lyr) runs in a fresh process for each unit. It
+reads literal workspace members and the nearest dialect declaration in
+[paths](tools/paths.lyr). [Resolution](tools/resolve.lyr) expands nested
+file lists in order and visits imports before their users. Files after
+the separator share the last module. [Emission](tools/source.lyr) puts
+the memory declaration first and keeps comments inside multiline strings.
+Full modules also go through the parser, grouping, checking, settling
+and lowering tools. Discard partial output on any error.
+
+For example, the formatter takes three explicit files and their imports.
+An absent import stops the build before the formatter is published.
+Check the first reported path and the nearest package declaration.
+This resolver handles trusted site sources with one workspace member per
+line, up to 32 nested lists and 256 KiB per source or configuration file.
+It does not select variants or development packages.
 
 ## Edit an article
 
@@ -54,36 +99,22 @@ the copied program. It highlights Lyren fences up to 4 KiB. In the first
 two fences per article, a marker enables the Playground symbol index.
 An annotation shows the best available signature, including explicit
 types in full-language examples. Unresolved names get no label.
-Keep the chapter links in [catalog order](ui/catalog.lyr).
+The [catalog](ui/catalog.lyr) assigns 0 through 11 to the [Worker chapters](guide/index.json)
+and 12 through 30 to the [static workshops and reference](guide/static.json).
+The Worker passes these additional routes to the asset binding. All 31 chapters
+share [titles](ui/titles.lyr), search, navigation and the two locale routes.
+The chapter byte reserves bit 5 for Japanese. Keep both editions in the same order.
+When adding a topic, update the chapter search terms and [frame tests](tests/frames.lyr).
 
 ## Implementation
 
-- [The shell](ui/shell.lyr), [the home page](ui/home.lyr) and the editor
-  are UTF-8 Lyren sources. The build expands [web expressions](../lyren/compiler/macros/web.md)
-  and uses the standard [source adapter](../lyren/std/doc/source.lyr) before C0.
-  The bootstrap compiler still reads ASCII. Page kind and locale select the output.
-- [The web library](../lyren/std/web/README.md) provides server components,
-  direct DOM bindings and routing. The [reactive graph](../lyren/std/reactive/README.md)
-  owns request generations. [Validation](../lyren/std/text/validate.lyr)
-  also runs independently of the DOM.
-  [The gallery](ui/showcase.lyr) renders seven copyable components and
-  [its stylesheet](ui/styles.lyr). The reader preserves static links. On
-  supported clients, changing chapters replaces the reader and disposes
-  its effects, listeners and worker.
-- Keep the chapter order in [the catalog](guide/index.json),
-  and [its Lyren representation](ui/catalog.lyr) in sync. The reader, shell
-  and static generator use that single slug table.
-  [The Worker](ui/worker.lyr) uses the same Markdown, contents and shell modules
-  for the 24 localized chapters. [Server tests](tests/server.mjs) check
-  byte equality between both renderers and exercise cache transitions.
-  The [wire contracts](../lyren/std/web/protocol.md) list private component
-  inputs, lengths, failure modes and the public browser operations.
-- The [optional browser suite](../lyren/std/probe/journeys.md) runs a
-  Lyren journey through Playwright, mocks a failed tutorial request and
-  compares screenshots with Lyren. See [native views](../lyren/std/native/README.md)
-  for the Linux desktop launcher.
 - [The build](tools/build.lyr) packages C0, wasm1, the Linux native backend,
-  formatter, linter, locator, diagnostics, listing, motion, symbols and tokens.
+  formatter, linter, locator, diagnostics, listing, symbols and tokens,
+  compiling the Playground WebAssembly tools through Coda (`lift` -> `optimize`
+  -> `compile`).
+  The native [motion generator](tools/motion.lyr) writes a 1010-byte
+  table to `public/content/motion.bin`. [The track test](tests/motion_spec.lyr)
+  checks endpoints, range and monotonicity for all five channels.
   [Language switching](ui/bindings.lyr) uses the [browser library](../lyren/std/web/browser.lyr)
   to generate `public/bindings.js`. JavaScript handles browser APIs, graphics,
   DOM events, file downloads and worker lifetime. See [the visual system](DESIGN.md).
@@ -115,9 +146,8 @@ checks that the bindings used by [the handler](edge.js) match the declaration
 and generates `site/worker.js` from [the entry module](ui/worker.lyr).
 Compare the configuration after a build.
 
-```sh
-site/.work/infra_demo </dev/null | cmp - site/wrangler.jsonc
-```
+[Deployment checks](tests/deploy.lyr) compare the generated configuration
+with the checked-in manifest on every complete build.
 
 The `lyren-cc` Worker is scoped to the apex `lyren.cc`. Static assets are
 served directly. The two chapter path families run through the Worker first.
@@ -131,17 +161,15 @@ entry. Concurrent work is coalesced within one isolate.
 By default the Worker reads the deployed Markdown in `public/content`.
 To publish a revision independently, bind an operator-managed KV namespace
 as `CONTENT` with UTF-8 values keyed by filenames such as `hello.ja.md`.
-Only existing catalog entries are read. Missing keys use bundled content.
+Only entries in the Worker catalog are read from KV. Missing keys use bundled content.
 The checked-in configuration needs no KV account IDs. Edits to slugs,
 navigation labels or runnable examples still require a rebuild.
 
-### Connect Cloudflare Workers Builds
+## Current production configuration
 
-Verify the active zone and any existing origin before connecting the Worker.
-Do not replace an unrelated DNS record. In the Cloudflare dashboard, open
-**Workers & Pages → lyren-cc → Settings → Builds → Connect**. Select GitHub
-and grant the Cloudflare Workers Builds GitHub App access to
-`ubugeeei-prod/lyren`. Use these [build settings](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/).
+The GitHub App connects main to Workers Builds. The table describes the
+existing automatic pipeline. [Deployment notes](DEPLOY.md) describe a
+proposed native replacement and the remaining Linux prerequisites.
 
 | Setting | Value |
 | --- | --- |

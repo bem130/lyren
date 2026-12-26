@@ -1,0 +1,10 @@
+let env.std.text.builder
+
+let r := arena 100
+
+let main :=
+  | () -> (
+    let b := mut (builder.empty_in r);
+    builder.add "twice " b;
+    builder.add (builder.view b) b
+  )

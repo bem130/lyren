@@ -135,10 +135,63 @@ let digit :=
     |> number b weight
     |> follow b "Q4R"
 
-let number :=
+// B0 has no words of 64 bits either. Programs of S0 multiply two words of 32 bits as
+// parts of 16, and the function gives the low and the high half:
+//
+//   let (a, b) := (first  % w, first  / w);
+//   let (c, d) := (second % w, second / w);
+//   let low    := a * c;
+//   let cross  := b * c + low / w;
+//   let middle := a * d + cross % w;
+//   let high   := b * d + cross / w + middle / w;
+//   (middle * w + low % w, high)
+//
+// Its body begins behind i. The place is the one where it gives its frame back, and the
+// return comes next. So nothing else is in the function, and no way leads into it.
+let {pub} product_place :=
+  | (b : bytes) (i : u32) : place -> (
+    let factors := behind i |> keep b 1 |> keep b 0;
+    let halves  := factors
+      |> part b 0 "wR" |> part b 0 "wQ" |> keep b 3 |> keep b 2
+      |> part b 1 "wR" |> part b 1 "wQ" |> keep b 5 |> keep b 4;
+    let sums := halves
+      |> part b 2 "" |> part b 4 "M" |> keep b 6
+      |> part b 3 "" |> part b 4 "M" |> part b 6 "wQA" |> keep b 7
+      |> part b 2 "" |> part b 5 "M" |> part b 7 "wRA" |> keep b 8
+      |> part b 3 "" |> part b 5 "M" |> part b 7 "wQA" |> part b 8 "wQA" |> keep b 9;
+    sums |> part b 8 "wM" |> part b 6 "wRA" |> part b 9 "" |> only_if_last b
+  )
+
+let {pub} product_records := 1313
+
+let {pub} only_if_last :=
+  | (b : bytes) (from : place) : place -> match from with
+    | nowhere  -> nowhere
+    | behind i -> match image.code_at b (i + 2) with
+      | 15 when moves_frame b (i + 1) -> from
+      | _                             -> nowhere
+
+// Read a slot and go on with a text, or store into one.
+let {pub} part :=
+  | (b : bytes) (slot : u32) (text : bytes) (from : place) : place ->
+    number b (first_slot + 4 * slot) from |> follow b "l" |> follow b text
+
+let {pub} keep :=
+  | (b : bytes) (slot : u32) (from : place) : place ->
+    number b (first_slot + 4 * slot) from |> follow b "x"
+
+let {pub} number :=
   | (b : bytes) (n : u32) (from : place) : place -> match from with
     | nowhere  -> nowhere
     | behind i -> match is_record b i 1 n with
+      | true  -> behind (i + 1)
+      | false -> nowhere
+
+// A jump, or a branch, whose codes are 12 and 13.
+let {pub} leads :=
+  | (b : bytes) (code to : u32) (from : place) : place -> match from with
+    | nowhere  -> nowhere
+    | behind i -> match is_record b i code to with
       | true  -> behind (i + 1)
       | false -> nowhere
 
@@ -174,7 +227,7 @@ let is_record :=
 // are v for 10, c to f for 12 to 15, b for 256, n for the bytes of all frames,
 // w for 65536, s for the size of the memory and t for one more. g, o and p call
 // the routines for a frame, for a load and for a word that is written, i that for an
-// index, l that for a slot, and u is -3. The first record is j and leads to the entry,
+// index, l that for a slot, x that for one that is stored, and u is -3. The first record is j and leads to the entry,
 // where m calls the program and k jumps to that call.
 let meaning :=
   | (b : bytes) (letter : u32) : (u32, u32) -> match letter with
@@ -187,6 +240,7 @@ let meaning :=
     | 77  -> (7,  0)
     | 81  -> (8,  0)
     | 82  -> (9,  0)
+    | 69  -> (10, 0)
     | 84  -> (11, 0)
     | 106 -> (12, call_of_main - 6)
     | 107 -> (12, call_of_main)
@@ -197,6 +251,7 @@ let meaning :=
     | 112 -> (14, 166)
     | 105 -> (14, 116)
     | 108 -> (14, 62)
+    | 120 -> (14, 4)
     | 117 -> (1, 4294967293)
     | 114 -> (15, 0)
     | 76  -> (16, 0)

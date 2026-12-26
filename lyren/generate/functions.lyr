@@ -319,12 +319,15 @@ let emit_function :=
     let _ := ask_room g (node_start b body);
     let _ := store_word g 100 (last_step b body);
     let _ := keep_inputs g b floor body;
+    let around := load_word g generate_inputs;
+    let _      := store_word g generate_inputs (local_count g);
     let _ := match member with
       | true  -> mark_tail g b body 2
       | false -> mark_tail g b body 1;
     let (ty, operand) := lower g b body;
     let _ := declare_result g index ty operand;
     let _ := drop_down g (unwind_count g) (unwind_floor g) (node_start b body);
+    let _ := store_word g generate_inputs around;
     let _ := store_word g 20 floor;
     let _ := store_word g 28 (unwind_floor g);
     let _ := finish_group g b ty operand 0;

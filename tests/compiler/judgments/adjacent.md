@@ -283,6 +283,8 @@ The programs beside the scenarios of the [replay](README.md).
 | [octet_later](cases/octet_later.lyr) | octet_other | What a future compares holds inside it alone. |
 | [octet_written](cases/octet_written.lyr) | octet_end | An exclusive slice may be replaced between two reads, so its length proves nothing yet. |
 | [vector_below](cases/vector_below.lyr) | taken | An index of -2 ** 64 ends the read with `bounds`. Before: its lowest 64 bits, which are zero, read the first element. |
+| [captured_told](cases/captured_told.lyr) | sum_failed | An attempt around two options gives `(option bool \| option u16)`. The 2 shows which one it is, so the run gives `err (inr (some 2))`. |
+| [captured_alike](cases/captured_alike.lyr) | captured_told | `none` shows neither. The run is unsupported and does not take the first one. |
 
 The cases of `nat` and `int` have [a page of their own](integers.md), and so do
 those of [atomic cells](atomics.md) and of

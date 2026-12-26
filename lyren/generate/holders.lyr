@@ -17,6 +17,21 @@ let carried_type :=
       | true  -> type_unit
       | false -> option_payload g ty
 
+// How many tags a value of such a type may have.
+let case_count :=
+  | (g : bytes) (ty : u32) : u32 -> match is_option ty with
+    | true  -> 2
+    | false -> part_count g ty
+
+// The tag that a pattern tells of. The head of one for a sum is a declaration.
+let told_tag :=
+  | (g b : bytes) (ty pattern : u32) : u32 -> (
+    let (_, tag) := typed_head g b ty pattern;
+    match is_variant ty with
+      | true  -> constructor_tag (declared_meaning g tag)
+      | false -> tag
+  )
+
 // What a value with this tag carries, behind the tag. Any word of the value may reach
 // what an owner in it does, and each case has its owners at other words. So all of them
 // together are what the carried owners reach, and the tag keeps that for the next arm.
@@ -52,7 +67,7 @@ let reach_words :=
 
 let take_carried :=
   | (g b : bytes) (pattern ty operand : u32) : u32 -> (
-    let (_, tag) := typed_head g b ty pattern;
+    let tag := told_tag g b ty pattern;
     let (_, payload) := pattern_parts b pattern;
     let own := open_carried g ty tag operand;
     match payload with
@@ -62,7 +77,7 @@ let take_carried :=
 
 let show_carried :=
   | (g b : bytes) (pattern ty operand : u32) : u32 -> (
-    let (_, tag) := typed_head g b ty pattern;
+    let tag := told_tag g b ty pattern;
     let (_, payload) := pattern_parts b pattern;
     let own := open_carried g ty tag operand;
     match payload with
@@ -73,7 +88,7 @@ let show_carried :=
 // Whether a pattern has a name for an owner in a value of type ty, or for all of it.
 let names_owner :=
   | (g b : bytes) (ty pattern : u32) : bool -> (
-    let (own, tag) := typed_head g b ty pattern;
+    let (own, _) := typed_head g b ty pattern;
     let (head, payload) := pattern_parts b pattern;
     let part := parts_named g b pattern ty;
     match true with
@@ -82,7 +97,10 @@ let names_owner :=
       | _ when in_slot ty          -> names_handle g b ty pattern
       | _ when 0 < part            -> names_member g b ty part 0
       | _ when own = 0             -> opposite (wildcard_name b head)
-      | _                          -> names_owner g b (carried_type g ty tag) payload
+      | _                          -> (
+        let held := carried_type g ty (told_tag g b ty pattern);
+        names_owner g b held payload
+      )
   )
 
 let names_member :=
@@ -109,6 +127,10 @@ let placed_type :=
     let first := words_of (load_word g (product_word (place + 2)));
     let marks := place * 128 + owner_mark + words;
     match true with
+      | _ when owns_variant g owner             -> (
+        let count := load_word g (product_word place);
+        type_variant_base + place * 128 + owner_mark + 1 + widest_part g place count
+      )
       | _ when owner = option_owner             -> type_option_base + marks + 1
       | _ when opposite (owner - either_owner < 2) -> type_product_base + marks
       | _ -> (
@@ -117,20 +139,47 @@ let placed_type :=
       )
   )
 
+let owns_variant :=
+  | (g : bytes) (owner : u32) : bool -> match owner - 1 < declared_count g with
+    | false -> false
+    | true  -> match declared_kind g (owner - 1) = kind_sum with
+      | true  -> is_variant (sum_type g (owner - 1))
+      | false -> false
+
+let widest_part :=
+  | (g : bytes) (place count : u32) : u32 -> match count with
+    | 0 -> 0
+    | _ -> (
+      let words := words_of (load_word g (product_word (place + 1 + count)));
+      larger_of words (widest_part g place (count - 1))
+    )
+
 let part_words :=
   | (g : bytes) (place : u32) : u32 -> (
     let count := load_word g (product_word place);
     words_between g (place + 2) (place + 2 + count) 0
   )
 
-// The body of the helper for an option or a result. Its input v0 is the tag.
+// The body of the helper for an option, a result or a sum. Its input v0 is the tag.
 let emit_cases :=
   | (g : bytes) (ty : u32) : u32 -> (
-    let _ := emit_text g "match v0 with\n    | 0 -> ";
-    let _ := emit_case g (carried_type g ty 0);
-    let _ := emit_text g "\n    | _ -> ";
-    let _ := emit_case g (carried_type g ty 1);
+    let _ := emit_text g "match v0 with";
+    let _ := emit_case_from g ty 0;
     emit_byte g 10
+  )
+
+let emit_case_from :=
+  | (g : bytes) (ty tag : u32) : u32 -> (
+    let last := tag + 1 = case_count g ty;
+    let _    := emit_text g "\n    | ";
+    let _    := match last with
+      | true  -> emit_byte    g 95
+      | false -> emit_decimal g tag;
+    let _ := emit_text g " -> ";
+    let _ := emit_case g (carried_type g ty tag);
+    match last with
+      | true  -> 0
+      | false -> emit_case_from g ty (tag + 1)
   )
 
 let emit_case :=

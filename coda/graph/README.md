@@ -109,9 +109,10 @@ except for the word of `load64` and `store64`. Addresses and counts are read wit
 | `["stop",a]` | A word | No result. Ends the run with the low byte of a as its status. A producer puts `trap` behind it |
 | `atomic_load`, `atomic_store`, `atomic_rmw`, `atomic_cas`, `fence` | | The [atomic forms](atomics.md) |
 
-Only a program for [Linux on x86-64](../arch/x64/README.md) and the interpreter have
-`send` and `stop`. Each other lowerer and the compiler refuse them as `unsupported
-instruction`. The interpreter, the [compilers for WebAssembly](#compile-a-module) and
+Only a program for [Linux on x86-64](../arch/x64/README.md),
+[aarch64](../arch/aarch64/README.md) and the interpreter have `send` and `stop`.
+Each other lowerer and the compiler refuse them as `unsupported instruction`. The
+interpreter, the [compilers for WebAssembly](#compile-a-module) and
 all [lowerers](../machine/README.md#ranges-of-the-memory) have `load16`, `load64`,
 `store16`, `store64`, `copy` and `fill`. A program for a board has no `i64`, and
 [narrow](halves.md) writes `load64` and `store64` with accesses of four bytes. The six
@@ -347,7 +348,8 @@ Every value has a local of its own, and an edge sets the inputs of its target af
 has read all its operands. A signed division has code around it, since WebAssembly traps
 where the smallest number is divided by -1 and Coda does not. So has an operation on
 floats that can [make a NaN](floats.md#in-webassembly). All other operations have an
-instruction that does the same. [References](references.md#in-webassembly) need a table.
+instruction that does the same. [References](references.md#in-webassembly) need a table, and
+[atomic forms](atomics.md#in-webassembly) an engine that knows the proposal for threads.
 
 Actions and charges add only the WebAssembly sections that a module needs:
 
@@ -391,7 +393,6 @@ interpreter runs it.
 | Answer | Reason |
 | --- | --- |
 | `unsupported imports` | The module has an [import](imports.md) that does not come from `"wasm"` |
-| `unsupported type`, `unsupported instruction` | The module has [atomic forms](atomics.md#the-other-tools) |
 | `unsupported instruction` | The module uses `send` or `stop` |
 | `unsupported loop with two entries` | A loop can be entered at two blocks, so no nesting has its shape |
 | `unsupported size` | The [work](#refusals) for the module and one unit for every 200 bytes of start data are more than 520,000 (`compile_wasi`: 85,000), there is more [start data](data.md) than fits, or its types, imports, table, memory, globals, exports and code take more than 1,048,576 bytes |
@@ -424,14 +425,16 @@ then the passes in their order. With `report` it prints what they did. With
 | Pass | What it does | Rows of the [plan](../optimizations/values.md) |
 | --- | --- | --- |
 | `fold` | Computes operations on literals. Replaces one that always gives an input or the same number, such as `x * 1` or `x - x`. A switch on a literal becomes a jump. Finds tests with a [shorter form](shorter.md) | S1, S2 |
-| `dead` | Leaves out instructions, dead calls to proven pure and total functions, and inputs of blocks that nothing needs | S5, I6 |
+| `dead` | Leaves out instructions, dead calls to proven pure and total functions, a `room` that nobody reads, and inputs of blocks that nothing needs | S5, I6 |
 | `share` | Uses an earlier value again if it has the same operation and operands and its block dominates this one. The order of the operands of `add` and the like does not matter. It compares at most three unequal pairs for each value of the function, so an equal value may stay in a function where many have one hash | S4 |
 | `pure` | Uses the results of an earlier call to the same proven pure and total function with equal operands when its block dominates this one | S4, I6 |
 | `ranges` | Finds the least and the greatest number that a value can have, and decides operations, checks and switches by them | S7, S12, C4, K1 |
 | `inputs` | Drops an input of a block if every edge gives it the same value or literal. An edge around a loop can also give it back to itself | C3 |
 | `line` | Makes a switch with equal edges a jump. Joins a block to the only jump that leads to it. Leaves out an empty block that only jumps on | C1 |
-| `thread` | Where a jump leads to a test whose answer it settles, such as a test of the 1 or 0 that it hands over, it goes on to where that test leads. Charges, literals and at most 6 operations of each block on the way that cannot trap are copied in front of the jump, over at most 12 edges. The header of a loop stays, and so does a block with a value that is used behind it. A literal used there moves to the entry | C5 |
+| `thread` | Lets an edge pass blocks whose switch the literals of the edge [decide](thread.md) | C5 |
 | `charges` | Joins two `spend`, `enter` or `leave` charges of one kind in a block if their sum is at most 2147483647 and nothing between them forbids it, as the [charge rules](../.x/spec/semantics.md#charges) allow | K5 |
+| `frames` | Lets charges for room [wait](frames.md) until somebody can tell, and drops those that cancel out | K5 |
+| `once` | Asks a question [in front of a loop](frames.md#a-question-asked-once) if its answer is the same in every round | [L7](../optimizations/loops.md) |
 | `loads` | Forwards stored values and eliminates repeated `load8` and `load32` instructions at the same address within a basic block when no store or call intervenes (`store8` forwards only values provably in `0..255`). Any other write clears what it knows, and `load16` and `load64` stay | [M6](../optimizations/memory.md) |
 | `hoist` | Moves loop-invariant pure, non-trapping computations (and loop-local constants that feed them) out of single-entry natural loops into a ready preheader block | [L2](../optimizations/loops.md) |
 
@@ -476,8 +479,9 @@ The [passes on calls](#passes-on-calls) come before all of these, as
 A program of C0 needs fewer of them. The line `all` stands for `some` with these:
 
 ```text
-ranges halt inputs line inline uncalled given fold ranges share embed uncalled thread
-ranges line loads hoist charges dead
+ranges halt inputs inline fold share thread line embed uncalled
+fold share thread line embed inline uncalled
+loads given fold ranges share dead frames once line hoist charges dead
 ```
 
 `./x boot` and [`lyr build`](../arch/x64/README.md#programs-of-lyr-build) use it.
@@ -502,7 +506,7 @@ A request has a price, and 72,000,000 is the most. To read, check and print the 
 costs 31 times its [work](#refusals), and 3 for each byte of start data. Each pass costs
 6 to 40 times the work of the module at that moment, as `cost` in
 [passes.lyr](passes.lyr) says. So any single pass fits for 1,000,000 units of work, all
-passes in the first order above fit for 202,000 and those of `all` for 163,000.
+passes in the first order above fit for 202,000 and those of `all` for 103,000.
 
 Passes that change one function without a look at others go over each function together
 if they follow one another, so it is only read, checked and written once. `dead`,
@@ -514,7 +518,7 @@ all passes fit. Else it is the request for the passes that are left, with the
 module behind it, and goes into the tool once more:
 
 ```text
-some fold ranges share embed uncalled thread ranges line loads hoist charges dead
+some loads given fold ranges share dead frames once line hoist charges dead
 {"version":1,"exports":["main"],"functions":[
 ...
 ```
@@ -535,7 +539,7 @@ These passes change how functions call each other.
 | --- | --- | --- |
 | `inline` | Writes a function in the place of each call to it, if it has one block, at most 32 instructions, no call, also none through a reference, and a `return` | [I1](../optimizations/program.md) |
 | `given` | Drops an input of a function if every call gives it the same number and it has no [reference](references.md#in-the-passes). The function gets a literal instead | [I3](../optimizations/program.md) |
-| `embed` | Writes a function with up to eight blocks in the place of each call to it, if it weighs at most 20. That is one for each block and for each instruction other than a literal or a charge. It may call others, but not itself, and no edge may lead back | [I1](../optimizations/program.md) |
+| `embed` | Writes a function with up to 20 blocks in the place of the calls to it, if it is light or [has few of them](embed.md). It may call others, but not itself, and no edge may lead back | [I1](../optimizations/program.md) |
 | `loop` | Makes a tail call of a function to itself a jump, if that pays. The function gets a new first block, since no edge may lead to that one | [C9](../optimizations/values.md) |
 | `halt` | Ends a block with a `trap` behind a check of the literal 0 and behind a call to a function that never comes back | [C2](../optimizations/values.md), [I6](../optimizations/program.md) |
 | `uncalled` | Leaves out the functions that no export reaches through calls and [references](references.md#in-the-passes) | [I7](../optimizations/program.md) |
@@ -547,16 +551,11 @@ instructions keep their order, and a division still traps where the call
 was.
 
 `embed` ends the block of the call in front of what the function's first block decides.
-What stands behind the call gets a new block, whose inputs are the results. A tail call
-in the function becomes a call. It takes the frame that the function had, so again no
-run needs more frames. The pass also takes the bodies as they were before it. All
-calls together may bring three quarters of the [work](#refusals) of the module. If those
-of one function would bring more than is left, all of its calls stay.
+What stands behind the call gets a new block, whose inputs are the results. The pass also
+takes the bodies as they were before it. [Its page](embed.md) says how large the code gets.
 
-A large module gets a [budget](embed.md) for the pass, so that those behind it still fit.
-
-In a program of C0 the pass does more behind `given` and the passes after it, when the
-functions are smaller. Early on it makes the code larger and the program slower.
+The usual order runs it twice. A program consists of small functions that call each other,
+so the passes in between find more to decide, and more functions are light the second time.
 
 `given` counts an input that a function hands on as what its own callers give it, so a
 number goes through chains and rings of calls. An export can get any input, and its
@@ -597,8 +596,8 @@ loses at most 2 * m + 1 steps. The engine confirms these counts in
 [steps.txt](../../tests/compiler/coda/graph/steps.txt). A native target has
 other costs and will need a rule of its own.
 
-In the report `inline`, `embed` and `loop` count calls, and `halt` counts the blocks
-that end earlier. `given` counts the inputs that a
+In the report `inline`, `embed` and `loop` count calls, `thread` counts edges, `once`
+loops, and `halt` the blocks that end earlier. `given` counts the inputs that a
 function loses, its calls that give less and the load. `uncalled` has a line with the
 number 1 for each function that goes. `too large` stands for a function that would
 have more than 131,072 bytes of cells or 4,096 blocks, or for which the module has no
@@ -646,7 +645,7 @@ Each file is a [module](../../lyren/build/packages.md#modules) of the package
 | [run.lyr](run.lyr) | The interpreter |
 | [shape.lyr](shape.lyr) | The nesting of blocks for WebAssembly |
 | [binary.lyr](binary.lyr) | Numbers in the binary format |
-| [wasm.lyr](wasm.lyr), [real_ops.lyr](real_ops.lyr), [table.lyr](table.lyr) | One function as WebAssembly, its operations on floats, and its [references](references.md#in-webassembly) with their table |
+| [wasm.lyr](wasm.lyr), [real_ops.lyr](real_ops.lyr), [atomic_ops.lyr](atomic_ops.lyr), [table.lyr](table.lyr) | One function as WebAssembly, its operations on floats, its [atomic forms](atomics.md#in-webassembly), and its [references](references.md#in-webassembly) with their table |
 | [host_call.lyr](host_call.lyr), [host_type.lyr](host_type.lyr), [preview1.lyr](preview1.lyr) | [Imports in WebAssembly](imports.md#in-webassembly): a call, their types and entries, and the functions of WASI Preview 1 |
 | [library.lyr](library.lyr) | What an export does around its function if the module has imports |
 | [stand.lyr](stand.lyr) | What a pass knows about the values of a function |
@@ -654,9 +653,9 @@ Each file is a [module](../../lyren/build/packages.md#modules) of the package
 | [interface.lyr](interface.lyr) | The inputs of all functions, and which of them go |
 | [shorter.lyr](shorter.lyr) | Tests that need fewer instructions, and literals that stand in their way |
 | [pen.lyr](pen.lyr) | The space for new code |
-| [rewrite.lyr](rewrite.lyr), [graft.lyr](graft.lyr) | The function written again with that, and a function in the place of a call to it |
-| [fold.lyr](fold.lyr), [ranges.lyr](ranges.lyr), [dead.lyr](dead.lyr), [share.lyr](share.lyr), [pure.lyr](pure.lyr), [inputs.lyr](inputs.lyr), [line.lyr](line.lyr), [charges.lyr](charges.lyr), [loads.lyr](loads.lyr), [hoist.lyr](hoist.lyr), [thread.lyr](thread.lyr) | The passes on one function |
-| [summary.lyr](summary.lyr) | Whole-module function summaries: actions, traps and divergence |
+| [rewrite.lyr](rewrite.lyr), [graft.lyr](graft.lyr), [detours.lyr](detours.lyr) | The function written again with that, a function in the place of a call to it, and the edges that pass blocks |
+| [fold.lyr](fold.lyr), [ranges.lyr](ranges.lyr), [dead.lyr](dead.lyr), [share.lyr](share.lyr), [pure.lyr](pure.lyr), [inputs.lyr](inputs.lyr), [line.lyr](line.lyr), [thread.lyr](thread.lyr), [charges.lyr](charges.lyr), [frames.lyr](frames.lyr), [once.lyr](once.lyr), [loads.lyr](loads.lyr), [hoist.lyr](hoist.lyr) | The passes on one function |
+| [summary.lyr](summary.lyr), [level.lyr](level.lyr) | Whole-module function summaries: actions, traps and divergence, and whether each function gives back its room |
 | [inline.lyr](inline.lyr), [embed.lyr](embed.lyr), [given.lyr](given.lyr), [loop.lyr](loop.lyr), [halt.lyr](halt.lyr), [uncalled.lyr](uncalled.lyr) | The passes on calls |
 | [print.lyr](print.lyr) | Cells as the text of a module |
 | [passes.lyr](passes.lyr) | The words of the passes |

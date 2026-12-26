@@ -1,0 +1,91 @@
+// Keys and values that own something. An entry that the map throws out is dropped, one
+// that it gives back belongs to the caller, and a key that is there already stays.
+let env.std.hash
+let env.std.hash_map
+let env.std.hash_map.(entry, hash_map)
+let env.std.hash_set
+let env.std.hash_set.(hash_set)
+
+let r := arena 100000
+
+let main :=
+  | () -> (
+    let seats : hash_map string (box u32) := mut (hash_map.empty_in r);
+    sit "Mio" 4 seats;
+    sit "Ada" 2 seats;
+    sit "Leo" 9 seats;
+    sit "Eve" 7 seats;
+    shown "came" seats;
+    sit "Ada" 5 seats;
+    shown "Ada moved" seats;
+    leave "Mio" seats;
+    leave "Kim" seats;
+    shown "the last one took the row" seats;
+    hash_map.update hash_of same two_back (with (alloc r) (box 1)) "Eve" seats;
+    hash_map.update hash_of same two_back (with (alloc r) (box 1)) "Kim" seats;
+    shown "Eve and Kim moved" seats;
+    hash_map.retain (
+      | (name : ref string) (seat : ref (box u32)) -> number seat < 9
+    ) seats;
+    shown "low seats" seats;
+    hash_map.clear seats;
+    shown "empty" seats;
+    sit "Leo" 1 seats;
+    shown "again" seats;
+    names ()
+  )
+
+let sit :
+  string -> u32 -> mut (hash_map string (box u32)) ->
+    () / log, alloc, fail oom, state, diverge :=
+  | name seat seats -> (
+    let old := hash_map.insert hash_of same name (with (alloc r) (box seat)) seats;
+    match old with
+      | some b -> log "left seat ${number b}"
+      | none   -> ()
+  )
+
+let leave : string -> mut (hash_map string (box u32)) -> () / log, state, diverge :=
+  | name seats -> (
+    let gone := hash_map.remove hash_of same name seats;
+    match gone with
+      | some x -> log "${x.key} left seat ${number x.value}"
+      | none   -> log "${name} has no seat"
+  )
+
+let shown : string -> ref (hash_map string (box u32)) -> () / log, diverge :=
+  | title seats -> log (hash_map.look told "${title}:" seats)
+
+let told : string -> ref string -> ref (box u32) -> string :=
+  | line name seat -> "${line} ${name} ${number seat}"
+
+let two_back : mut (box u32) -> () / alloc, fail oom, state :=
+  | seat -> (
+    let behind := number seat + 2;
+    mem.replace seat (with (alloc r) (box behind));
+  )
+
+let number : ref (box u32) -> u32 :=
+  | (box n) -> n
+
+let names : () -> () / log, alloc, fail oom, state, diverge :=
+  | () -> (
+    let seen : hash_set string := mut (hash_set.empty_in r);
+    log "${new "tea" seen} ${new "milk" seen} ${new "tea" seen} ${hash_set.size seen}";
+    let gone := hash_set.remove hash_of same "tea" seen;
+    match gone with
+      | some name -> log "${name} went"
+      | none      -> log "nothing went";
+    log "${new "tea" seen} ${hash_set.size seen}"
+  )
+
+let new : string -> mut (hash_set string) -> u32 / alloc, fail oom, state, diverge :=
+  | name seen -> match hash_set.insert hash_of same name seen with
+    | true  -> 1
+    | false -> 0
+
+let hash_of : ref string -> u64 :=
+  | word -> hash.text (string.view word) hash.start
+
+let same : ref string -> ref string -> bool :=
+  | x y -> decide_bool (string.view x = string.view y)

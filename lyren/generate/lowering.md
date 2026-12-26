@@ -107,7 +107,9 @@ value. Status 1 means it failed and already dropped what it held.
   an input and two words of a call, and it leaves a group as other values of
   several words do. `wide_sum` and `wide_difference` carry and borrow between
   the halves, and `wide_product` multiplies the low halves in parts of 16 bits
-  and adds the low words of both mixed products to the high half. `wide_below`
+  and adds the low words of both mixed products to the high half. Coda knows
+  `word_product`, which does the first, and
+  [makes one multiplication of it](../../coda/lift/README.md). `wide_below`
   compares the high halves and then the low ones, and `signed_below` moves the
   high ones by 2147483648 first. S0 matches one word, so a wide subject first
   becomes the number of its arm, as a subject beside guards does:
@@ -295,8 +297,9 @@ value. Status 1 means it failed and already dropped what it held.
   unsupported, as for a match arm. The requests of `b` count under
   `no_heap` and `no_alloc` whether it runs or not, and a call in `b` is
   checked, so it is no tail call.
-- **Text.** A text value is a word that names its text in the machine, so it copies, and
-  it takes no variable: a literal is its place in the table of texts, counted from
+- **Text.** A `string` is a word that names its text in the machine. It moves, and the end
+  of its owner [frees](runtime.md#room-of-texts) a text that the program built. A literal
+  takes no variable, since it is its place in the table of texts, counted from
   65,536. S0 copies a literal each time it evaluates one, so `load_text m "hey"` puts
   the text into the machine once, before `main` runs. The text is what the collect filter
   decoded with [fragments.lyr](../syntax/fragments.lyr): escapes read, a multiline
@@ -310,13 +313,13 @@ value. Status 1 means it failed and already dropped what it held.
   marks the literal, since `\xff` in a text is not allowed. `say_bytes` prints
   every octet but a printable ASCII character as `\xHH`, as the evaluator does.
 - **Reading a text.** `str.len`, `str.get`, `str.slice`, `str.bytes` and `str.from_utf8`
-  call `text_length`, `text_byte`, `text_part`, `text_span` and `text_checked` of
-  [runtime.lyr](runtime.lyr), which find the record of the text. A part is one more record
-  over the same bytes, so a text stays one word and no byte moves. `string.view` is the
-  word that it takes. The offsets run before the text, and after it if a pipeline gives it.
+  use two words for a `str`, the byte address and length. Slicing needs no allocation.
+  `text_byte`, `text_part` and `text_checked` in [runtime.lyr](runtime.lyr) read the bytes.
+  `string.view` calls `text_span` to find the string record. Offsets run before the text
+  unless a pipeline supplies the text first.
 - **Comparing texts.** An order calls `text_order`, which gives 0, 1 or 2, and an
-  equality calls `text_same`, which first compares the words and the lengths. A
-  literal beside a `str` lends its text on either side.
+  equality calls `text_same`, which first compares the words and the lengths. Two `str`
+  take `part_order` and `part_same`. A literal beside a `str` lends its text on either side.
 - **Holes.** A literal with holes makes a new `string` each time it runs,
   each hole's value rendered between its fragments, as chapter 14 asks.
   The values come first, left to right. Then
@@ -326,9 +329,8 @@ value. Status 1 means it failed and already dropped what it held.
   `put_decimal`, `put_signed`, `put_wide` or `put_wide_signed` writes an integer in
   decimal. A `u128` goes through `put_u128`, which the program writes for itself. A
   literal that starts with a text in a hole starts with `text_extend`
-  instead: if that text is the newest one, its bytes are the last ones already and the
-  new text goes on behind them. So a loop that gives `"${made}${part}"` to its next
-  turn copies each byte once. A fragment is a text under
+  instead, if this is the last use of that text. The new text then goes on behind its bytes.
+  So a loop that gives `"${made}${part}"` to its next turn does not copy all of it again. A fragment is a text under
   the node of the hole after it, or of the literal for the last one, and
   an empty one puts nothing. A hole of another type is unsupported, and
   so is a literal with holes where a `str` is checked, which cannot hold

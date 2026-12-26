@@ -19,6 +19,8 @@ let env.package.lift.out
 
 let env.package.lift.joins
 
+let env.package.lift.copies
+
 let {pub} function :=
   | (b : bytes) (n : u32) : u32 ->
     match functions.head b n |> imports.starting_at b with
@@ -64,10 +66,11 @@ let walk :=
     let _     := given b n |> out.types b;
     let _     := out.say b ",\"blocks\":[";
     let _     := enter b n;
+    let _     := copies.at_once b (functions.body b n) (functions.frame b n);
     let _     := match calls_itself b first stop with
       | false -> 0
       | true  -> functions.inputs b n |> turn b;
-    let _ := functions.body b n |> records b stop;
+    let _ := functions.body b n |> product b |> records b stop;
     let _ := match cells.load b room.joins with
       | _ when cells.load b room.joins = cells.load b room.opened -> 0
       | _ -> refusal.record b first;
@@ -149,6 +152,7 @@ let finds_jump :=
 // end goes on in another one, which takes the same inputs.
 let turn :=
   | (b : bytes) (inputs : u32) : u32 -> (
+    let _ := cells.load b room.blocks |> cells.store b room.again;
     let _ := repeat b inputs;
     let _ := cells.store b room.depth 0;
     let _ := open b inputs;
@@ -162,7 +166,8 @@ let repeat :=
       | _                               -> refuse b;
     let _ := ready b inputs;
     let _ := out.ending b "jump";
-    let _ := out.say    b ",[1";
+    let _ := out.say    b ",[";
+    let _ := cells.load b room.again |> out.decimal b;
     let _ := operands b inputs;
     leave b "]]}"
   )
@@ -338,6 +343,37 @@ let shared_bits :=
     let _ := out.pair b "and" x y;
     let _ := values.define b |> values.push b;
     behind
+  )
+
+// A function that only multiplies two words has its two inputs on the stack here, and
+// both halves of the product at its end.
+let product :=
+  | (b : bytes) (i : u32) : u32 -> match runtime.product_place b i with
+    | runtime.nowhere  -> i
+    | runtime.behind k -> (
+      let _     := run b runtime.product_records;
+      let y     := values.pop b |> widen b;
+      let x     := values.pop b |> widen b;
+      let _     := out.pair b "mul" x y;
+      let whole := values.define b;
+      let _     := narrow b whole;
+      let _     := out.wide_literal b 32;
+      let width := values.define b;
+      let _     := out.pair b "shr_u" whole width;
+      let _     := values.define b |> narrow b;
+      k
+    )
+
+let widen :=
+  | (b : bytes) (v : u32) : u32 -> (
+    let _ := out.single b "extend_u" v;
+    values.define b
+  )
+
+let narrow :=
+  | (b : bytes) (v : u32) : u32 -> (
+    let _ := out.single b "wrap" v;
+    values.define b |> values.push b
   )
 
 let last_is_below :=

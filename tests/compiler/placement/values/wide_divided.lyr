@@ -1,0 +1,39 @@
+// A u64 by divisors of every length, which the runtime divides in two ways: one less than
+// each power of two, the power itself and one more. Each line folds the quotients and the
+// remainders of one dividend, and Python's integers give the same.
+let folded : u64 -> u64 -> u64 -> u64 / fail zero_divisor :=
+  | x y sum -> (sum * 31 + div x y) * 31 + mod x y
+
+let lengths : u64 -> u64 -> u32 -> u64 -> u64 / fail zero_divisor, diverge :=
+  | _ _ 0 sum     -> sum
+  | x power n sum -> (
+    let below := folded x (power - 1) sum;
+    let here  := folded x power below;
+    lengths x (power * 2) (n - 1) (folded x (power + 1) here)
+  )
+
+let line : u64 -> unit / fail zero_divisor, log, diverge :=
+  | x -> log "${x}: ${lengths x 2 63 0}"
+
+let one : u64 -> u64 -> unit / fail zero_divisor, log :=
+  | x y -> log "${div x y}:${mod x y}"
+
+let main :=
+  | () -> (
+    line 0;
+    line 65535;
+    line 4294967295;
+    line 4294967296;
+    line 281474976710655;
+    line 9223372036854775808;
+    line 18446744073709551615;
+    line 12297829382473034410;
+    line 6148914691236517205;
+    line 13835058055282163711;
+    one 18446744073709551615 65535;
+    one 18446744073709551615 65536;
+    one 18446744073709551614 65537;
+    one 281470681743360000   65535;
+    one 18446744069414584320 4294967295;
+    one 9223372036854775807  2147483649
+  )

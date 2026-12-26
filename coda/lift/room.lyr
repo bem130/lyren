@@ -1,5 +1,5 @@
 // Where the lifter keeps an image and what it finds out about it.
-let {pub} extent := 5861924
+let {pub} extent := 5861948
 
 // The image has a header of four bytes, then five for each record. C0 writes no longer
 // one.
@@ -58,6 +58,9 @@ let {pub} begun    := 3235309
 // Whether the module counts no units.
 let {pub} free := 3235310
 
+// The block where a function that calls itself at its end begins again.
+let {pub} again := 3235312
+
 // Two bytes for each slot of the frame. The words on the stack stand at the end.
 let {pub} most_slots := 63
 
@@ -91,7 +94,7 @@ let {pub} join_rows   := 3779704
 // first record of each.
 let {pub} import_count := 5859704
 
-let {pub} most_imports := 42
+let {pub} most_imports := 48
 
 let {pub} import_rows  := 5859708
 
@@ -99,4 +102,4 @@ let {pub} import_rows  := 5859708
 // them are known.
 let {pub} most_words := 1024
 
-let {pub} stack      := 5859876
+let {pub} stack      := 5859900

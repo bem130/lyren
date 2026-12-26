@@ -78,8 +78,9 @@ A box is a level of a value, and a value has at most 16, as
 [checker](../elaborate/vectors.md) reads. The RUN.STORE cases of
 [vectors](../.x/tests/evaluation/units/vectors.lyr) and of
 [their parts](../.x/tests/evaluation/units/vector_parts.lyr) and of a
-[pop](../.x/tests/evaluation/units/vector_pops.lyr) and a
-[view](../.x/tests/evaluation/units/vector_views.lyr) observe it.
+[pop](../.x/tests/evaluation/units/vector_pops.lyr), a
+[view](../.x/tests/evaluation/units/vector_views.lyr) and an
+[append](../.x/tests/evaluation/units/vector_appends.lyr) observe it.
 
 - **Construction.** `vector.empty_in r ()` requests no slot. The vector keeps
   `r`, and each later request goes there, also inside `with (alloc q) (e)` and
@@ -88,6 +89,10 @@ A box is a level of a value, and a value has at most 16, as
   of max(1, 2c) slots, so five pushes ask for 1, 2, 4 and 8. The arena counts
   all 15, since it takes no buffer back. The elements then move in order, and a
   move destroys nothing.
+- **Appending.** `vector.append part xs`, in [appends.lyr](appends.lyr), runs the slice
+  first. Where n + k elements need more than c slots it asks `r` once, for
+  max(n + k, 2c). Then it copies the elements in order. A refusal gives `err oom` and
+  leaves the vector as it was.
 - **Elements without size.** `()` and a record of such fields take no bytes. A
   vector of them grows once to the greatest capacity, 4294967295, and requests
   nothing, so it works in `arena 0` too. Where no type tells the size of the

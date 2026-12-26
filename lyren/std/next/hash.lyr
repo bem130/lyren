@@ -16,15 +16,16 @@ let {pub} byte : u8 -> u64 -> u64 :=
 // The hash after every byte of a text. The hash of two texts in a row is that of the
 // joined text, so write a byte between two fields that must stay apart.
 let {pub} text : str -> u64 -> u64 :=
-  | s hash -> last_bytes s (str.len s) hash
+  | s hash -> last_bytes s (str.len s) (str.len s) hash
 
-let last_bytes : str -> u32 -> u64 -> u64 :=
-  | s 0     hash -> hash
-  | s count hash -> match str.get (str.len s - count) s with
+// The length comes along, since each byte would ask for it again.
+let last_bytes : str -> u32 -> u32 -> u64 -> u64 :=
+  | s length 0     hash -> hash
+  | s length count hash -> match str.get (length - count) s with
     | some next ->
       hash
         |> byte next
-        |> last_bytes s (count - 1)
+        |> last_bytes s length (count - 1)
     | none -> hash
 
 // The bits of a number spread over the whole word: a change of one bit changes about

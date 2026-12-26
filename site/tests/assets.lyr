@@ -1,6 +1,8 @@
 // Verify the published bytes against the source catalog and the Linux
 // desktop protocol. The same private build directory serves all probes.
-let env.memory := 12
+let env.memory := 15
+
+let env.site.ui.header_model.(reachable)
 
 let env.site.tools.ssg_io.(load, save, filter, scratch, octet, stop_build)
 let env.deps.driver.native.host.(append_bytes, equal_prefix, open_file, host_error)
@@ -17,6 +19,9 @@ let main :=
     let _ := filter (scratch "vector") "/dev/null" (scratch "vectors.svg");
     let _ := require (compare_files (scratch "vectors.svg") "site/vectors.svg" = 0)
       "README vector diagram";
+    let _ := require (reachable 1 = 31) "short header counterexample";
+    let _ := require (reachable 2 = 15) "safe header";
+    let _ := require (reachable 3 = 15) "safe but can stall";
     let _ := desktop false;
     let _ := desktop true;
     let _ := layout_cases 0;
@@ -24,11 +29,13 @@ let main :=
       "/a\\b.js", "/_headers", "/a\x00b.txt", "/code.sh", long_path ()];
     let _ := expect (resolve "/ja/playground/?example=hello")
       "text/html\nja/playground/index.html";
+    let _ := expect (resolve "/a.bin") "application/octet-stream\na.bin";
     let _ := expect (resolve "/a.wasm") "application/wasm\na.wasm";
     let _ := walk "";
     let path := "site/public/playground/examples/index.json";
     let _ := require (compare_files "site/guide/index.json" path = 0) path;
-    let index := file path;
+    // The Worker serves the original catalog. Additional chapters are static assets.
+    let index := append_bytes (file path) (file "site/guide/static.json");
     let _ := edition index false;
     let _ := edition index true;
     let _ := reversed_slots ();
@@ -180,7 +187,10 @@ let records :=
 
 let edition :=
   | (index : bytes) (ja : bool) : u32 -> (
-    let _ := page ja "";
+    let home := page ja "";
+    let _ := contains home "popovertarget=\"atlas\"";
+    let spec := local ja "/learn/specification/" "/ja/learn/specification/";
+    let _ := contains home spec;
     let play := page ja "playground/";
     let label := local ja "Run" "\xe5\xae\x9f\xe8\xa1\x8c";
     let _ := contains play (append_bytes "&#9655;&nbsp;" label);
@@ -194,7 +204,7 @@ let chapters :=
   | (index : bytes) (i : u32) (ja : bool) (prev : bytes) (n : u32) : u32 -> (
     let start := find index i "{\"slug\":\"";
     match start = size index with
-      | true -> require (n = 12) "chapter count"
+      | true -> require (n = 31) "chapter count"
       | false -> (
         let slug := quoted index start "\"slug\":\"";
         let end := after index start "}";
@@ -216,7 +226,10 @@ let chapters :=
             tutorial html slug ja
           )
           | false -> (
-            let _ := expect section "guide";
+            let _ := match true with
+              | _ when n < 12 -> expect section "guide"
+              | _ when n < 18 -> expect section "workshop"
+              | _ -> expect section "reference";
             let _ := require (find html 0 "<svg class=\"lyra\"" = size html) slug;
             require (find html 0 "<details class=\"hint\">" = size html) slug
           );
@@ -253,7 +266,7 @@ let footer :=
     let end := after html start right;
     let _ := require (end < find html at "</nav>") right;
     match n with
-      | 11 -> (
+      | 30 -> (
         let path := local ja "/playground/" "/ja/playground/";
         let link := after html start (wrap "<a href=\"" path "\">");
         let _ := require (link < end) path;
@@ -386,6 +399,7 @@ let page :=
     let html := slice buf 0 n;
     let _ := contains html (local ja "<html lang=\"en\">" "<html lang=\"ja\">");
     let _ := contains html "<meta name=\"color-scheme\" content=\"dark\">";
+    let _ := require (find html 0 "&#8599;" = size html) "plain link labels";
     let _ := links html "href=\"/" 0;
     let _ := links html "src=\"/" 0;
     html
@@ -443,6 +457,8 @@ let gallery :=
     let _ := contains html "href=\"/ui.css\"";
     let _ := contains html "src=\"/ui.js\"";
     let _ := contains html "role=\"switch\"";
+    let _ := contains html "data-group=\"faq\"";
+    let _ := require (find html 0 "name=\"faq\"" = size html) "independent folds";
     let _ := contains html "method=\"dialog\"";
     let at := after html 0 "<div class=\"lyra-cel\">";
     let end := mascot html at;

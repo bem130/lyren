@@ -20,12 +20,9 @@ let main :=
 let gallery_theme :=
   | () : u32 -> style """
     body:has(.ui-page) {
-      --line: #2e394e;
-      --blue: #abc7ff;
-
       color-scheme: dark;
-      color: #ebeef6;
-      background: #0b101d;
+      color: var(--text);
+      background: var(--night);
     }
 
   """
@@ -61,7 +58,7 @@ let gallery_css :=
 
       p {
         font: 13px/1.4 var(--mono);
-        color: #a1b4d6;
+        color: var(--muted);
       }
 
       h1 {
@@ -81,14 +78,14 @@ let gallery_css :=
       div {
         max-width: 30em;
         line-height: 1.85;
-        color: #b4bed1;
+        color: var(--muted);
       }
 
       a {
         display: inline-block;
         margin-top: 25px;
         padding-bottom: 4px;
-        border-bottom: 1px solid #7e8ead;
+        border-bottom: 1px solid var(--control);
         font-size: 15px;
       }
     }
@@ -107,7 +104,7 @@ let gallery_css :=
 
     .ui-piece {
       min-width: 0;
-      border-top: 1px solid #52617b;
+      border-top: 1px solid var(--line);
 
       h2 {
         display: flex;
@@ -118,7 +115,7 @@ let gallery_css :=
 
         span {
           font: 11px/1.4 var(--mono);
-          color: #a1b4d6;
+          color: var(--muted);
         }
       }
     }
@@ -131,8 +128,8 @@ let gallery_css :=
       gap: 16px;
       min-height: 210px;
       padding: 22px;
-      background-color: #111827;
-      background-image: radial-gradient(#9aaed71e 0.8px, transparent 1px);
+      background-color: var(--surface);
+      background-image: radial-gradient(#d9c6a51a 0.8px, transparent 1px);
       background-size: 16px 16px;
 
       & > div {
@@ -141,7 +138,7 @@ let gallery_css :=
       }
 
       &:has(#trace:checked) ellipse {
-        visibility: visible;
+        opacity: 1;
       }
     }
 
@@ -152,7 +149,7 @@ let gallery_css :=
       flex-wrap: wrap;
       padding-top: 8px;
       font: 12px/1.4 var(--mono);
-      color: #a1b4d6;
+      color: var(--muted);
 
       button,
       a {
@@ -160,21 +157,85 @@ let gallery_css :=
       }
 
       button {
-        color: #ebeffa;
+        color: var(--paper);
+      }
+    }
+
+    #accordion .ui-preview {
+      align-items: flex-start;
+      padding-top: 32px;
+    }
+
+    .packet-lab, .proof-view {
+      width: min(100%, 22rem);
+    }
+
+    .packet-lab .ly-tabs {
+      width: 100%;
+      margin-bottom: 12px;
+      font-family: var(--mono);
+    }
+
+    .proof-view {
+      & > div {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 18px;
+      }
+
+      pre {
+        margin: 20px 0 0;
+        font: 14px/1.8 var(--mono);
+        counter-reset: row;
+        overflow-x: auto;
+      }
+
+      code span::before {
+        content: counter(row);
+        counter-increment: row;
+        display: inline-block;
+        width: 0;
+        overflow: clip;
+        vertical-align: bottom;
+        opacity: 0;
+        color: var(--muted);
+      }
+
+      mark {
+        color: inherit;
+        background: transparent;
+      }
+
+      &:has(#reads:checked) mark {
+        color: var(--star);
+        background: #e8c58d14;
+      }
+
+      &:has(#lines:checked) code span::before {
+        width: 2em;
+        opacity: 1;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        mark { transition: color 200ms, background-color 200ms; }
+        code span::before { transition: width 240ms ease-out, opacity 180ms; }
       }
     }
 
     #ticks {
       min-width: 3ch;
       font: 20px var(--mono);
-      color: #adcbff;
+      color: var(--star);
     }
 
     #orbit {
-      color: #b2cbff;
+      color: var(--star);
 
       ellipse {
-        visibility: hidden;
+        opacity: 0;
+        @media (prefers-reduced-motion: no-preference) {
+          transition: opacity 240ms;
+        }
       }
     }
 
@@ -185,7 +246,7 @@ let gallery_css :=
       button {
         padding: 4px 0;
         font-size: 14px;
-        color: #bcd4ff;
+        color: var(--star);
         text-decoration: underline;
         text-underline-offset: 4px;
       }
@@ -204,16 +265,16 @@ let lyra_stage :=
       justify-content: center;
       min-height: 100svh;
       padding: clamp(28px, 6svh, 92px) 0;
-      border-top: 1px solid #405072;
+      border-top: 1px solid var(--line);
       text-align: center;
-      color: #faf5e9;
-      background: radial-gradient(ellipse at 50% 65%, #1a3060, #0c1326 64%, #090f1d);
+      color: var(--paper);
+      background: var(--night);
     }
 
     .lyra-title {
       h2 {
         padding-right: 0.12em;
-        font: italic clamp(78px, 12svh, 128px)/1.15 Bodoni, serif;
+        font: clamp(78px, 12svh, 128px)/1.15 Bodoni, serif;
         letter-spacing: -0.065em;
       }
 
@@ -223,7 +284,7 @@ let lyra_stage :=
         font-size: 16px;
         line-height: 1.9;
         text-wrap: balance;
-        color: #c2d1ed;
+        color: var(--muted);
 
         @media (max-width: 680px) {
           max-width: 92vw;
@@ -267,7 +328,7 @@ let lyra_stage :=
     }
 
     .filaments {
-      stroke: #7d9df7;
+      stroke: var(--star);
       stroke-width: 0.6;
       opacity: 0.31;
     }
@@ -327,7 +388,7 @@ let lyra_controls :=
       border-bottom: 1px solid transparent;
       font-size: 16px;
       line-height: 1.6;
-      color: #adbfdf;
+      color: var(--muted);
       cursor: pointer;
 
       @media (max-width: 680px) {
@@ -345,7 +406,7 @@ let lyra_controls :=
       }
 
       &:last-child {
-        color: #ffe098;
+        color: var(--star);
 
         @media (max-width: 680px) {
           width: 90%;
@@ -362,7 +423,7 @@ let lyra_controls :=
       }
 
       &:has(:focus-visible) {
-        outline: 2px solid #809fe0;
+        outline: 2px solid var(--star);
         outline-offset: 3px;
       }
     }
@@ -377,7 +438,7 @@ let lyra_controls :=
       }
 
       .filaments {
-        stroke: #56ecff;
+        stroke: #e8c58d;
         opacity: 0.68;
       }
 
@@ -394,6 +455,19 @@ let lyra_controls :=
 let lyra_motion :=
   | () : u32 -> style ("#lyra", """
     @media (prefers-reduced-motion: no-preference) {
+      .lyra-cel {
+        transition: left 420ms cubic-bezier(.22,.72,.16,1);
+      }
+
+      .lyra-sky {
+        transition: width 420ms cubic-bezier(.22,.72,.16,1),
+          margin 420ms cubic-bezier(.22,.72,.16,1);
+      }
+
+      .filaments {
+        transition: stroke 360ms, opacity 360ms;
+      }
+
       :scope:not(:has(label:active)) {
         .string {
           stroke-dasharray: 520;

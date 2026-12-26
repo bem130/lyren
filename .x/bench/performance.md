@@ -404,6 +404,41 @@ turns and a million. The numbers of `endless` differ in 19 suites, since turns e
 runs than arms do, and a run that spent the budget of its program only counted as noticed
 before.
 
+## A map in place · 2026-12-26
+
+The [programs of the library probe](std/README.md) on a virtual machine with Linux x86-64
+and four processors. Both columns run the same programs. The compiler and the library before
+the change are those of `7292008e` with the new maps and the rule of the generator that they
+need. Times are the shortest of 9 runs in turn and in brackets the median, with the start of
+the process.
+
+| Program | Before (ms) | After (ms) | Bytes before | After |
+| --- | ---: | ---: | ---: | ---: |
+| `sort` | 249.8 (250.6) | 246.9 (248.1) | 17,920 | 15,892 |
+| `stable` | 360.8 (364.4) | 337.2 (342.2) | 16,310 | 14,540 |
+| `search` | 422.5 (425.1) | 400.4 (411.0) | 11,926 | 10,666 |
+| `sweep` | 111.7 (115.7) | 116.1 (126.5) | 14,563 | 12,940 |
+| `tally` | 976.4 (1,124.0) | 733.9 (822.9) | 27,439 | 24,208 |
+| `names` | 2,592.1 (2,690.1) | 2,159.8 (2,610.3) | 23,731 | 20,738 |
+
+`names` varies much from run to run. `sweep` runs 13 percent fewer instructions, and the
+difference of its times is noise: 39 more runs gave 108.3 and 111.0 ms, with medians of
+121.5 and 123.7. Three changes, with what they save:
+
+1. `main` of a generated program [asks for its memory
+   itself](../../lyren/generate/entry.lyr). A function did that before, so Coda did not know
+   the address, and every function took it and the size as inputs. Now both are numbers in
+   the code. That is 15 percent of the instructions of `tally` and of `names`.
+2. The [lifter](../../coda/lift/README.md) makes one multiplication of the function that
+   multiplies two words in parts of 16 bits. A product of two `u64`s takes 15 instructions
+   in place of 38, which is 8 percent of `names`.
+3. `hash.text` asks once for the length of a text and not for each byte. That is 6 percent
+   of `names`.
+
+One more was tried and left out: Coda forgets at the start of each block which words it has
+loaded. A pass that kept them along blocks with one way in saved less than 1 percent of the
+instructions of `sort` and nothing in the maps.
+
 ## A vector in place · 2026-12-26
 
 The [programs of the library probe](std/README.md) on a virtual machine with Linux x86-64
@@ -433,3 +468,155 @@ With charges, as `lyr build` made its programs until now, `sort`, `search` and `
 took 5 to 8 percent longer. `stable` showed no difference beyond the noise. A program of
 the older compiler with charges does not get to the end of three of the four: it ran out
 of 1,280 billion instructions of B0. Now a program that Coda compiles counts none.
+
+## Calls and jumps in generated programs · 2026-12-26
+
+A virtual machine with Linux x86-64 and four processors. 27 programs work on lists,
+maps, queues, numbers and text with the [library](../../lyren/std/next/README.md) of the
+full dialect. `valgrind` counted their instructions. The compiler before is the one of
+`ee6f57c1`, and the mean is a geometric one.
+
+| Programs | Times fewer instructions | Bytes of the program |
+| --- | ---: | ---: |
+| 14 with collections, numbers and searches in text | 1.43 | 0.96 of before |
+| 13 that take text apart or build it | 1.68 | 0.89 of before |
+
+The least that one of them gained is 1.05, for a map, and the most 2.33, for a program
+that splits text. All print the same as before. Two changes make the difference:
+
+1. [`embed`](../../coda/graph/embed.md) counts the calls of a function and goes twice
+   through the module. A generated program consists of small functions with one or two
+   calls each, and most of them stayed calls.
+2. [`thread`](../../coda/graph/thread.md) also takes the edges of a switch, blocks with
+   operations that can trap, and blocks whose values only some of the places behind them
+   need. Without that the two factors are 1.35 and 1.56. Alone it gives 1.02 and 1.00.
+
+The message of `71324eaf` states a factor of 1.74 and 0.87 of the bytes for all 27. That
+is against `7292008e`. Since `813b96d5` the `main` of a program asks for its memory, which
+gave the 14 programs a part of the same gain before. Against `ee6f57c1` the factor is
+1.55, with 0.92 of the bytes.
+
+The [programs of the library probe](std/README.md), the shortest of 15 runs in turn and
+in brackets the median, with the start of the process:
+
+| Program | Before (ms) | After (ms) | Bytes before | After |
+| --- | ---: | ---: | ---: | ---: |
+| `sort` | 294.4 (311.7) | 262.5 (274.3) | 16,054 | 15,100 |
+| `stable` | 368.5 (421.2) | 353.3 (483.1) | 14,702 | 13,205 |
+| `search` | 465.2 (528.0) | 427.5 (446.5) | 10,828 | 11,851 |
+| `sweep` | 127.0 (141.3) | 114.1 (118.8) | 13,102 | 12,414 |
+| `tally` | 856.0 (940.2) | 816.1 (888.2) | 24,404 | 23,126 |
+| `names` | 2,196.2 (2,376.6) | 2,079.8 (2,307.1) | 20,932 | 19,904 |
+
+So these gain 4 to 11 percent of their time. The median of `stable` got worse in these
+runs. In 11 later ones it was 345.7 after 362.7.
+
+The tools of the compiler go the same way. On fixed inputs they take these many times
+fewer instructions: `lsp_parse` 1.10 and 1.13, `optimize` 1.10, `lsp_settle` 1.06,
+`x64_linux` 1.06, `lift` 1.05, `c0_wide` 1.04, `lsp_check` 1.03, `next_generate` 1.02,
+`filter` and `lower` 1.02. Together they have 10,594,333 bytes instead of 10,452,707. That
+was measured against `7292008e`. To optimize one of the 27 programs takes 8.4 ms on
+average, where it took 7.1, with the start of the process.
+
+## A text that grows · 2026-12-26
+
+The machine and the programs of the [library probe](std/README.md) are those of the
+sections above. The compiler before is the one of `fb1e8857`. `lines` writes 1,500,000
+lines with [`env.std.text.builder`](../../lyren/std/next/builder.md), 42 MB in the end.
+Before, the module had to push byte for byte. The shortest of 9 runs in turn and in
+brackets the median, with the start of the process:
+
+| Program | Before (ms) | After (ms) | Bytes before | After |
+| --- | ---: | ---: | ---: | ---: |
+| `lines` | 332.4 (340.4) | 159.2 (163.9) | 18,784 | 18,955 |
+| `sort` | 211.7 (220.5) | 210.9 (229.6) | 15,143 | 15,266 |
+| `sweep` | 84.1 (88.9) | 80.9 (83.4) | 12,251 | 12,483 |
+| `tally` | 564.1 (673.9) | 574.4 (654.0) | 23,182 | 23,414 |
+| `names` | 1,043.5 (1,579.9) | 974.8 (1,762.4) | 19,572 | 19,804 |
+| `stable` | 275.2 (283.9) | 288.5 (302.1) | 13,238 | 13,361 |
+| `search` | 341.3 (370.6) | 352.6 (362.0) | 11,894 | 12,017 |
+
+`stable` and `search` take 3 to 5 percent longer, in 21 more runs too, although `valgrind`
+counts 0.2 and 0.1 percent fewer instructions. The reason is not known. Their loops stand
+at other addresses than before.
+
+Four changes make the difference for `lines`:
+
+1. [`vector.append`](../../lyren/generate/vectors.md) asks for the slots of a whole slice
+   at once and copies its bytes in one go.
+2. Coda turns the loop of the runtime that copies bytes or words into
+   [one `copy`](../../coda/lift/README.md). That also serves texts with holes and vectors
+   that grow. A text of 23 MB made by `"${made}..."` took 44 ms instead of 54.
+3. A `u64` divided by a number of 16 bits or less takes [two divisions of
+   words](../../lyren/generate/runtime_integers.lyr) for each word of the quotient, and
+   a longer divisor finds its highest bit in 9 steps instead of 31. To write 3,000,000
+   numbers behind a text took 695 ms with the old division and 240 with the new one.
+4. The [check of UTF-8](../../lyren/generate/runtime_utf8.lyr) takes four octets of ASCII
+   in one step. Ten checks of 48 MB of ASCII took 386 ms instead of 476, and of a text
+   with other characters 1,156 instead of 1,364.
+
+## Charges for frames in loops · 2026-12-26
+
+A virtual machine with Linux x86-64 and four processors. The programs are those of the
+section on [calls and jumps](#calls-and-jumps-in-generated-programs--2026-12-26), and the
+compiler before is the one of `86266283`. [`frames` and `once`](../../coda/graph/frames.md)
+are new, and nothing else differs. The means are geometric ones.
+
+Instructions, counted by `valgrind`:
+
+| Programs | Times fewer instructions | Bytes of the program |
+| --- | ---: | ---: |
+| 27 with collections, numbers and text | 1.13 | 0.98 of before |
+| 6 of the [library probe](std/README.md) | 1.10 | 0.99 of before |
+
+The least is 1.01, for a map, and the most 1.37, for a program that cuts text. All print
+the same as before.
+
+Time on x86-64 depends on where the code lies. One program that searches in text took
+between 2.8 and 5.2 ms both before and after, only because a function in front of its code
+had another length. So each number here is a mean of 12 places, or of 4 for the library
+probe, and each place counts with its fastest run:
+
+| Program | Before (ms) | After (ms) | Times |
+| --- | ---: | ---: | ---: |
+| compares texts, `==` | 3.51 | 2.38 | 1.47 |
+| cuts text | 2.17 | 1.71 | 1.27 |
+| counts characters | 5.00 | 4.16 | 1.20 |
+| searches in text | 4.23 | 3.78 | 1.12 |
+| lists | 8.50 | 7.97 | 1.07 |
+| splits text into words | 3.80 | 3.57 | 1.07 |
+| checks UTF-8 | 25.81 | 24.87 | 1.04 |
+| changes to capitals | 21.82 | 21.16 | 1.03 |
+| hashes text | 20.30 | 20.48 | 0.99 |
+| `names` | 1,503.6 | 1,315.5 | 1.14 |
+| `sweep` | 94.4 | 88.8 | 1.06 |
+| `sort` | 278.0 | 262.8 | 1.06 |
+| `stable` | 355.0 | 341.4 | 1.04 |
+| `tally` | 802.1 | 775.4 | 1.03 |
+| `search` | 426.7 | 414.6 | 1.03 |
+
+That is 1.13 for the first nine and 1.06 for the library probe. The lowerer for x86-64
+[put charges off](../../coda/arch/x64/README.md#room) already, so it gains little. The tools
+of the compiler, whose charges are those of C0, take as many instructions as before.
+
+WebAssembly has the room in a global that each charge reads and writes. The same modules
+through `compile_wasi`, without the actions `send` and `stop` that it does not know, in
+Node.js 22:
+
+| Program | Before (ms) | After (ms) | Times |
+| --- | ---: | ---: | ---: |
+| hashes text | 34.47 | 18.31 | 1.88 |
+| cuts text | 2.43 | 1.30 | 1.86 |
+| counts characters | 5.25 | 3.03 | 1.73 |
+| splits text into words | 4.65 | 2.69 | 1.73 |
+| checks UTF-8 | 42.12 | 27.16 | 1.55 |
+| changes to capitals | 37.57 | 24.53 | 1.53 |
+| compares texts, `==` | 3.64 | 2.42 | 1.51 |
+| searches in text | 4.63 | 3.22 | 1.44 |
+| lists | 11.62 | 10.94 | 1.06 |
+
+These are medians of 9 runs, with a mean of 1.57. The library probe gains 1.15, between 1.01
+for `stable` and 1.35 for `tally`, by the faster of two runs.
+
+To optimize one of the 27 programs takes 9.4 ms on average, where it took 8.6, with the
+start of the process. `optimize` has 417,590 bytes instead of 371,707.

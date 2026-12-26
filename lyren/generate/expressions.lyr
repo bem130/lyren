@@ -47,6 +47,7 @@ let emit_undoing :=
     | _ when holds_part action    -> emit_part_return    g action operand
     | _ when shows_part action    -> emit_shown_drop     g action operand
     | _ when is_spread action     -> emit_place_end      g action operand
+    | _ when names_literal g action operand -> emit_byte g 48
     | _ when is_result action -> emit_link_drop g (action - type_result_base) operand
     | _ -> (
       let _ := match action with
@@ -64,9 +65,20 @@ let emit_undoing :=
         | 13 -> emit_text g "link_close m "
         | 14 -> emit_text g "settle_drop m "
         | 15 -> emit_text g "tasks_drop m "
+        | 16 -> emit_text g "text_drop m "
+        | 17 -> emit_text g "text_drop m "
         | _  -> emit_text g "slot_drop m ";
       emit_variable g operand
     )
+
+// The text of a literal stays for the whole program.
+let names_literal :=
+  | (g : bytes) (action operand : u32) : bool -> (
+    let (word, _) := variable_word g operand;
+    match unwind_text_lent - action < 2 with
+      | true  -> syntax_node_base < word + 1
+      | false -> false
+  )
 
 // Count the live entries from entry down to the floor. A moved handle
 // left a dead one behind.
@@ -85,9 +97,8 @@ let count_entries :=
       | 0 -> count_entries g floor (entry - 1) count
       | _ -> count_entries g floor (entry - 1) (count + 1)
 
-// Emit the live actions from entry down to the floor, newest first. Each of a few has
-// a line of its own. C0 gives a function few names, so many stand in one sum, which
-// calls them in the same order.
+// Emit the live actions from entry down to the floor, newest first. C0 gives a function
+// few names, so more than one stand in one sum, which calls them in the same order.
 let emit_undo :=
   | (g : bytes) (entry : u32) : u32 -> match few_undone < live_entries g entry 0 with
     | true  -> (
@@ -297,11 +308,13 @@ let finish_group :=
 
 // A statement that cannot fail, such as a drop when a scope ends.
 let emit_statement :=
-  | (g : bytes) (action operand at : u32) : u32 -> (
-    let _ := reserve_wildcard g at;
-    let _ := emit_line g 0;
-    emit_action g action operand
-  )
+  | (g : bytes) (action operand at : u32) : u32 -> match action with
+    | _ when names_literal g action operand -> 0
+    | _ -> (
+      let _ := reserve_wildcard g at;
+      let _ := emit_line g 0;
+      emit_action g action operand
+    )
 
 // A value nobody keeps. An owned one is dropped at once, and one inside a
 // handler's result only when the handled computation succeeded.
@@ -409,7 +422,9 @@ let use_local :=
       | _ when copies_array g b ty name -> copy_array    g ty (local_operand g index) at
       | _ when copies_function g ty     ->
         copy_function g b ty (local_operand g index) at
-      | _ when shown_owner g ty index   -> not_lowered g at
+      | _ when shown_owner g ty index   -> match owns_texts g ty with
+        | true  -> (loan_of ty, local_operand g index)
+        | false -> not_lowered g at
       | _ -> (
         let last := load_word g (record + 12);
         let _    := note_moved g index last (unwind_action g entry) at;
@@ -608,7 +623,10 @@ let checked_type :=
       | _ when chosen_call g b inner -> lacking g lacking_instance at
       | _ when opposite lent         -> mismatched g b node ty expected
       | _ when kind = tree_string   -> match holes with
-        | 0 -> expected
+        | 0 -> (
+          let _ := expect g b inner expected;
+          expected
+        )
         | _ -> lacking g lacking_expression (node_start b holes)
       | _ when kind = tree_match    -> lacking g lacking_expression at
       | _ when kind = tree_sequence -> lacking g lacking_expression at

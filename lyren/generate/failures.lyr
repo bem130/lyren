@@ -362,7 +362,7 @@ let lower_fail :=
     let (found, words) := lower_onto g b argument;
     let ty := match true with
       | _ when generation_failed g        -> 0
-      | _ when opposite (printable found) -> lacking g lacking_expression at
+      | _ when opposite (owns_texts g found) -> lacking g lacking_expression at
       | _ when 14 < words                 -> lacking g lacking_expression at
       | _ when fixed_failure found        -> found
       | _ when 0 < asked         -> checked_type g b argument found asked
@@ -416,7 +416,7 @@ let propagate :=
 // A failure carries nothing that owns storage.
 let raises_owner :=
   | (g : bytes) (ty : u32) : bool -> match is_outcome ty with
-    | true  -> owned (part_type g ty 1)
+    | true  -> opposite (owns_texts g (part_type g ty 1))
     | false -> false
 
 let given_or_raised :=

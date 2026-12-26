@@ -92,14 +92,6 @@ let word_stop :=
     | 32 -> i
     | _  -> word_stop words (i + 1)
 
-let spelled_there :=
-  | (b : bytes) (from : u32) (words : bytes) (i stop : u32) : bool ->
-    match stop - i with
-      | 0 -> true
-      | _ when source_byte b from = get (words, i) ->
-        spelled_there b (from + 1) words (i + 1) stop
-      | _                                          -> false
-
 // Whether a name ends in _at and digits, as those with a number do.
 let numbered :=
   | (b : bytes) (from stop : u32) : bool -> match stop - from < 5 with

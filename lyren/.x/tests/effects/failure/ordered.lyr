@@ -1,0 +1,431 @@
+// EFF.FAIL - 21, Typed failure composition: the order of failures in the error of an
+// attempt. The types of the prelude come first, then the declared ones by the path of
+// their module and their name, then tuples and the other types without a name.
+
+// The prelude gives bounds and the unit zeta, so bounds comes first in any row.
+let prelude_first := (
+  id := "EFF.FAIL.325",
+  source := raw """
+    let zeta := new u32
+
+    let f : array u32 3 -> u64 -> u32 / fail zeta, fail bounds :=
+      | _ 9  -> fail (zeta 7)
+      | xs i -> xs[i]
+
+    let main :=
+      | () -> (with attempt (f [1, 2, 3] 9), with attempt (f [1, 2, 3] 3))
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(err (inr (zeta 7)), err (inl bounds))",
+    native := pass,
+  ),
+)
+
+// A type that is expected does not put the declared one in front.
+let declared_first := (
+  id := "EFF.FAIL.326",
+  source := raw """
+    let zeta := new u32
+
+    let f : array u32 3 -> u64 -> u32 / fail zeta, fail bounds :=
+      | _ 9  -> fail (zeta 7)
+      | xs i -> xs[i]
+
+    let main : () -> result u32 (zeta | bounds) :=
+      | () -> with attempt (f [1, 2, 3] 9)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 8, text := "with attempt"),
+    message := "The error has the type (bounds | zeta).",
+  ),
+)
+
+// An index fails beside the error of a program, one of whose values owns a text.
+let program_error := (
+  id := "EFF.FAIL.327",
+  source := raw """
+    let problem := (
+      | bad string
+      | worse
+    )
+
+    let f : u64 -> u32 / fail problem :=
+      | 0 -> fail worse
+      | 1 -> fail (bad "text")
+      | _ -> 5
+
+    let g : array u32 3 -> u64 -> u32 / fail bounds, fail problem :=
+      | xs n -> xs[n] + f n
+
+    let main :=
+      | () -> (
+        let say := | (n : u64) -> with attempt (g [1, 2, 3] n);
+        (say 0, say 1, say 2, say 7)
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(err (inr worse), err (inr (bad \"text\")), ok 8, err (inl bounds))",
+    native := pass,
+  ),
+)
+
+// A declared type may have the name of one of the prelude, which still comes first.
+let one_name := (
+  id := "EFF.FAIL.328",
+  source := raw """
+    let bounds := new u32
+
+    let at_place :=
+      | (xs : array u32 3) (i : u64) -> xs[i]
+
+    let f :=
+      | (i : u64) -> match i with
+        | 0 -> fail (bounds 5)
+        | _ -> at_place [1, 2, 3] i
+
+    let say : u64 -> u32 :=
+      | i -> match with attempt (f i) with
+        | ok n                 -> n
+        | err (inl _)          -> 9
+        | err (inr (bounds n)) -> n
+
+    let main :=
+      | () -> (say 0, say 1, say 3)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "(5, 2, 9)", native := pass),
+)
+
+// The path of the module comes before the name: env.demo.a.zeta, then env.demo.b.alpha.
+// The names that the imports give say nothing, and neither does what else a module has.
+let module_paths := (
+  id := "EFF.FAIL.329",
+  source := raw """
+    let {pub} alpha := new u32
+
+    let {pub} state := (
+      | idle
+      | busy (option u8)
+    ) // the last one
+
+    let env.module := env.demo.b
+
+    let {pub} zeta := new u32
+
+    let env.module := env.demo.a
+
+    let env.demo.b.(one := alpha)
+
+    let env.demo.a.(two := zeta)
+
+    let f : u32 -> u32 / fail one, fail two :=
+      | 0 -> fail (one 1)
+      | 1 -> fail (two 2)
+      | n -> n
+
+    let main :=
+      | () -> (with attempt (f 0), with attempt (f 1))
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(err (inr (alpha 1)), err (inl (zeta 2)))",
+    native := pass,
+  ),
+)
+
+// Two modules declare the same name.
+let shared_name := (
+  id := "EFF.FAIL.330",
+  source := raw """
+    let {pub} lost := new u32
+
+    let env.module := env.demo.b
+
+    let {pub} lost := new u32
+
+    let env.module := env.demo.a
+
+    let env.demo.b.(one := lost)
+
+    let env.demo.a.(two := lost)
+
+    let f : u32 -> u32 / fail one, fail two :=
+      | 0 -> fail (one 1)
+      | 1 -> fail (two 2)
+      | n -> n
+
+    let main :=
+      | () -> (with attempt (f 0), with attempt (f 1))
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(err (inr (lost 1)), err (inl (lost 2)))",
+    native := pass,
+  ),
+)
+
+// A path that begins another one is the first of the two.
+let shorter_path := (
+  id := "EFF.FAIL.331",
+  source := raw """
+    let {pub} lost := new u32
+
+    let env.module := env.demo.a.b
+
+    let {pub} lost := new u32
+
+    let env.module := env.demo.a
+
+    let env.demo.a.b.(one := lost)
+
+    let env.demo.a.(two := lost)
+
+    let f : u32 -> u32 / fail one, fail two :=
+      | 0 -> fail (one 1)
+      | 1 -> fail (two 2)
+      | n -> n
+
+    let main :=
+      | () -> (with attempt (f 0), with attempt (f 1))
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(err (inr (lost 1)), err (inl (lost 2)))",
+    native := pass,
+  ),
+)
+
+// Paths compare name by name: a stands before a1, whatever comes behind it.
+let path_by_names := (
+  id := "EFF.FAIL.332",
+  source := raw """
+    let {pub} lost := new u32
+
+    let env.module := env.demo.a1
+
+    let {pub} lost := new u32
+
+    let env.module := env.demo.a.z
+
+    let env.demo.a1.(one := lost)
+
+    let env.demo.a.z.(two := lost)
+
+    let f : u32 -> u32 / fail one, fail two :=
+      | 0 -> fail (one 1)
+      | 1 -> fail (two 2)
+      | n -> n
+
+    let main :=
+      | () -> (with attempt (f 0), with attempt (f 1))
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(err (inr (lost 1)), err (inl (lost 2)))",
+    native := pass,
+  ),
+)
+
+// The order of the source does not decide between two modules.
+let modules_turned := (
+  id := "EFF.FAIL.333",
+  source := raw """
+    let {pub} alpha := new u32
+
+    let env.module := env.demo.b
+
+    let {pub} zeta := new u32
+
+    let env.module := env.demo.a
+
+    let env.demo.b.(one := alpha)
+
+    let env.demo.a.(two := zeta)
+
+    let f : u32 -> u32 / fail one, fail two :=
+      | 0 -> fail (one 1)
+      | 1 -> fail (two 2)
+      | n -> n
+
+    let main : () -> result u32 (one | two) :=
+      | () -> with attempt (f 0)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 19, text := "with attempt"),
+    message := "The error has the type (two | one).",
+  ),
+)
+
+// The last module has no path, which comes before every other one but behind the
+// prelude.
+let open_module := (
+  id := "EFF.FAIL.334",
+  source := raw """
+    let {pub} alpha := new u32
+
+    let env.module := env.demo.a
+
+    let env.demo.a.(alpha)
+
+    let zeta := new u32
+
+    let f : u32 -> u32 / fail alpha, fail zeta, fail u8, fail bounds :=
+      | 0 -> fail (alpha 1)
+      | 1 -> fail (zeta 2)
+      | 2 -> fail (u8 3)
+      | 3 -> fail (bounds ())
+      | n -> n
+
+    let say : result u32 (bounds | (u8 | (zeta | alpha))) -> u32 :=
+      | (ok n)                          -> n
+      | (err (inl _))                   -> 10
+      | (err (inr (inl n)))             -> 20 + u32 n
+      | (err (inr (inr (inl (zeta n))))) -> 30 + n
+      | (err (inr (inr (inr (alpha n))))) -> 40 + n
+
+    let main :=
+      | () -> [
+        say (with attempt (f 0)),
+        say (with attempt (f 1)),
+        say (with attempt (f 2)),
+        say (with attempt (f 3)),
+      ]
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "[41, 32, 23, 10]", native := pass),
+)
+
+// option comes before uint by its name, whatever it holds. The checker does not compare
+// types that hold others yet.
+let held_type := (
+  id := "EFF.FAIL.335",
+  source := raw """
+    let f : u32 -> u32 / fail u8, fail (option u16) :=
+      | 0 -> fail (u8 1)
+      | 1 -> fail (some 2)
+      | n -> n
+
+    let main :=
+      | () -> (with attempt (f 0), with attempt (f 1))
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(err (inr 1), err (inl (some 2)))",
+    native := pass,
+  ),
+)
+
+// A tuple comes behind every type with a name.
+let structural_last := (
+  id := "EFF.FAIL.336",
+  source := raw """
+    let zeta := new u32
+
+    let f : u32 -> u32 / fail (u8, bool), fail zeta :=
+      | 0 -> fail (u8 1, true)
+      | 1 -> fail (zeta 2)
+      | n -> n
+
+    let main :=
+      | () -> (with attempt (f 0), with attempt (f 1))
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(err (inr (1, true)), err (inl (zeta 2)))",
+    native := pass,
+  ),
+)
+
+// The same tags as EFF.FAIL.330 with a space after the last dot of the first path.
+let spaced_path := (
+  id := "EFF.FAIL.337",
+  source := raw """
+    let {pub} lost := new u32
+
+    let env.module := env.demo. b
+
+    let {pub} lost := new u32
+
+    let env.module := env.demo.a
+
+    let env.demo.b.(one := lost)
+
+    let env.demo.a.(two := lost)
+
+    let f : u32 -> u32 / fail one, fail two :=
+      | 0 -> fail (one 1)
+      | 1 -> fail (two 2)
+      | n -> n
+
+    let main :=
+      | () -> (with attempt (f 0), with attempt (f 1))
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(err (inr (lost 1)), err (inl (lost 2)))",
+    native := pass,
+  ),
+)

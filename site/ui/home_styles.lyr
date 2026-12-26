@@ -5,6 +5,9 @@ let {pub} home_css :=
     let _ := cover_css ();
     let _ := intro_css ();
     let _ := film_css ();
+    let _ := idea_css ();
+    let _ := stories ();
+    let _ := build_facts ();
     let _ := boot_css ();
     footer_css ()
   )
@@ -34,7 +37,7 @@ let cover_css :=
           z-index: -1;
           pointer-events: none;
           background: radial-gradient(
-            ellipse 36% 30% at 13% 72%, #0b101dd1, transparent
+            ellipse 36% 30% at 13% 72%, #0c0c11d1, transparent
           );
         }
       }
@@ -48,7 +51,7 @@ let cover_css :=
 
         &:has(canvas[hidden]) {
           background-image:
-            linear-gradient(#0b101dce, #0b101d90),
+            linear-gradient(#0c0c11ce, #0c0c1190),
             url(/assets/sky.webp);
         }
       }
@@ -64,7 +67,7 @@ let cover_css :=
     }
 
     a:hover {
-      color: #b5c7ff;
+      color: var(--star);
     }
   """)
 
@@ -75,7 +78,7 @@ let intro_css :=
       align-content: center;
       pointer-events: none;
       margin-top: -1.5vh;
-      color: #f7f1e5;
+      color: var(--paper);
 
       a {
         pointer-events: auto;
@@ -121,7 +124,7 @@ let intro_css :=
     }
 
     .intro-text {
-      color: #bdc6d9;
+      color: var(--muted);
       max-width: min(380px, 34vw);
       font-size: clamp(15px, 1.22vw, 21px);
       line-height: 1.55;
@@ -200,7 +203,7 @@ let film_css :=
       position: absolute;
       bottom: 34px;
       font: 13px/1.5 var(--mono);
-      color: #d0d8e7;
+      color: var(--text);
 
       @media (min-width: 801px) {
         text-shadow: 0 1px 3px var(--night), 0 0 6px var(--night);
@@ -232,7 +235,7 @@ let film_css :=
         gap: 8px;
 
         &:hover {
-          color: #b5c7ff;
+          color: var(--star);
         }
       }
 
@@ -281,6 +284,162 @@ let film_css :=
         align-items: center;
       }
     }
+  """)
+
+let idea_css :=
+  | () : u32 -> style ("#idea", """
+    :scope {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: center;
+      gap: clamp(48px, 7vw, 124px);
+      max-width: 1260px;
+      margin: auto;
+      padding: clamp(64px, 10vw, 150px) 5vw;
+      color: var(--text);
+      line-height: 1.85;
+      text-wrap: pretty;
+
+      @media (max-width: 910px) {
+        grid-template-columns: minmax(0, 1fr);
+        max-width: 640px;
+      }
+    }
+
+    h2 {
+      font: 400 clamp(25px, 2.5vw, 42px)/1.36 Georgia, serif;
+      color: var(--paper);
+      text-wrap: balance;
+    }
+
+    p, fieldset {
+      margin: 1.2em 0;
+    }
+
+    fieldset {
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px 8px 0;
+      cursor: pointer;
+      font: 13px var(--mono);
+      accent-color: var(--star);
+    }
+
+    label:has(:checked), b, strong, a {
+      color: var(--star);
+    }
+
+    pre {
+      overflow: auto;
+      padding: 16px 0;
+      border-block: 1px solid var(--line);
+      font: clamp(11px, 1.1vw, 14px)/1.8 var(--mono);
+      color: var(--text);
+      text-wrap: nowrap;
+    }
+
+    i, em { font-style: normal; }
+    i, [aria-live] p + p { display: none; }
+    [aria-live] { min-height: 8em; }
+    small {
+      display: block;
+      margin-top: 10px;
+      font: 13px/1.7 var(--mono);
+      color: var(--star);
+    }
+    strong { font: 13px var(--mono); }
+
+    fieldset:has([value="1"]:checked) {
+      b, [aria-live] p:first-child { display: none; }
+      i { display: inline; }
+      i, em, strong { color: #f2ac99; }
+      [aria-live] p + p { display: block; }
+    }
+
+    nav { display: flex; flex-wrap: wrap; gap: 1.25em; }
+    a:hover { color: var(--paper); }
+
+    @media (prefers-reduced-motion: no-preference) {
+      [aria-live] p { animation: unfold 220ms ease-out; }
+      em { transition: color 180ms; }
+    }
+  """)
+
+let stories :=
+  | () : u32 -> style (".ideas", """
+    :scope {
+      max-width: 1260px;
+      padding: 0 5vw clamp(62px, 8vw, 108px);
+      margin: auto;
+    }
+
+    :scope > div {
+      display: grid;
+      grid-template-columns: 30% 1fr auto;
+      gap: 3vw;
+      border-top: 1px solid var(--line);
+      padding: 32px 0;
+      align-items: baseline;
+
+      @media (max-width: 900px) {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+    }
+
+    h2 {
+      font: 400 clamp(21px, 2vw, 32px)/1.4 Georgia, serif;
+      text-wrap: balance;
+      color: var(--paper);
+    }
+
+    p { line-height: 1.85; color: var(--text); }
+    a { font-size: 14px; color: var(--star); }
+    a:hover { color: var(--paper); }
+  """)
+
+let build_facts :=
+  | () : u32 -> style (".build-facts", """
+    :scope {
+      padding: 0 5vw 7vw;
+      max-width: 1260px;
+      margin: auto;
+    }
+
+    h2 { font: 400 clamp(27px, 3vw, 48px)/1.3 Georgia, serif; }
+    p { margin: 18px 0; max-width: 66ch; line-height: 1.85; }
+    dl {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 22px;
+      margin: 32px 0;
+      @media (max-width: 760px) { grid-template-columns: 1fr 1fr; }
+    }
+
+    dt {
+      border-top: 1px solid var(--line);
+      padding: 14px 0 8px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    dd {
+      margin: 0;
+      font: 400 clamp(21px, 3vw, 42px)/1.3 var(--mono);
+      letter-spacing: -.045em;
+    }
+
+    small { color: var(--muted); line-height: 1.7; }
+    a { display: block; color: var(--star); margin-top: 12px; }
   """)
 
 let boot_css :=
@@ -425,10 +584,10 @@ let footer_css :=
     span {
       margin-right: auto;
       font: 12px var(--mono);
-      color: #a9b0c0;
+      color: var(--muted);
     }
 
     a:hover {
-      color: #b5c7ff;
+      color: var(--star);
     }
   """)

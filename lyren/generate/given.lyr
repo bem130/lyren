@@ -242,15 +242,17 @@ let give_rows :=
       )
   )
 
-// Where a match gives its function the value and the code around holds places of words
-// and arrays alone, the arms own them from the first pass on. So the call that ends an
-// arm can end them, see end_places, and any other arm does at its end.
+// Where a match gives its function the value and the code around holds places of words,
+// arrays and texts alone, the arms own them from the first pass on. So the call that
+// ends an arm can end them, see end_places, and any other arm does at its end. An owner
+// that a match around holds may move in an arm, which only a first pass finds.
 let give_places :=
   | (g : bytes) (at : u32) : bool -> (
     let live := live_entries g (unwind_count g) 0;
     match true with
       | _ when given_word g 16 = 0                                -> false
       | _ when live = 0                                           -> false
+      | _ when live < held_entries g                              -> false
       | _ when opposite (ends_silently g (unwind_count g))        -> false
       | _ when generate_given_limit < given_word g 0 + live + 1 -> false
       | _ -> (

@@ -21,8 +21,12 @@ numbers_zero | numbers | 1000000 < 5 0 > 5,5,0,0,0,1, | trap
 
 No line states how many units a program spends, because that changes with C0.
 
-[joined.lyr](programs/joined.lyr) has two sums that become an `and`. The suite counts
-them, since a program does the same without.
+[joined.lyr](programs/joined.lyr) has two sums that become an `and`, and
+[multiplied.lyr](programs/multiplied.lyr) one product that becomes a `mul` of 64 bits. Both
+have others beside it in which one number or one name differs. The suite counts the
+instructions, since a program does the same without. [copied.lyr](programs/copied.lyr) has
+two loops that become a `copy` in a module without a budget, and others that do not. Its
+lines copy apart, over each other in both directions, up to the end and past it.
 
 A line of [tools.txt](tools.txt) names a tool of this repository and the file
 that it reads. The tool runs in the interpreter of Coda for that.

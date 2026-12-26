@@ -73,7 +73,7 @@ let exchanged_place :=
       | true  -> names_vector g b (first_child b place)
       | false -> false;
     let part := match true with
-      | _ when vector -> opposite (holds_words g (element_named g b place))
+      | _ when vector -> has_own_block g (element_named g b place)
       | _ when index  -> false
       | _ when names_held_array g b place -> false
       | _             -> selects_element b (rooted b place);
@@ -84,6 +84,13 @@ let exchanged_place :=
       | _ when vector         -> exchanged_in_buffer g b place
       | _                     -> exchanged_element g b place
   )
+
+// Whether an element of a vector is one word of its buffer that stands for more. A text
+// is words alone, but a record with one lies in a block with a row before the words.
+let has_own_block :=
+  | (g : bytes) (element : u32) : bool -> match in_block element with
+    | true  -> true
+    | false -> opposite (holds_words g element)
 
 // An element with owners or a field of an element, whose words have places where they
 // lie, see name_element. The checker keeps the element there until the exchange is done.
@@ -181,7 +188,7 @@ let exchanged_in_buffer :=
         let (element, block, start, place) := place_in_buffer g b operand index at;
         match true with
           | _ when generation_failed g              -> (0, 0, 0, 0)
-          | _ when opposite (holds_words g element) -> no_place g at
+          | _ when has_own_block g element          -> no_place g at
           | _                                       -> (element, block, start, place)
       )
   )

@@ -2,16 +2,28 @@
 // lyren/interpret/octet_texts.lyr, read them with this one scanner.
 
 // The place of the first octet from i on that starts no scalar in its shortest form,
-// or stop. A scalar that stop cuts off is none.
+// or stop. A scalar that stop cuts off is none. Four octets below 128 are four scalars,
+// so a text of letters takes a step for each word of it.
 let utf8_end :=
-  | (m : bytes) (i stop : u32) : u32 -> match i = stop with
-    | true  -> stop
-    | false -> (
-      let count := scalar_size m i (stop - i);
-      match count with
-        | 0 -> i
-        | _ -> utf8_end m (i + count) stop
-    )
+  | (m : bytes) (i stop : u32) : u32 -> match stop - i with
+    | 0 -> stop
+    | _ when 3 < stop - i -> match high_octets (get4 (m, i)) with
+      | 0 -> utf8_end m (i + 4) stop
+      | _ -> scalar_end m i stop
+    | _                   -> scalar_end m i stop
+
+let scalar_end :=
+  | (m : bytes) (i stop : u32) : u32 -> (
+    let count := scalar_size m i (stop - i);
+    match count with
+      | 0 -> i
+      | _ -> utf8_end m (i + count) stop
+  )
+
+// How many of the four octets of a word are 128 or more.
+let high_octets :=
+  | (word : u32) : u32 ->
+    word / 128 % 2 + word / 32768 % 2 + word / 8388608 % 2 + word / 2147483648
 
 // How many of the left octets from i on are the first scalar, or 0.
 let scalar_size :=

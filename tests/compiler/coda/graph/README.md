@@ -56,11 +56,14 @@ hold.
 | [references](modules/references.json) | [References](../../../../coda/graph/references.md) over an edge, as an input and as a result, to a function that takes one, in tail calls that need one frame, and to functions that write, store and trap |
 | [referred](modules/referred.json) | References in front of each pass, see [below](#passes) |
 | [atomics](modules/atomics.json) | Each [atomic form](../../../../coda/graph/atomics.md) with each width, a lock and a fence |
+| [atomic_each](modules/atomic_each.json) | Each operation of a read-modify-write and a compare-and-swap with each width, one value as every input, and more values around them than registers |
 | [fullest](modules/fullest.json) | The last bytes of the largest memory that the interpreter keeps |
 | [ordered](modules/ordered.json) | Atomic forms and fences in front of each pass, see [below](#passes) |
 | [pointed](modules/pointed.json) | A reference that no list of types names |
 | [through](modules/through.json) | A reference that is used twice, over a call and in blocks below its own |
 | [indirect](modules/indirect.json) | Calls through references right where the units or the room end, with inputs in other places and on the stack, and cycles of them whose charges show no bound |
+| [contended](modules/contended.json) | Two processes that change the same words with [atomic forms](../../../../coda/graph/atomics.md), as [programs for Linux](../linux/README.md) |
+| [together](modules/together.json) | The same with functions of C, as a [program on a Mac](../../../../lyren/build/tests/README.md) |
 | [called](modules/called.json) | The same kinds of calls as a [program of this machine](../../../../lyren/build/tests/README.md) |
 | [most](modules/most.json) | A memory of 1 GiB and its last bytes |
 | [top](modules/top.json) | The largest memory, which ends at 2^32: accesses, `copy` and `fill` at its end, at literals around 2^31 and with more values than registers |
@@ -161,11 +164,20 @@ frames. The tables of refusals for `narrow` and the lowerers have a line for a t
 an operation here, too.
 
 Those of [atomics.txt](atomics.txt) run the
-[atomic forms](../../../../coda/graph/atomics.md) and have the same five parts. The numbers
+[atomic forms](../../../../coda/graph/atomics.md) and go the ways of flat.txt. The numbers
 come from a program in Python that keeps the memory as bytes. A run has one thread, so no
 line shows a weak outcome. [atomics.lyr](atomics.lyr) holds each write to the rule for the
 single byte as flat.lyr does, also behind a trap at an address that is no multiple of the
-width. [atomic_cases.txt](atomic_cases.txt) has the form of cases.txt and goes through every
+width.
+
+[Suite 51](runs.lyr) also gives the engine all five narrow `cmpxchg` instructions
+directly. Each starts with four bytes of `ff` and tries to write zero. An expected
+word of -1 matches at the access width and -2 misses. The answers check both the
+zero-extended old word and all four bytes after the exchange. A separate compiler
+mutation removes the mask only from the success test for a byte. The exchange still
+writes the byte, but the flag changes from 1 to 0.
+
+[atomic_cases.txt](atomic_cases.txt) has the form of cases.txt and goes through every
 order and every pair of them. The tables of refusals have lines for these forms as well.
 
 The interpreter cannot call an [import](../../../../coda/graph/imports.md). The lines
@@ -254,6 +266,8 @@ NAME | MODULE | EDIT | REQUEST | ANSWER
 | [carried](modules/carried.json), [carried_dropped](modules/carried_dropped.json) | Inputs of a loop that never change go. Two that swap stay |
 | [chain](modules/chain.json), [chain_straight](modules/chain_straight.json) | Blocks join, two empty ones go, and an endless empty loop stays |
 | [joined](modules/joined.json), [joined_less](modules/joined_less.json) | `spend`, `enter` and `leave` charges join across allowed instructions and stop at each forbidden barrier and at the 2147483647 sum boundary |
+| [waiting](modules/waiting.json), [waiting_less](modules/waiting_less.json) | Charges for room wait for a call, a `room` that somebody reads, an `enter` that may not find enough and the end. A question for room gets another number, up to both ends of a word. Where two ways meet with other sums each pays. The lines `waiting_uneven`, `waiting_below` and `waiting_unequal` each make one function take more than it gives, give more than it took, or meet with other sums, and then nothing waits |
+| [asking](modules/asking.json), [asked](modules/asked.json) | A question for room, for an older value and without any code goes in front of its loop, also with two ways into it and in a loop inside another one. It stays if its answer changes, if both edges lead on in the loop, if the way out leads to a block that others reach or needs a value of the first block, and if that block pays, can trap or has nine instructions. If one function keeps room, no question for it moves |
 | [loads](modules/loads.json), [loads_after](modules/loads_after.json) | Intra-block `store32`/`store8` forwarding and redundant `load32`/`load8` elimination across pure ops and writes; truncating `store8`, aliasing stores, calls, unused out-of-bounds loads and narrow-to-wide accesses stay |
 | [flat_loads](modules/flat_loads.json), [flat_loads_less](modules/flat_loads_less.json) | A `load16` or `load64` keeps what `loads` knows and goes itself never, also if nobody reads it. A `store16`, `store64`, `copy` or `fill` between two equal loads keeps both. A `load16` is below 65536 |
 | [hoisted](modules/hoisted.json), [hoisted_after](modules/hoisted_after.json), [hoist_actions](modules/hoist_actions.json), [hoist_actions_after](modules/hoist_actions_after.json) | Loop-invariant arithmetic chains, conversions, nested loops, sibling loops and diamond bodies hoist into ready preheaders; divisions, remainders, calls, actions, charges, two-entry loops and switch predecessors stay |
@@ -264,6 +278,11 @@ NAME | MODULE | EDIT | REQUEST | ANSWER
 | [hash](modules/hash.json), [hash_joined](modules/hash_joined.json) | A loop over helper functions. After two rounds of `inline` nothing calls the helpers |
 | [series](modules/series.json), [series_loop](modules/series_loop.json) | The tail call of `series` becomes a jump, since two of its five inputs change. That of `ramp` stays, with two of four |
 | [embedded](modules/embedded.json), [embedded_calls](modules/embedded_calls.json) | Functions of several blocks in the place of calls: twice in one block, with several results, a tail call, a call and a trap. One that turns, calls itself, never returns or weighs one too much stays |
+| [measured](modules/measured.json), [measured_calls](modules/measured_calls.json) | A light function goes into all ten calls. One of weight 16 goes into six calls and one of 11 into eight, but not into one call more, and not if an export, a tail call or a `ref` needs the function too. One with 20 blocks and one with 120 instructions go, and those with one more stay |
+| [growth](modules/growth.json) | Six calls to a heavier function just fit into the half that a module may grow by. With one charge less they do not, and the light calls still go |
+| [detours](modules/detours.json), [detours_taken](modules/detours_taken.json) | Edges with literals pass one block, two and eight, with their charges, output and a division by 0, to a case, to a default and to a place that others reach too. They stay in front of the first block of a loop, a call, a ninth operation, a 33rd instruction, a number that nobody knows and a value that is needed later |
+| [threaded](modules/threaded.json), [threaded_after](modules/threaded_after.json), [thread_actions](modules/thread_actions.json) | The numbers 1 and 0 of a test decide the next switch, and the one behind it. A literal of the passed block that is needed later moves to the first block |
+| [doubled](modules/doubled.json) | Three blocks add a number to itself six times each. To follow both operands each time would take 262,144 steps for one edge |
 | [foreign](modules/foreign.json), [foreign_local](modules/foreign_local.json) | Calls of an import that nobody reads, that repeat and that get one number stay as they are, and so does an import that nothing calls. In the second module `peek` is an ordinary function, and the same passes change each of these calls |
 | [inexact](modules/inexact.json), [inexact_less](modules/inexact_less.json) | With floats, only two equal operations with the same order of operands become one, and an unused one goes unless it can trap. x + 0, x * 1, x - x, x / x, sums in another order, sums of literals and a root in a loop stay, and charges do not join over a conversion that can trap |
 | [referred](modules/referred.json), [referred_less](modules/referred_less.json) | A call through a reference stays where nobody reads it and where it repeats, and nothing is known about the memory or joined over it. A function with a `ref` to it stays with all its inputs, although each call by name gives one number. In the line `references_direct` that call is by name as well, and `given` takes the inputs |
@@ -292,10 +311,15 @@ from a list of ten numbers, and all numbers of the list between them. It
 finds bounds that leave out a number, not those that are wider than they
 have to be. What takes the place of an operation has to be its result.
 
-The suite also builds the optimizer with three mistakes. One makes `x - 0` give
+The suite also builds the optimizer with seven mistakes. One makes `x - 0` give
 0, and the sweep has to notice it. The second counts new values wrongly. The
 verifier has to refuse that code, and the old code has to stay. The third takes
 inputs from functions but not from their calls, and then no function may change.
+Two are in `thread`. One takes the wrong way at a switch, which a run notices. The
+other lets an edge pass a value that is needed behind it, and the verifier refuses that.
+One is in `frames`, which forgets what an `enter` in front of a question takes, and a run
+notices it. The last is in `once`, which moves a question although its first block has a
+value that is needed behind the loop, and the verifier refuses that.
 
 ### Steps
 

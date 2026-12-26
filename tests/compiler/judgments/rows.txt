@@ -378,4 +378,6 @@ refined_clauses unsupported clauses
 refined_atomic unsupported type at small
 callback_told accepted entries 0 body - drops - logs start,last value 42
 callback_untold unsupported binder at n
+captured_told accepted entries 0 body - drops - value err (inr (some 2))
+captured_alike accepted unsupported 1 at with
 judgments: every fixture checked against its row

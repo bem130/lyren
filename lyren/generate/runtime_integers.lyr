@@ -170,7 +170,9 @@ let wide_difference :=
 
 // The product of two words is whole in 64 bits. Each is two parts of 16
 // bits, and no sum of the parts' products here leaves a word: the largest
-// product, 65535 times 65535, still leaves room for two more parts.
+// product, 65535 times 65535, still leaves room for two more parts. The lifter knows this
+// function by its records and makes one multiplication of it, see product_place of
+// coda/lift/runtime.lyr. So change both together.
 let word_product :=
   | (first second : u32) : (u32, u32) -> (
     let (a, b) := (first  % 65536, first  / 65536);
@@ -298,16 +300,30 @@ let near_quotient :=
       | false -> ((first + 1, 0), wide_difference rest rest_high other other_high)
   )
 
-// The power of two that moves the highest 1 of a word to bit 31.
+// The power of two that moves the highest 1 of a word to bit 31, found in at most nine
+// steps.
 let scale_of :=
-  | (word scale : u32) : u32 -> match negative word with
-    | true  -> scale
-    | false -> scale_of (word * 2) (scale * 2)
+  | (word scale : u32) : u32 -> match word with
+    | _ when 2147483647 < word -> scale
+    | _ when word < 65536      -> scale_of (word * 65536) (scale * 65536)
+    | _ when word < 16777216   -> scale_of (word * 256)   (scale * 256)
+    | _                        -> scale_of (word * 2)     (scale * 2)
 
-// Two words divided by one that is above the high one, so the quotient is a word.
-// The divisor is scaled until its highest bit is 1. Then a digit of 16 bits that
-// its high part gives is at most two too large, which near_digit repairs.
+// Two words divided by one that is above the high one, so the quotient is a word. A
+// divisor of 16 bits leaves a rest of 16 bits, so each half of the quotient is a
+// quotient of words.
 let long_quotient :=
+  | (low high divisor : u32) : (u32, u32) -> match divisor < 65536 with
+    | false -> scaled_quotient low high divisor
+    | true  -> (
+      let top  := high * 65536 + low / 65536;
+      let next := top % divisor * 65536 + low % 65536;
+      (top / divisor * 65536 + next / divisor, next % divisor)
+    )
+
+// A longer divisor is scaled until its highest bit is 1. Then a digit of 16 bits that
+// its high part gives is at most two too large, which near_digit repairs.
+let scaled_quotient :=
   | (low high divisor : u32) : (u32, u32) -> (
     let scale := scale_of divisor 1;
     let below := 2147483648 / scale;

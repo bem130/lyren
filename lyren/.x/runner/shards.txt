@@ -34,11 +34,13 @@ effects/failure/boundaries.lyr
 effects/failure/captures.lyr
 effects/failure/discards.lyr
 effects/failure/exposed.lyr
+effects/failure/held.lyr
 effects/failure/identity.lyr
 effects/failure/kept.lyr
 effects/failure/lent.lyr
 effects/failure/letters.lyr
 effects/failure/named.lyr
+effects/failure/ordered.lyr
 effects/failure/owned.lyr
 effects/failure/ownership.lyr
 effects/failure/payloads.lyr
@@ -169,6 +171,7 @@ evaluation/units/texts.lyr
 evaluation/units/times.lyr
 evaluation/units/tuples.lyr
 evaluation/units/turns.lyr
+evaluation/units/vector_appends.lyr
 evaluation/units/vector_guards.lyr
 evaluation/units/vector_letters.lyr
 evaluation/units/vector_parts.lyr
@@ -290,6 +293,7 @@ ownership/allocation/escapes.lyr
 ownership/allocation/owners.lyr
 ownership/allocation/storage.lyr
 ownership/allocation/values.lyr
+ownership/allocation/vector_appends.lyr
 ownership/allocation/vector_bounds.lyr
 ownership/allocation/vector_field_guards.lyr
 ownership/allocation/vector_field_parts.lyr

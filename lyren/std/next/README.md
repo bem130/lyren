@@ -1,9 +1,8 @@
 # Library modules in the full dialect
 
-The modules here are written in the [full dialect](../../build/next.md). The
-S0 libraries of the same names stay beside them until every user has moved, as
-the [plan](../surface.md#when-a-module-is-done) asks. Each file ends with the
-header of its module, and a program imports it by that path.
+These modules use the [full dialect](../../build/next.md). Their S0 versions stay
+until all callers [move](../surface.md#when-a-module-is-done). Each file ends with
+the module header that gives its import path.
 
 | File | Module |
 | --- | --- |
@@ -17,16 +16,17 @@ header of its module, and a program imports it by that path.
 | [non_empty.lyr](non_empty.lyr) | `env.std.non_empty`, see [lists that have an item](non_empty.md) |
 | [queue.lyr](queue.lyr) | `env.std.queue`, see [queues](queue.md) |
 | [tree.lyr](tree.lyr) | `env.std.tree`, see [trees in order](tree.md) |
-| [map.lyr](map.lyr) | `env.std.map`, see [maps and sets](map.md) |
-| [set.lyr](set.lyr) | `env.std.set`, see [maps and sets](map.md) |
+| [map.lyr](map.lyr) and [set.lyr](set.lyr) | `env.std.map` and `env.std.set`, see [maps and sets](map.md) |
+| [hash_map.lyr](hash_map.lyr), [hash_set.lyr](hash_set.lyr) and [table.lyr](table.lyr) | `env.std.hash_map` and `env.std.hash_set`, see [maps and sets that change in place](hash_map.md), and `env.std.table` below them |
 | [num.lyr](num.lyr) | `env.std.num` |
 | [num/u8.lyr](num/u8.lyr) and its neighbors | `env.std.num.u8` to `u64`, also for [bits](#bits-of-a-word), and `env.std.num.i8` to `i64` |
 | [num/arithmetic.lyr](num/arithmetic.lyr) | `env.std.num.arithmetic`, see [steps that fail](#steps-that-fail) |
-| [text.lyr](text.lyr) and [three below it](text/) | `env.std.text`, and in it `ascii`, `place` and `utf8`, see [texts](text.md) |
+| [text.lyr](text.lyr) and [four below it](text/) | `env.std.text`, and in it `ascii`, `place` and `utf8`, see [texts](text.md), and `builder`, see [texts that grow](builder.md) |
 | [parse.lyr](parse.lyr) | `env.std.parse`, see [numbers from texts](parse.md) |
 | [fmt.lyr](fmt.lyr) | `env.std.fmt`, see [numbers as texts](fmt.md) |
 | [fs.lyr](fs.lyr) | `env.std.fs`, see [files and directories](fs.md) |
 | [fs/path.lyr](fs/path.lyr) | `env.std.fs.path`, see [paths of files](path.md) |
+| [process.lyr](process.lyr) | `env.std.process`, see [programs beside the tasks](process.md) |
 | [net/tcp.lyr](net/tcp.lyr) | `env.std.net.tcp`, see [connections over TCP](tcp.md) |
 | [cmp.lyr](cmp.lyr) | `env.std.cmp` |
 | [algebra.lyr](algebra.lyr) | `env.std.algebra`, see [monoids](algebra.md) |

@@ -1,0 +1,131 @@
+$ exec words.lyr
+1 2 2
+tea 2
+all: tea 2 milk 1
+value ()
+[0]
+$ exec --native words.lyr
+1 2 2
+tea 2
+all: tea 2 milk 1
+value ()
+[0]
+$ exec --native walks.lyr
+18 14 5940162605487160397
+27 9 1306573486119912385
+27 9 17844850331404320301
+19 8 7132283849285721928
+26 11 8405405257436933455
+17 8 3712231155063940167
+16 4 5304985545098423978
+13 8 13841637643335177743
+24 11 2298945447886899419
+21 4 12733804580891322028
+15 6 17183659589544617723
+28 12 17751961432972883068
+value ()
+[0]
+$ exec --native laws.lyr
+0 of 620 laws are broken
+value ()
+[0]
+$ exec owned.lyr
+came: Mio 4 Ada 2 Leo 9 Eve 7
+left seat 2
+Ada moved: Mio 4 Ada 5 Leo 9 Eve 7
+Mio left seat 4
+Kim has no seat
+the last one took the row: Eve 7 Ada 5 Leo 9
+Eve and Kim moved: Eve 9 Ada 5 Leo 9 Kim 3
+low seats: Ada 5 Kim 3
+empty:
+again: Leo 1
+1 1 0 2
+tea went
+1 2
+value ()
+[0]
+$ exec --native owned.lyr
+came: Mio 4 Ada 2 Leo 9 Eve 7
+left seat 2
+Ada moved: Mio 4 Ada 5 Leo 9 Eve 7
+Mio left seat 4
+Kim has no seat
+the last one took the row: Eve 7 Ada 5 Leo 9
+Eve and Kim moved: Eve 9 Ada 5 Leo 9 Kim 3
+low seats: Ada 5 Kim 3
+empty:
+again: Leo 1
+1 1 0 2
+tea went
+1 2
+value ()
+[0]
+$ exec refused.lyr
+keys refused: 52
+keys 48, found 48, sum 35720
+reserve of 1000: refused
+of all numbers: refused
+keys 48, found 48, sum 35720
+of none: made
+items refused: 52
+items 48, sum 1128
+value ()
+[0]
+$ exec --native refused.lyr
+keys refused: 52
+keys 48, found 48, sum 35720
+reserve of 1000: refused
+of all numbers: refused
+keys 48, found 48, sum 35720
+of none: made
+items refused: 52
+items 48, sum 1128
+value ()
+[0]
+$ exec retain_failure.lyr
+map failed at 2
+map: 0=10 1=11 2=12
+found 11
+replaced 11
+keys 3
+removed 1 21
+keys 2, present no
+set failed at 2
+set: 0 1 2
+present yes
+new item no
+items 3
+removed 0
+items 2, present no
+retry: 2
+value ()
+[0]
+$ exec --native retain_failure.lyr
+map failed at 2
+map: 0=10 1=11 2=12
+found 11
+replaced 11
+keys 3
+removed 1 21
+keys 2, present no
+set failed at 2
+set: 0 1 2
+present yes
+new item no
+items 3
+removed 0
+items 2, present no
+retry: 2
+value ()
+[0]
+$ check shared.lyr
+shared.lyr:7:37  error[N30] This loan only reads. A write needs a mut in place of the ref
+  |     hash_map.insert number same 1 2 m;
+  |                                     ^
+[1]
+$ check kept.lyr
+kept.lyr:13:37  error[N30] A loan of this place is still in use. Use it before the loan or after its end
+  |     hash_map.insert number same 1 3 m;
+  |                                     ^
+[1]

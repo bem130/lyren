@@ -1,13 +1,14 @@
 // Exercise the same checker against deliberately broken documents and every
 // rendered page. Directory traversal also catches pages outside the catalog.
-let env.memory := 14
+// Bound the arena used by the markup tree for each pass.
+let env.memory := 15
 
 let env.std.doc.markup.(lint_markup, markup_message)
 let env.site.tools.ssg_io.(load, stop_build, octet)
 let env.deps.driver.native.host.(append_bytes, transfer, host_error, open_file)
 let env.deps.compiler.backends.native.file_process.(host_entries)
 let env.deps.compiler.backends.native.host_process.(host_close)
-let env.deps.compiler.backends.native.process.(process_exit)
+let env.deps.compiler.backends.native.process.(process_exit, argc, arg_is)
 
 let main :=
   | () -> (
@@ -195,13 +196,29 @@ let records :=
 let check :=
   | (path page : bytes) : u32 -> match ends_in path ".html" 0 with
     | false -> 0
-    | true -> (
-      let html := slice page 0 (load path page);
-      let (rule, offset) := lint_markup html;
-      match rule with
-        | 0 -> 1
-        | _ -> diagnostic path html offset rule
-    )
+    | true -> match selected path with
+      | true  -> check_html path page
+      | false -> 0
+
+// The four path length residues partition every file, including uncatalogued pages.
+// A direct invocation without a bucket visits the entire tree.
+let selected :=
+  | (path : bytes) : bool -> match argc 0 with
+    | 3 -> match size path % 4 with
+      | 0 -> arg_is (2, "0")
+      | 1 -> arg_is (2, "1")
+      | 2 -> arg_is (2, "2")
+      | _ -> arg_is (2, "3")
+    | _ -> true
+
+let check_html :=
+  | (path page : bytes) : u32 -> (
+    let html := slice page 0 (load path page);
+    let (rule, offset) := lint_markup html;
+    match rule with
+      | 0 -> 1
+      | _ -> diagnostic path html offset rule
+  )
 
 let ends_in :=
   | (path suffix : bytes) (i : u32) : bool -> match true with

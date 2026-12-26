@@ -1,4 +1,4 @@
-// The standard first stage supplies c0, filter, bind and link. This process
+// The site first stage supplies c0, filter, bind and link. This process
 // owns both build plans. The optional --wasm mode leaves the pages alone.
 let env.memory := 12
 
@@ -7,19 +7,21 @@ let env.deps.compiler.backends.native.file_process.(host_make_folder, host_set_m
 let env.deps.driver.native.host.(argument, append_bytes, host_error)
 let env.deps.driver.native.host.(argv, arg, no_args)
 let env.site.tools.ssg_io.(scratch, workspace, folder, stop_build)
-let env.site.tools.ssg_io.(filter, run, publish, copy, unit, join)
+let env.site.tools.ssg_io.(filter, run, publish, load, save, copy, unit, join)
 let env.site.tools.ssg.(build_pages)
+let env.site.tools.first.(assemble_resolver)
 
 let main :=
   | () -> match argc 0 with
     | 2 -> build true
     | 3 when arg_is (2, "--wasm") -> build false
     | 4 when arg_is (2, "--wasm") -> build false
-    | _ -> stop_build "usage: bash site/build.sh [--wasm [tools]]" ""
+    | _ -> stop_build "usage: site DIR [--wasm [tools]]" ""
 
 let build :=
   | (site : bool) : u32 -> (
     let buf := alloc 4194304;
+    let _ := assemble_resolver ();
     let _ := bootstrap ();
     let _ := playground buf;
     match site with
@@ -53,7 +55,13 @@ let bootstrap :=
     let _ := unit "lsp_settle" "lyren/elaborate/settle.files";
     let _ := unit "next_module" "lyren/modules/module.files";
     let _ := full "backend" ["lyren/compiler/backends/wasm/wasm1.lyr"];
-    lower "backend" "wasm1"
+    let _ := lower "backend" "wasm1";
+    let _ := full "coda_lift" ["coda/lift/lift_main.lyr"];
+    let _ := lower "coda_lift" "coda_lift";
+    let _ := full "coda_optimize" ["coda/graph/optimize_main.lyr"];
+    let _ := lower "coda_optimize" "coda_optimize";
+    let _ := full "coda_compile" ["coda/graph/compile_main.lyr"];
+    lower "coda_compile" "coda_compile"
   )
 
 let paths :=
@@ -72,8 +80,7 @@ let lower :=
 
 let full :=
   | (name : bytes) (files : [bytes]) : u32 -> (
-    let work := workspace ();
-    let _ := join (arg ("--tools", arg (work, paths "" files)));
+    let _ := join (arg ("--full", paths "" files));
     image "c0_wide" name (scratch "joined")
   )
 
@@ -90,8 +97,12 @@ let playground :=
       "linux_x64.lyr", "lower_entry.lyr",
     ]));
     let _ := image "c0" "native" (scratch "joined");
-    let _ := image "c0" "listing" "site/tools/listing.lyr";
-    let _ := full "motion" ["site/tools/motion.lyr"];
+    let _ := full "reader" ["site/tools/reader.lyr"];
+    let _ := full "actions" ["site/tools/actions.lyr"];
+    let _ := lower "reader" "reader";
+    let _ := lower "actions" "actions_filter";
+    let _ := full "listing" ["site/tools/listing.lyr"];
+    let _ := lower "listing" "listing";
     let _ := join (arg ("--raw", arg ("site/tools/symbols.lyr", no_args)));
     let _ := image "c0" "symbols" (scratch "joined");
     let _ := image "c0" "tokens" "lyren/std/web/tokens.lyr";
@@ -100,20 +111,41 @@ let playground :=
     let _ := publish (scratch "codes") "/dev/null" (scratch "codes.txt");
     let modules := [
       "compiler", "backend", "locate", "lint", "format", "native",
-      "listing", "motion", "symbols", "tokens",
+      "reader", "actions", "listing", "symbols", "tokens",
     ];
-    let _ := generate modules;
+    let _ := generate modules buf;
     examples modules buf
   )
 
 let generate :=
-  | (names : [bytes]) : u32 -> match names with
+  | (names : [bytes]) (buf : bytes) : u32 -> match names with
     | [] -> 0
     | [name, ..rest] -> (
       let source := scratch (append_bytes name ".b0");
-      let _ := publish (scratch "wasm1") source (scratch (append_bytes name ".wasm"));
-      generate rest
+      let json   := scratch (append_bytes name ".json");
+      let req    := scratch (append_bytes name ".req");
+      let opt    := scratch (append_bytes name ".opt");
+      let _ := filter (scratch "coda_lift") source json;
+      let n := load json buf;
+      let _ := save req "all\n" buf n;
+      let _ := optimize name req opt 0 buf;
+      let wasm   := scratch (append_bytes name ".wasm");
+      let _ := publish (scratch "coda_compile") opt wasm;
+      generate rest buf
     )
+
+let optimize :=
+  | (name req opt : bytes) (round : u32) (buf : bytes) : u32 -> (
+    let _ := filter (scratch "coda_optimize") req opt;
+    let n := load opt buf;
+    match get (buf, 0) with
+      | 123 -> 0
+      | _ when 3 < round -> stop_build "Coda optimization did not finish" name
+      | _ -> (
+        let _ := save req "" buf n;
+        optimize name req opt (round + 1) buf
+      )
+  )
 
 let examples :=
   | (modules : [bytes]) (buf : bytes) : u32 -> (
@@ -157,12 +189,13 @@ let optional_tools :=
           let _ := executable "lyren/bootstrap/b0/native/linux0.static"
             (append_bytes path "seed") buf;
           retain [
-            "c0", "c0_wide", "filter", "wasm1", "lsp_parse", "lsp_check",
-            "lsp_settle", "next_groups", "next_module",
+            "c0", "c0_wide", "filter", "wasm1", "coda_lift", "coda_optimize",
+            "coda_compile", "lsp_parse", "lsp_check", "lsp_settle",
+            "next_groups", "next_module",
           ] path buf
         )
     )
-    | _ -> stop_build "usage: bash site/build_wasm.sh [tools]" ""
+    | _ -> stop_build "usage: site DIR --wasm [tools]" ""
 
 // Make parents of an explicit --wasm destination. The private copy of
 // the path ends with slash and NUL. Each prefix is passed to mkdir once.

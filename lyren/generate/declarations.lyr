@@ -277,6 +277,7 @@ let is_task :=
 // enumeration, a provider, a handler, a result, a loan, a task and a function do not.
 let owned :=
   | (ty : u32) : bool -> match true with
+    | _ when ty = type_string   -> true
     | _ when ty < type_sum_base -> false
     | _ when enum_kind ty       -> false
     | _ when is_task ty         -> false
@@ -292,6 +293,7 @@ let owned :=
 let cell_contents :=
   | (ty : u32) : bool -> match true with
     | _ when enum_kind ty -> true
+    | _ when ty = type_string -> true
     | _ when ty < type_sum_base -> match printable ty with
       | true  -> words_of ty = 1
       | false -> false
@@ -360,6 +362,7 @@ let words_of :=
     | _ when is_arrow ty      -> 0
     | _ when is_slice ty      -> 3
     | _ when ty = type_bytes  -> 2
+    | _ when ty = type_str    -> 2
     | _ when is_task ty       -> 0
     | _ when is_pointer ty    -> words_of (ty - type_pointer_base)
     | _ when is_spread ty     -> words_of (held_in ty)

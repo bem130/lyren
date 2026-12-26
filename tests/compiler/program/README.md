@@ -54,6 +54,8 @@ Each of these changes makes the suite fail:
 - Functions that all ask for room: leaf stops before its first entry.
 - A call that ends a sequence but gives no tail call: lines ends with status 3
   before its last line.
+- A text that stays although its owner ends: freed_texts, freed_states, freed_items
+  or shown_texts stops with a full text space.
 - A `stack.array` that keeps the words of its block: unwritten ends with `value 6`.
 - Texts that do not count the blocks of arrays: shared completes.
 - A block that has the word of its size within its power of two: tables stops before
@@ -66,6 +68,10 @@ Each of these changes makes the suite fail:
   prints another text. If it leaves a file open, `again` runs out of descriptors.
 - A worker with a loop that keeps its queue, or a caller that keeps a pipe for it:
   spread_talks runs out of descriptors. One that nobody stops: it never ends.
+- A worker that reads a different port before accepting a caller on Linux:
+  spread_talks prints `same port no`.
+- A result block allocated after the worker starts: full_before_spawn prints the
+  array-space error but times out joining the idle worker instead of exiting with 3.
 - A task with connections that starts again at home when its worker is full: full_beside
   waits for a second caller.
 - A task that leaves although it writes to a vector around it: spread counts the tasks
