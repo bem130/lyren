@@ -554,3 +554,69 @@ Four changes make the difference for `lines`:
 4. The [check of UTF-8](../../lyren/generate/runtime_utf8.lyr) takes four octets of ASCII
    in one step. Ten checks of 48 MB of ASCII took 386 ms instead of 476, and of a text
    with other characters 1,156 instead of 1,364.
+
+## Charges for frames in loops · 2026-12-26
+
+A virtual machine with Linux x86-64 and four processors. The programs are those of the
+section on [calls and jumps](#calls-and-jumps-in-generated-programs--2026-12-26), and the
+compiler before is the one of `86266283`. [`frames` and `once`](../../coda/graph/frames.md)
+are new, and nothing else differs. The means are geometric ones.
+
+Instructions, counted by `valgrind`:
+
+| Programs | Times fewer instructions | Bytes of the program |
+| --- | ---: | ---: |
+| 27 with collections, numbers and text | 1.13 | 0.98 of before |
+| 6 of the [library probe](std/README.md) | 1.10 | 0.99 of before |
+
+The least is 1.01, for a map, and the most 1.37, for a program that cuts text. All print
+the same as before.
+
+Time on x86-64 depends on where the code lies. One program that searches in text took
+between 2.8 and 5.2 ms both before and after, only because a function in front of its code
+had another length. So each number here is a mean of 12 places, or of 4 for the library
+probe, and each place counts with its fastest run:
+
+| Program | Before (ms) | After (ms) | Times |
+| --- | ---: | ---: | ---: |
+| compares texts, `==` | 3.51 | 2.38 | 1.47 |
+| cuts text | 2.17 | 1.71 | 1.27 |
+| counts characters | 5.00 | 4.16 | 1.20 |
+| searches in text | 4.23 | 3.78 | 1.12 |
+| lists | 8.50 | 7.97 | 1.07 |
+| splits text into words | 3.80 | 3.57 | 1.07 |
+| checks UTF-8 | 25.81 | 24.87 | 1.04 |
+| changes to capitals | 21.82 | 21.16 | 1.03 |
+| hashes text | 20.30 | 20.48 | 0.99 |
+| `names` | 1,503.6 | 1,315.5 | 1.14 |
+| `sweep` | 94.4 | 88.8 | 1.06 |
+| `sort` | 278.0 | 262.8 | 1.06 |
+| `stable` | 355.0 | 341.4 | 1.04 |
+| `tally` | 802.1 | 775.4 | 1.03 |
+| `search` | 426.7 | 414.6 | 1.03 |
+
+That is 1.13 for the first nine and 1.06 for the library probe. The lowerer for x86-64
+[put charges off](../../coda/arch/x64/README.md#room) already, so it gains little. The tools
+of the compiler, whose charges are those of C0, take as many instructions as before.
+
+WebAssembly has the room in a global that each charge reads and writes. The same modules
+through `compile_wasi`, without the actions `send` and `stop` that it does not know, in
+Node.js 22:
+
+| Program | Before (ms) | After (ms) | Times |
+| --- | ---: | ---: | ---: |
+| hashes text | 34.47 | 18.31 | 1.88 |
+| cuts text | 2.43 | 1.30 | 1.86 |
+| counts characters | 5.25 | 3.03 | 1.73 |
+| splits text into words | 4.65 | 2.69 | 1.73 |
+| checks UTF-8 | 42.12 | 27.16 | 1.55 |
+| changes to capitals | 37.57 | 24.53 | 1.53 |
+| compares texts, `==` | 3.64 | 2.42 | 1.51 |
+| searches in text | 4.63 | 3.22 | 1.44 |
+| lists | 11.62 | 10.94 | 1.06 |
+
+These are medians of 9 runs, with a mean of 1.57. The library probe gains 1.15, between 1.01
+for `stable` and 1.35 for `tally`, by the faster of two runs.
+
+To optimize one of the 27 programs takes 9.4 ms on average, where it took 8.6, with the
+start of the process. `optimize` has 417,590 bytes instead of 371,707.

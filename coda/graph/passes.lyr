@@ -32,6 +32,12 @@ let env.package.graph.line
 
 let env.package.graph.charges
 
+let env.package.graph.frames
+
+let env.package.graph.level
+
+let env.package.graph.once
+
 let env.package.graph.loads
 
 let env.package.graph.hoist
@@ -61,6 +67,8 @@ let {pub} pass := (
   | binding
   | straightening
   | charging
+  | framing
+  | asking
   | forwarding
   | hoisting
   | threading
@@ -85,6 +93,8 @@ let {pub} cost :=
     | binding       -> 40
     | straightening -> 26
     | charging      -> 11
+    | framing       -> 26
+    | asking        -> 23
     | forwarding    -> 12
     | hoisting      -> 22
     | threading     -> 33
@@ -109,6 +119,8 @@ let {pub} named :=
     | _ when text.is_word b at "inputs"   -> binding
     | _ when text.is_word b at "line"     -> straightening
     | _ when text.is_word b at "charges"  -> charging
+    | _ when text.is_word b at "frames"   -> framing
+    | _ when text.is_word b at "once"     -> asking
     | _ when text.is_word b at "loads"    -> forwarding
     | _ when text.is_word b at "hoist"    -> hoisting
     | _ when text.is_word b at "thread"   -> threading
@@ -135,6 +147,8 @@ let {pub} prepare :=
     | binding       -> 0
     | straightening -> 0
     | charging      -> 0
+    | framing       -> level.choose b
+    | asking        -> level.choose b
     | forwarding    -> 0
     | hoisting      -> 0
     | threading     -> 0
@@ -162,6 +176,8 @@ let {pub} is_reading :=
     | binding       -> true
     | straightening -> true
     | charging      -> true
+    | framing       -> true
+    | asking        -> true
     | forwarding    -> true
     | hoisting      -> true
     | threading     -> true
@@ -184,6 +200,8 @@ let {pub} is_local :=
     | binding       -> true
     | straightening -> true
     | charging      -> true
+    | framing       -> true
+    | asking        -> true
     | forwarding    -> true
     | hoisting      -> true
     | threading     -> true
@@ -209,6 +227,8 @@ let {pub} stays :=
     | binding       -> true
     | straightening -> true
     | charging      -> true
+    | framing       -> true
+    | asking        -> true
     | forwarding    -> true
     | hoisting      -> true
     | threading     -> true
@@ -235,6 +255,8 @@ let {pub} find :=
       | binding       -> inputs.function b reached 0
       | straightening -> line.function b reached count
       | charging      -> charges.function b reached
+      | framing       -> frames.function b reached count values
+      | asking        -> once.function b reached count
       | forwarding    -> loads.function b reached
       | hoisting      -> hoist.function b reached count values
       | threading     -> thread.function b reached count values

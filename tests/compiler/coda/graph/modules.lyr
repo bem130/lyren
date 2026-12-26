@@ -112,8 +112,9 @@ let through_passes :=
   | (dir input : bytes) : bytes -> (
     let calls := "some inline inline loop given halt embed uncalled ";
     let first := "line inputs fold share pure thread ranges loads hoist ";
-    let again := "line inputs fold share pure ranges loads hoist dead line charges";
-    let words := append_bytes first again |> append_bytes calls;
+    let again := "line inputs fold share pure ranges loads hoist dead frames once ";
+    let words := append_bytes again "line dead charges" |> append_bytes first
+      |> append_bytes calls;
     let _     := optimized dir "optimize" words input "new.json";
     let new   := append_bytes dir "new.json";
     let _     := passes_left dir new;

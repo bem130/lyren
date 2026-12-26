@@ -1,6 +1,6 @@
-// Leave out what nobody needs: instructions that only compute a value, calls
-// to proven pure and total functions whose results are unused, and inputs of
-// blocks. An instruction that may trap stays, and so does any call that may
+// Leave out what nobody needs: instructions that only compute a value or read what
+// room is left, calls to proven pure and total functions whose results are unused,
+// and inputs of blocks. An instruction that may trap stays, and so does any call that may
 // act, trap or diverge. Nobody knows what a call through a reference does, so it stays
 // too.
 let env.package.graph.cells
@@ -87,10 +87,12 @@ let effects :=
         | words.calling  -> match cells.load b (at + 2) |> summary.is_pure_total b with
           | true  -> waiting
           | false -> need_list b (at + 4) waiting
-        | words.acting   -> (
-          let _ := keep b v (code.defined b at);
-          need_all b (at + 2) (code.after b at) waiting
-        )
+        | words.acting   -> match code.operation b at with
+          | 30 -> waiting
+          | _  -> (
+            let _ := keep b v (code.defined b at);
+            need_all b (at + 2) (code.after b at) waiting
+          )
         | words.charging -> waiting
         | words.on_floats   -> match at with
           | _ when may_trap b at -> (
@@ -208,7 +210,8 @@ let inputs :=
       inputs b (at + 2) last (v + 1) more
     )
 
-// Drop pure, total calls whose results are all dead. Return how many calls go.
+// Drop pure, total calls whose results are all dead, and each `room` that nobody reads.
+// Return how many calls go.
 let drop_calls :=
   | (b : bytes) (reached k found : u32) : u32 -> match k with
     | _ when k = reached -> found
@@ -231,7 +234,7 @@ let drop_in :=
         | words.literal     -> 0
         | words.pair        -> 0
         | words.single      -> 0
-        | words.acting      -> 0
+        | words.acting      -> drop_room b at v
         | words.charging    -> 0
         | words.on_floats   -> 0
         | words.referring   -> 0
@@ -251,6 +254,16 @@ let drop_call :=
           let _ := stand.settle b at;
           1
         )
+
+// To read what room is left does nothing. That counts with the values that go.
+let drop_room :=
+  | (b : bytes) (at v : u32) : u32 -> match code.operation b at with
+    | 30 when stand.is_live b v -> 0
+    | 30 -> (
+      let _ := stand.settle b at;
+      0
+    )
+    | _  -> 0
 
 let any_live :=
   | (b : bytes) (v left : u32) : bool -> match left with

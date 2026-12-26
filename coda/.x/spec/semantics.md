@@ -158,6 +158,23 @@ block, if the sum is at most 2147483647.
 A load or a store may stand between two charges too if a fact or a check in
 front of it shows that it cannot trap.
 
+A module is *level* if each of its functions has taken as much room at a block whichever
+way led there, never gives back more than it took, and has given back everything where it
+returns or ends with a tail call. In a level module a pass may also move charges for room
+from one block to another and drop those that cancel out:
+
+- An `enter` that surely finds enough, and any `leave`, may come later on the same way, but
+  before the next call, the next `enter` that may trap, the next `room` whose value is read,
+  and the end of the function. So each of these finds the same room as before. An `enter`
+  that may trap takes what is due together with its own amount.
+- A charge may pass a `room` that is only compared by `lt_u` with a literal if the literal
+  changes with it, so that the answer stays. The same `room` can then give another number
+  than before, but no one can tell.
+- A question that no round of a loop changes may be asked before the loop. `room` at the
+  first block of a loop gives the same number in each round.
+
+In any module a `room` whose value nobody reads may go.
+
 The numbers in a charge belong to the program. An inlined body keeps the `enter`
 and the `leave` of its function, which these rules can join with those of the
 caller. No pass takes less room for a call than the producer has asked for, and

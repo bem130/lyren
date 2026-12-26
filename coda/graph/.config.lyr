@@ -134,6 +134,12 @@ let line      := lib (name := "line",      deps := [stand])
 
 let charges   := lib (name := "charges",   deps := [dead])
 
+let level     := lib (name := "level",     deps := [stand, starts])
+
+let frames    := lib (name := "frames",    deps := [fold, level])
+
+let once      := lib (name := "once",      deps := [dead, detours, level])
+
 let loads     := lib (name := "loads",     deps := [stand])
 
 let hoist     := lib (name := "hoist",     deps := [stand])
@@ -153,8 +159,8 @@ let halt      := lib (name := "halt",      deps := [names, stand, starts])
 let passes := lib (
   name := "passes",
   deps := [
-    ranges, dead, share, pure, inputs, line, charges, loads, hoist, thread, given,
-    inline, embed, loop, uncalled, halt,
+    ranges, dead, share, pure, inputs, line, charges, level, frames, once, loads,
+    hoist, thread, given, inline, embed, loop, uncalled, halt,
   ],
 )
 
@@ -166,7 +172,8 @@ let {pub} project := package (
     table, real_ops, atomic_ops, wasm, host_type, library, preview1, filled, stand,
     interface, given, pen, shorter, graft, detours, rewrite, print, fold, notes, ranges,
     summary, ink, wide, helpers, halves, dead, share, pure, inputs, line, charges,
-    loads, hoist, thread, inline, embed, loop, uncalled, halt, passes,
+    level, frames, once, loads, hoist, thread, inline, embed, loop, uncalled, halt,
+    passes,
     binary (
       name   := "verify",
       source := "check_main.lyr",

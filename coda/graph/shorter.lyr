@@ -99,6 +99,8 @@ let is_zero :=
 // - The quotient of a word and a number is below another number if the word is below
 //   the product of both. A program asks this for the frames that still have room.
 //
+// frames.lyr can also have given a comparison another number.
+//
 // The place is the one where the code names the word.
 let {pub} order := (
   | wide
@@ -107,6 +109,7 @@ let {pub} order := (
 
 let {pub} order_of :=
   | (b : bytes) (at : u32) : order -> match cells.load b at with
+    | 16 when stand.is_compared b at -> stand.compared_with b at |> replaced (at + 2)
     | 16  -> match small b (at + 4) with
       | none   -> wide
       | some k -> cells.load b (at + 2) |> stand.resolve b |> pair_at b |> times_of b k
@@ -114,6 +117,9 @@ let {pub} order_of :=
       | none   -> wide
       | some k -> cells.load b (at + 2) |> stand.resolve b |> pair_at b |> rest_of b k
     | _   -> wide
+
+let replaced :=
+  | (place n : u32) : order -> under (place, n)
 
 // The product must be a word, too.
 let times_of :=

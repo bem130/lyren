@@ -97,18 +97,19 @@ let targets :=
     | 0 -> waiting
     | _ -> (
       let (following, rest) := code.next_edge b way left;
-      let more := reach b (target b way) waiting;
+      let more := match detours.of_edge b way with
+        | 0 -> reach b (next_target b way) waiting
+        | _ -> passes_to b way (detours.of_edge b way) waiting;
       targets b following rest more
     )
 
-// The block of the function where an edge ends up.
-let target :=
-  | (b : bytes) (way : u32) : u32 -> (
-    let r := detours.of_edge b way;
-    match r with
-      | 0 -> next_target b way
-      | _ -> detours.steps b r |> detours.edge b r |> cells.load b
-  )
+// The blocks of the function where an edge with a new block of its own ends up.
+let passes_to :=
+  | (b : bytes) (way r waiting : u32) : u32 -> match detours.is_entry b r with
+    | false ->
+      reach b (detours.steps b r |> detours.edge b r |> cells.load b) waiting
+    | true  -> reach b (detours.edge b r 1 |> cells.load b) waiting
+      |> reach b (cells.load b way)
 
 // The same for an edge that passes no blocks but those that only jump.
 let next_target :=
@@ -176,7 +177,9 @@ let guests :=
       let r := detours.of_edge b way;
       let (end, more) := match r with
         | 0 -> (to, value)
-        | _ -> detours.steps b r |> passed_blocks b r 0 (cell b 0 to) value;
+        | _ -> match detours.is_entry b r with
+          | false -> detours.steps b r |> passed_blocks b r 0 (cell b 0 to) value
+          | true  -> asked_before b way (cell b 0 to) value;
       guests b following rest end more
     )
 
@@ -196,6 +199,28 @@ let passed_blocks :=
         passed_blocks b r (step + 1) end more last
       )
   )
+
+// Write the code of the first block of a loop with its switch, which has one case, for the
+// edge that goes into the loop.
+let asked_before :=
+  | (b : bytes) (way to value : u32) : (u32, u32) -> (
+    let n    := cells.load b way;
+    let last := flow.ending b n;
+    let from := flow.first_value b n |> hand_on b (way + 4) (code.after_edge b way);
+    let at   := flow.start b n |> code.after_list b;
+    let (end, more) := passed_code b at last from to value;
+    let first := last + 10;
+    let stop  := head b (last + 2) 1 end
+      |> word b (cells.load4 b (last + 6))
+      |> entry_edge b n way first
+      |> entry_edge b n way (code.after_edge b first);
+    (stop, more)
+  )
+
+let entry_edge :=
+  | (b : bytes) (n way own to : u32) : u32 -> match own with
+    | _ when own = stand.way b n -> straight_edge b way to
+    | _                          -> straight_edge b own to
 
 let hand_on :=
   | (b : bytes) (at stop v : u32) : u32 -> match at with
@@ -297,7 +322,8 @@ let literal :=
 let code_of :=
   | (b : bytes) (n at v to value : u32) : (u32, u32) -> match at with
     | _ when at = flow.ending b n -> (
-      let (mid, more) := stand.hoist_first b n |> hoisted b to value;
+      let start       := in_front b at to;
+      let (mid, more) := stand.hoist_first b n |> hoisted b start value;
       let next := follower b n;
       match next with
         | 0 -> (ending b n at mid, more)
@@ -313,11 +339,19 @@ let code_of :=
       code_of b n (code.after b at |> code.after b) (v + 2) next more
     )
     | _ -> (
-      let (next, more) := instruction b at v to value;
+      let start        := in_front b at to;
+      let (next, more) := instruction b at v start value;
       match stand.is_cut b n at with
         | true  -> (cell b 26 next, more)
         | false -> code_of b n (code.after b at) (v + code.defined b at) next more
     )
+
+// The charge that a pass puts in front of an instruction or an ending.
+let in_front :=
+  | (b : bytes) (at to : u32) : u32 -> match stand.front_of b at with
+    | stand.nothing    -> to
+    | stand.entering n -> cell b 36 to |> word b n
+    | stand.leaving  n -> cell b 37 to |> word b n
 
 // Emit instructions hoisted into this block before its ending.
 let hoisted :=
@@ -419,12 +453,14 @@ let atomic :=
     (operands b (at + 4) (code.after b at) start, value + count)
   )
 
-// A charge stays, goes when joined into an earlier one, or takes their sum.
+// A charge stays, goes when joined into an earlier one, or takes their sum. The numbers of
+// `enter` and `leave` have the sum 73.
 let charge :=
   | (b : bytes) (at to value : u32) : (u32, u32) -> match stand.charge_of b at with
     | stand.charge_stays     -> (copy b at (code.after b at) to, value)
     | stand.charge_gone      -> (to, value)
     | stand.charge_changed n -> (cell b (cells.load b at) to |> word b n, value)
+    | stand.charge_turned  n -> (cell b (73 - cells.load b at) to |> word b n, value)
 
 let operands :=
   | (b : bytes) (from last to : u32) : u32 -> match from with

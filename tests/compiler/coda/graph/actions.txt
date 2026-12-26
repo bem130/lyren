@@ -69,6 +69,39 @@ checked_word_37 | checked | 100 word 37 | trap
 checked_word_minus_1 | checked | 100 word -1 | trap
 handed_on | handed | 1000 main | return 2006 18 3 -5
 frames_say | frames | 100 says | return 90 80 95 100
+waiting_rounds | waiting | 100 rounds 4 | return 10
+waiting_finds | waiting | 100 finds | return
+waiting_tells | waiting | 100 tells | return 90 93 100
+waiting_less | waiting | 100 less 0 | return 0 1 1
+waiting_more | waiting | 100 more | return 0 1 0
+waiting_reads | waiting | 100 reads | return 90 90
+waiting_meets_0 | waiting | 100 meets 0 | return 3
+waiting_meets_1 | waiting | 100 meets 1 | return 3
+waiting_meets_2 | waiting | 100 meets 2 | return 2
+waiting_ends | waiting | 100 ends 0 | return 100
+waiting_ends_not | waiting | 100 ends 7 | return 7
+waiting_never_0 | waiting | 100 never 0 | return
+waiting_never_1 | waiting | 100 never 1 | return
+waiting_never_2 | waiting | 100 never 2 | trap
+asking_rounds | asking | 100 rounds 4 | return 10
+asking_ways_0 | asking | 100 ways 0 | return 1
+asking_ways_1 | asking | 100 ways 1 | return -1
+asking_ways_3 | asking | 100 ways 3 | return 1
+asking_older | asking | 100 older 3 4 | return 4
+asking_older_not | asking | 100 older 3 6 | return 6
+asking_leaves | asking | 100 leaves 3 1 | return 8 0
+asking_leaves_not | asking | 100 leaves 3 0 | return 3 0
+asking_inner | asking | 100 inner 3 2 | return 12
+asking_needed | asking | 100 needed 3 | return -1
+asking_changes | asking | 100 changes 9 | return -1
+asking_both | asking | 100 both 6 | return 0
+asking_shared | asking | 100 shared 3 | return 3
+asking_charged | asking | 100 charged 3 | return 3; spent 6
+asking_divides | asking | 100 divides 9 2 | return 2
+asking_divides_not | asking | 100 divides 1 2 | return 1
+asking_divides_zero | asking | 100 divides 1 0 | trap
+asking_long | asking | 100 long 5 | return -1
+asking_even | asking | 100 even | return 92
 nested_twice | nested | 100 down 2 | return 2
 nested_three_times | nested | 100 down 3 | trap
 nested_tails | nested | 1000 spin 20 | return 8

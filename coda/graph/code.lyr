@@ -165,3 +165,30 @@ let {pub} next_edge :=
     | 1 -> (0, 0)
     | 2 -> (after_edge b at, 1)
     | _ -> (after_edge b at + 4, left - 1)
+
+// The values that an instruction reads: the place of one or 0, then those from one place
+// up to another.
+let {pub} operands :=
+  | (b : bytes) (at : u32) : (u32, u32, u32) -> match form b at with
+    | words.literal     -> (0, at, at)
+    | words.charging    -> (0, at, at)
+    | words.referring   -> (0, at, at)
+    | words.formless    -> (0, at, at)
+    | words.pair        -> (0, at + 2, after b at)
+    | words.single      -> (0, at + 2, after b at)
+    | words.acting      -> (0, at + 2, after b at)
+    | words.on_floats   -> (0, at + 2, after b at)
+    | words.calling     -> (0, at + 6, after b at)
+    | words.atomic      -> (0, at + 4, after b at)
+    | words.calling_ref -> (at + 2, at + 8, after b at)
+
+// The same for an ending. What its edges hand on is not among them.
+let {pub} last_operands :=
+  | (b : bytes) (at : u32) : (u32, u32, u32) -> match finish b at with
+    | words.return   -> (0, at + 4, after_ending b at)
+    | words.tail     -> (0, at + 6, after_ending b at)
+    | words.trap     -> (0, at, at)
+    | words.endless  -> (0, at, at)
+    | words.jump     -> (0, at, at)
+    | words.switch   -> (at + 2, at, at)
+    | words.tail_ref -> (at + 2, at + 8, after_ending b at)

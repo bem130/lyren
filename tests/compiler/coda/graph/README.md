@@ -266,6 +266,8 @@ NAME | MODULE | EDIT | REQUEST | ANSWER
 | [carried](modules/carried.json), [carried_dropped](modules/carried_dropped.json) | Inputs of a loop that never change go. Two that swap stay |
 | [chain](modules/chain.json), [chain_straight](modules/chain_straight.json) | Blocks join, two empty ones go, and an endless empty loop stays |
 | [joined](modules/joined.json), [joined_less](modules/joined_less.json) | `spend`, `enter` and `leave` charges join across allowed instructions and stop at each forbidden barrier and at the 2147483647 sum boundary |
+| [waiting](modules/waiting.json), [waiting_less](modules/waiting_less.json) | Charges for room wait for a call, a `room` that somebody reads, an `enter` that may not find enough and the end. A question for room gets another number, up to both ends of a word. Where two ways meet with other sums each pays. The lines `waiting_uneven`, `waiting_below` and `waiting_unequal` each make one function take more than it gives, give more than it took, or meet with other sums, and then nothing waits |
+| [asking](modules/asking.json), [asked](modules/asked.json) | A question for room, for an older value and without any code goes in front of its loop, also with two ways into it and in a loop inside another one. It stays if its answer changes, if both edges lead on in the loop, if the way out leads to a block that others reach or needs a value of the first block, and if that block pays, can trap or has nine instructions. If one function keeps room, no question for it moves |
 | [loads](modules/loads.json), [loads_after](modules/loads_after.json) | Intra-block `store32`/`store8` forwarding and redundant `load32`/`load8` elimination across pure ops and writes; truncating `store8`, aliasing stores, calls, unused out-of-bounds loads and narrow-to-wide accesses stay |
 | [flat_loads](modules/flat_loads.json), [flat_loads_less](modules/flat_loads_less.json) | A `load16` or `load64` keeps what `loads` knows and goes itself never, also if nobody reads it. A `store16`, `store64`, `copy` or `fill` between two equal loads keeps both. A `load16` is below 65536 |
 | [hoisted](modules/hoisted.json), [hoisted_after](modules/hoisted_after.json), [hoist_actions](modules/hoist_actions.json), [hoist_actions_after](modules/hoist_actions_after.json) | Loop-invariant arithmetic chains, conversions, nested loops, sibling loops and diamond bodies hoist into ready preheaders; divisions, remainders, calls, actions, charges, two-entry loops and switch predecessors stay |
@@ -309,12 +311,15 @@ from a list of ten numbers, and all numbers of the list between them. It
 finds bounds that leave out a number, not those that are wider than they
 have to be. What takes the place of an operation has to be its result.
 
-The suite also builds the optimizer with five mistakes. One makes `x - 0` give
+The suite also builds the optimizer with seven mistakes. One makes `x - 0` give
 0, and the sweep has to notice it. The second counts new values wrongly. The
 verifier has to refuse that code, and the old code has to stay. The third takes
 inputs from functions but not from their calls, and then no function may change.
 Two are in `thread`. One takes the wrong way at a switch, which a run notices. The
 other lets an edge pass a value that is needed behind it, and the verifier refuses that.
+One is in `frames`, which forgets what an `enter` in front of a question takes, and a run
+notices it. The last is in `once`, which moves a question although its first block has a
+value that is needed behind the loop, and the verifier refuses that.
 
 ### Steps
 

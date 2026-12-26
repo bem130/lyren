@@ -2,6 +2,9 @@
 // block for each: the code of the blocks that the edge passes, for this edge alone, and
 // a jump to where the last of them leads. All of this stands behind what hoist.lyr knows,
 // and no other pass uses that place while thread.lyr does.
+//
+// Those of once.lyr go into a loop. The new block has the code of the first block there,
+// and its switch as well, but the edge that stays in the loop leads to that first block.
 let env.package.graph.places
 
 let env.package.graph.cells
@@ -18,7 +21,8 @@ let table := stand.hoist_end
 let row_count := table + 131072
 
 // Forty bytes for each row, from number 1 on. The first two say how many blocks the edge
-// passes, and the next two which of the new blocks behind its own block it leads to.
+// passes, or 256 for one that goes into a loop, and the next two which of the new blocks
+// behind its own block it leads to.
 // Then come the places of the edges on the way in four bytes each: the edge itself, then
 // the one that each of the blocks takes.
 let rows := row_count + 4
@@ -72,6 +76,17 @@ let {pub} take :=
     let _ := cells.store4 b row_count r;
     cells.store b (place b at) r
   )
+
+// The edge at a place goes into a loop, and `out` is the one that leaves its first block.
+let {pub} take_entry :=
+  | (b : bytes) (at out r number : u32) : u32 -> (
+    let _ := set_edge b r 0 at;
+    let _ := set_edge b r 1 out;
+    take b at r 256 number
+  )
+
+let {pub} is_entry :=
+  | (b : bytes) (r : u32) : bool -> steps b r = 256
 
 // The row of the edge at a place, or 0 if it goes where it says.
 let {pub} of_edge :=

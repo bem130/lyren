@@ -4,7 +4,7 @@ some_fits | sum | - | some fold dead fold dead | = sum
 some_are_left | limit | v16384 | some inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs fold dead | < some dead
 some_is_too_much | limit | r70 | some inputs | ! unsupported size
 all_fit | sum | - | all | = sum
-all_are_left | limit | r70 | all | < some halt inputs inline fold share thread line embed uncalled fold share thread line embed inline uncalled loads given fold ranges line share hoist charges dead
+all_are_left | limit | r70 | all | < some halt inputs inline fold share thread line embed uncalled fold share thread line embed inline uncalled loads given fold ranges share dead frames once line hoist charges dead
 all_and_more | sum | - | all fold | ! malformed request
 rules | rules | - | write fold | = rules_folded
 rules_counted | rules | - | report fold | fold same 16; fold fixed 13; fold wide 4; fold choose 2; cells 324 258
@@ -46,6 +46,20 @@ joined_charges_counted | joined | - | report charges | charges spend_joins 3; ch
 charges_shapes_counted | charges | - | report charges | charges shapes 7; cells 75 54
 charges_load32 | joined | ["load8",4] => ["load32",4] | report charges | charges spend_joins 3; charges enter_joins 2; charges leave_joins 7; charges interleaved 2; charges overflow 4; cells 463 409
 charges_store32 | joined | ["store8",4,2] => ["store32",4,2] | report charges | charges spend_joins 3; charges enter_joins 2; charges leave_joins 7; charges interleaved 2; charges overflow 4; cells 463 409
+waiting | waiting | - | write frames | = waiting_less
+waiting_counted | waiting | - | report frames | frames rounds 5; frames finds 6; frames tells 3; frames less 6; frames more 5; frames meets 4; frames never 7; cells 453 405
+waiting_again | waiting_less | - | report frames | cells 405 405
+waiting_uneven | waiting | ["enter",10],["leave",30] => ["enter",10],["leave",29] | report frames | cells 453 453
+waiting_below | waiting | ["leave",10],["enter",40] => ["leave",31],["enter",40] | report frames | cells 453 453
+waiting_unequal | waiting | ["leave",30],["enter",10] => ["leave",30],["enter",11] | report frames | cells 453 453
+waiting_unknown | waiting | ["const","i32",24] => ["const","i32",23] | report frames | frames rounds 5; frames finds 6; frames tells 3; frames less 6; frames more 5; frames meets 4; frames never 7; cells 453 411
+asking | asking | - | write once | = asked
+asking_counted | asking | - | report once | once rounds 1; once ways 1; once older 1; once leaves 1; once inner 2; cells 768 847
+asking_again | asked | - | report once | cells 847 847
+asking_uneven | asking | ["leave",8] => ["leave",7] | report once | once older 1; once leaves 1; cells 768 785
+asking_paid | asking | ["spend",2],["room"] => ["room"] | report once | once rounds 1; once ways 1; once older 1; once leaves 1; once inner 2; once charged 1; cells 765 855
+asking_divided | asking | ["div_u",0,1] => ["and",0,1] | report once | once rounds 1; once ways 1; once older 1; once leaves 1; once inner 2; once divides 1; cells 768 854
+asking_unread | asked | - | report line dead | line rounds 2; line ways 1; line older 2; line leaves 2; line inner 4; dead rounds 3; dead older 3; dead inner 6; cells 847 773
 loads_forwarded | loads | - | write loads | = loads_after
 loads_counted | loads | - | report loads | loads forward_word 2; loads repeat_word 1; loads repeat_byte 1; loads forward_byte 2; loads forward_masked 1; loads trunc_byte 1; loads loop_loads 2; cells 277 257
 loads_again | loads_after | - | report loads | cells 257 257
