@@ -130,7 +130,7 @@ names. A new pass needs [decision A](#7-decisions-that-are-needed).
 | `thread` | C5 (not for the state of a loop) |
 | `charges`, `frames` | K5 |
 | `once` | L7 (the question at the head of a loop, if one side leaves it) |
-| `loads` | M6 (intra-block flat memory) |
+| `loads` | M6 (flat memory, along blocks with one way to them) |
 | `hoist` | L2 (pure loop-invariant code motion) |
 | `inline`, `embed`, `given`, `loop`, `halt`, `uncalled` | I1 (`inline`, `embed`); I3 (`given`); C9 (`loop`); C2, I6 (`halt`); I7 (`uncalled`) |
 | **New** | |
@@ -282,7 +282,7 @@ in this proposal. Steps P, M and F are those of the [order of work](overview.md)
 | 5. A real producer | Done for Wire v1 (`next_coda`); F0/F1/F3 lowering and P2 (`I10`) follow |
 | 6. Machine path | Done for Wire v1 across seven targets; F0 objects/imports and step M2 for the stack follow |
 | 7. More types | Step F1 for floats. Sums, products and ranges need no type here, since they arrive as words |
-| 8. Memory | Step F2 and decision B (intra-block flat-memory `loads` M6 already exists). Allocations also Q9 |
+| 8. Memory | Step F2 and decision B (flat-memory `loads` M6 already exists). Allocations also Q9 |
 | 9. Loops | `loop-opt` (pure `hoist` L2 already exists). L8 also evidence that a loop ends |
 | 10. Certificates | Decision C |
 | 11. Better machine code | Step 6 |
@@ -292,7 +292,7 @@ in this proposal. Steps P, M and F are those of the [order of work](overview.md)
 | 15. Large single items | A design for each |
 
 For the programs of step P1 (`next_coda`), which carry failures as tags and data in flat
-memory (with 8 x86-64 result registers, multi-block `embed`, intra-block `loads` and jump
+memory (with 8 x86-64 result registers, multi-block `embed`, `loads` and jump
 threading with `thread` already on main), the next highest-impact passes are:
 
 1. `ranges` for `i64` and for two varying values (today it covers `i32` vs literals).

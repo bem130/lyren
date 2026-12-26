@@ -95,7 +95,7 @@ let {pub} cost :=
     | charging      -> 11
     | framing       -> 26
     | asking        -> 23
-    | forwarding    -> 12
+    | forwarding    -> 23
     | hoisting      -> 22
     | threading     -> 33
     | inlining      -> 28
@@ -257,7 +257,7 @@ let {pub} find :=
       | charging      -> charges.function b reached
       | framing       -> frames.function b reached count values
       | asking        -> once.function b reached count
-      | forwarding    -> loads.function b reached
+      | forwarding    -> loads.function b reached count
       | hoisting      -> hoist.function b reached count values
       | threading     -> thread.function b reached count values
       | inlining      -> inline.function b reached 0 0

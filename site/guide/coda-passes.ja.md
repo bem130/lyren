@@ -72,7 +72,7 @@ M=tests/compiler/coda/graph/modules
 { echo 'report loads'; cat "$M/loads.json"; } | "$P/optimize"
 ```
 
-`loads forward_byte 2` と `loads trunc_byte 1` を探してみましょう．このパスは 1 つのブロックの中で，アドレスとアクセス幅が一致する操作を追います．関数を呼び出すとメモリの内容が変わり得るので，それまでに記録した情報を破棄します．
+`loads forward_byte 2` と `loads trunc_byte 1` を探してみましょう．このパスは 1 つのブロックの中で，アドレスとアクセス幅が一致する操作を追います．そのブロックからしか入れないブロックには，記録した情報を引き継ぎます．関数を呼び出すとメモリの内容が変わり得るので，それまでに記録した情報を破棄します．
 
 ## 課題　結果を使わない読み込みを消せるか {#exercise}
 

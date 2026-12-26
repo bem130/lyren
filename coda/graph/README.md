@@ -435,7 +435,7 @@ then the passes in their order. With `report` it prints what they did. With
 | `charges` | Joins two `spend`, `enter` or `leave` charges of one kind in a block if their sum is at most 2147483647 and nothing between them forbids it, as the [charge rules](../.x/spec/semantics.md#charges) allow | K5 |
 | `frames` | Lets charges for room [wait](frames.md) until somebody can tell, and drops those that cancel out | K5 |
 | `once` | Asks a question [in front of a loop](frames.md#a-question-asked-once) if its answer is the same in every round | [L7](../optimizations/loops.md) |
-| `loads` | Forwards stored values and eliminates repeated `load8` and `load32` instructions at the same address within a basic block when no store or call intervenes (`store8` forwards only values provably in `0..255`). Any other write clears what it knows, and `load16` and `load64` stay | [M6](../optimizations/memory.md) |
+| `loads` | Forwards stored values and eliminates repeated `load8` and `load32` instructions at the same address when no store or call intervenes (`store8` forwards only values provably in `0..255`). A block to which only one other leads starts with what holds at the end of that one, and each other block with nothing. A load asks the last eight accesses. Any other write clears what it knows, and `load16` and `load64` stay | [M6](../optimizations/memory.md) |
 | `hoist` | Moves loop-invariant pure, non-trapping computations (and loop-local constants that feed them) out of single-entry natural loops into a ready preheader block | [L2](../optimizations/loops.md) |
 
 Every pass also leaves out the blocks that no path reaches any more (C2).
@@ -460,8 +460,8 @@ runs](../../tests/compiler/coda/graph/README.md#passes) finds that.
   operands can be shared by `pure`, including across actions and for calls
   with several results.
 - An [action](#actions) stays, and so does the order of the actions. Only a check that
-  never fails or a redundant load whose address and bounds were already proved in the
-  same block goes. A load with no earlier dominating access at that address may trap
+  never fails or a redundant load whose address and bounds were already proved on the
+  only way to it goes. A load with no earlier dominating access at that address may trap
   even when nobody reads it, and any store or call clears known memory facts.
 - A loop that decides nothing stays. It may run forever.
 
@@ -507,7 +507,7 @@ A request has a price, and 72,000,000 is the most. To read, check and print the 
 costs 31 times its [work](#refusals), and 3 for each byte of start data. Each pass costs
 6 to 40 times the work of the module at that moment, as `cost` in
 [passes.lyr](passes.lyr) says. So any single pass fits for 1,000,000 units of work, all
-passes in the first order above fit for 202,000 and those of `all` for 74,000.
+passes in the first order above fit for 202,000 and those of `all` for 72,000.
 
 Passes that change one function without a look at others go over each function together
 if they follow one another, so it is only read, checked and written once. `dead`,
