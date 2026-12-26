@@ -43,6 +43,9 @@ let tool_sizes :=
 // page, take 15 more, and its limit of 288 had room for 11.
 // The pass thread also takes the edges of a switch, see coda/graph/thread.md. That costs
 // optimize 9 KiB, where 7 were free.
+// embed counts the calls of a function, see coda/graph/embed.md, so Coda writes more code
+// in place of calls. The tools take up to 12 % fewer instructions for it. That costs link
+// 10 KiB, lsp_parse 20 and next_arms 28, where 9, 11 and 15 were free.
 let limits : [(bytes, u32)] := [
   ("arms", 128),
   ("bind", 160),
@@ -65,14 +68,14 @@ let limits : [(bytes, u32)] := [
   ("interfaces", 96),
   ("library", 160),
   ("lift", 96),
-  ("link", 128),
+  ("link", 160),
   ("lint", 32),
   ("llvm", 32),
   ("lower", 96),
   ("lsp", 160),
   ("lsp_check", 1152),
   ("lsp_hover", 64),
-  ("lsp_parse", 240),
+  ("lsp_parse", 272),
   ("lsp_render", 352),
   ("lsp_server", 160),
   ("lsp_settle", 608),
@@ -82,7 +85,7 @@ let limits : [(bytes, u32)] := [
   ("lyr-sys", 32),
   ("lyr-tools", 192),
   ("mutation", 72),
-  ("next_arms", 128),
+  ("next_arms", 160),
   ("next_coda", 544),
   ("next_collect", 176),
   ("next_generate", 1312),

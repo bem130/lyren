@@ -165,6 +165,11 @@ loads_narrow_to_wide_oob | loads | 100 narrow_to_wide 65535 | trap
 loads_narrow_to_wide_ok | loads | 100 narrow_to_wide 0 | return 0
 loads_loop | loads | 1000 loop_loads 50 0 7 | return 700
 memory_top | top | 100 across16 | inconclusive room
+embedded_ten_of_light | measured | 200 ten_of_light 1 | return 1410065408
+embedded_four_of_eleven | measured | 200 four_of_eleven 1 | return 14641
+embedded_five_of_eleven | measured | 200 five_of_eleven -1 | return -161051
+embedded_six_of_sixteen | measured | 200 six_of_sixteen 3 | return 50331648
+embedded_bounds | measured | 1000 bounds 7 | return 7; spent 241
 thread_either_0 | detours | 100 either 0 9 | return 0; spent 5
 thread_either_1 | detours | 100 either 1 9 | return 9; spent 5
 thread_case_none | detours | 100 cases 0 | trap

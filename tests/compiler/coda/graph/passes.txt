@@ -4,7 +4,7 @@ some_fits | sum | - | some fold dead fold dead | = sum
 some_are_left | limit | v16384 | some inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs fold dead | < some dead
 some_is_too_much | limit | r70 | some inputs | ! unsupported size
 all_fit | sum | - | all | = sum
-all_are_left | limit | r70 | all | < some halt inputs line inline uncalled given fold ranges share embed uncalled thread ranges line loads hoist charges dead
+all_are_left | limit | r70 | all | < some halt inputs inline fold share thread line embed uncalled fold share thread line embed inline uncalled loads given fold ranges line share hoist charges dead
 all_and_more | sum | - | all fold | ! malformed request
 rules | rules | - | write fold | = rules_folded
 rules_counted | rules | - | report fold | fold same 16; fold fixed 13; fold wide 4; fold choose 2; cells 324 258
@@ -88,16 +88,25 @@ handed_atomic_behind | handed | ["load32",0] => ["atomic_store","i32","release",
 handed_atomic_read | handed | ["const","i32",1000],["store32" => ["atomic_load","i32","relaxed",0],["store32" | report given | given begin 5; given relay 1; given count 2; given ping 2; given pong 2; given halves 1; cells 313 317
 handed_atomically | handed | ["store32",0,1] => ["atomic_store","i32","seq_cst",0,1] | report given | given begin 5; given relay 1; given count 2; given ping 2; given pong 2; given halves 1; cells 314 318
 embedded | embedded | - | write embed | = embedded_calls
-embedded_counted | embedded | - | report embed ranges line dead | embed twice 3; embed chain 2; embed halves 1; embed pairs 1; embed heavy 1; ranges halves 2; ranges pairs 2; line twice 6; line chain 2; line halves 3; line pairs 1; dead halves 1; dead pairs 1; cells 497 644
-embedded_blocks | limit | k1365 | report embed | embed f0 1365; cells 125499 144609
+embedded_counted | embedded | - | report embed ranges line dead | embed twice 3; embed chain 2; embed halves 1; embed pairs 1; embed heavy 1; ranges halves 2; ranges pairs 2; line twice 6; line chain 2; line halves 3; line pairs 1; dead halves 1; dead pairs 1; cells 617 824
+embedded_blocks | limit | k31 | report embed | embed f0 31; cells 120163 120597
 halted | halted | - | write halt | = halted_less
 halted_counted | halted | - | report halt | halt guarded 1; halt reject 1; halt sometimes 1; halt nested 1; halt outer 1; halt waits 1; cells 303 276
 halted_again | halted_less | - | report halt | cells 276 276
-embedded_many | limit | k1366 | report embed | embed f0 too large; cells 125503 125503
-embedded_all_fit | limit | z952 | report embed | embed f73 600; cells 30782 34682
-embedded_light_only | limit | z953 | report embed | embed f73 300; cells 30785 30485
-embedded_light_fits | limit | z7729 | report embed | embed f73 300; cells 51113 50813
-embedded_none_fits | limit | z7730 | report embed | cells 51116 51116
+embedded_many | limit | k32 | report embed | cells 120167 120167
+embedded_all_fit | limit | z1083 | report embed | embed f66 60; embed f67 60; embed f68 60; embed f69 60; embed f70 60; embed f71 60; embed f72 60; embed f73 60; embed f74 60; embed f75 60; cells 30937 35137
+embedded_light_only | limit | z1084 | report embed | embed f66 30; embed f67 30; embed f68 30; embed f69 30; embed f70 30; embed f71 30; embed f72 30; embed f73 30; embed f74 30; embed f75 30; cells 30940 30940
+embedded_light_fits | limit | z7860 | report embed | embed f66 30; embed f67 30; embed f68 30; embed f69 30; embed f70 30; embed f71 30; embed f72 30; embed f73 30; embed f74 30; embed f75 30; cells 51268 51268
+embedded_none_fits | limit | z7861 | report embed | cells 51271 51271
+embedded_measured | measured | - | write embed | = measured_calls
+embedded_few | measured | - | report embed | embed ten_of_light 10; embed six_of_sixteen 6; embed bounds 2; cells 1526 2436
+embedded_one_more | measured | ["call","sixteen",0], => ["call","sixteen",0],["call","sixteen",0], | report embed | embed ten_of_light 10; embed bounds 2; cells 1530 2194
+embedded_one_less | measured | ["call","eleven",4]],"end":["return",5] => ["add",4,4]],"end":["return",5] | report embed | embed ten_of_light 10; embed four_of_eleven 4; embed five_of_eleven 4; embed bounds 1; cells 1525 2319
+embedded_exported | measured | "exports":[ => "exports":["sixteen", | report embed | embed ten_of_light 10; embed bounds 2; cells 1526 2190
+embedded_tail | measured | "body":[["add",0,0]],"end":["return",1] => "body":[],"end":["tail","sixteen",0] | report embed | embed ten_of_light 10; embed bounds 2; cells 1524 2188
+embedded_referred | measured | ["add",0,0]],"end":["return",1] => ["ref","sixteen"]],"end":["return",0] | report embed | embed ten_of_light 10; embed bounds 2; cells 1526 2190
+embedded_half | growth | - | report embed | embed ten_of_light 10; embed six_of_sixteen 6; cells 1540 2016
+embedded_over_half | growth | ["spend",7],["spend",1] => ["spend",1] | report embed | embed ten_of_light 10; cells 1537 1767
 loops | series | - | write loop | = series_loop
 loops_counted | series | - | report loop | loop series 1; cells 95 109
 loops_change | moves | - | report loop | cells 158 158

@@ -476,8 +476,9 @@ The [passes on calls](#passes-on-calls) come before all of these, as
 A program of C0 needs fewer of them. The line `all` stands for `some` with these:
 
 ```text
-ranges halt inputs line inline uncalled given fold ranges share embed uncalled thread
-ranges line loads hoist charges dead
+ranges halt inputs inline fold share thread line embed uncalled
+fold share thread line embed inline uncalled
+loads given fold ranges line share hoist charges dead
 ```
 
 `./x boot` and [`lyr build`](../arch/x64/README.md#programs-of-lyr-build) use it.
@@ -502,7 +503,7 @@ A request has a price, and 72,000,000 is the most. To read, check and print the 
 costs 31 times its [work](#refusals), and 3 for each byte of start data. Each pass costs
 6 to 40 times the work of the module at that moment, as `cost` in
 [passes.lyr](passes.lyr) says. So any single pass fits for 1,000,000 units of work, all
-passes in the first order above fit for 202,000 and those of `all` for 159,000.
+passes in the first order above fit for 202,000 and those of `all` for 115,000.
 
 Passes that change one function without a look at others go over each function together
 if they follow one another, so it is only read, checked and written once. `dead`,
@@ -514,7 +515,7 @@ all passes fit. Else it is the request for the passes that are left, with the
 module behind it, and goes into the tool once more:
 
 ```text
-some fold ranges share embed uncalled thread ranges line loads hoist charges dead
+some loads given fold ranges line share hoist charges dead
 {"version":1,"exports":["main"],"functions":[
 ...
 ```
@@ -535,7 +536,7 @@ These passes change how functions call each other.
 | --- | --- | --- |
 | `inline` | Writes a function in the place of each call to it, if it has one block, at most 32 instructions, no call, also none through a reference, and a `return` | [I1](../optimizations/program.md) |
 | `given` | Drops an input of a function if every call gives it the same number and it has no [reference](references.md#in-the-passes). The function gets a literal instead | [I3](../optimizations/program.md) |
-| `embed` | Writes a function with up to eight blocks in the place of each call to it, if it weighs at most 20. That is one for each block and for each instruction other than a literal or a charge. It may call others, but not itself, and no edge may lead back | [I1](../optimizations/program.md) |
+| `embed` | Writes a function with up to 20 blocks in the place of the calls to it, if it is light or [has few of them](embed.md). It may call others, but not itself, and no edge may lead back | [I1](../optimizations/program.md) |
 | `loop` | Makes a tail call of a function to itself a jump, if that pays. The function gets a new first block, since no edge may lead to that one | [C9](../optimizations/values.md) |
 | `halt` | Ends a block with a `trap` behind a check of the literal 0 and behind a call to a function that never comes back | [C2](../optimizations/values.md), [I6](../optimizations/program.md) |
 | `uncalled` | Leaves out the functions that no export reaches through calls and [references](references.md#in-the-passes) | [I7](../optimizations/program.md) |
@@ -547,16 +548,11 @@ instructions keep their order, and a division still traps where the call
 was.
 
 `embed` ends the block of the call in front of what the function's first block decides.
-What stands behind the call gets a new block, whose inputs are the results. A tail call
-in the function becomes a call. It takes the frame that the function had, so again no
-run needs more frames. The pass also takes the bodies as they were before it. All
-calls together may bring three quarters of the [work](#refusals) of the module. If those
-of one function would bring more than is left, all of its calls stay.
+What stands behind the call gets a new block, whose inputs are the results. The pass also
+takes the bodies as they were before it. [Its page](embed.md) says how large the code gets.
 
-A large module gets a [budget](embed.md) for the pass, so that those behind it still fit.
-
-In a program of C0 the pass does more behind `given` and the passes after it, when the
-functions are smaller. Early on it makes the code larger and the program slower.
+The usual order runs it twice. A program consists of small functions that call each other,
+so the passes in between find more to decide, and more functions are light the second time.
 
 `given` counts an input that a function hands on as what its own callers give it, so a
 number goes through chains and rings of calls. An export can get any input, and its

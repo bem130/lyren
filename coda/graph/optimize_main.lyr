@@ -56,9 +56,9 @@ let line      := stand.rest + 600
 
 let line_room := 400
 
-// The passes that make a program of C0 fast, see README.md.
+// The passes that make a program fast, see README.md.
 let usual :=
-  "some ranges halt inputs line inline uncalled given fold ranges share embed uncalled thread ranges line loads hoist charges dead "
+  "some ranges halt inputs inline fold share thread line embed uncalled fold share thread line embed inline uncalled loads given fold ranges line share hoist charges dead "
 
 // A pass goes through each function, so the work of the module counts
 // again for each pass, as it is by then. This much fits the budget of a

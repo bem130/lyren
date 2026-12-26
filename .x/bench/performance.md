@@ -468,3 +468,43 @@ With charges, as `lyr build` made its programs until now, `sort`, `search` and `
 took 5 to 8 percent longer. `stable` showed no difference beyond the noise. A program of
 the older compiler with charges does not get to the end of three of the four: it ran out
 of 1,280 billion instructions of B0. Now a program that Coda compiles counts none.
+
+## Calls and jumps in generated programs · 2026-12-26
+
+A virtual machine with Linux x86-64 and four processors. 27 programs work on lists,
+maps, queues, numbers and text with the [library](../../lyren/std/next/README.md) of the
+full dialect. `valgrind` counted their instructions. The compiler before is the one of
+`7292008e`, and the mean is a geometric one.
+
+| Programs | Times fewer instructions | Bytes of the program |
+| --- | ---: | ---: |
+| 14 with collections, numbers and searches in text | 1.79 | 0.85 of before |
+| 13 that take text apart or build it | 1.68 | 0.89 of before |
+
+The least that one of them gained is 1.19, for `trepeat`, and the most 3.06, for
+`random`. All print the same as before. Two changes make the difference:
+
+1. [`embed`](../../coda/graph/embed.md) counts the calls of a function and goes twice
+   through the module. A generated program consists of small functions with one or two
+   calls each, and most of them stayed calls.
+2. [`thread`](../../coda/graph/thread.md) also takes the edges of a switch, blocks with
+   operations that can trap, and blocks whose values only some of the places behind them
+   need. Without that the two factors were 1.69 and 1.56, and `sort` and `sweep` below
+   took as long as before.
+
+The [programs of the library probe](std/README.md), the shortest of 15 runs in turn and
+in brackets the median, with the start of the process:
+
+| Program | Before (ms) | After (ms) | Bytes before | After |
+| --- | ---: | ---: | ---: | ---: |
+| `sort` | 318.6 (395.0) | 267.0 (297.7) | 17,920 | 14,940 |
+| `stable` | 432.0 (488.9) | 332.9 (432.3) | 16,310 | 13,045 |
+| `search` | 511.6 (552.0) | 459.0 (524.4) | 11,926 | 11,691 |
+| `sweep` | 123.1 (141.6) | 103.6 (136.4) | 14,563 | 12,250 |
+
+The tools of the compiler go the same way. On fixed inputs they take these many times
+fewer instructions: `lsp_parse` 1.10 and 1.13, `optimize` 1.10, `lsp_settle` 1.06,
+`x64_linux` 1.06, `lift` 1.05, `c0_wide` 1.04, `lsp_check` 1.03, `next_generate` 1.02,
+`filter` and `lower` 1.02. Together they have 10,594,333 bytes instead of 10,452,707. To
+optimize one of the 27 programs takes 9 ms on average, as before, with the start of the
+process.
