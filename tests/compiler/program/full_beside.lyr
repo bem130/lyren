@@ -29,6 +29,7 @@ let main :=
     with (scope 2) (
       let guest := fork (future (grown port));
       let peer  := call_peer "127.0.0.1" number;
-      str.len (string.view guest.await)
+      let text  := guest.await;
+      str.len (string.view text)
     )
   )
