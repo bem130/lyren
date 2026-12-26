@@ -234,7 +234,7 @@ let blocking_port := (
 
 // The answer is a pair, as for no other operation that can fail.
 let two_ends := (
-  id := "EFF.HOST.062",
+  id := "EFF.HOST.064",
   source := raw """
     let pair_peers : () -> result (u32, u32) u32 / net
 
