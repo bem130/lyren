@@ -36,7 +36,7 @@ that, and `lazy`, which [functional.md](functional.md) decides.
 
 The [programs](../../.x/bench/std/README.md) do the same work in each language and have to
 print the same line. The times are for a whole process on Linux x86-64, the lowest of 7 and
-in brackets the median, in milliseconds.
+in brackets the median, in milliseconds. `names` was measured later, 9 times.
 
 | Program | Lyren | Go | Rust | MoonBit |
 | --- | ---: | ---: | ---: | ---: |
@@ -45,7 +45,7 @@ in brackets the median, in milliseconds.
 | `search`: 2,000,000 searches in 100,000 numbers | 250.0 (260.4) | 231.9 (240.2) | 34.0 (35.2) | 259.4 (275.4) |
 | `sweep`: `retain`, `reverse`, `rotate` and `dedup` of 3,000,000 numbers | 69.2 (72.7) | 73.8 (77.3) | 21.1 (21.7) | 29.3 (30.0) |
 | `tally`: 4,000,000 counts of 500,000 numbers in a map, then looks and removals | 472.9 (521.8) | 242.9 (278.7) | 164.0 (210.9) | 301.7 (307.8) |
-| `names`: 3,000,000 looks for texts in a map of 200,000 | 1,040.7 (1,370.3) | 364.0 (388.8) | 646.0 (755.6) | 569.0 (613.3) |
+| `names`: 3,000,000 looks for texts in a map of 200,000 | 876.7 (945.1) | 352.0 (414.0) | 443.8 (592.2) | 564.0 (609.1) |
 | `lines`: a text of 1,500,000 lines of words and a number | 154.0 (155.2) | 164.8 (216.9) | 41.3 (42.5) | 152.2 (174.9) |
 | `timers`: 2,000,000 times the first of 100,000 numbers out of a heap and a later one in | 234.5 (237.1) | 408.0 (414.4) | 92.0 (98.7) | 685.9 (700.0) |
 
@@ -84,9 +84,10 @@ What is left, in the order of what it costs:
   region`, in a vector of vectors as in `hash_map u32 (vector u32)`. The type of the
   container has [no place](../elaborate/vectors.md) for the provider that serves the inner
   one. So a program cannot group items under a key yet.
-- **A letter for a loan of an owner.** `texts |> by (| (x : ref string) -> string.view x)`
-  orders texts, and `a` is `ref string` in it. A native program has no instance for that, nor
-  for a `ref (box u32)`, so the order has to be written out. A loan of a record works.
+- **A letter for a loan of a box.** `texts |> by (| (x : ref string) -> string.view x)`
+  orders texts, and `a` is `ref string` in it. A native program has no instance for a
+  `ref (box u32)`, so an order by what a box holds has to be written out. A loan of a
+  record works.
 - **A literal as a key.** `hash_map.get hash same "tea" m` is an `unsupported region`, since
   `get` gives a loan and the checker cannot tell that it is not one of the new text. A `let`
   in front of the call gives the text a name, and then it works.

@@ -5,9 +5,70 @@
 // chapter 24, which asks its provider for nothing.
 let stored_words :=
   | (g : bytes) (ty : u32) : u32 -> match true with
-    | _ when in_block ty        -> 1
+    | _ when has_block g ty     -> 1
     | _ when takes_nothing g ty -> 0
     | _                         -> words_of ty
+
+// Whether an element takes the word of a block of its own, see stage_owner. One that
+// owns only texts has its words in the buffer, as one that copies has.
+let has_block :=
+  | (g : bytes) (ty : u32) : bool -> match in_block ty with
+    | true  -> text_layout g ty = 0
+    | false -> false
+
+// Which words of an element are texts that it owns, as bits with the first word in the
+// lowest one, plus 256 times the count of its words. It is zero for an element that owns
+// nothing, one that owns anything else, one of more than eight words, and one whose tag
+// tells what its words are, as in a result. A none has zeros, which are no texts.
+let text_layout :=
+  | (g : bytes) (ty : u32) : u32 -> match true with
+    | _ when opposite (in_block ty) -> 0
+    | _ when 8 < words_of ty        -> 0
+    | _ -> (
+      let bits := text_bits g ty;
+      match bits < other_owner with
+        | true  -> words_of ty * 256 + bits
+        | false -> 0
+    )
+
+let other_owner := 256
+
+let text_bits :=
+  | (g : bytes) (ty : u32) : u32 -> match true with
+    | _ when ty = type_string    -> 1
+    | _ when opposite (owned ty) -> 0
+    | _ when is_option ty        -> text_bits g (option_payload g ty) * 2
+    | _ when is_product ty       -> parts_text_bits g ty 0 1
+    | _                          -> other_owner
+
+let parts_text_bits :=
+  | (g : bytes) (ty index lowest : u32) : u32 -> match index = part_count g ty with
+    | true  -> 0
+    | false -> (
+      let part := part_type g ty index;
+      let next := bit_behind lowest (words_of part);
+      text_bits g part * lowest + parts_text_bits g ty (index + 1) next
+    )
+
+let bit_behind :=
+  | (from times : u32) : u32 -> match times with
+    | 0 -> from
+    | _ -> bit_behind (from * 2) (times - 1)
+
+// Drop the texts of an element whose words the program has in variables.
+let emit_texts_end :=
+  | (g b : bytes) (bits value : u32) : u32 -> match bits with
+    | 0 -> emit_byte g 48
+    | _ -> (
+      let _ := match bits % 2 with
+        | 0 -> 0
+        | _ -> (
+          let _ := emit_text g "text_drop m ";
+          let _ := emit_operand g b value;
+          emit_text g " + "
+        );
+      emit_texts_end g b (bits / 2) (value + 1)
+    )
 
 // Whether a type has one value at most. A sum drops the alternatives without a value,
 // and one alone needs no tag.
@@ -91,24 +152,23 @@ let sole_inside :=
 // The word that the buffer gets for an element with a block. Nothing fails until the
 // vector has it.
 let stage_element :=
-  | (g b : bytes) (element value at : u32) : u32 -> match in_block element with
+  | (g b : bytes) (element value at : u32) : u32 -> match has_block g element with
     | false -> value
-    | true  -> (
-      let block := stage_owner g b value element at;
-      let _     := pop_unwind g 1;
-      block
-    )
+    | true  -> stage_row g b element value at
+
+let stage_row :=
+  | (g b : bytes) (held value at : u32) : u32 -> (
+    let block := stage_owner g b value held at;
+    let _     := pop_unwind g 1;
+    block
+  )
 
 // A cell stores multi-word copyable in-line values in a block with sentinel 65535 so
 // end_row frees the block without dropping any owned parts.
 let stage_cell :=
   | (g b : bytes) (held value at : u32) : u32 -> match true with
-    | _ when in_block held                 -> stage_element g b held value at
-    | _ when is_stored held                -> (
-      let block := stage_owner g b value held at;
-      let _     := pop_unwind g 1;
-      block
-    )
+    | _ when in_block held                 -> stage_row g b held value at
+    | _ when is_stored held                -> stage_row g b held value at
     | _ when opposite (cell_in_block held) -> value
     | _ -> (
       let words := words_of held;
@@ -164,18 +224,26 @@ let free_refused :=
     emit_byte g 59
   )
 
-// How the vector drops the element: not at all, or as a slot, a cell or a block.
+// How the vector drops the element: not at all, as a slot, a cell, a block or a text, or
+// the texts among its words, see text_layout.
 let emit_kind :=
   | (g : bytes) (element : u32) : u32 -> match true with
     | _ when opposite (owned element) -> emit_text g " 0 "
     | _ when is_cell element          -> emit_text g " 2 "
-    | _ when in_block element         -> emit_text g " 3 "
-    | _ when element = type_string    -> emit_text g " 4 "
-    | _                               -> emit_text g " 1 "
+    | _ when has_block g element      -> emit_text g " 3 "
+    | _ when in_block element -> (
+      let _ := emit_byte g 32;
+      let _ := emit_decimal g (text_layout g element);
+      emit_byte g 32
+    )
+    | _ when element = type_string -> emit_text g " 4 "
+    | _                            -> emit_text g " 1 "
 
+// The call that ends an element of one word.
 let emit_end_of :=
   | (g : bytes) (element : u32) : u32 -> match true with
-    | _ when is_cell element  -> emit_text g "end_cell m "
-    | _ when in_block element -> emit_text g "end_row m "
+    | _ when is_cell element       -> emit_text g "end_cell m "
+    | _ when has_block g element   -> emit_text g "end_row m "
+    | _ when in_block element      -> emit_text g "text_drop m "
     | _ when element = type_string -> emit_text g "text_drop m "
-    | _                       -> emit_text g "slot_drop m "
+    | _                            -> emit_text g "slot_drop m "

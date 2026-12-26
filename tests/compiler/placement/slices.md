@@ -39,6 +39,7 @@ evaluator say of them.
 | slice_guessed | A slice of `[4, 5]`, which a binding names, for a `slice u8 2`. | unsupported expression at `xs` |
 | slice_generic | A slice for a type parameter. | unsupported instance at `xs` |
 | slice_option | A slice in an option. | unsupported instance at `xs` |
+| array_text_parts | A function reads `xs[i].who.name` of a slice twice, once before and once after another text is made. The array keeps the text. | `log 1 leo7` twice, then `value (88, "leo7 ada7", "made after 44")` |
 
 The checker accepts slice_ranges, kinds, passed, order and failure, whose runs give
 the same values and logs or fail as the programs do, and slice_loop, whose run

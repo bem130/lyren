@@ -337,11 +337,15 @@ let lower_element :=
     let _      := match still_lent g b operand with
       | true  -> 0
       | false -> refuse g violated_ownership (node_start b operand);
-    let given := match owns_texts g element with
-      | true  -> loan_of element
-      | false -> element;
-    (given, read_element g b place first picked element at)
+    (lent_texts g element, read_element g b place first picked element at)
   )
+
+// The type of an element or a part of one that is read where it lies. The array keeps the
+// texts in it, so the reader has a loan.
+let lent_texts :=
+  | (g : bytes) (ty : u32) : u32 -> match owns_texts g ty with
+    | true  -> loan_of ty
+    | false -> ty
 
 // What an index reads through a value of type found whose operand is place: its type
 // without a loan, that of its elements, its length counted from one, or zero where

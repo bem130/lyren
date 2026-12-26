@@ -242,3 +242,58 @@ let size_power_of :=
   | (count power room : u32) : u32 -> match room < count with
     | true  -> size_power_of count (power + 1) (room * 2)
     | false -> power
+
+// Put a value in the place of an element of a vector and end the old one.
+let store_element :=
+  | (g b : bytes) (element vector place width value : u32) : u32 ->
+    match owned element with
+      | false -> match packed_bytes g element with
+        | 0 -> store_words g b vector place width 0 value 0
+        | _ -> (
+          let _ := emit_stored g b element (of_vector vector) 0 place 1 0 value;
+          emit_byte g 59
+        )
+      | true  -> match text_layout g element % 256 with
+        | 0 -> (
+          let _ := emit_end_of g element;
+          let _ := emit_swap g b vector place 1 value 0;
+          emit_byte g 59
+        )
+        | _ -> (
+          let texts := text_layout g element % 256;
+          store_words g b vector place width texts value 0
+        )
+
+// Word i of an element and the one that lies there trade places.
+let emit_swap :=
+  | (g b : bytes) (vector place width value i : u32) : u32 -> (
+    let _ := emit_text g "(vector_swap m ";
+    let _ := emit_place g b vector 0 place width i;
+    let _ := emit_byte g 32;
+    let _ := emit_operand g b (value + i);
+    emit_byte g 41
+  )
+
+// The bits tell which of the old words are texts that end here.
+let store_words :=
+  | (g b : bytes) (vector place width bits value i : u32) : u32 -> match i = width with
+    | true  -> emit_byte g 59
+    | false -> (
+      let _ := match i with
+        | 0 -> 0
+        | _ -> emit_on_line g 2 "+ ";
+      let _ := match true with
+        | _ when bits % 2 = 1     -> (
+          let _ := emit_text g "text_drop m ";
+          emit_swap g b vector place width value i
+        )
+        | _ when reads_in_place g ->
+          emit_stored g b type_word (of_vector vector) 0 place width i (value + i)
+        | _ -> (
+          let _ := emit_text g "vector_set m ";
+          let _ := emit_place g b vector 0 place width i;
+          let _ := emit_byte g 32;
+          emit_operand g b (value + i)
+        );
+      store_words g b vector place width (bits / 2) value (i + 1)
+    )

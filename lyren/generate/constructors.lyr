@@ -151,12 +151,8 @@ let expect_instance :=
     let head := match node_kind b node = tree_apply with
       | true  -> first_child b node
       | false -> node;
-    let named := match node_kind b head = tree_name with
-      | false -> 0
-      | true  -> match find_local g b head with
-        | 0 -> find_declared g b (meant_name g b head)
-        | _ -> 0;
-    let kind := match named with
+    let named := declared_head g b head;
+    let kind  := match named with
       | 0 -> 0
       | _ -> declared_kind g (named - 1);
     let calls := match kind = kind_template with
@@ -183,6 +179,109 @@ let expect_instance :=
       | _              -> 0
   )
 
+let declared_head :=
+  | (g b : bytes) (head : u32) : u32 -> match node_kind b head = tree_name with
+    | false -> 0
+    | true  -> match find_local g b head with
+      | 0 -> find_declared g b (meant_name g b head)
+      | _ -> 0
+
+// Whether node calls a generic function where a loan of a text is expected. Its mark
+// keeps the loan, since only the arguments tell what a letter as the result stands for.
+let lent_result :=
+  | (g b : bytes) (node ty : u32) : bool -> match ty = loan_type type_string with
+    | false -> false
+    | true  -> 0 < called_template g b node
+
+// The template that an application calls, counted from one, or zero.
+let called_template :=
+  | (g b : bytes) (node : u32) : u32 -> (
+    let named := match node_kind b node = tree_apply with
+      | true  -> declared_head g b (first_child b node)
+      | false -> 0;
+    let kind := match named with
+      | 0 -> 0
+      | _ -> declared_kind g (named - 1);
+    match kind = kind_template with
+      | true  -> named
+      | false -> 0
+  )
+
+// Whether an argument shows that the letter which a call gives stands for a loan of a
+// text, as in size (pick x y) for x of type ref string. Else it is a string, which the
+// call gives and the program lends, as in size (same "a${n}").
+let gives_text_loan :=
+  | (g b : bytes) (node : u32) : bool -> (
+    let named  := called_template g b node;
+    let result := match named with
+      | 0 -> 0
+      | _ -> unwrapped b (result_node g b named);
+    let letter := match result with
+      | 0 -> false
+      | _ -> free_letter g b result;
+    match letter with
+      | false -> false
+      | true  -> (
+        let argument := next_sibling b (first_child b node);
+        letter_is_loan g b result (first_input g b named) argument
+      )
+  )
+
+let letter_is_loan :=
+  | (g b : bytes) (letter pattern argument : u32) : bool -> match true with
+    | _ when pattern = 0  -> false
+    | _ when argument = 0 -> false
+    | _ -> (
+      let written := unwrapped b (input_written b pattern);
+      let shows   := match node_kind b written = tree_name with
+        | false -> false
+        | true  -> match same_name b letter written with
+          | true  -> is_text_loan g b (unwrapped b argument)
+          | false -> false;
+      match shows with
+        | true  -> true
+        | false ->
+          letter_is_loan g b letter (next_sibling b pattern) (next_sibling b argument)
+    )
+
+let is_text_loan :=
+  | (g b : bytes) (argument : u32) : bool -> match node_kind b argument = tree_name with
+    | false -> match writes_text_loan g b argument with
+      | true  -> true
+      | false -> gives_text_loan g b argument
+    | true  -> (
+      let local := find_local g b argument;
+      match local with
+        | 0 -> false
+        | _ -> local_type g (local - 1) = loan_type type_string
+    )
+
+// Whether node calls a function whose result is written as a loan of a text.
+let writes_text_loan :=
+  | (g b : bytes) (node : u32) : bool -> (
+    let named := match node_kind b node = tree_apply with
+      | true  -> declared_head g b (first_child b node)
+      | false -> 0;
+    let kind := match named with
+      | 0 -> 0
+      | _ -> declared_kind g (named - 1);
+    let result := match kind = kind_function with
+      | true  -> result_node g b named
+      | false -> 0;
+    match result with
+      | 0 -> false
+      | _ -> written_type g b result lacking_input = loan_type type_string
+  )
+
+// The result that the clause of code writes, or zero.
+let result_node :=
+  | (g b : bytes) (code : u32) : u32 -> (
+    let (_, slot, _) := code_parts b (code_value g code);
+    match slot with
+      | 0 -> 0
+      | _ -> without_effect g b (child_of b slot)
+  )
+
 let marked_node :=
   | (b : bytes) (node mark : u32) : u32 -> (
     let _ := put (b, node + 2, mark);
@@ -200,15 +299,17 @@ let tells_result :=
 // may tell parameters before the arguments do.
 let tell_result :=
   | (g b : bytes) (row code node : u32) : u32 -> (
-    let ty := match code < syntax_node_base with
+    let marked := match code < syntax_node_base with
       | true  -> noted_mark g b node
       | false -> 0;
-    let (_, slot, _) := match ty with
-      | 0 -> (0, 0, 0)
-      | _ -> code_parts b (code_value g code);
-    let written := match slot with
+    let ty := match marked = loan_type type_string with
+      | false -> marked
+      | true  -> match gives_text_loan g b node with
+        | true  -> marked
+        | false -> type_string;
+    let written := match ty with
       | 0 -> 0
-      | _ -> without_effect g b (child_of b slot);
+      | _ -> result_node g b code;
     let names := match written with
       | 0 -> false
       | _ -> names_parameter g b written;

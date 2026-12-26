@@ -51,7 +51,8 @@ folder or without the compiler. The latest table comes from `go build` of go1.27
 [core.md](../../../lyren/std/core.md#speed) has that table.
 performance.md tells what changed it for
 [vectors](../performance.md#a-vector-in-place--2026-12-26), for
-[maps](../performance.md#a-map-in-place--2026-12-26), for
+[maps](../performance.md#a-map-in-place--2026-12-26) and
+[their keys](../performance.md#a-row-of-texts-in-place--2026-12-26), for
 [texts](../performance.md#a-text-that-grows--2026-12-26) and for
 [heaps](../optimizer.md#the-first-of-many--2026-12-26).
 

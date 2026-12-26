@@ -195,7 +195,8 @@ let read_item_part :=
       | _ when words_of part = 0   -> (part, 0)
       | _ -> (
         let count := words_of part;
-        (part, read_part g b spot element skipped count (node_start b node))
+        let first := read_part g b spot element skipped count (node_start b node);
+        (lent_texts g part, first)
       )
   )
 

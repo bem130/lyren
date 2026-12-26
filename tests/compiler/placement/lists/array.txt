@@ -23,6 +23,7 @@ array_pairs passed
 array_passed passed
 array_shadow passed
 array_signed passed
+array_text_parts passed
 array_turns passed
 array_twice passed
 array_unproved passed

@@ -1,0 +1,45 @@
+// A letter stands for a loan of a text where an argument is one, and for a string where
+// the call makes it. The loan copies, and its reader drops nothing.
+let size : ref string -> u32 :=
+  | t -> str.len (string.view t)
+
+let longer : (a -> u32) -> a -> a -> a :=
+  | f x y when f x < f y -> y
+  | _ x _                -> x
+
+let pick : a -> a -> a :=
+  | x _ -> x
+
+let same : a -> a :=
+  | x -> x
+
+let unwrap : option a -> a -> a :=
+  | none x     -> x
+  | (some x) _ -> x
+
+let whole : ref string -> ref string :=
+  | x -> x
+
+let best : ref string -> ref string -> ref string :=
+  | x y -> longer size (pick x y) (pick y x)
+
+let read : ref string -> ref string -> u32 -> u32 :=
+  | x y n -> (
+    let lent := size (pick x y) + size (best x y) * 10;
+    let more := size (pick (whole x) (whole y)) * 100;
+    let made := size (same "own${n}") * 1000;
+    let last := size (unwrap none "none${n}") * 10000;
+    lent + more + made + last
+  )
+
+let turns : ref string -> ref string -> u32 -> u32 -> u32 / diverge :=
+  | _ _ 0 sum -> sum
+  | x y n sum -> turns x y (n - 1) (sum + read x y n)
+
+let main :=
+  | () -> (
+    let tea  := "tea${u32 7}";
+    let rice := "rice${u32 7}";
+    log "${best tea rice}";
+    (read tea rice 5, turns tea rice 300 0, tea, rice)
+  )

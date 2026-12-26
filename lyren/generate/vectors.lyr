@@ -263,10 +263,13 @@ let push_element :=
             let _ := note_first g 72 at;
             let _     := reach_vector g b target vector element value;
             let word  := stage_element g b element value at;
-            let (result, tag) := match owns with
-              | _ when lent_away (owns = 0) unused ->
-                push_owned g b element vector word at
-              | _ -> push_kept g b element vector value word unused at;
+            // One that owns nothing or takes more words than one ends with the push.
+            let plain := match owns with
+              | 0 -> true
+              | _ -> 1 < stored_words g element;
+            let (result, tag) := match lent_away plain unused with
+              | true  -> push_owned g b element vector word at
+              | false -> push_kept g b element vector value word unused at;
             let _ := end_vector g found vector at;
             let _ := pop_unwind g owns;
             (result, tag)
@@ -367,7 +370,7 @@ let push_kept :=
         let _ := set_region g tag (value_region g element value);
         push_result g element at
       );
-    let _ := match in_block element with
+    let _ := match has_block g element with
       | false -> 0
       | true  -> free_refused g tag word at;
     let _ := match width < 2 with
@@ -379,8 +382,13 @@ let push_kept :=
         let _ := emit_text     g " with";
         let _ := emit_on_line  g 2 "| 0 -> ";
         let _ := emit_new_words g b vector value width 0;
-        let _ := emit_text     g " 0";
-        emit_on_line g 2 "| _ -> 0;"
+        let _ := emit_byte g 32;
+        let _ := emit_decimal g (text_layout g element);
+        let _ := emit_on_line g 2 "| _ -> ";
+        let _ := match unused with
+          | true  -> emit_texts_end g b (text_layout g element % 256) value
+          | false -> emit_byte g 48;
+        emit_byte g 59
       );
     match unused with
       | true  -> (type_unit, 0)
@@ -463,15 +471,15 @@ let index_vector :=
     let copies  := match element with
       | 0 -> false
       | _ -> printable element;
-    let width := match copies with
-      | true  -> stored_words g element
-      | false -> 1;
+    let width := match element with
+      | 0 -> 1
+      | _ -> stored_words g element;
     let word := lower_place_word g b operand index;
     match true with
       | _ when generation_failed g                -> (0, 0)
       | _ when element = 0                        -> not_lowered g at
       | _ when lent_away copies (is_vector found) -> not_lowered g at
-      | _ when in_block element -> (
+      | _ when has_block g element -> (
         let block := element_place g b operand element vector word at;
         let words := words_of element;
         let first := begin_words g words at;
@@ -611,40 +619,3 @@ let write_vector :=
         (type_unit, 0)
       )
   )
-
-let store_element :=
-  | (g b : bytes) (element vector place width value : u32) : u32 ->
-    match owned element with
-      | false -> match packed_bytes g element with
-        | 0 -> store_words g b vector place width value 0
-        | _ -> (
-          let _ := emit_stored g b element (of_vector vector) 0 place 1 0 value;
-          emit_byte g 59
-        )
-      | true  -> (
-        let _ := emit_end_of g element;
-        let _ := emit_text  g "(vector_swap m ";
-        let _ := emit_place g b vector 0 place 1 0;
-        let _ := emit_byte  g 32;
-        let _ := emit_operand g b value;
-        emit_text g ");"
-      )
-
-let store_words :=
-  | (g b : bytes) (vector place width value i : u32) : u32 -> match i = width with
-    | true  -> emit_byte g 59
-    | false -> (
-      let _ := match i with
-        | 0 -> 0
-        | _ -> emit_on_line g 2 "+ ";
-      let _ := match reads_in_place g with
-        | true  ->
-          emit_stored g b type_word (of_vector vector) 0 place width i (value + i)
-        | false -> (
-          let _ := emit_text g "vector_set m ";
-          let _ := emit_place g b vector 0 place width i;
-          let _ := emit_byte g 32;
-          emit_operand g b (value + i)
-        );
-      store_words g b vector place width value (i + 1)
-    )
