@@ -107,7 +107,9 @@ value. Status 1 means it failed and already dropped what it held.
   an input and two words of a call, and it leaves a group as other values of
   several words do. `wide_sum` and `wide_difference` carry and borrow between
   the halves, and `wide_product` multiplies the low halves in parts of 16 bits
-  and adds the low words of both mixed products to the high half. `wide_below`
+  and adds the low words of both mixed products to the high half. Coda knows
+  `word_product`, which does the first, and
+  [makes one multiplication of it](../../coda/lift/README.md). `wide_below`
   compares the high halves and then the low ones, and `signed_below` moves the
   high ones by 2147483648 first. S0 matches one word, so a wide subject first
   becomes the number of its arm, as a subject beside guards does:
