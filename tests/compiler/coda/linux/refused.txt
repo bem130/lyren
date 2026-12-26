@@ -1,3 +1,5 @@
-imports_refused | "reach":"args" => "reach":"all" | foreign | usual main | unsupported imports
-float_input | "functions":[ => "functions":[{"name":"idle","results":[],"blocks":[{"args":["f64"],"body":[],"end":["return"]}]}, | spent | usual exactly | unsupported type
-float_from_bits | "functions":[ => "functions":[{"name":"idle","results":[],"blocks":[{"args":["i64"],"body":[["from_bits",0]],"end":["return"]}]}, | spent | usual exactly | unsupported instruction
+atomic_load | "functions":[ => "functions":[{"name":"idle","results":[],"blocks":[{"args":["i32"],"body":[["atomic_load","i8","relaxed",0]],"end":["return"]}]}, | pages | usual exactly | unsupported instruction
+atomic_store | "functions":[ => "functions":[{"name":"idle","results":[],"blocks":[{"args":["i32","i32"],"body":[["atomic_store","i32","seq_cst",0,1]],"end":["return"]}]}, | pages | usual exactly | unsupported instruction
+atomic_rmw | "functions":[ => "functions":[{"name":"idle","results":[],"blocks":[{"args":["i32","i32"],"body":[["atomic_rmw","add","i16","acq_rel",0,1]],"end":["return"]}]}, | pages | usual exactly | unsupported instruction
+atomic_cas | "functions":[ => "functions":[{"name":"idle","results":[],"blocks":[{"args":["i32","i32"],"body":[["atomic_cas","i32","acquire","relaxed",0,1,1]],"end":["return"]}]}, | pages | usual exactly | unsupported instruction
+fence | "functions":[ => "functions":[{"name":"idle","results":[],"blocks":[{"args":[],"body":[["fence","seq_cst"]],"end":["return"]}]}, | pages | usual exactly | unsupported instruction

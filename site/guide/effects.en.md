@@ -8,6 +8,7 @@ A function can ask its caller for a value. In the full dialect, the type records
 let rate : () -> u32 / rate
 
 let total : u32 -> u32 / rate :=
+ // ^?
   | net -> net + div (net * rate ()) 100
 ```
 
@@ -17,6 +18,7 @@ The input to `total` is a price. The result is a number. The part after the slas
 
 ```lyren
 let taxed : u32 -> (() -> a / (rate, e)) -> a / e :=
+ // ^?
   | percent -> (
     | (rate () k) -> k percent
     | x           -> x
@@ -36,6 +38,12 @@ lyr=$(cat .work/boot-path)
 ```
 
 The rejected version omits `/ rate` from the type of `total`. The full checker reports N30. Handler support is partial. For example, a clause cannot store the continuation for later. These operations are unavailable in browser S0.
+
+## Change the value passed to the continuation {#trace-rate}
+
+Hold the price at 200 and try rates of 0, 5 and 19. Pause at `rate ()` and substitute each answer there. For 5 the remaining calculation is `200 + div (200 * 5) 100`. The three totals are 200, 210 and 238.
+
+Pass the rate to `k`. Passing the total 210 would combine it with the price again. If the continuation is hard to visualize, copy the expression and leave a single blank where the request stood.
 
 ## Sources {#section-4}
 

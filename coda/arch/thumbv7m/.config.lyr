@@ -37,15 +37,25 @@ let access     := lib (
   deps := [machine "widths", machine "bring", machine "jumps", decide],
 )
 
-let ranges  := lib (name := "ranges",  deps := [machine "jumps", branches, steps])
+let ranges     := lib (name := "ranges",  deps := [machine "jumps", branches, steps])
 
-let charges := lib (name := "charges", deps := [machine "jumps", branches, steps])
+let charges    := lib (name := "charges", deps := [machine "jumps", branches, steps])
 
-let streams := lib (name := "streams", deps := [bank])
+let streams    := lib (name := "streams", deps := [bank])
 
-let lower   := lib (
+let floats     := lib (name := "floats",  deps := [machine "floatless"])
+
+let references := lib (
+  name := "references",
+  deps := [machine "referenceless"],
+)
+
+let lower := lib (
   name := "lower",
-  deps := [machine "lower", operations, access, ranges, charges, streams, frame],
+  deps := [
+    machine "lower", operations, access, floats, references, ranges, charges, streams,
+    frame,
+  ],
 )
 
 let board := lib (name := "board", deps := [branches, steps])
@@ -53,6 +63,6 @@ let board := lib (name := "board", deps := [branches, steps])
 let {pub} project := package (
   targets := [
     encoder, branches, bank, decide, steps, forms, frame, operations, access, ranges,
-    charges, streams, lower, board,
+    charges, streams, floats, references, lower, board,
   ],
 )

@@ -1,0 +1,17 @@
+name: Smoke test lyren.cc
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  smoke:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 2
+    steps:
+      - name: Check the live guide and Playground
+        run: >-
+          curl --fail --fail-early --silent --show-error --retry 4 --retry-all-errors
+          --output /dev/null https://lyren.cc/ja/learn/functions/
+          --output /dev/null https://lyren.cc/ja/playground/

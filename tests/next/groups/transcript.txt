@@ -37,6 +37,9 @@ crowded.lyr:35:26  error[N5] This ( has no ) that closes it. Write ) where it sh
 crowded.lyr:37:26  error[N5] This ( has no ) that closes it. Since pick takes 2 inputs, write (pick 1 2)
   | let more := | n -> twice (pick 1 2 3
   |                          ^
+crowded.lyr:42:26  error[N5] This ( has no ) that closes it. Since both takes 2 inputs, write (both 1 n)
+  | let pair := | n -> twice (both 1 n
+  |                          ^
 [1]
 $ check bound.lyr
 bound.lyr:9:24  error[N5] This ( has no ) that closes it. Write ) where it should end
@@ -116,4 +119,95 @@ ungrouped.lyr:23:27  error[N14] A declaration ends without a ;. Remove it
 ungrouped.lyr:25:13  error[N18] The constructors of a type stand in parentheses. Write ( here and ) behind the last one, grey
   | let shade :=
   |             ^
+[1]
+$ check arms.lyr
+arms.lyr:5:14  error[N18] An arm with several steps needs parentheses, since a ; ends the match. Write (log "none"; log "at all")
+  |       | 0 -> log "none"; log "at all"
+  |              ^
+arms.lyr:7:18  error[N18] This ; ends the match. Steps on lines of their own need none, so remove it
+  |         log "one";
+  |                  ^
+arms.lyr:17:14  error[N14] An arm with several steps needs parentheses, since a ; ends the match. Write ( here and ) behind the ; of its last step
+  |       | 0 -> low := 3; high := 4
+  |              ^
+arms.lyr:18:18  error[N14] An update is a step, as in (place := value;)
+  |       | 1 -> low := 5
+  |                  ^
+[1]
+$ check cut.lyr
+cut.lyr:5:14  error[N30] An arm with several steps needs parentheses, since a ; ends the match. Write (log "none"; 0)
+  |       | 0 -> log "none"; 0
+  |              ^
+cut.lyr:7:18  error[N30] This ; ends the match. Steps on lines of their own need none, so remove each ; behind them
+  |         log "one";
+  |                  ^
+[1]
+$ check clauses.lyr
+clauses.lyr:4:14  error[N30] A clause with several steps needs parentheses, since a ; ends the function. Write (log "none"; 0)
+  |       | 0 -> log "none"; 0
+  |              ^
+[1]
+$ check ended.lyr
+ended.lyr:4:24  error[N30] This ; ends the match. An arm ends without one, so remove each ; in front of a |
+  |       | 0 -> log "none";
+  |                        ^
+[1]
+$ check final.lyr
+final.lyr:5:14  error[N30] An arm with several steps needs parentheses, since a ; ends the match. Write (log "many"; n)
+  |       | _ -> log "many"; n
+  |              ^
+[1]
+$ check payload.lyr
+payload.lyr:5:19  error[N30] An arm with several steps needs parentheses, since a ; ends the match. Write (log "many"; log "${k}")
+  |       | (k, _) -> log "many"; log "${k}"
+  |                   ^
+[1]
+$ check empty.lyr
+empty.lyr:2:10  error[N30] Expected u32, found (). The last ; leaves no value, so remove it
+  |   | n -> (
+  |          ^
+[1]
+$ check outer.lyr
+outer.lyr:7:3  error[N17] This clause of sink reads as an arm of match j < 3, since no parentheses end it. Write ( in front of that match and ) above this line
+  |   | _ _ -> ()
+  |   ^
+outer.lyr:13:3  error[N17] This clause of lent reads as an arm of match n, since no parentheses end it. Write ( in front of that match and ) above this line
+  |   | none -> 0
+  |   ^
+outer.lyr:21:7  error[N17] This arm of match b reads as an arm of match 1 < 2, since no parentheses end it. Write ( in front of that match and ) above this line
+  |       | false -> 3
+  |       ^
+outer.lyr:22:5  error[N17] This arm of match a reads as an arm inside match b, since no parentheses end it. Write ( in front of that match and ) above this line
+  |     | some n -> match n with
+  |     ^
+outer.lyr:31:3  error[N17] This clause of deep reads as an arm inside match b, since no parentheses end it. Write ( in front of that match and ) above this line
+  |   | n _ -> n
+  |   ^
+outer.lyr:35:3  error[N17] This clause of line reads as an arm of match b, since no parentheses end it. Write ( in front of that match and ) above this line
+  |   | n _ -> n
+  |   ^
+outer.lyr:44:5  error[N17] This clause of pick reads as an arm of match b, since no parentheses end it. Write ( in front of that match and ) above this line
+  |     | n _ -> n;
+  |     ^
+outer.lyr:52:3  error[N17] This clause of quoted reads as an arm of match s = "\"a\"", since no parentheses end it. Write ( in front of that match and ) above this line
+  |   | _ n -> n
+  |   ^
+outer.lyr:58:3  error[N17] This clause of long reads as an arm of the match above, since no parentheses end it. Write ( in front of that match and ) above this line
+  |   | _ n -> n
+  |   ^
+outer.lyr:62:3  error[N17] The arms of a match without parentheses stand further right than the | in front of it. Start each of them at column 4 or further right
+  |   | true  -> 1
+  |   ^
+outer.lyr:68:3  error[N17] The arms of a match without parentheses stand further right than the | in front of it. Start this one at column 4 or further right
+  |   | false -> 2
+  |   ^
+outer.lyr:74:5  error[N17] This arm starts left of the first one of its match. Start it at column 7
+  |     | false -> 2
+  |     ^
+outer.lyr:79:3  error[N17] This arm starts left of the first one of its match. Start it at column 7
+  |   | _ -> 1
+  |   ^
+outer.lyr:86:7  error[N17] This clause reads as an arm of match n, since no parentheses end it. Write ( in front of that match and ) above this line
+  |       | _ -> 2;
+  |       ^
 [1]

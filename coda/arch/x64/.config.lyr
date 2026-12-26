@@ -25,7 +25,9 @@ let layout   := lib (name := "layout")
 
 let debts    := lib (
   name := "debts",
-  deps := [graph "names", graph "check", machine "jumps", bank, branches],
+  deps := [
+    graph "names", graph "imports", graph "check", machine "jumps", bank, branches,
+  ],
 )
 
 let rooms := lib (name := "rooms", deps := [debts])
@@ -43,9 +45,19 @@ let moves     := lib (name := "moves",     deps := [machine "order", values])
 
 let quotients := lib (name := "quotients", deps := [values])
 
-let compute   := lib (name := "compute",   deps := [forms, debts, quotients])
+let floats    := lib (name := "floats", deps := [graph "kinds", debts, layout, values])
 
-let actions   := lib (
+let references := lib (
+  name := "references",
+  deps := [machine "jumps", branches, layout, values],
+)
+
+let compute := lib (
+  name := "compute",
+  deps := [forms, floats, references, quotients],
+)
+
+let actions := lib (
   name := "actions",
   deps := [machine "witness", machine "widths", rooms, compute],
 )
@@ -76,13 +88,34 @@ let faults := lib (
 
 let on_linux := lib (
   name := "linux",
-  deps := [machine "texts", streams, faults, system "order"],
+  deps := [machine "texts", streams, faults, floats, system "order"],
+)
+
+let services := lib (
+  name := "services",
+  deps := [machine "foreign", machine "jumps", on_linux],
+)
+
+let bridges := lib (
+  name := "bridges",
+  deps := [
+    graph "places", graph "cells", machine "foreign", machine "jumps", frame, on_linux,
+    services, linux "calls",
+  ],
+)
+
+let linked := lib (
+  name := "linked",
+  deps := [
+    graph "imports", machine "foreign", machine "widths", bridges, floats,
+    linux "capacity", linux "relocations",
+  ],
 )
 
 let {pub} project := package (
   targets := [
-    encoder, branches, bank, forms, layout, debts, rooms, frame, values, zeros,
-    moves, quotients, compute, actions, streaks, bursts, ranges, streams, lower,
-    faults, on_linux,
+    encoder, branches, bank, forms, layout, debts, rooms, frame, values, zeros, moves,
+    quotients, floats, references, compute, actions, streaks, bursts, ranges, streams,
+    lower, faults, on_linux, services, bridges, linked,
   ],
 )

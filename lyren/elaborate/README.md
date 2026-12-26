@@ -96,7 +96,7 @@ start with `lyren/syntax/arena.lyr`, [tree.lyr](tree.lyr) and the first six of t
     which a failure carries, [caught_loans.lyr](caught_loans.lyr) which an attempt keeps.
 18. [ownership.lyr](ownership.lyr) decides how a use treats a place, walks the
     arguments of a call, whose places it lends to the call, and orders those
-    of a pipeline.
+    of a pipeline. [callbacks.lyr](callbacks.lyr) tells when the last comes first.
 19. [effects.lyr](effects.lyr) solves effect variables per call and checks
     handler scopes. [allowed.lyr](allowed.lyr) tells whether the row around a place
     lets it [fail](effects.md#checks).
@@ -121,7 +121,7 @@ start with `lyren/syntax/arena.lyr`, [tree.lyr](tree.lyr) and the first six of t
     may change and [elements.lyr](elements.lyr) what a pattern takes of an element.
 28. [slices.lyr](slices.lyr) checks the type of a slice and the range `xs[a..b]`.
     [part_ranges.lyr](part_ranges.lyr) does the range of a part, as `p.xs[a..b]`.
-29. [guards.lyr](guards.lyr) checks match arms, their patterns and guards.
+29. [guards.lyr](guards.lyr) checks arms, and [joins.lyr](joins.lyr) joins types.
 30. [forms.lyr](forms.lyr) reads the type that a tree denotes.
 31. [calls.lyr](calls.lyr) and [limits.lyr](limits.lyr) tell
     [how often a function may run](calls.md).
@@ -132,9 +132,9 @@ start with `lyren/syntax/arena.lyr`, [tree.lyr](tree.lyr) and the first six of t
     [local_types.lyr](local_types.lyr) gives a
     [local function](declarations.md#local-functions) parameters of its own.
 33. [arguments.lyr](arguments.lyr) reads the type arguments that braces write.
-34. [binders.lyr](binders.lyr) binds the inputs of a clause.
-35. [declarations.lyr](declarations.lyr) checks clauses and declarations
-    and provides `elaborate_unit`.
+34. [binders.lyr](binders.lyr) binds the inputs of a clause, and
+    [awaited.lyr](awaited.lyr) one [whose type nothing tells](awaited.md).
+35. [declarations.lyr](declarations.lyr) checks declarations, from `elaborate_unit` on.
 36. [records.lyr](records.lyr) checks record declarations with field
     initializers, records by label, projections and what `default` runs.
     [record_literals.lyr](record_literals.lyr) constructs one from
@@ -428,7 +428,7 @@ supplies `true`, `false`, `some`, `none`, `ok : t -> result t e`,
 `str.bytes`, `str.from_utf8` and `string.view` on [texts](../.x/spec/14-data.md#operations-of-the-prelude),
 `atomic.new`, `atomic.load` and
 the other operations on [atomic cells](atomics.md),
-`log : string -> () / log`, `fail : a -> b / fail a`, which raises its
+`log : string -> () / log`, of which a call only reads the text, `fail : a -> b / fail a`, which raises its
 input and never returns, a constructor for each integer type, such
 as `u8 : u8 -> u8` in `u8 3`, the constructors
 `f32 : f32 -> f32` and `f64 : f64 -> f64`, `checked.add`, `overflowing.add` and `saturating.add` on two integers of
@@ -436,7 +436,7 @@ one type and the same forms of `sub` and `mul`, `ieee.equal` and `bits.equal`
 on two numbers of one floating type, [`fma`](rules.md) on three, `bits.u32`, `bits.u64`, `bits.f32` and
 `bits.f64`, which join a number and its bits, the storage words `box` and
 `box.init : a -> box a / alloc, fail oom`, `arena : u32 -> provider` and `alloc`,
-which makes a handler of a provider, the types `oom`, `zero_divisor`, `bounds`,
+which makes a handler of a provider, the types and constructors `oom`, `zero_divisor`, `bounds`,
 `invalid_shift` and `out_of_range` of [what these fail with](effects.md), the members of `ptr`, see the [rules](rules.md), the failure
 handler `attempt` and the boundary `unsafe`. The integer types are
 `u8`, `u16`, `u32`, `u64`, `u128`, `i8`, `i16`, `i32`, `i64` and `i128`,
@@ -512,9 +512,9 @@ local or declaration named `bytes` hides the word.
 program reads its length, an octet and a part. As the type of a result it may
 hold a loan, like `str`: see [kept loans](loans.md).
 
-No chapter says what these mean, and each is unsupported: a hole in a `bytes`
-literal and a string literal without the word where `bytes` is expected. The
-projection of a text to its octets, `=` and a pattern on `bytes` are missing.
+Text cannot supply `bytes` or a loan of `bytes`. Write `bytes "abc"` for
+literal octets or `str.bytes s` to borrow them. Interpolation in a `bytes`
+literal, equality and patterns on `bytes` remain unsupported.
 [TYP.BYTES](../.x/tests/types/text/bytes.lyr) and
 [TYP.SLICE](../.x/tests/types/slice/lengths.lyr) show each decided case.
 

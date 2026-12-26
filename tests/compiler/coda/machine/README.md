@@ -59,7 +59,8 @@ REQUEST | ASSEMBLY | CODE
 [encode.lyr](encode.lyr) answers the request. It names a function of the encoder
 and its numbers, and a variant of `requests` for each processor calls the
 function. The assembly was written from the meaning of the request. The code comes from
-an assembler: Apple clang 17.0.0, and GNU as 2.42 for the five others. GNU as also gave
+an assembler: Apple clang 17.0.0, and GNU as 2.42 for the five others. GNU as 2.38 gave the
+codes for floats and for calls through an address on aarch64 and x86-64, and GNU as 2.42 those of the others. It also gave
 those of the accesses of two bytes, of the loads and stores with an address in a register
 and of `rep movsb` and `rep stosb`. The suite needs no
 assembler. To compare the last two columns again on macOS, print both and look for a
@@ -163,6 +164,12 @@ and [memory.lyr](memory.lyr) the loads and stores. The arithmetic is that of the
 interpreter, whose results [suite 3](../graph/README.md#runs) compares with
 Python.
 
+[scalars.lyr](scalars.lyr) has the instructions for floats. The caller of the model rounds
+toward zero, loses subnormal numbers and has one NaN for all. The model stops if the code
+computes with a float before it has set its own way, and if it returns or calls a function of
+the system without giving that back. It hands on the bits of a NaN, as the processor does,
+and stops at a conversion to a word that does not have the number.
+
 The model stops at any word that it does not know, and at a load or store
 outside of the inputs, the results, the stack in use and the memory that the
 program asked for. Registers and the stack start with odd numbers. At the end
@@ -181,7 +188,7 @@ is that of the interpreter, but without fuel.
   module of more than 65,536 instructions, with calls from both ends of it to one
   function.
 - Modules of [grow.lyr](../graph/README.md#generated-modules) run in the
-  interpreter and on the model, 40 of each kind. The crowded ones have more than
+  interpreter and on the model, 40 of each kind, also of the kind with floats. The crowded ones have more than
   100 values in slots at once.
 
 ## Object files
@@ -194,7 +201,9 @@ on the model.
 NAME | MODULE | EXPORT RESULTS HALF... | ANSWER
 ```
 
-An answer that starts with `unsupported` is what the lowerer says in place of a file.
+An answer that starts with `unsupported` is what the lowerer says in place of a file. The line
+`ref_called` calls through a [reference](../../../../coda/graph/references.md), so its address has to
+be right without a relocation.
 
 The file knows no types, so the request has the number of results and both
 halves of each input. ANSWER is what the entry returned, and after a 0 both
@@ -249,6 +258,13 @@ line for the user is no answer.
   lowerer has to refuse it.
 - The [programs of the lifter](../lift/README.md) go from C0 over the lifter and
   the passes to the model.
+
+[callee.lyr](callee.lyr) stands for the [functions of C](../linked/callee.c) that the module
+[symbols](../graph/modules/symbols.json) imports. It takes the inputs from the registers and
+the packed bytes of the stack where a compiler for macOS puts them, and leaves garbage above
+a narrow result. A call from the stack of the program instead of the first one stops the run.
+[Suite 69](../linux/README.md#functions-of-c) and the check
+[on a Mac](../../../../lyren/build/tests/README.md) run the same module with a C compiler.
 
 The model has the code in its memory as well, since a program reads its
 [start data](../../../../coda/system/README.md#start-data) there. It stops at a store to it.

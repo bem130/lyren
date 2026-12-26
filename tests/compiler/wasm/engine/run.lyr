@@ -1,5 +1,6 @@
 // Running the instructions of a function body.
 let env.package.compiler.wasm.engine.calls
+let env.package.compiler.wasm.engine.floats
 let env.package.compiler.wasm.engine.layout
 let env.package.compiler.wasm.engine.leb
 let env.package.compiler.wasm.engine.memory
@@ -30,11 +31,11 @@ let step :=
     let op   := get (vm, at);
     let next := at + 1;
     match true with
-      | _ when op < 19  -> control vm op next
+      | _ when op < 20  -> control vm op next
       | _ when op < 32  -> (let _ := parametric vm op; next)
       | _ when op < 37  -> variable vm op next
       | _ when op < 65  -> memory_access vm op next
-      | _ when op < 67  -> constant vm op next
+      | _ when op < 69  -> constant vm op next
       | _ when op = 252 -> bulk vm next
       | _               -> numeric vm op next
   )
@@ -50,8 +51,9 @@ let control :=
     | 12 -> branch_by_index vm at 1
     | 13 -> branch_by_index vm at (stack.pop32 vm)
     | 15 -> calls.return_call vm
-    | 16 -> calls.direct   vm at
-    | 18 -> calls.tail     vm at
+    | 16 -> calls.direct vm at
+    | 18 -> calls.tail   vm at
+    | 19 -> calls.tail_indirect vm at
     | _  -> calls.indirect vm at
 
 // Decoding admits only the empty block type, so a body starts after it.
@@ -118,7 +120,7 @@ let {super} after_immediates :=
     | _ when op = 15 -> at
     | _ when op = 16 -> (let (_, next) := leb.unsigned vm at limit 0 1; next)
     | _ when op = 18 -> (let (_, next) := leb.unsigned vm at limit 0 1; next)
-    | _ when op = 17 -> (
+    | _ when is_indirect op -> (
       let (_, next) := leb.unsigned vm at limit 0 1;
       match leb.byte_at vm next limit with
         | 0 -> next + 1
@@ -130,6 +132,13 @@ let {super} after_immediates :=
     | _ when op < 37 -> (let (_, next) := leb.unsigned vm at limit 0 1; next)
     | _              -> numeric_immediates vm op at limit
 
+// call_indirect and return_call_indirect.
+let {super} is_indirect :=
+  | (op : u32) : bool -> match op with
+    | 17 -> true
+    | 19 -> true
+    | _  -> false
+
 let numeric_immediates :=
   | (vm : bytes) (op at limit : u32) : u32 -> match true with
     | _ when memory_opcode op -> (
@@ -140,8 +149,19 @@ let numeric_immediates :=
     | _ when op = 252 -> bulk_immediates vm at limit
     | _ when op = 65  -> (let (_, next) := leb.signed vm at limit 0 1; next)
     | _ when op = 66  -> (let (_, _, next) := leb.signed64 vm at limit 0 0 0; next)
+    | _ when op = 67  -> after_bytes vm at limit 4
+    | _ when op = 68  -> after_bytes vm at limit 8
     | _ when supported_numeric op -> at
     | _                           -> invalid vm
+
+// The bits of a float have a fixed length.
+let after_bytes :=
+  | (vm : bytes) (at limit count : u32) : u32 -> match count with
+    | 0 -> at
+    | _ -> (
+      let _ := leb.byte_at vm at limit;
+      after_bytes vm (at + 1) limit (count - 1)
+    )
 
 // memory.copy names two memories and memory.fill one. No other opcode with this prefix
 // runs here.
@@ -181,7 +201,8 @@ let supported_numeric :=
     | _ when op - 124 < 13 -> true
     | _ when op = 167      -> true
     | _ when op - 172 < 2  -> true
-    | _                    -> false
+    | _ when op - 192 < 2  -> true
+    | _                    -> floats.knows op
 
 let leave_block :=
   | (vm : bytes) (at : u32) : u32 -> (
@@ -373,6 +394,14 @@ let constant :=
       let _ := stack.push32 vm value;
       next
     )
+    | 67 -> (
+      let _ := stack.push vm 125 (word_at vm at) 0;
+      at + 4
+    )
+    | 68 -> (
+      let _ := stack.push vm 124 (word_at vm at) (word_at vm (at + 4));
+      at + 8
+    )
     | _  -> (
       let (low, high, next) := leb.signed64 vm at (word_at vm layout.body_end) 0 0 0;
       let _ := stack.push64 vm low high;
@@ -383,13 +412,14 @@ let constant :=
 let numeric :=
   | (vm : bytes) (op at : u32) : u32 -> (
     let _ := match true with
-      | _ when op = 69  -> test_zero vm 127
-      | _ when op < 80  -> binary32 vm op
-      | _ when op = 80  -> test_zero vm 126
-      | _ when op < 91  -> compare64 vm op
-      | _ when op < 124 -> binary32 vm op
-      | _ when op < 137 -> binary64 vm op
-      | _               -> conversion vm op;
+      | _ when floats.knows op -> floats.numeric vm op
+      | _ when op = 69         -> test_zero vm 127
+      | _ when op < 80         -> binary32 vm op
+      | _ when op = 80         -> test_zero vm 126
+      | _ when op < 91         -> compare64 vm op
+      | _ when op < 124        -> binary32 vm op
+      | _ when op < 137        -> binary64 vm op
+      | _                      -> conversion vm op;
     at
   )
 
@@ -491,7 +521,7 @@ let binary64 :=
       set_word vm (lower + 5) high
     )
 
-// i32.wrap_i64, i64.extend_i32_s and i64.extend_i32_u.
+// i32.wrap_i64, i64.extend_i32_s, i64.extend_i32_u, i32.extend8_s and i32.extend16_s.
 let conversion :=
   | (vm : bytes) (op : u32) : u32 -> match op with
     | 167 -> (
@@ -502,4 +532,6 @@ let conversion :=
       let value := stack.pop32 vm;
       stack.push64 vm value (4294967295 * flag (2147483647 < value))
     )
+    | 192 -> stack.push32 vm ((stack.pop32 vm + 128)   % 256   - 128)
+    | 193 -> stack.push32 vm ((stack.pop32 vm + 32768) % 65536 - 32768)
     | _   -> stack.push64 vm (stack.pop32 vm) 0

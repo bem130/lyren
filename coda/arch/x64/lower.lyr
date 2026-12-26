@@ -55,6 +55,8 @@ let env.package.arch.values
 
 let env.package.arch.moves
 
+let env.package.arch.references
+
 let env.package.arch.compute
 
 let env.package.arch.actions
@@ -196,14 +198,17 @@ let body :=
       | _ when at = stop -> to
       | _ when streaks.end_of b at v = at -> (
         let next := match code.form b at with
-          | words.literal   -> compute.instruction b at v to
-          | words.pair      -> compute.instruction b at v to
-          | words.single    -> compute.instruction b at v to
-          | words.calling   -> call b at v to
-          | words.acting    -> actions.instruction b at v to
-          | words.charging  -> actions.charge b at to
-          | words.on_floats -> compute.instruction b at v to
-          | words.formless  -> to;
+          | words.literal     -> compute.instruction b at v to
+          | words.pair        -> compute.instruction b at v to
+          | words.single      -> compute.instruction b at v to
+          | words.calling     -> call b at v to
+          | words.acting      -> actions.instruction b at v to
+          | words.charging    -> actions.charge b at to
+          | words.on_floats   -> compute.instruction b at v to
+          | words.referring   -> compute.instruction b at v to
+          | words.calling_ref -> call_through b at v to
+          | words.atomic      -> compute.instruction b at v to
+          | words.formless    -> to;
         body b n (code.after b at) stop (v + code.defined b at) (i + 1) next
       )
       | _ -> (
@@ -224,32 +229,45 @@ let call :=
     arrive b v (code.defined b at) next
   )
 
+// Every function with a reference to it leaves no debt, see debts.lyr.
+let call_through :=
+  | (b : bytes) (at v to : u32) : u32 -> (
+    let ready := debts.settle b 0 to |> rooms.settle b;
+    let (place, next) := references.for_call b at ready;
+    pass b (at + 6) next |> encoder.call_at b place |> arrive b v (code.defined b at)
+  )
+
 // The block that the code of the next one follows is known, so a jump to
 // it needs no instruction.
 let ending :=
   | (b : bytes) (room at follower to : u32) : u32 -> match code.finish b at with
-    | words.return  ->
+    | words.return   ->
       debts.settle b (cells.load b places.at_function |> debts.left_by b) to
         |> rooms.settle b
         |> pass b (at + 2)
         |> frame.leave b room
         |> encoder.return b
-    | words.jump    -> last_edge b follower (at + 2) to
-    | words.switch  -> match witness.subject_of b at with
+    | words.jump     -> last_edge b follower (at + 2) to
+    | words.switch   -> match witness.subject_of b at with
       | forms.flags -> on_flags b follower at to
       | forms.value -> (
         let v := cells.load b (at + 2);
         let (way, left) := code.first_edge b at;
         cases b follower v way left to
       )
-    | words.tail    ->
+    | words.tail     ->
       debts.settle b 0 to
         |> rooms.settle b
         |> pass b (at + 4)
         |> frame.leave b room
         |> jumps.to_function b branches.jump (cells.load b (at + 2))
-    | words.trap    -> debts.trap b branches.jump to
-    | words.endless -> to
+    | words.trap     -> debts.trap b branches.jump to
+    | words.tail_ref -> (
+      let ready := debts.settle b 0 to |> rooms.settle b;
+      let (place, next) := references.for_jump b at ready;
+      pass b (at + 6) next |> frame.leave b room |> encoder.jump_at b place
+    )
+    | words.endless  -> to
 
 // The moves of an edge happen before its jump.
 let collect :=

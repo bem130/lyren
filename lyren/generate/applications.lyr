@@ -112,6 +112,8 @@ let apply_declared :=
       | _ when some_word b head -> lower_some g b argument at
       | _ when outcome_tag b head < 2 -> lower_result g b node
       | _ when prelude_code b head = word_fail   -> lower_fail g b argument at
+      | _ when prelude_code b head - word_oom < 5 ->
+        failure_value g b (prelude_code b head - word_oom) argument
       | _ when prelude_code b head = word_mut    -> lend_range g b head argument
       | _ when prelude_code b head = word_future -> clause_value g b node
       | _ when prelude_code b head = word_fork   -> fork_future g b head argument at
@@ -184,8 +186,8 @@ let word_operation :=
   )
 
 // log of a text prints the text as an event of its own, in order with the
-// slot events, and gives unit. The prelude's log : string -> () takes a
-// string, so a str or a word is a type error at the argument.
+// slot events, and gives unit. A call of the prelude's log reads
+// a string, so a str or a word is a type error at the argument.
 let lower_log :=
   | (g b : bytes) (argument at : u32) : (u32, u32) -> (
     let (ty, text) := lower g b argument;

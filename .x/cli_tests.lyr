@@ -14,6 +14,7 @@ let main : u32 -> u32 :=
     let _   := replay_transcript (arg 1) "tests/next/groups";
     let _   := replay_transcript (arg 1) "tests/next/inputs";
     let _   := replay_transcript (arg 1) "tests/next/refusals";
+    let _   := replay_transcript (arg 1) "tests/next/untyped";
     let _   := replay_library (arg 1);
     let _   := replay_transcript (arg 1) "tests/lanes";
     let _   := replay_transcript (arg 1) "tests/coverage";
@@ -23,6 +24,7 @@ let main : u32 -> u32 :=
     let _   := stopped_mutation dir (arg 1);
     let _   := replay_transcript (arg 1) "lyren/std/examples";
     let _   := replay_transcript (arg 1) "lyren/compiler/examples/next";
+    let _   := replay_transcript (arg 1) "lyren/compiler/examples/http";
     replay_transcript (arg 1) "lyren/compiler/examples/dependent"
   )
 
@@ -42,6 +44,7 @@ let replay_library :=
     let _ := replay_transcript driver "tests/next/algebra";
     let _ := replay_transcript driver "tests/next/iter";
     let _ := replay_transcript driver "tests/next/list";
+    let _ := replay_transcript driver "tests/next/vectors";
     let _ := replay_transcript driver "tests/next/non_empty";
     let _ := replay_transcript driver "tests/next/queue";
     let _ := replay_transcript driver "tests/next/tree";
@@ -124,9 +127,10 @@ let long_mutation :=
 let stopped_mutation :=
   | (dir driver : u32) : u32 -> (
     let read_first := literal "x=$(dd bs=1 count=1 2>/dev/null)\\n";
-    let refuse     := literal "[ \"$x\" = l ] && exit 1\\n";
+    let refuse     := literal "[ \"$x\" = q ] && [ -e \"$0.ran\" ] && exit 1\\n";
+    let note       := literal "[ \"$x\" = q ] && : > \"$0.ran\"\\n";
     let hand_on    := literal "{ echo \"$x\" | tr -d \"\\\\n\"; cat; } | \"${0}s\"\\n";
-    let script     := cat read_first refuse hand_on;
+    let script     := cat (append read_first refuse) note hand_on;
     let _          := command dir (other_filter "cover" script driver);
     let mute       := join dir (literal "mute/lyr");
     let args       := literal "\ttest\t--mutate\t--dialect\ts0\tshapes.lyr";

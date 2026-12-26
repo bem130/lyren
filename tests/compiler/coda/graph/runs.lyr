@@ -7,9 +7,15 @@
 // as WASI programs, whose memory has a page behind that of the module. flat.lyr holds the
 // actions of flat.txt that write to a rule for each byte. The runs of data.txt read start
 // data and go the same ways, and the interpreter also gets the most that it can keep.
-// Those of floats.txt compute with floats, which the compiler refuses.
+// Those of floats.txt compute with floats and go the same ways as those of flat.txt.
+// So do those of references.txt, which call through references. The compiler refuses the
+// atomic forms and fences of atomics.txt, and atomics.lyr holds their writes to a rule for
+// each byte. The interpreter has no host, so the modules of host.txt run in the engine only.
 //
-// Two compilers with a mistake show that the engine notices one. At last the
+// The engine has no room for the largest memory. So for a range of an import there, the
+// suite reads the code instead: each one has to compare its end with 2^32.
+//
+// Four compilers with a mistake show that the engine notices one. At last the
 // suite looks for a line for every scenario of coda/.x/tests/semantics.jsonl.
 let main :=
   | (_ : u32) -> (
@@ -32,18 +38,41 @@ let main :=
     let _    := show "both end the same way as WASI programs\n";
     let real := every_line dir (graph_file "floats.txt") evaluated;
     let _    := report real " runs with floats got their answers\n";
+    let refs := every_line dir (graph_file "references.txt") evaluated;
+    let _    := report refs " runs with references got their answers\n";
+    let _    := every_line dir (graph_file "floats.txt")     wrapped;
+    let _    := every_line dir (graph_file "references.txt") wrapped;
+    let _    := show "both end the same way as WASI programs\n";
     let _    := in_child dir "A341248 | return" held;
     let _    := in_child dir "A341249 | inconclusive room" held;
     let _    := show "the interpreter kept as much start data as it has room for\n";
+    let last := "last_half | fullest | 100 half 14155774 | return 65534";
+    let _    := in_child dir last acted;
+    let _    := show "the last bytes of the largest memory can be read\n";
     let _    := in_child dir "flat" ruled;
     let _ := show "180 writes changed the right bytes, and a wrong copy was noticed\n";
+    let _    := atomic_runs dir;
     let wasi := every_line dir (graph_file "wasi.txt") wasi_checked;
     let _    := report wasi " WASI runs got their answers\n";
+    let host := every_line dir (graph_file "host.txt") hosted;
+    let _    := report host " runs with a host got their answers\n";
+    let _    := in_child dir "largest" far_ranged;
+    let _    := show "imports of the largest memory compare their ends with 2^32\n";
     let _    := in_child dir "wrong_compiler" controlled;
     let _    := in_child dir "wrong_check"    unchecked;
-    let _    := show "two wrong compilers were noticed\n";
+    let _    := in_child dir "wrong_nan"      nan_kept;
+    let _    := in_child dir "wrong_tail"     tail_kept;
+    let _    := show "four wrong compilers were noticed\n";
     let _    := in_child dir "scenarios" searched;
     show "every scenario has a line in a table\n"
+  )
+
+let atomic_runs :=
+  | (dir : bytes) : u32 -> (
+    let atom := every_line dir (graph_file "atomics.txt") evaluated;
+    let _    := report atom " runs with atomic forms got their answers\n";
+    let _    := in_child dir "atomics" atomic_ruled;
+    show "the rule for 192 atomic writes held, and it caught a wrong check\n"
   )
 
 let task := (
@@ -52,10 +81,16 @@ let task := (
   | sent
   | wrapped
   | held
+  | acted
   | ruled
+  | atomic_ruled
   | wasi_checked
+  | hosted
+  | far_ranged
   | controlled
   | unchecked
+  | nan_kept
+  | tail_kept
   | searched
 )
 
@@ -66,10 +101,16 @@ let answer_line :=
     | sent         -> send_line dir line
     | wrapped      -> wrap_line dir line
     | held         -> hold_line dir line
+    | acted        -> act_line dir line
     | ruled        -> bytes_agree dir
-    | wasi_checked -> wasi_line dir line
+    | atomic_ruled -> words_agree dir
+    | wasi_checked -> compiled_line dir "wasi"    line
+    | hosted       -> compiled_line dir "compile" line
+    | far_ranged   -> largest_ranges dir
     | controlled   -> control dir
     | unchecked    -> control_check dir
+    | nan_kept     -> control_nan   dir
+    | tail_kept    -> control_tail  dir
     | searched     -> scenarios_known 0
 
 let build_tools :=
@@ -117,7 +158,7 @@ let wrap_line :=
   | (dir line : bytes) : u32 -> (
     let request := part line 2;
     let fuel    := slice request 0 (find request 32 0);
-    match part line 3 |> is_compared fuel with
+    match part line 3 |> is_compared line fuel with
       | false -> 0
       | true  -> (
         let module := run_as_program dir (part line 1) request;
@@ -128,14 +169,37 @@ let wrap_line :=
       )
   )
 
+// A program cannot say how many units it spent, so an answer with a `;` has no such way.
+// Neither has a run that the engine does not end, whose line has a fifth part.
 let is_compared :=
-  | (fuel answer : bytes) : bool -> match get (answer, 0) |> kind_of with
-    | ended   -> find fuel 47 0 = size fuel
+  | (line fuel answer : bytes) : bool -> match get (answer, 0) |> kind_of with
+    | ended   -> match find answer 59 0 - size answer with
+      | 0 when has_fifth line answer -> false
+      | 0 -> find fuel 47 0 = size fuel
+      | _ -> false
     | stopped -> false
     | refused -> false
 
 let case_file :=
   | (dir : bytes) : bytes -> append_bytes dir "case.wasm"
+
+// The module `spans` has four imports with a range each. `i64.const 2^32` and `i64.gt_u`
+// stand in the code of each call.
+let largest_ranges :=
+  | (dir : bytes) : u32 -> (
+    let edit  := "\"memory\":1 => \"memory\":65536";
+    let input := module_file dir "spans" edit;
+    let _     := run dir (append_bytes dir "compile") input (case_file dir) 0;
+    let code  := case_file dir |> load_within 32768;
+    require (occurrences code "\x42\x80\x80\x80\x80\x10\x56" 0 0 = 4) "a range ends early"
+  )
+
+let occurrences :=
+  | (hay needle : bytes) (at n : u32) : u32 -> match size hay - at < size needle with
+    | true  -> n
+    | false -> match same (slice hay at (at + size needle)) needle with
+      | true  -> occurrences hay needle (at + 1) (n + 1)
+      | false -> occurrences hay needle (at + 1) n
 
 // A request to limits.lyr, and the answer to a run of the module that it writes.
 let hold_line :=
@@ -156,6 +220,18 @@ let bytes_agree :=
     let wrong := compile dir unit "wrong_flat";
     let found := append_bytes dir "found";
     run dir wrong (graph_file "flat.txt") found 1
+  )
+
+// A check that lets each address pass writes a word that is not aligned.
+let words_agree :=
+  | (dir : bytes) : u32 -> (
+    let _     := build_tool dir (graph_file "atomics.lyr") "atomics";
+    let _     := observe dir (append_bytes dir "atomics") (alloc 0) 0 (alloc 0);
+    let old   := "match x % extent with";
+    let unit  := write_edited dir "atomics.lyr" old "match x % 1 with" "wrong_atomics";
+    let wrong := compile dir unit "wrong_atomics";
+    let found := append_bytes dir "found";
+    run dir wrong (graph_file "atomics.txt") found 1
   )
 
 // A refusal of the interpreter exits with 1. An answer exits with 0, also
@@ -213,15 +289,16 @@ let engine_line :=
       must_answer dir request (output_of request core)
     )
 
-// Each line of wasi.txt has the parts `NAME | MODULE | EDIT | REQUEST | ANSWER`.
-// With a `-` for the request the WASI compiler has to refuse the module with ANSWER, or to
-// take it if that is `valid`. The engine does not have as many pages as a module can ask for.
-let wasi_line :=
-  | (dir line : bytes) : u32 -> (
+// Each line of wasi.txt and host.txt has the parts
+// `NAME | MODULE | EDIT | REQUEST | ANSWER`. A `-` request expects the compiler to refuse
+// the module with ANSWER, or to take it if that is `valid`. The engine does not have as
+// many pages as a module can ask for.
+let compiled_line :=
+  | (dir leaf line : bytes) : u32 -> (
     let input   := module_file dir (part line 1) (part line 2);
     let request := part line 3;
     let answer  := part line 4;
-    let tool    := append_bytes dir "wasi";
+    let tool    := append_bytes dir leaf;
     match same request "-" with
       | true  -> match same answer "valid" with
         | true  -> run dir tool input (case_file dir) 0
@@ -254,11 +331,38 @@ let control_check :=
     let input := module_file dir "wasi_mem" edit;
     let _     := run dir (append_bytes dir "wasi") input (case_file dir) 0;
     let _     := must_answer dir "0 _start < Z" "ZAB\ntrap\n";
-    let unit  := write_edited dir "wasi.lyr" "binary.signed b limit 0"
-      "binary.signed b (limit + 1) 0" "wrong_wasi";
+    let unit  := write_edited dir "wasi.lyr" "binary.signed b limit high"
+      "binary.signed b (limit + 1) high" "wrong_wasi";
     let wrong := compile_wide dir unit "wrong_wasi";
     let _     := run dir wrong input (case_file dir) 0;
     must_answer dir "0 _start < Z" "ZAB\nreturn\n"
+  )
+
+// Let the compiler keep the NaN that the engine makes, whose sign is set.
+let control_nan :=
+  | (dir : bytes) : u32 -> (
+    let input := module_path dir "floats";
+    let _     := compiled dir input;
+    let _     := must_answer dir "0 fdiv_f32 0 0" "return 2143289344\n";
+    let old   := "one_nan b to value done";
+    let unit  := write_edited dir "compile.lyr" old "set_local b value done" "wrong";
+    let wrong := compile_wide dir unit "wrong";
+    let _     := run dir wrong input (case_file dir) 0;
+    must_answer dir "0 fdiv_f32 0 0" "return -4194304\n"
+  )
+
+// Let the compiler keep the caller at a tail call through a reference. The engine has room
+// for 256 calls.
+let control_tail :=
+  | (dir : bytes) : u32 -> (
+    let input := module_path dir "references";
+    let _     := compiled dir input;
+    let _     := must_answer dir "0 counted 300" "return 300\n";
+    let unit := write_edited dir "compile.lyr" "through b 19 at to" "through b 17 at to"
+      "wrong";
+    let wrong := compile_wide dir unit "wrong";
+    let _     := run dir wrong input (case_file dir) 0;
+    must_answer dir "0 counted 300" "limit\n"
   )
 
 // The lines of pending.txt say what the other scenarios wait for.
@@ -274,7 +378,7 @@ let scenarios_known :=
   )
 
 let graph_table :=
-  | (leaf : bytes) : bytes -> graph_file leaf |> load_within 32768
+  | (leaf : bytes) : bytes -> graph_file leaf |> load_within 65536
 
 // A row starts with its name in quotes, behind `{"id":`.
 let every_scenario :=

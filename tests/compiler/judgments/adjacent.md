@@ -180,7 +180,7 @@ The programs beside the scenarios of the [replay](README.md).
 | [shared_range](cases/shared_range.lyr) | shared_sum | So is the 300 of `n + 300`, which meets the octet of another use. |
 | [shared_elements](cases/shared_elements.lyr) | shared_sum | The elements of an array of numerals share their type too. |
 | [shared_declared](cases/shared_declared.lyr) | shared_sum | So do the uses of the declaration `let three := 3`. |
-| [later_effects](cases/later_effects.lyr) | judgments_sort | Current checker regression. Chapter 28 requires joining both latent rows before checking the caller. |
+| [later_effects](cases/later_effects.lyr) | judgments_sort | A first branch that is pure and a later one that logs join to a function that may log: the run logs `noisy` once and returns 3. |
 | [later_joined](cases/later_joined.lyr) | judgments_sort | A first branch that logs fixes a function that may log, and a pure one fits there: the run logs `noisy` once and returns 3. |
 | [pattern_first](cases/pattern_first.lyr) | judgments_guard | `0` matches the arm of 0 and the run returns 7, as the generated code does. |
 | [pattern_rest](cases/pattern_rest.lyr) | judgments_guard | 5 matches no numeral, so the final `_` runs: 9. |
@@ -239,6 +239,8 @@ The programs beside the scenarios of the [replay](README.md).
 | [arms_budget](cases/arms_budget.lyr) | arms_deep | Six arms split a deeper tree, and an arm would meet a case 15,047 times: `limit steps`, where the checker used to run out of native fuel and print nothing. |
 | [many_types](cases/many_types.lyr) | arms_deep | 120 calls of a generic function make more than 4,096 types: accepted, where they used to end with `limit types`. |
 | [parameter_piped](cases/parameter_piped.lyr) | applied_parameter | `x \|> x` for an `x : a` is unsupported, as every stage whose type is no function known before the input. |
+| [callback_told](cases/callback_told.lyr) | parameter_piped | `stepped (\| sum n -> sum + n) (log "start"; u8 1) (log "last"; u8 41)` checks its last argument first, which tells the type of `n`, and still runs it last: the run logs `start`, then `last`. |
+| [callback_untold](cases/callback_untold.lyr) | callback_told | No argument tells what the `n` of `\| n -> 1` is: unsupported at `n`. |
 | [unknown_callee](cases/unknown_callee.lyr) | applied_parameter | `g 3` for a `g` out of `none` is unsupported and no type error, since its type is still unknown. |
 | [record_constructors](cases/record_constructors.lyr) | judgments_sort | Two arms that give the constructors of two records differ in type, however alike their fields are. |
 | [effect_clause](cases/effect_clause.lyr) | applied_parameter | A constructor clause with `{e : effect}` alone is unsupported, since a set splits at an explicit input. |
@@ -277,7 +279,7 @@ The programs beside the scenarios of the [replay](README.md).
 | [octet_end](cases/octet_end.lyr) | octet_plain | `i ≤ slice.len b` lets the length itself through. |
 | [octet_wrapped](cases/octet_wrapped.lyr) | octet_end | `i + 1` wraps to 0 for the largest `i`, so the guard says nothing about `i`. |
 | [octet_other](cases/octet_other.lyr) | octet_end | The length of `c` proves nothing about `b`. |
-| [octet_backwards](cases/octet_backwards.lyr) | octet_end | Both bounds lie in the slice, but `i` may be above `j`: unsupported at `i`. |
+| [octet_backwards](cases/octet_backwards.lyr) | octet_end | Both bounds lie in the slice, but `i` may be above `j`, and the pure result names no failure: an effect error at `i`. |
 | [octet_later](cases/octet_later.lyr) | octet_other | What a future compares holds inside it alone. |
 | [octet_written](cases/octet_written.lyr) | octet_end | An exclusive slice may be replaced between two reads, so its length proves nothing yet. |
 | [vector_below](cases/vector_below.lyr) | taken | An index of -2 ** 64 ends the read with `bounds`. Before: its lowest 64 bits, which are zero, read the first element. |

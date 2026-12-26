@@ -38,6 +38,41 @@ An i32 in a register has zeros above it. An instruction that writes 32 bits
 clears the rest, so `extend_u` only needs a move, and none if both values share
 a register.
 
+## Floats
+
+A [float](../../graph/floats.md) is its bits, in a register or slot for words, and an `f32`
+has zeros above it. So the choice of registers, moves, calls and frames are those of words,
+and nothing on the way can change a bit of a NaN. An operation brings the bits into d0 and
+d1, computes there and takes its result out again. No register for floats that a caller
+keeps is changed. That costs moves which a choice of registers for floats could save.
+
+- `fpcr` says how the processor rounds, whether it keeps subnormal numbers and whether an
+  operation may fault. A program for Linux sets it to zero where it starts. For macOS an
+  entry and a program keep the one of their caller in their [frame](frame.lyr) and give it
+  back. A function of the system runs with that one too.
+- The processor hands on the bits of a NaN that goes in. So a comparison of the result with
+  itself follows, and a NaN becomes the one of the format.
+- `fcvtzu` and `fcvtzs` take the nearest word if the float has none. So the number without
+  its fraction is compared with both ends of the word before, and a NaN is not below the
+  upper one.
+
+## References
+
+A [reference](../../graph/references.md#on-a-processor) is an address of code. `adr` computes
+it from its own place and gets 1 MiB far. A program can be longer, and a function further
+down has no place yet when its reference is written. So `adr` names the function only if that
+stands near enough above. For any other one it names a jump two instructions behind itself,
+which gets 128 MiB far:
+
+```text
+adr x3, .+8
+b   .+8
+b   FUNCTION
+```
+
+A call brings the reference into x15 before the inputs move, and `blr` or `br` takes it from
+there. Neither these moves nor the end of the frame uses that register.
+
 ## Calls and frames
 
 The first 15 inputs and results stand in x0, x1 and so on. The others go
@@ -56,7 +91,7 @@ An exported function has an [entry](entry.lyr) with the type
 
 | Answer | Meaning |
 | --- | --- |
-| 0 | The function returned, and its results are written with zeros above an i32 |
+| 0 | The function returned, and its results are written with zeros above an i32 or an f32. A [float](#floats) is its bits |
 | 1 | The function reached a trap |
 | 2 | A call found no room, since the stack may grow by 256 KiB. The interpreter calls this `inconclusive room`, not a trap |
 
@@ -101,10 +136,11 @@ cc "$P/main.c" "$P/sum.o" -o "$P/sum" && "$P/sum"
 ```
 
 This prints `0 5050`. The answers of the tool are those for the
-[spots](../../machine/README.md#print-the-spots), with an object file in the place of the lines.
-`unsupported instruction` means that the module has an
-[action](../../graph/README.md#actions), since C brings no memory, streams or units
-for it, or an operation on [floats](../../graph/floats.md). The file is written last, so a refused module leaves no part of one.
+[spots](../../machine/README.md#print-the-spots), with an object file in the place of the
+lines. `unsupported instruction` means that the module has an
+[action](../../graph/README.md#actions), since C brings no memory, streams or units for it,
+or an [atomic form](../../graph/atomics.md). The file is written last, so a refused module
+leaves no part of one.
 
 ## Programs
 
@@ -290,6 +326,8 @@ The programs for this processor are in [targets](../../targets/README.md#program
 | [steps.lyr](steps.lyr) | One step of a value between registers, slots and literals |
 | [frame.lyr](frame.lyr) | The part of the stack that a function uses |
 | [operations.lyr](operations.lyr) | Operations, conversions and comparisons on registers |
+| [floats.lyr](floats.lyr) | Operations on floats |
+| [references.lyr](references.lyr) | The address of a function, and a call and a jump to one |
 | [access.lyr](access.lyr) | Loads and stores, and the test of an address |
 | [charges.lyr](charges.lyr) | Units and room |
 | [lower.lyr](lower.lyr) | The names of the [shared lowerer](../../machine/README.md#registers-only) |
@@ -297,5 +335,9 @@ The programs for this processor are in [targets](../../targets/README.md#program
 | [ranges.lyr](ranges.lyr) | The routines that copy and fill a range of the memory |
 | [start_data.lyr](start_data.lyr) | The loop that copies the [start data](../../system/README.md#start-data) into the memory |
 | [macos.lyr](macos.lyr) | What an object file for macOS says about the processor |
+| [bridges.lyr](bridges.lyr), [services.lyr](services.lyr) | How a program for Linux calls an [import](../../system/README.md#imports), and what a service of the process does |
+| [adapters.lyr](adapters.lyr) | How a program for macOS calls a [function of C](../../system/README.md#functions-of-c) |
+| [handed.lyr](handed.lyr) | What both do before the call: the tests of the ranges, and the inputs as foreign code gets them |
+| [linked.lyr](linked.lyr) | A program for Linux on this processor goes to no linker yet |
 | [entry.lyr](entry.lyr) | The entries of exported functions and the ways out |
 | [exports.lyr](exports.lyr) | All code of a module for C |

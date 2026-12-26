@@ -22,16 +22,27 @@ let env.package.graph.shape
 
 let env.package.graph.binary
 
+let env.package.graph.binary.(get_global, get_local, set_global, set_local, trap_if)
+
+let env.package.graph.imports
+
+let env.package.graph.host_call
+
+let env.package.graph.real_ops
+
+let env.package.graph.table
+
 // The parts that are still open wait in a list, last in, first out. A part
 // has ten bytes: its kind, how many cases are left, a place, which is a
 // block or a case of a switch, and the block that the switch ends. A block
 // has at most three open parts, one of a loop and two of a switch, so there
 // is room for all of them.
-let parts      := places.own + 49152
+let parts := places.own + 49152
 
-let flags      := parts + 10 * 3 * 4096
+let flags := parts + 10 * 3 * 4096
 
-let {pub} room := flags + 16
+// Behind the tables of all tools.
+let {pub} room := places.extent
 
 let {pub} has_read :=
   | (b : bytes) : u32 -> get (b, flags)
@@ -45,12 +56,23 @@ let {pub} has_room :=
 let {pub} has_spend :=
   | (b : bytes) : u32 -> get (b, flags + 3)
 
+// The number of the global that says whether code of a library runs, plus one. It is 0 if
+// the module has none. See library.lyr.
+let {pub} running :=
+  | (b : bytes) : u32 -> match get (b, flags + 12) with
+    | 0 -> 0
+    | _ -> has_room b + 2 * has_spend b + 1
+
+let {pub} be_library :=
+  | (b : bytes) : u32 -> put (b, flags + 12, 1)
+
 // Find which actions and charges the module uses so the sections only include
 // the imports and globals that it needs.
 let {pub} scan :=
   | (b : bytes) : u32 -> (
     let _ := cells.store4 b flags 0;
-    let _ := scan_functions b places.code;
+    let _ := put (b, flags + 12, 0);
+    let _ := imports.stop b |> scan_functions b;
     set_io b 0 (has_read b) 0
   )
 
@@ -85,13 +107,13 @@ let scan_instructions :=
     match next - at with
       | 0 -> code.after_ending b at
       | _ -> (
-        let _ := note_action b (code.operation b at);
+        let _ := note_action b (code.operation b at) at;
         scan_instructions b next
       )
   )
 
 let note_action :=
-  | (b : bytes) (op : u32) : u32 -> match words.form_of op with
+  | (b : bytes) (op at : u32) : u32 -> match words.form_of op with
     | words.literal  -> 0
     | words.pair     -> 0
     | words.single   -> 0
@@ -117,8 +139,11 @@ let note_action :=
       | words.spend -> put (b, flags + 3, 1)
       | words.enter -> put (b, flags + 2, 1)
       | words.leave -> put (b, flags + 2, 1)
-    | words.on_floats -> 0
-    | words.formless  -> 0
+    | words.on_floats   -> 0
+    | words.referring   -> cells.load b (at + 2) |> table.want b
+    | words.calling_ref -> 0
+    | words.atomic      -> 0
+    | words.formless    -> 0
 
 let {pub} part := (
   | tree
@@ -183,14 +208,17 @@ let {pub} body :=
 let run_end :=
   | (b : bytes) (n count type : u32) : u32 -> match n with
     | _ when n = count             -> n
-    | _ when homes.type b n = type -> run_end b (n + 1) count type
+    | _ when local_type b n = type -> run_end b (n + 1) count type
     | _                            -> n
+
+let local_type :=
+  | (b : bytes) (n : u32) : u32 -> homes.type b n |> table.value_type
 
 let groups_from :=
   | (b : bytes) (n count groups : u32) : u32 -> match n with
     | _ when n = count -> groups
     | _ -> (
-      let next := homes.type b n |> run_end b n count;
+      let next := local_type b n |> run_end b n count;
       groups_from b next count (groups + 1)
     )
 
@@ -198,11 +226,11 @@ let locals :=
   | (b : bytes) (n count at : u32) : u32 -> match n with
     | _ when n = count -> at
     | _ -> (
-      let type := homes.type b n;
+      let type := local_type b n;
       let next := run_end b n count type;
       checked at
         |> binary.number b (next - n)
-        |> binary.byte b (127 - type)
+        |> binary.byte b type
         |> locals b next count
     )
 
@@ -268,16 +296,16 @@ let open_joins :=
 let ending :=
   | (b : bytes) (n last at level count : u32) : (u32, u32, u32) ->
     match code.operation b last |> words.ending_of with
-      | words.return  -> (
+      | words.return   -> (
         let next := checked at |> values b (last + 2) |> binary.byte b 15;
         (next, level, count)
       )
-      | words.jump    -> edge b n (last + 2) at level count
-      | words.switch  -> (
+      | words.jump     -> edge b n (last + 2) at level count
+      | words.switch   -> (
         let cases := cells.load b (last + 4);
         (at, level, push b choice cases (last + 6) n count)
       )
-      | words.tail    -> (
+      | words.tail     -> (
         let index := cells.load b (last + 2) |> names.mark b;
         let next  := checked at
           |> values b (last + 4)
@@ -285,8 +313,12 @@ let ending :=
           |> binary.number b index;
         (next, level, count)
       )
-      | words.trap    -> (binary.byte b 0 (checked at), level, count)
-      | words.endless -> (at, level, count)
+      | words.trap     -> (binary.byte b 0 (checked at), level, count)
+      | words.tail_ref -> (
+        let next := checked at |> values b (last + 6) |> table.tail_call b last;
+        (next, level, count)
+      )
+      | words.endless  -> (at, level, count)
 
 // Compare with one case after the other. The last edge needs no test.
 let choose :=
@@ -326,12 +358,6 @@ let edge :=
 let jump :=
   | (b : bytes) (label at : u32) : u32 -> binary.byte b 12 at |> binary.number b label
 
-let get_local :=
-  | (b : bytes) (n at : u32) : u32 -> binary.byte b 32 at |> binary.number b n
-
-let set_local :=
-  | (b : bytes) (n at : u32) : u32 -> binary.byte b 33 at |> binary.number b n
-
 let values :=
   | (b : bytes) (list at : u32) : u32 ->
     values_from b (list + 2) (code.after_list b list) at
@@ -361,9 +387,10 @@ let instructions :=
           let high := match words.is_wide type with
             | true  -> code.high b place
             | false -> binary.sign low;
-          binary.byte b (65 + type) next
-            |> binary.signed b low high
-            |> set_local b value
+          let done := match words.is_float type with
+            | true  -> real_ops.literal b place next
+            | false -> binary.byte b (65 + type) next |> binary.signed b low high;
+          set_local b value done
             |> instructions b stop last (value + 1)
         )
         | words.pair     -> (
@@ -380,11 +407,15 @@ let instructions :=
             |> instructions b stop last (value + 1)
         | words.calling  -> (
           let callee := cells.load b (place + 2);
-          let count  := names.code b callee |> code.results b |> cells.load b;
-          values b (place + 4) next
-            |> binary.byte   b 16
-            |> binary.number b (names.mark b callee)
-            |> set_locals b value count
+          let target := names.code b callee;
+          let count  := code.results b target |> cells.load b;
+          let called := match code.is_import b target with
+            | true  -> host_call.call b place (running b) next
+            | false ->
+              values b (place + 4) next
+                |> binary.byte   b 16
+                |> binary.number b (names.mark b callee);
+          set_locals b value count called
             |> instructions b stop last (value + count)
         )
         | words.acting   -> (
@@ -395,8 +426,22 @@ let instructions :=
         | words.charging ->
           charge b op (cells.load4 b (place + 2)) next
             |> instructions b stop last value
-        | words.on_floats -> text.stop "unsupported instruction"
-        | words.formless  -> at
+        | words.on_floats   ->
+          real_ops.operation b place value next
+            |> instructions b stop last (value + 1)
+        | words.referring   ->
+          table.reference b place next
+            |> set_local b value
+            |> instructions b stop last (value + 1)
+        | words.calling_ref -> (
+          let count := code.defined b place;
+          values b (place + 6) next
+            |> table.call b place
+            |> set_locals b value count
+            |> instructions b stop last (value + count)
+        )
+        | words.atomic      -> text.stop "unsupported instruction"
+        | words.formless    -> at
     )
 
 let action :=
@@ -493,16 +538,10 @@ let range_check :=
       | 0 -> at
       | _ ->
         get_local b addr at
-          |> binary.byte   b 173
-          |> get_local     b count
-          |> binary.byte   b 173
-          |> binary.byte   b 124
-          |> binary.byte   b 66
-          |> binary.signed b limit 0
-          |> binary.byte   b 86
-          |> opening       b 4
-          |> binary.byte   b 0
-          |> binary.byte   b 11
+          |> binary.byte b 173
+          |> get_local   b count
+          |> binary.byte b 173
+          |> host_call.must_end_within b limit 0
   )
 
 let three_locals :=
@@ -518,12 +557,6 @@ let bulk_op :=
 let memory_op :=
   | (b : bytes) (op at : u32) : u32 ->
     binary.byte b op at |> binary.byte b 0 |> binary.byte b 0
-
-let get_global :=
-  | (b : bytes) (n at : u32) : u32 -> binary.byte b 35 at |> binary.number b n
-
-let set_global :=
-  | (b : bytes) (n at : u32) : u32 -> binary.byte b 36 at |> binary.number b n
 
 let charge :=
   | (b : bytes) (op amount at : u32) : u32 -> match words.charge_of op with

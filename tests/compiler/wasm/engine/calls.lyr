@@ -8,12 +8,28 @@ let env.package.compiler.wasm.engine.state
 let env.package.compiler.wasm.engine.state.(half_at, word_at, set_half, set_word)
 let env.package.compiler.wasm.engine.state.(invalid, stop, stopped, trap, negate)
 
-// return_call puts the arguments in place of the frame and leaves the
-// call record, whose callee is now the new function. Its results have to
-// be those of the function that it replaces. Decoding refused imports.
+// return_call, whose callee is no import. Decoding refused those.
 let {super} tail :=
   | (vm : bytes) (at : u32) : u32 -> (
     let (callee, _) := leb.immediate vm at 0 1;
+    replace vm callee
+  )
+
+// return_call_indirect. The table can have an import, which is refused here.
+let {super} tail_indirect :=
+  | (vm : bytes) (at : u32) : u32 -> (
+    let (expected, _) := leb.immediate vm at 0 1;
+    let entry := checked_entry vm expected;
+    match entry with
+      | 0 -> 0
+      | _ when entry < word_at vm layout.imports + 1 -> invalid vm
+      | _                                            -> replace vm (entry - 1)
+  )
+
+// Put the arguments in place of the frame and leave the call record, whose callee is now
+// the new function. Its results have to be those of the function that it replaces.
+let replace :=
+  | (vm : bytes) (callee : u32) : u32 -> (
     let type_index := function_word vm callee 0;
     let params     := type_byte vm type_index 0;
     let count      := half_at vm layout.values;
@@ -100,7 +116,7 @@ let zeros :=
     | 0                 -> 0
     | _ when stopped vm -> 0
     | _ when tag = 127  -> (let _ := stack.push32 vm 0; zeros vm tag (count - 1))
-    | _                 -> (let _ := stack.push64 vm 0 0; zeros vm tag (count - 1))
+    | _                 -> (let _ := stack.push vm tag 0 0; zeros vm tag (count - 1))
 
 // Move the results to the frame base and restore the caller. Returning
 // from the entry stops the engine.
@@ -145,10 +161,27 @@ let {super} direct :=
 let invoke :=
   | (vm : bytes) (callee resume : u32) : u32 -> match callee with
     | _ when callee < word_at vm layout.imports -> (
-      let _ := host_call vm (function_word vm callee 1);
-      resume
+      let host := function_word vm callee 1;
+      match host with
+        | 7 -> call_back vm callee resume
+        | _ -> (
+          let _ := host_call vm host;
+          resume
+        )
     )
     | _                                         -> enter_function vm callee resume
+
+// host.back calls the export `back`, whose type has to be its own, and gives the result.
+let call_back :=
+  | (vm : bytes) (callee resume : u32) : u32 -> match word_at vm layout.back with
+    | 0 -> invalid vm
+    | _ -> (
+      let target := word_at vm layout.back - 1;
+      let wanted := function_word vm callee 0;
+      match same_fields vm wanted (function_word vm target 0) 0 32 with
+        | true  -> enter_function vm target resume
+        | false -> invalid vm
+    )
 
 // The way of the bytes in a host transfer.
 let transfer := (
@@ -156,13 +189,30 @@ let transfer := (
   | from_memory
 )
 
-// Hosts 1 and 2 are env.read and env.write, 3 and 4 fd_read and fd_write.
+// Hosts 1 and 2 are env.read and env.write, 3 and 4 fd_read and fd_write. The hosts 5,
+// 6, 9 and 10 are host.same, host.wide, host.single and host.double, which give back their
+// i32, i64, f32 or f64. Host 8 is proc_exit, which ends the run like a return without
+// results.
 let host_call :=
   | (vm : bytes) (host : u32) : u32 -> match host with
-    | 1 -> stack.push32 vm (read 0)
-    | 2 -> emit_byte vm (stack.pop32 vm)
-    | 3 -> wasi_call vm to_memory
-    | _ -> wasi_call vm from_memory
+    | 1  -> stack.push32 vm (read 0)
+    | 2  -> emit_byte vm (stack.pop32 vm)
+    | 3  -> wasi_call vm to_memory
+    | 8  -> (
+      let _ := set_half vm layout.values 0;
+      stop vm state.returned
+    )
+    | 5  -> give_back vm 127
+    | 6  -> give_back vm 126
+    | 9  -> give_back vm 125
+    | 10 -> give_back vm 124
+    | _  -> wasi_call vm from_memory
+
+let give_back :=
+  | (vm : bytes) (tag : u32) : u32 -> (
+    let (low, high) := stack.pop vm tag;
+    stack.push vm tag low high
+  )
 
 let emit_byte :=
   | (vm : bytes) (value : u32) : u32 -> match get (vm, layout.stop) with
@@ -296,11 +346,19 @@ let save_caller :=
     set_word vm (at + 20) callee
   )
 
-// A table entry is a function index plus one. Zero is a null entry. The
-// callee's type must equal the expected type.
 let {super} indirect :=
   | (vm : bytes) (at : u32) : u32 -> (
     let (expected, after_type) := leb.immediate vm at 0 1;
+    let entry := checked_entry vm expected;
+    match entry with
+      | 0 -> 0
+      | _ -> invoke vm (entry - 1) (after_type + 1)
+  )
+
+// The table entry that the top of the stack names. It is a function index plus one, and
+// zero is a null entry. The callee's type must equal the expected type. A trap gives zero.
+let checked_entry :=
+  | (vm : bytes) (expected : u32) : u32 -> (
     let slot  := stack.pop32 vm;
     let entry := match slot with
       | _ when slot < word_at vm layout.table ->
@@ -309,7 +367,6 @@ let {super} indirect :=
     match entry with
       | _ when stopped vm -> 0
       | 0                 -> trap vm
-      | _ when same_fields vm expected (function_word vm (entry - 1) 0) 0 32 ->
-        invoke vm (entry - 1) (after_type + 1)
+      | _ when same_fields vm expected (function_word vm (entry - 1) 0) 0 32 -> entry
       | _                                                                    -> trap vm
   )

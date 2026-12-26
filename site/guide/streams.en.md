@@ -9,6 +9,7 @@ Byte 46 means a dot and 35 means #. Predict the output by replacing only the dot
 ```lyren
 let main :=
   | () -> scan 0
+       // ^?
 
 let scan :=
   | (count : u32) : u32 -> (
@@ -49,6 +50,18 @@ Supply `A..B.` with a line break. Add a clause that converts an uppercase B to a
 :::answer Check your answer
 Put `| 66 -> 98` before the wildcard in `pulse`. You get `A##b#`. The scan loop and its end-of-input handling stay the same.
 :::
+
+## Trace a recursive call on paper {#trace}
+
+Try `A.` without a newline. The first call, `scan 0`, reads 65 and writes `A` unchanged. Then `scan 1` reads 46 and writes 35, the byte for `#`. Finally `scan 2` reaches EOF and returns 2.
+
+The output is `A#`. The 2 counts processed bytes and stays out of the output. Starting with empty input returns 0 on the first call without writing anything.
+
+## Count reads for a Japanese character {#utf8}
+
+Enter `あ.`. UTF-8 encodes `あ` as three bytes, 227, 129 and 130. None equals 46, so they pass through in order. Only the final dot changes. The screen shows `あ#`.
+
+Without a trailing newline there are four reads of data and one final read for EOF. Reversing every byte to reverse the characters would break that three-byte sequence.
 
 ## Sources {#section-4}
 

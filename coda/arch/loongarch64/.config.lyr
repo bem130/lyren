@@ -55,23 +55,40 @@ let charges := lib (name := "charges", deps := [branches, flagless "charges"])
 
 let streams := lib (name := "streams", deps := [frame, machine "streams"])
 
-let lower   := lib (
+let scalars := lib (
+  name := "scalars",
+  deps := [graph "words", decide, machine "limits", machine "jumps"],
+)
+
+let floats     := lib (name := "floats",     deps := [scalars, machine "floats"])
+
+let references := lib (name := "references", deps := [machine "referenceless"])
+
+let lower := lib (
   name := "lower",
-  deps := [machine "lower", operations, access, ranges, charges, streams],
+  deps := [
+    machine "lower", operations, access, floats, references, ranges, charges,
+    streams,
+  ],
 )
 
 let layout   := lib (name := "layout", deps := [linux "regions"])
 
 let faults   := lib (name := "faults")
 
+let bridges  := lib (name := "bridges", deps := [machine "bridgeless"])
+
+let linked   := lib (name := "linked",  deps := [machine "linkless"])
+
 let on_linux := lib (
   name := "linux",
-  deps := [layout, faults, streams, linux "steps", system "order"],
+  deps := [layout, faults, streams, scalars, linux "steps", system "order"],
 )
 
 let {pub} project := package (
   targets := [
-    bank, encoder, distances, branches, decide, steps, forms, frame, operations,
-    access, ranges, charges, streams, lower, layout, faults, on_linux,
+    bank, encoder, distances, branches, decide, steps, forms, frame, operations, access,
+    ranges, charges, streams, scalars, floats, references, lower, layout, faults,
+    bridges, linked, on_linux,
   ],
 )

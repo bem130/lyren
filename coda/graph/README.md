@@ -4,12 +4,13 @@
 
 Wire v1 is the format of [Coda](../README.md): blocks with inputs, branches over several
 cases, calls with several results, tail calls, words of 32 and 64 bits, and a memory of
-bytes. The [execution rules](../.x/spec/semantics.md#execution) say what a module does.
-This page says which modules are valid and how each other one is refused. No tool reads
-another version. An addition keeps version 1: each valid module does the same, and an
-older tool refuses a new one. It refuses `send`, `stop`, the [wide accesses](#actions) and
-[floats](floats.md) with `P8`, a memory of more than 255 pages with `P9`, and [start
-data](data.md) and [imports](imports.md) with `P4`.
+bytes. The [execution rules](../.x/spec/semantics.md#execution) say what a module does. This
+page says which modules are valid and how each other one is refused. No tool reads another
+version. An addition keeps version 1: each valid module does the same, and an older tool
+refuses a new one. It refuses `send`, `stop`, the [wide accesses](#actions),
+[floats](floats.md), [references](references.md) and [atomic forms](atomics.md) with `P8`, a
+memory of more than 255 pages with `P9`, and [start data](data.md) and
+[imports](imports.md) with `P4`.
 
 ```json
 {"version":1,"exports":["sum"],"functions":[
@@ -38,9 +39,10 @@ escapes, since no name needs one.
 - A function has a list of result types and at least one block. Its inputs
   are the inputs of block 0, which no edge may lead to.
 - A block has a list of input types, a list of instructions and an ending.
-- A type is `i32` or `i64`, a word of 32 or 64 bits, or a [float](floats.md), `f32`
-  or `f64`. No instruction has a signed or an unsigned type. The operations that differ
-  say which they mean. Narrower numbers live in an `i32`.
+- A type is `i32` or `i64`, a word of 32 or 64 bits, a [float](floats.md), `f32` or `f64`,
+  or the signature of a [reference](references.md), `["fn",[inputs],[results]]`. No
+  instruction has a signed or an unsigned type. The operations that differ say which they
+  mean. Narrower numbers live in an `i32`.
 
 ### Values
 
@@ -73,6 +75,8 @@ computed whenever it is used.
 | `["extend_u",a]`, `extend_s` | An `i32` | The same unsigned or signed number as an `i64` |
 | `fadd`, `feq`, `to_s` and thirteen more | | The [operations on floats](floats.md) |
 | `["call",f,a...]` | The inputs of f, which can be an [import](imports.md) | The results of f |
+| `["ref",f]` | | A [reference](references.md) to the function f |
+| `["call_ref",r,a...]` | A reference and the inputs of its function | The results of its function |
 
 An `i64` is written as two halves because a JSON reader that keeps
 numbers in doubles would round it.
@@ -103,15 +107,15 @@ except for the word of `load64` and `store64`. Addresses and counts are read wit
 | `["leave",n]` | | No result. Gives n bytes back |
 | `["room"]` | | How many bytes are left |
 | `["stop",a]` | A word | No result. Ends the run with the low byte of a as its status. A producer puts `trap` behind it |
+| `atomic_load`, `atomic_store`, `atomic_rmw`, `atomic_cas`, `fence` | | The [atomic forms](atomics.md) |
 
-Only a program for [Linux on x86-64](../arch/x64/README.md) and the interpreter have `send`
-and `stop`. Each other lowerer and the compiler refuse them as `unsupported instruction`.
-The interpreter, the [compilers for WebAssembly](#compile-a-module) and all
-[lowerers](../machine/README.md#ranges-of-the-memory) have `load16`, `load64`, `store16`,
-`store64`, `copy` and `fill`. A program for a board has no `i64`, and
-[narrow](halves.md) writes `load64` and `store64` with accesses of four bytes. The six are
-the first part of the
-[profile F0](../.x/spec/extensions.md#f0).
+Only a program for [Linux on x86-64](../arch/x64/README.md) and the interpreter have
+`send` and `stop`. Each other lowerer and the compiler refuse them as `unsupported
+instruction`. The interpreter, the [compilers for WebAssembly](#compile-a-module) and
+all [lowerers](../machine/README.md#ranges-of-the-memory) have `load16`, `load64`,
+`store16`, `store64`, `copy` and `fill`. A program for a board has no `i64`, and
+[narrow](halves.md) writes `load64` and `store64` with accesses of four bytes. The six
+are the first part of the [profile F0](../.x/spec/extensions.md#f0).
 
 `copy` and `fill` trap if one of their bytes lies outside of the memory, and then they have
 written nothing. With a count of 0 an address can be the first one behind the memory, as
@@ -139,6 +143,7 @@ address and returns the sum.
 | `["jump",[block,a...]]` | Continue in the block with these inputs |
 | `["switch",a,[[n,block,a...]...],[block,a...]]` | Compare the `i32` a with each n and take that edge, or the last edge if none is equal |
 | `["tail",f,a...]` | Leave the function and call f in its place, which has the same results |
+| `["tail_ref",r,a...]` | The same through a [reference](references.md) r |
 | `["trap"]` | Stop the run |
 
 A switch has at least one case, and its cases ascend as signed numbers, so
@@ -203,7 +208,7 @@ after `@` counts the bytes before the one at which it stands.
 | P6 | More than 128 types or operands in one list |
 | P7 | A block or value number above 65,535 |
 | P8 | An unknown type, instruction or ending, or an empty list of start data or of imports |
-| P9 | A limit of the table below |
+| P9 | A limit of the table below, or one for [signatures](references.md#limits) |
 | P10 | A segment of start data that begins before the end of the one before or leaves the memory |
 | P11 to P13 | A result, a length or a system call that an [import](imports.md#refusals) cannot have |
 
@@ -211,7 +216,8 @@ Then the graph is checked, one function after the other. A refusal such as `G2@s
 names the function, the block and the instruction, where the ending counts as the
 instruction after the last one. The offsets of the text play no part, so passes can
 check their own output. Start data belongs to no function. Without a memory for it the
-refusal is `G7@data`, and it comes first. [Imports](imports.md#refusals) follow.
+refusal is `G7@data`, and it comes first. [Imports](imports.md#refusals) and then
+[exports with a reference](references.md#refusals) follow.
 
 | Code | Reason |
 | --- | --- |
@@ -220,9 +226,11 @@ refusal is `G7@data`, and it comes first. [Imports](imports.md#refusals) follow.
 | G3 | A return, an edge or a call has another number of inputs |
 | G4 | An edge leads to no block or to block 0 |
 | G5 | A case of a switch is not greater than the one before it |
-| G6 | A tail call to a function with other results, or to an import |
-| G7 | A load, a store, a `copy`, a `fill` or a `send` in a module without memory, or `enter`, `leave` or `room` in one without room. Also start data without memory |
-| G9 | More than 16,384 values, or a block with more than 65,535 instructions |
+| G6 | A tail call to a function or a reference with other results, or to an import |
+| G7 | A load, a store, an [atomic form](atomics.md#refusals), a `copy`, a `fill` or a `send` in a module without memory, or `enter`, `leave` or `room` in one without room. Also start data without memory |
+| G9 | More than 16,384 values, a block with more than 65,535 instructions, or a reference with one [signature](references.md#limits) too many |
+| G10 | A [reference](references.md#refusals) to an import, or in the inputs or results of an export |
+| G11 | An [order](atomics.md#orders) that an atomic form does not permit. This comes before a missing memory |
 
 Within a function the targets of all edges come first (G4). After that the blocks are
 checked in order and their instructions in order. For each one the number of inputs is
@@ -251,7 +259,8 @@ A native tool has a [budget of
 instructions](../../lyren/compiler/backends/native/README.md) of five billion units for
 each MiB that it asks for, and ends with status 1 and no answer when it has spent them.
 So each tool first counts the work for a module, which is its cells, sixteen more for
-each block and each import, and one for each result of a call. The verifier asks for 11 MiB. For more
+each block and each import, and one for each result of a call.
+[Signatures](references.md#limits) count too. The verifier asks for 11 MiB. For more
 than 1,900,000, where 25 bytes of [start data](data.md) count as one, it prints
 `unsupported size` and ends with status 1. Checking takes at most 28,000 units for each
 one of these. Only a text with much white space, or with very long names in most calls,
@@ -314,11 +323,11 @@ spent. A run has 3,000,000 steps less two for each unit of work for the module.
 | Transition | Steps |
 | --- | --- |
 | Most of them | 1 |
-| `and`, `or`, `xor` | 2 for `i32` and 3 for `i64` |
+| `and`, `or`, `xor` | 2 for `i32` and 3 for `i64`. The same in an [`atomic_rmw`](atomics.md) |
 | A division of `i64` words | 9 |
 | An operation on floats | [1 to 8](floats.md#in-the-interpreter) |
 | An edge or a tail call | 1, and 1 for each value that it passes |
-| A call or a return | 1, and 1 for every two values |
+| A call or a return | 1, and 1 for every two values. The same for a call through a [reference](references.md) |
 | `send` | 1, and 1 for each byte |
 | `copy`, `fill` | 1, and 1 for every 32 bytes, or a part of 32 |
 | A switch | As its edge, and 1 for every five cases, or a part of five, that it passes over after the first |
@@ -328,17 +337,17 @@ spent. A run has 3,000,000 steps less two for each unit of work for the module.
 [compile_main.lyr](compile_main.lyr) verifies a module and writes it as
 WebAssembly. The output exports the same names and uses functions with
 several results and the tail calls of WebAssembly 3. A module without
-memory or actions has no imports, no memory and no globals.
+imports, memory or actions has no imports, no memory and no globals here either.
 
 ```sh
 "$P/compile" < coda/examples/sum.json > "$P/sum.wasm"
 ```
 
-Every value has a local of its own, and an edge sets the inputs of its
-target after it has read all its operands. A signed division has code
-around it, since WebAssembly traps where the smallest number is divided
-by -1 and Coda does not. All other operations have an instruction that does
-the same.
+Every value has a local of its own, and an edge sets the inputs of its target after it
+has read all its operands. A signed division has code around it, since WebAssembly traps
+where the smallest number is divided by -1 and Coda does not. So has an operation on
+floats that can [make a NaN](floats.md#in-webassembly). All other operations have an
+instruction that does the same. [References](references.md#in-webassembly) need a table.
 
 Actions and charges add only the WebAssembly sections that a module needs:
 
@@ -354,6 +363,8 @@ Actions and charges add only the WebAssembly sections that a module needs:
   only when used, shifting every defined function index in calls, tail calls
   and exports by the number of imports. `write` masks its operand to its low
   byte before calling `env.write`.
+- [Imports](imports.md#in-webassembly) from `"wasm"` stand behind these two. The exports of
+  such a module keep the rules of a library.
 - `room`, `enter` and `leave` use a mutable `i32` global initialized to the
   module's `room` value. `enter n` checks with `i32.lt_u` and traps on
   shortage before subtracting `n`; `leave n` adds `n` modulo 2^32.
@@ -379,14 +390,14 @@ interpreter runs it.
 
 | Answer | Reason |
 | --- | --- |
-| `unsupported imports` | The module has [imports](imports.md) |
-| `unsupported type`, `unsupported instruction` | The module has [floats](floats.md#the-other-tools) |
+| `unsupported imports` | The module has an [import](imports.md) that does not come from `"wasm"` |
+| `unsupported type`, `unsupported instruction` | The module has [atomic forms](atomics.md#the-other-tools) |
+| `unsupported instruction` | The module uses `send` or `stop` |
 | `unsupported loop with two entries` | A loop can be entered at two blocks, so no nesting has its shape |
-| `unsupported size` | The [work](#refusals) for the module and one unit for every 200 bytes of start data are more than 520,000 (`compile_wasi`: 85,000), there is more [start data](data.md) than fits, or its types, imports, memory, globals, exports and code take more than 1,048,576 bytes |
+| `unsupported size` | The [work](#refusals) for the module and one unit for every 200 bytes of start data are more than 520,000 (`compile_wasi`: 85,000), there is more [start data](data.md) than fits, or its types, imports, table, memory, globals, exports and code take more than 1,048,576 bytes |
 
-A WebAssembly engine has its own limit for the depth of calls and for
-memory size. Where the interpreter says `inconclusive room`, an engine
-traps or stops at another depth.
+A WebAssembly engine has its own limit for the depth of calls and for memory size. Where
+the interpreter says `inconclusive room`, an engine traps or stops at another depth.
 
 [wasi_main.lyr](wasi_main.lyr) (`//coda/graph:compile_wasi`) compiles a module
 with an exported `main : () -> ()` to a standalone WASI Preview 1 command
@@ -395,7 +406,8 @@ exports, imports `wasi_snapshot_preview1.fd_read` and `fd_write` only when
 used, and places a 16-byte iovec scratch area at page `M` (`M * 65536`)
 with bounds checks against `M * 65536` when user memory is present. It
 refuses with `unsupported missing main`, `unsupported main signature` or
-`unsupported memory export` when the entry contract is not met.
+`unsupported memory export` when the entry contract is not met. An
+[import](imports.md#in-webassembly) has to be a function of WASI Preview 1.
 
 ## Optimize a module
 
@@ -418,21 +430,20 @@ then the passes in their order. With `report` it prints what they did. With
 | `ranges` | Finds the least and the greatest number that a value can have, and decides operations, checks and switches by them | S7, S12, C4, K1 |
 | `inputs` | Drops an input of a block if every edge gives it the same value or literal. An edge around a loop can also give it back to itself | C3 |
 | `line` | Makes a switch with equal edges a jump. Joins a block to the only jump that leads to it. Leaves out an empty block that only jumps on | C1 |
+| `thread` | Where a jump leads to a test whose answer it settles, such as a test of the 1 or 0 that it hands over, it goes on to where that test leads. Charges, literals and at most 6 operations of each block on the way that cannot trap are copied in front of the jump, over at most 12 edges. The header of a loop stays, and so does a block with a value that is used behind it. A literal used there moves to the entry | C5 |
 | `charges` | Joins two `spend`, `enter` or `leave` charges of one kind in a block if their sum is at most 2147483647 and nothing between them forbids it, as the [charge rules](../.x/spec/semantics.md#charges) allow | K5 |
 | `loads` | Forwards stored values and eliminates repeated `load8` and `load32` instructions at the same address within a basic block when no store or call intervenes (`store8` forwards only values provably in `0..255`). Any other write clears what it knows, and `load16` and `load64` stay | [M6](../optimizations/memory.md) |
 | `hoist` | Moves loop-invariant pure, non-trapping computations (and loop-local constants that feed them) out of single-entry natural loops into a ready preheader block | [L2](../optimizations/loops.md) |
 
 Every pass also leaves out the blocks that no path reaches any more (C2).
 
-A pass [finds out](stand.lyr) which value or literal can stand for each value
-and which values are needed. [rewrite.lyr](rewrite.lyr) then writes the
-function again, and the verifier checks the new code. If it refuses that
-code, the function stays as it was. The report names the refusal, as in
-`dead main refused G1@main.0.0`. So a mistake in a pass can never make a
-module invalid. It can still make a valid module that computes something
-else. Only a
-[comparison of runs](../../tests/compiler/coda/graph/README.md#passes) finds
-that.
+A pass [finds out](stand.lyr) which value or literal can stand for each value and which
+values are needed. [rewrite.lyr](rewrite.lyr) then writes the function again, and the
+verifier checks the new code. If it refuses that code, the function stays as it was. The
+report names the refusal, as in `dead main refused G1@main.0.0`. So a mistake in a pass
+can never make a module invalid. It can still make a valid module that computes
+something else. Only a [comparison of
+runs](../../tests/compiler/coda/graph/README.md#passes) finds that.
 
 - A division stays unless its divisor is a literal other than zero, since it
   may trap. `x / x` is not 1.
@@ -465,8 +476,8 @@ The [passes on calls](#passes-on-calls) come before all of these, as
 A program of C0 needs fewer of them. The line `all` stands for `some` with these:
 
 ```text
-ranges halt inputs line inline uncalled given fold ranges share embed uncalled ranges
-line loads hoist charges dead
+ranges halt inputs line inline uncalled given fold ranges share embed uncalled thread
+ranges line loads hoist charges dead
 ```
 
 `./x boot` and [`lyr build`](../arch/x64/README.md#programs-of-lyr-build) use it.
@@ -491,7 +502,7 @@ A request has a price, and 72,000,000 is the most. To read, check and print the 
 costs 31 times its [work](#refusals), and 3 for each byte of start data. Each pass costs
 6 to 40 times the work of the module at that moment, as `cost` in
 [passes.lyr](passes.lyr) says. So any single pass fits for 1,000,000 units of work, all
-passes in the first order above fit for 202,000 and those of `all` for 171,000.
+passes in the first order above fit for 202,000 and those of `all` for 163,000.
 
 Passes that change one function without a look at others go over each function together
 if they follow one another, so it is only read, checked and written once. `dead`,
@@ -503,7 +514,7 @@ all passes fit. Else it is the request for the passes that are left, with the
 module behind it, and goes into the tool once more:
 
 ```text
-some fold ranges share embed uncalled ranges line loads hoist charges dead
+some fold ranges share embed uncalled thread ranges line loads hoist charges dead
 {"version":1,"exports":["main"],"functions":[
 ...
 ```
@@ -522,12 +533,12 @@ These passes change how functions call each other.
 
 | Pass | What it does | Rows of the plan |
 | --- | --- | --- |
-| `inline` | Writes a function in the place of each call to it, if it has one block, at most 32 instructions, no call and a `return` | [I1](../optimizations/program.md) |
-| `given` | Drops an input of a function if every call gives it the same number. The function gets a literal instead | [I3](../optimizations/program.md) |
+| `inline` | Writes a function in the place of each call to it, if it has one block, at most 32 instructions, no call, also none through a reference, and a `return` | [I1](../optimizations/program.md) |
+| `given` | Drops an input of a function if every call gives it the same number and it has no [reference](references.md#in-the-passes). The function gets a literal instead | [I3](../optimizations/program.md) |
 | `embed` | Writes a function with up to eight blocks in the place of each call to it, if it weighs at most 20. That is one for each block and for each instruction other than a literal or a charge. It may call others, but not itself, and no edge may lead back | [I1](../optimizations/program.md) |
 | `loop` | Makes a tail call of a function to itself a jump, if that pays. The function gets a new first block, since no edge may lead to that one | [C9](../optimizations/values.md) |
 | `halt` | Ends a block with a `trap` behind a check of the literal 0 and behind a call to a function that never comes back | [C2](../optimizations/values.md), [I6](../optimizations/program.md) |
-| `uncalled` | Leaves out the functions that no export reaches through calls | [I7](../optimizations/program.md) |
+| `uncalled` | Leaves out the functions that no export reaches through calls and [references](references.md#in-the-passes) | [I7](../optimizations/program.md) |
 
 `inline` takes the bodies as they were before the pass, so another round is
 needed for a function that became a leaf by it. A leaf calls nothing, so
@@ -570,12 +581,11 @@ the rest of its code, and `ranges` knows more behind the test in front of it. Th
 literal 0 has to stand in the block of the check. So `ranges` comes first, since it
 writes one there for a test that always fails.
 
-`loop` counts steps of the compiled WebAssembly before it changes a
-function. A tail call takes one step for each input and one for the call. A
-jump takes two for each input, since it also stores the value, and one for
-the branch. An input that no turn changes costs the jump nothing, once
-`inputs` has dropped it. For n inputs, of which m change, and t turns in each
-call of the function, a loop pays if
+`loop` counts steps of the compiled WebAssembly before it changes a function. A tail
+call takes one step for each input and one for the call. A jump takes two for each
+input, since it also stores the value, and one for the branch. An input that no turn
+changes costs the jump nothing, once `inputs` has dropped it. For n inputs, of which m
+change, and t turns in each call of the function, a loop pays if
 
 ```text
 (t + 1) * (2 * m + 1) < t * (n + 1)
@@ -618,6 +628,7 @@ Each file is a [module](../../lyren/build/packages.md#modules) of the package
 | [names.lyr](names.lyr) | Functions by name |
 | [reader.lyr](reader.lyr), [parts.lyr](parts.lyr) | The text of a module into cells, and pieces that its imports take too |
 | [imports.lyr](imports.lyr), [boundary.lyr](boundary.lyr) | [Imports](imports.md) in the cells, and how they are read |
+| [types.lyr](types.lyr), [signatures.lyr](signatures.lyr) | The text of a type, and the number of each signature of a [reference](references.md) |
 | [code.lyr](code.lyr) | Steps through the cells |
 | [dominators.lyr](dominators.lyr) | The block above each one, found in nearly linear time |
 | [flow.lyr](flow.lyr) | Blocks, their order and which ones dominate others. A small function has a quicker search for that |
@@ -627,27 +638,29 @@ Each file is a [module](../../lyren/build/packages.md#modules) of the package
 | [segments.lyr](segments.lyr), [filled.lyr](filled.lyr) | [Start data](data.md) in a tool, and as a part of a WebAssembly module |
 | [check.lyr](check.lyr) | The rules of the graph |
 | [number.lyr](number.lyr), [floats.lyr](floats.lyr) | What each operation computes, and the same for [floats](floats.md) |
-| [kinds.lyr](kinds.lyr) | Whether a module has only words, for the tools that know no floats |
+| [kinds.lyr](kinds.lyr) | Whether a module has only words, for the tools that know no floats, no references and no atomic forms |
 | [bounds.lyr](bounds.lyr) | The least and the greatest number that an operation can give, and what a result says about the inputs |
 | [request.lyr](request.lyr) | The line in front of a module that is run |
 | [state.lyr](state.lyr) | The memory, the budget and the room of a run, and what each action does to them |
+| [orders.lyr](orders.lyr), [atomics.lyr](atomics.lyr) | Which orders an [atomic form](atomics.md) permits, and what it does in a run |
 | [run.lyr](run.lyr) | The interpreter |
 | [shape.lyr](shape.lyr) | The nesting of blocks for WebAssembly |
 | [binary.lyr](binary.lyr) | Numbers in the binary format |
-| [wasm.lyr](wasm.lyr) | One function as WebAssembly |
+| [wasm.lyr](wasm.lyr), [real_ops.lyr](real_ops.lyr), [table.lyr](table.lyr) | One function as WebAssembly, its operations on floats, and its [references](references.md#in-webassembly) with their table |
+| [host_call.lyr](host_call.lyr), [host_type.lyr](host_type.lyr), [preview1.lyr](preview1.lyr) | [Imports in WebAssembly](imports.md#in-webassembly): a call, their types and entries, and the functions of WASI Preview 1 |
+| [library.lyr](library.lyr) | What an export does around its function if the module has imports |
 | [stand.lyr](stand.lyr) | What a pass knows about the values of a function |
 | [notes.lyr](notes.lyr) | What holds for the numbers of values in one block and those below it |
 | [interface.lyr](interface.lyr) | The inputs of all functions, and which of them go |
 | [shorter.lyr](shorter.lyr) | Tests that need fewer instructions, and literals that stand in their way |
 | [pen.lyr](pen.lyr) | The space for new code |
-| [rewrite.lyr](rewrite.lyr) | The function written again with that |
-| [fold.lyr](fold.lyr), [ranges.lyr](ranges.lyr), [dead.lyr](dead.lyr), [share.lyr](share.lyr), [pure.lyr](pure.lyr), [inputs.lyr](inputs.lyr), [line.lyr](line.lyr), [charges.lyr](charges.lyr), [loads.lyr](loads.lyr), [hoist.lyr](hoist.lyr) | The passes on one function |
+| [rewrite.lyr](rewrite.lyr), [graft.lyr](graft.lyr) | The function written again with that, and a function in the place of a call to it |
+| [fold.lyr](fold.lyr), [ranges.lyr](ranges.lyr), [dead.lyr](dead.lyr), [share.lyr](share.lyr), [pure.lyr](pure.lyr), [inputs.lyr](inputs.lyr), [line.lyr](line.lyr), [charges.lyr](charges.lyr), [loads.lyr](loads.lyr), [hoist.lyr](hoist.lyr), [thread.lyr](thread.lyr) | The passes on one function |
 | [summary.lyr](summary.lyr) | Whole-module function summaries: actions, traps and divergence |
 | [inline.lyr](inline.lyr), [embed.lyr](embed.lyr), [given.lyr](given.lyr), [loop.lyr](loop.lyr), [halt.lyr](halt.lyr), [uncalled.lyr](uncalled.lyr) | The passes on calls |
 | [print.lyr](print.lyr) | Cells as the text of a module |
 | [passes.lyr](passes.lyr) | The words of the passes |
 | [halves.lyr](halves.lyr), [wide.lyr](wide.lyr), [helpers.lyr](helpers.lyr), [ink.lyr](ink.lyr) | A module [without words of 64 bits](halves.md): the walk, the operations, the functions for products and divisions, and the space for new code |
 
-The [suites](../../tests/compiler/coda/graph/README.md) have a case for each
-code, for both sides of each limit and for each answer of the interpreter,
-the compiler and the optimizer.
+The [suites](../../tests/compiler/coda/graph/README.md) have a case for each code, for both
+sides of each limit and for each answer of the interpreter, the compiler and the optimizer.

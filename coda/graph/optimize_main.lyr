@@ -49,6 +49,8 @@ let env.package.graph.segments
 
 let env.package.graph.imports
 
+let env.package.graph.signatures
+
 // The words of the request wait here until the module is read.
 let line      := stand.rest + 600
 
@@ -56,7 +58,7 @@ let line_room := 400
 
 // The passes that make a program of C0 fast, see README.md.
 let usual :=
-  "some ranges halt inputs line inline uncalled given fold ranges share embed uncalled ranges line loads hoist charges dead "
+  "some ranges halt inputs line inline uncalled given fold ranges share embed uncalled thread ranges line loads hoist charges dead "
 
 // A pass goes through each function, so the work of the module counts
 // again for each pass, as it is by then. This much fits the budget of a
@@ -287,11 +289,19 @@ let other :=
     | _                             -> imports.stop b
 
 // After a change of calls and inputs together the module stays only if it is right as
-// a whole. Else the one before it does.
+// a whole. Else the one before it does. The signatures of references are those of the
+// module at hand.
 let all_hold :=
   | (b : bytes) : bool -> match passes.is_whole b with
     | false -> true
-    | true  -> hold_from b 0
+    | true  -> (
+      let _     := signatures.forget b;
+      let right := hold_from b 0;
+      let _     := match right with
+        | true  -> 0
+        | false -> signatures.forget b;
+      right
+    )
 
 let hold_from :=
   | (b : bytes) (k : u32) : bool -> match k with

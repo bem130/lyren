@@ -145,6 +145,10 @@ In December 2026 no line stands there. A module that is too large for one pass g
 [without it](../native_darwin.md#a-pass-that-is-too-much), and a line of the output says
 so. `check_left_out` tries this with a module of the
 [writer of limits](../../../tests/compiler/coda/graph/limits.lyr).
+`check_floats` runs the reference rows of
+[floats](../../../coda/graph/floats.md) as programs of this machine, since no filter has
+floats. `check_references` does the same for [references](../../../coda/graph/references.md)
+with [one module](../../../tests/compiler/coda/graph/modules/called.json).
 
 Then [coda_native.lyr](coda_native.lyr) compares each program of Coda with one that
 is made without it: on a Mac by the binder and the process linker, and on Linux by
@@ -157,7 +161,9 @@ zero, leave a region, call themselves until the stack is full or spend the whole
 budget. A difference names the unit, the program and the input. CI takes the seeds
 1 to 6 on Linux and [on a Mac](../../../.github/CONTRIBUTING.md#a-mac-in-ci). Give
 others at the end. Linux needs no SDK and no linker, so there they stand behind the
-number of jobs. On a Mac:
+number of jobs. On a Mac `check_links` also compiles some
+[functions of C](../../../tests/compiler/coda/linux/README.md#functions-of-c), links them
+with programs of Coda and runs these. To run all of it:
 
 ```sh
 work=$(dirname "$(cat .work/boot-path)") sdk=$(xcrun --sdk macosx --show-sdk-path)

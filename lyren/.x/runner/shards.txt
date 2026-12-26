@@ -73,7 +73,10 @@ effects/host/files.lyr
 effects/host/operations.lyr
 effects/host/waits.lyr
 effects/joins/failures.lyr
+effects/joins/locals.lyr
 effects/joins/order.lyr
+effects/joins/parts.lyr
+effects/joins/values.lyr
 effects/rows/host.lyr
 effects/rows/named.lyr
 effects/rows/parameters.lyr
@@ -256,6 +259,7 @@ library/modules/interfaces.lyr
 library/modules/order.lyr
 library/modules/package.lyr
 library/modules/patterns.lyr
+library/modules/prelude_words.lyr
 library/modules/renames.lyr
 operations/storage/access.lyr
 operations/storage/growth.lyr
@@ -342,6 +346,7 @@ ownership/owners/drops.lyr
 ownership/owners/duties.lyr
 ownership/owners/exchanges.lyr
 ownership/owners/exits.lyr
+ownership/owners/generic_elements.lyr
 ownership/owners/handed.lyr
 ownership/owners/leaving.lyr
 ownership/owners/read_elements.lyr
@@ -459,6 +464,7 @@ types/products/scopes.lyr
 types/products/selections.lyr
 types/proofs/refinements.lyr
 types/slice/bounded.lyr
+types/slice/checked.lyr
 types/slice/hidden.lyr
 types/slice/lengths.lyr
 types/slice/operations.lyr

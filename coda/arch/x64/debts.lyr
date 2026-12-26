@@ -23,6 +23,10 @@ let env.package.graph.names
 
 let env.package.graph.code
 
+let env.package.graph.signatures
+
+let env.package.graph.imports
+
 let env.package.graph.flow
 
 let env.package.graph.check
@@ -95,20 +99,27 @@ let of_block :=
 let {pub} left_by :=
   | (b : bytes) (f : u32) : u32 -> names.mark b f
 
-// Choose for each function what it leaves. All its ends have to agree on that, and
-// a function that ends with a jump to another one leaves what that one does. So
-// those form groups. `main` leaves nothing.
+// Choose for each function what it leaves. All its ends have to agree on that, and a
+// function that ends with a jump to another one leaves what that one does. So those
+// form groups. `main` leaves nothing, and neither does an import, which nothing ends
+// with. So its number stays 0. A caller through a reference does not know which function it
+// calls, so one with a reference to it leaves nothing either.
 let {pub} choose :=
   | (b : bytes) (main : u32) : u32 -> (
-    let _ := each b alone places.code;
-    let _ := names.set_mark b main 0;
-    let _ := each b joined  places.code;
-    let _ := each b guessed places.code;
-    each b agreed places.code
+    let first := imports.stop b;
+    let _     := each b alone first;
+    let _     := names.set_mark b main 0;
+    let _     := match signatures.has_any b with
+      | true  -> each b named first
+      | false -> 0;
+    let _ := each b joined  first;
+    let _ := each b guessed first;
+    each b agreed first
   )
 
 let step := (
   | alone
+  | named
   | joined
   | guessed
   | agreed
@@ -125,6 +136,11 @@ let each :=
           let _ := names.set_mark   b f unknown;
           flow.survey b at
         )
+        | named   -> (
+          let end := flow.survey b at;
+          let _   := code.blocks b at |> cells.load b |> all_named b 0;
+          end
+        )
         | joined  -> (
           let end := flow.survey b at;
           let _   := code.blocks b at |> cells.load b |> join b f 0;
@@ -140,6 +156,24 @@ let each :=
           flow.survey b at
         );
       each b what next
+    )
+
+let all_named :=
+  | (b : bytes) (n count : u32) : u32 -> match n with
+    | _ when n = count -> 0
+    | _ -> (
+      let _ := flow.start b n |> code.after_list b |> named_from b (flow.ending b n);
+      all_named b (n + 1) count
+    )
+
+let named_from :=
+  | (b : bytes) (last at : u32) : u32 -> match at with
+    | _ when at = last -> 0
+    | _ -> (
+      let _ := match code.operation b at = words.making with
+        | true  -> names.set_mark b (cells.load b (at + 2)) 0
+        | false -> 0;
+      code.after b at |> named_from b last
     )
 
 let known :=
@@ -168,12 +202,13 @@ let join :=
     | _ -> (
       let at := flow.ending b n;
       let _  := match code.finish b at with
-        | words.tail    -> cells.load b (at + 2) |> group b |> merge b (group b f)
-        | words.return  -> 0
-        | words.jump    -> 0
-        | words.switch  -> 0
-        | words.trap    -> 0
-        | words.endless -> 0;
+        | words.tail     -> cells.load b (at + 2) |> group b |> merge b (group b f)
+        | words.return   -> 0
+        | words.jump     -> 0
+        | words.switch   -> 0
+        | words.trap     -> 0
+        | words.tail_ref -> names.set_mark b (group b f) 0
+        | words.endless  -> 0;
       join b f (n + 1) count
     )
 
@@ -201,15 +236,16 @@ let returns :=
       let n  := flow.nth b reached k;
       let at := flow.ending b n;
       match code.finish b at with
-        | words.return  -> (
+        | words.return   -> (
           let from := flow.start b n |> code.after_list b;
           cells.load b (of_block n) |> through b from at |> names.set_mark b f
         )
-        | words.jump    -> returns b f reached (k + 1)
-        | words.switch  -> returns b f reached (k + 1)
-        | words.tail    -> returns b f reached (k + 1)
-        | words.trap    -> returns b f reached (k + 1)
-        | words.endless -> returns b f reached (k + 1)
+        | words.jump     -> returns b f reached (k + 1)
+        | words.switch   -> returns b f reached (k + 1)
+        | words.tail     -> returns b f reached (k + 1)
+        | words.trap     -> returns b f reached (k + 1)
+        | words.tail_ref -> returns b f reached (k + 1)
+        | words.endless  -> returns b f reached (k + 1)
     )
 
 // Follow the debts through a function. A block starts with that of the first edge to
@@ -265,12 +301,15 @@ let through :=
 
 let behind :=
   | (b : bytes) (at n : u32) : u32 -> match code.form b at with
-    | words.literal   -> n
-    | words.pair      -> n
-    | words.single    -> n
-    | words.calling   -> cells.load b (at + 2) |> left_by b |> known
-    | words.on_floats -> n
-    | words.formless  -> n
+    | words.literal     -> n
+    | words.pair        -> n
+    | words.single      -> n
+    | words.calling     -> cells.load b (at + 2) |> left_by b |> known
+    | words.on_floats   -> n
+    | words.referring   -> n
+    | words.calling_ref -> 0
+    | words.atomic      -> n
+    | words.formless    -> n
     | words.charging -> match code.operation b at |> words.charge_of with
       | words.spend -> cells.load4 b (at + 2) + n |> collected
       | words.enter -> n
@@ -364,15 +403,31 @@ let {pub} trap :=
     | 0 -> jumps.to_known b branch tables.trap to
     | _ -> (
       let k := find b (now b) (cells.load4 b trap_count) 0;
-      jumps.branch b branch (traps + 8 * k + 4) to
+      match k with
+        | _ when k = most_traps -> trap_here b branch to
+        | _                     -> jumps.branch b branch (traps + 8 * k + 4) to
     )
+
+// Without room for another debt, the code that knows it stands right here, and the
+// opposite branch leads over it.
+let trap_here :=
+  | (b : bytes) (branch to : u32) : u32 -> match branch with
+    | _ when branch = branches.jump -> leave_owing b (now b) to
+    | _ -> (
+      let over := branches.wait b (branches.unless branch) 0 to;
+      let next := leave_owing b (now b) over;
+      let _    := branches.aim b (over - 4) next;
+      next
+    )
+
+let leave_owing :=
+  | (b : bytes) (n to : u32) : u32 ->
+    encoder.literal b bank.spare n 0 to |> jumps.to_known b branches.jump tables.owing
 
 let find :=
   | (b : bytes) (n count k : u32) : u32 -> match k with
+    | _ when k = most_traps -> k
     | _ when k = count -> (
-      let _ := match k with
-        | _ when k = most_traps -> text.stop "unsupported number of debts"
-        | _                     -> 0;
       let _ := cells.store4 b (traps + 8 * k) n;
       let _ := cells.store4 b (traps + 8 * k + 4) 0;
       let _ := cells.store4 b trap_count (count + 1);
@@ -391,8 +446,7 @@ let close_from :=
     | _ -> (
       let n := cells.load4 b (traps + 8 * k);
       jumps.settle b (traps + 8 * k + 4) to
-        |> encoder.literal b bank.spare n 0
-        |> jumps.to_known b branches.jump tables.owing
+        |> leave_owing b n
         |> close_from b count (k + 1)
     )
 

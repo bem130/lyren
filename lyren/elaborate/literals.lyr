@@ -126,12 +126,14 @@ let renders :=
     let shown := resolve e (read_number e (synth b e inner use_shared));
     let kind  := type_kind e shown;
     match true with
-      | _ when is_open e shown -> match numerals_alone b e inner with
+      | _ when leaves_open e shown -> true
+      | _ when is_open e shown     -> match numerals_alone b e inner with
         | true  -> default_exact e shown (node_start b inner)
         | false -> 0 < ask_open e shown asks_integer
       | _ when integer_type e shown -> true
       | _ when kind = type_string   -> lend_place b e inner
       | _ when kind = type_str      -> true
+      | _ when lends_string e shown -> true
       | _ -> (
         let _ := match load_word e hidden_hole with
           | 0 -> store_word e hidden_hole shown
@@ -139,6 +141,15 @@ let renders :=
         false
       )
   )
+
+// A loan of a string shows the text of its owner.
+let lends_string :=
+  | (e : bytes) (shown : u32) : bool -> match type_kind e shown = type_ref with
+    | false -> false
+    | true  -> (
+      let lent := type_first e shown |> resolve e;
+      type_kind e lent = type_string
+    )
 
 let defer_text :=
   | (b e : bytes) (i end : u32) (named : escapes) : u32 -> (
@@ -219,8 +230,7 @@ let byte_literal :=
     | 3 -> prelude_head b e head word_bytes
     | _ -> false
 
-// Whether a string literal without the word stands where bytes or a loan of it
-// is expected, which no chapter allows or forbids.
+// A bare text literal cannot supply bytes or a loan of bytes.
 let text_as_bytes :=
   | (b e : bytes) (node expected : u32) : bool ->
     match node_kind b (unwrapped b node) with
@@ -233,6 +243,19 @@ let text_as_bytes :=
         is_octets e held
       )
       | _ -> false
+
+// Chapter 14 defaults a literal to str and gives a text with holes the type
+// string. Neither has an implicit projection to bytes. Blame the literal even
+// where the enclosing call would otherwise report the start of a pipeline.
+let reject_text_for_bytes :=
+  | (b e : bytes) (node expected : u32) : bool -> (
+    let literal := unwrapped b node;
+    let found   := match first_child b literal with
+      | 0 -> later_scalar type_str
+      | _ -> prim type_string;
+    let _ := note_reason e reason_expects expected found;
+    0 < reject_rule e rule_type (node_start b literal)
+  )
 
 // fail "text" borrows its text where the failures that may stand here hold a str and no
 // string. Elsewhere the literal takes string by itself.

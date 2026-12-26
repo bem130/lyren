@@ -4,6 +4,29 @@ let target := "riscv64_linux"
 // Whether its programs can send bytes to any stream and stop with a status.
 let sends := false
 
+// Whether its lowerer binds imports to system calls. Then this is a list of their
+// numbers as in the file for aarch64.
+let binds := false
+
+let call_numbers : [(u32, u32)] := []
+
+// Whether its lowerer knows floats, and how a strange system rounds where a program
+// starts: toward zero. Each instruction says itself how it rounds, so this changes
+// nothing.
+let computes := true
+
+let strange_rounding : bytes :=
+  " |> encoder.literal b 30 32 0 |> encoder.word b 4132979"
+
+// The same for the module `process`.
+let process_numbers : [(u32, u32)] := []
+
+// Whether a program with imports of C goes to a linker.
+let links := false
+
+// Whether its lowerer knows references.
+let refers := false
+
 let starter :=
   | (exe : bytes) : argv -> arg ("/usr/bin/qemu-riscv64-static", arg (exe, no_args))
 

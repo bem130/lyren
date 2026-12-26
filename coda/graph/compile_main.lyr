@@ -12,6 +12,8 @@ let env.package.graph.reader
 
 let env.package.graph.code
 
+let env.package.graph.signatures
+
 let env.package.graph.flow
 
 let env.package.graph.work
@@ -24,15 +26,22 @@ let env.package.graph.binary
 
 let env.package.graph.wasm
 
+let env.package.graph.table
+
 let env.package.graph.segments
 
 let env.package.graph.imports
 
 let env.package.graph.kinds
 
+let env.package.graph.host_type
+
+let env.package.graph.library
+
 let env.package.graph.filled
 
-// Four bytes for the length of each function's code.
+// Four bytes for the length of each function's code. An export of a library has a second
+// function.
 let sizes := wasm.room
 
 // To read and to write 200 bytes of start data takes less than a unit of work.
@@ -40,38 +49,49 @@ let most_work := 520000
 
 let main :=
   | (_ : u32) -> (
-    let b        := alloc (sizes + 4 * 4096);
-    let _        := segments.keep b;
-    let _        := reader.module b;
-    let _        := segments.must_fit b;
-    let _        := most_work - segments.total b / 200 |> work.within b;
-    let _        := check.module b;
-    let _        := imports.must_be_none b;
-    let _        := kinds.must_be_words b;
-    let _        := wasm.scan b;
-    let imported := wasm.has_read b + wasm.has_write b;
-    let count    := number b places.code imported - imported;
+    let b     := alloc (sizes + 4 * 8192);
+    let _     := segments.keep b;
+    let _     := reader.module b;
+    let _     := segments.must_fit b;
+    let _     := most_work - segments.total b / 200 |> work.within b;
+    let _     := check.module b;
+    let _     := host_type.must_be_wasm b;
+    let _     := kinds.must_have_no_atomics b;
+    let _     := wasm.scan b;
+    let added := library.functions b;
+    let _     := match added with
+      | 0 -> 0
+      | _ -> wasm.be_library b;
+    let streams  := wasm.has_read b + wasm.has_write b;
+    let imported := host_type.number b streams;
+    let count    := number b (imports.stop b) imported - imported;
     let types    := places.other_code;
-    let foreign  := binary.number b (count + imported) types
-      |> signatures b places.code
-      |> import_types b;
+    let foreign  := binary.number b (count + imported + signatures.number b) types
+      |> function_types b (imports.stop b)
+      |> import_types b
+      |> host_type.types b
+      |> table.types b (count + imported);
     let functions := import_section b count foreign;
-    let memories  := binary.number b count functions |> indices b 0 count;
-    let globals   := memory_section b memories;
-    let exports   := global_section b globals;
-    let codes     := export_section b exports;
-    let end       := bodies b places.code 0 codes;
-    let _         := write_all "\x00asm\x01\x00\x00\x00" 0;
-    let _         := section b 1 types foreign;
-    let _         := optional_section b 2 foreign functions;
-    let _         := section b 3 functions memories;
-    let _         := optional_section b 5 memories globals;
-    let _         := optional_section b 6 globals  exports;
-    let _         := section b 7 exports codes;
-    let _         := write 10;
-    let _         := total b 0 count (binary.width count) |> write_number;
-    let _         := write_number count;
-    let _         := write_bodies b 0 count codes;
+    let memories  := binary.number b (count + added) functions
+      |> indices b 0 count
+      |> library.types b 0 imported;
+    let tables  := wasm.checked memories |> table.section b;
+    let globals := memory_section b tables;
+    let exports := global_section b globals;
+    let filling := export_section b (imported + count) exports;
+    let codes   := wasm.checked filling |> table.elements b;
+    let end     := bodies b (imports.stop b) 0 codes |> entry_bodies b 0 count;
+    let defined := count + added;
+    let _       := write_all "\x00asm\x01\x00\x00\x00" 0;
+    let _       := section b 1 types foreign;
+    let _       := optional_section b 2 foreign functions;
+    let _       := section b 3 functions memories;
+    let _       := optional_section b 4 memories tables;
+    let _       := optional_section b 5 tables   globals;
+    let _       := optional_section b 6 globals  exports;
+    let _       := section b 7 exports filling;
+    let _       := optional_section b 9 filling codes;
+    let _       := code_section b defined codes;
     filled.emit b end end
   )
 
@@ -80,7 +100,9 @@ let number :=
   | (b : bytes) (at n : u32) : u32 -> match at with
     | _ when at = cells.load4 b places.code_end -> n
     | _ -> (
-      let _ := names.set_mark b (cells.load b at) n;
+      let name := cells.load b at;
+      let _    := names.set_mark b name n;
+      let _    := table.enter b name n;
       number b (after_function b at) (n + 1)
     )
 
@@ -98,24 +120,13 @@ let after_blocks :=
       after_blocks b next (left - 1)
     )
 
-let signatures :=
+let function_types :=
   | (b : bytes) (at to : u32) : u32 -> match at with
     | _ when at = cells.load4 b places.code_end -> to
     | _ ->
-      binary.byte b 96 (wasm.checked to)
-        |> types_of b (code.inputs  b at)
-        |> types_of b (code.results b at)
-        |> signatures b (after_function b at)
-
-let types_of :=
-  | (b : bytes) (list to : u32) : u32 ->
-    binary.number b (cells.load b list) to
-      |> types_from b (list + 2) (code.after_list b list)
-
-let types_from :=
-  | (b : bytes) (at stop to : u32) : u32 -> match at with
-    | _ when at = stop -> to
-    | _ -> binary.byte b (127 - cells.load b at) to |> types_from b (at + 2) stop
+      wasm.checked to
+        |> table.function_type b (code.inputs b at) (code.results b at)
+        |> function_types b (after_function b at)
 
 let indices :=
   | (b : bytes) (n count to : u32) : u32 -> match n with
@@ -144,13 +155,15 @@ let import_section :=
   | (b : bytes) (count to : u32) : u32 -> (
     let reads  := wasm.has_read  b;
     let writes := wasm.has_write b;
-    let added  := reads + writes;
+    let own    := count + reads + writes;
+    let added  := reads + writes + imports.count b;
     match added with
       | 0 -> to
       | _ ->
         binary.number b added (wasm.checked to)
           |> maybe_import b reads  "read"  count
           |> maybe_import b writes "write" (count + reads)
+          |> host_type.entries b own
   )
 
 let maybe_import :=
@@ -179,13 +192,15 @@ let global_section :=
   | (b : bytes) (to : u32) : u32 -> (
     let has_room  := wasm.has_room  b;
     let has_spend := wasm.has_spend b;
-    let added     := has_room + 2 * has_spend;
+    let running   := nonzero (wasm.running b);
+    let added     := has_room + 2 * has_spend + running;
     match added with
       | 0 -> to
       | _ ->
         binary.number b added (wasm.checked to)
           |> maybe_room_global  b has_room
           |> maybe_spend_global b has_spend
+          |> maybe_flag         b running
   )
 
 let maybe_room_global :=
@@ -207,14 +222,27 @@ let maybe_spend_global :=
         |> binary.byte   b 66
         |> binary.signed b 4294967295 0
         |> binary.byte   b 11
-        |> binary.byte   b 127
-        |> binary.byte   b 1
-        |> binary.byte   b 65
-        |> binary.byte   b 0
-        |> binary.byte   b 11
+        |> maybe_flag    b 1
 
+let nonzero :=
+  | (n : u32) : u32 -> match n with
+    | 0 -> 0
+    | _ -> 1
+
+// An i32 that starts as 0.
+let maybe_flag :=
+  | (b : bytes) (present to : u32) : u32 -> match present with
+    | 0 -> to
+    | _ ->
+      binary.byte b 127 to
+        |> binary.byte b 1
+        |> binary.byte b 65
+        |> binary.byte b 0
+        |> binary.byte b 11
+
+// The functions for the exports of a library have numbers from `added` on.
 let export_section :=
-  | (b : bytes) (to : u32) : u32 -> (
+  | (b : bytes) (added to : u32) : u32 -> (
     let shown   := cells.load b places.export_count;
     let has_mem := match cells.load4 b places.memory with
       | 0 -> 0
@@ -222,7 +250,7 @@ let export_section :=
     let has_spend := wasm.has_spend b;
     let entries   := shown + has_mem + has_spend;
     binary.number b entries (wasm.checked to)
-      |> export_names b 0 shown
+      |> export_names b added 0 shown
       |> maybe_export b has_mem   "memory"           2 0
       |> maybe_export b has_spend "__coda_trap_code" 3 (wasm.has_room b + 1)
   )
@@ -263,17 +291,20 @@ let copy_text :=
     | _ -> binary.byte b (get (text, i)) to |> copy_text b text (i + 1)
 
 let export_names :=
-  | (b : bytes) (k count to : u32) : u32 -> match k with
+  | (b : bytes) (added k count to : u32) : u32 -> match k with
     | _ when k = count -> to
     | _ -> (
-      let n    := names.exported b k;
-      let from := names.spelling b n;
-      let stop := text_end b from;
-      let name := binary.number b (stop - from) (wasm.checked to);
+      let n     := names.exported b k;
+      let from  := names.spelling b n;
+      let stop  := text_end b from;
+      let name  := binary.number b (stop - from) (wasm.checked to);
+      let index := match library.functions b with
+        | 0 -> names.mark b n
+        | _ -> added + k;
       cells.copy b from stop name
         |> binary.byte   b 0
-        |> binary.number b (names.mark b n)
-        |> export_names b (k + 1) count
+        |> binary.number b index
+        |> export_names b added (k + 1) count
     )
 
 let text_end :=
@@ -295,6 +326,15 @@ let bodies :=
       let end := wasm.body b at to;
       let _   := cells.store4 b (sizes + 4 * n) (end - to);
       bodies b next (n + 1) end
+    )
+
+let entry_bodies :=
+  | (b : bytes) (k count to : u32) : u32 -> match library.functions b - k with
+    | 0 -> to
+    | _ -> (
+      let end := library.body b k to;
+      let _   := cells.store4 b (sizes + 4 * (count + k)) (end - to);
+      entry_bodies b (k + 1) count end
     )
 
 let write_all :=
@@ -331,6 +371,14 @@ let section :=
     let _ := write id;
     let _ := write_number (stop - at);
     write_range b at stop
+  )
+
+let code_section :=
+  | (b : bytes) (count at : u32) : u32 -> (
+    let _ := write 10;
+    let _ := total b 0 count (binary.width count) |> write_number;
+    let _ := write_number count;
+    write_bodies b 0 count at
   )
 
 let total :=

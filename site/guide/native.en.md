@@ -8,6 +8,7 @@ The caller lends part of an array. The type `ref (slice u8)` lets the function r
 
 ```lyren
 let length : ref (slice u8) -> option u16 :=
+ // ^?
   | xs when 2 ≤ slice.len xs -> some ((u16 xs[0] << 8) | u16 xs[1])
   | _                        -> none
 ```
@@ -25,6 +26,18 @@ lyr=$(cat .work/boot-path)
 ```
 
 The second version weakens the guard to `1 ≤ slice.len xs`. A one-byte slice makes the guard true, but has no index 1. N30 points at the second read. With the stronger guard the compiler can omit both individual bounds checks. The browser’s S0 dialect still checks accesses at run time.
+
+## Build the smallest counterexample {#counterexample}
+
+Try an empty slice, `[1]` and `[1, 0]` on paper. The function needs indices 0 and 1. With no bytes neither is available. With one byte only index 0 is available. With two bytes the function can finally return 256.
+
+The one-byte slice alone exposes the weaker guard. Even that guard rejects the empty slice, which makes empty input a poor test for this particular mistake.
+
+## Exercise — validate the payload {#payload}
+
+Both `[0, 2, 7, 9]` and `[0, 3, 7, 9]` have readable headers and two payload bytes. Only the first has enough bytes to satisfy its declared length.
+
+First establish that the header fits. Then subtract two from the total length and compare the remainder with the declaration. This order avoids unsigned underflow on short input.
 
 ## Sources {#section-3}
 

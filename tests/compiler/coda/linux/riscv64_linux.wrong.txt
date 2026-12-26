@@ -1,7 +1,7 @@
 units_missing | 24352 * pages => 24351 * pages | spent | 1 exactly > AB | 1 started: Out of fuel after 5 billion steps
 fuel_line_wrong | 625 * sixteenths => 624 * sixteenths | pages | 1 more | 1 started: Out of fuel after 5.3120 billion steps
 stack_little | lowest b + spare => lowest b + 8388000 | deep | 1 down 5000 | 2 started: Out of stack
-frames_too_small | bank.word * names.frame b f => 2 * names.frame b f | wide | 1 most 300000 | 2 started: Out of stack
+frames_too_small | bank.word * calls_out.frame b f => 2 * calls_out.frame b f | wide | 1 most 300000 | 2 started: Out of stack
 memory_too_small | 65536 * pages - beyond many => 65536 * pages - 65536 | memory | 1 byte 3145727 1 | 1
 output_lost | jumps.to_known b branches.call tables.flush trap => jumps.to_known b branches.jump tables.broken trap | memory | 1 guard 3145728 | 1
 output_elsewhere | encoder.literal b first 1 0 => encoder.literal b first 9 0 | spent | 1 exactly | 1
@@ -19,3 +19,9 @@ data_first_run_only | (branches.unless over) run => over run | scattered | 1 sho
 top_byte_forbidden | -> (0, 1) => -> (0, 0) | top | 1 byte -1 | 1
 top_size_wraps | (65536 * pages, pages / 65536) => (65536 * pages, 0) | top | 1 fills -1 1 | 1
 top_with_a_sign | b places.memory < 32769 with => b places.memory < 65537 with | top | 1 byte -1 | 1
+rounding_of_the_system | let {pub} float_div := 402653267 => let {pub} float_div := 402681939 | rounded | 1 nearest > 001111 | 0
+limits_ignored | decide.zero b 1 bank.spare to; => decide.zero b 1 bank.stack to; | rounded | 1 goes_to_s_i64 0 2146959360 > A | 0
+limit_too_low | 32 + 32 * type - way => 32 + 32 * type - 1 | rounded | 1 goes_to_u_i64 0 1138753536 | 1
+below_zero_taken | _ -> (0, 3220176896) => _ -> (0, 3221225472) | rounded | 1 goes_to_u_i32 0 -1074790400 > A | 0
+smallest_i32_refused | (2097152, 3252682752) => (0, 3252682752) | rounded | 1 goes_to_s_i32 0 -1042284544 | 1
+smallest_i64_refused | (1, 3286237184) => (0, 3286237184) | rounded | 1 goes_to_s_i64 0 -1008730112 | 1

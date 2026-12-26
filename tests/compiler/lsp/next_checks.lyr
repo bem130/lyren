@@ -139,6 +139,14 @@ let next_message :=
 let next_ambiguous :=
   | (_ : u32) : bytes -> "More than one clause fits. Write a type that chooses one"
 
+// An input of a function that takes any type.
+let untold_letter :=
+  | (name : bytes) : bytes -> (
+    let first := append (literal "Nothing before ") (literal name);
+    let last  := append (literal name) (literal " : a), where a stands for any type");
+    next_bytes (cat first (literal " tells its type. Write (") last)
+  )
+
 // A binding only exports, so the direction of an old import names what to write.
 let import_verdict :=
   | (path : bytes) -> (
@@ -604,7 +612,52 @@ let bare_steps :=
       "The constructors of a type stand in parentheses"
       ". Write ( here and ) behind the last one, b t";
     let _     := next_errors cases (next_item 0 8 8 "18" named) 1;
+    let _     := cut_arms c;
     finish c 0
+  )
+
+// A clause behind a match without parentheses reads as an arm of that match. The message
+// shows the match, with a quote of it as JSON has one.
+let outer_arms :=
+  | (path : bytes) : u32 -> (
+    let c     := next_client path;
+    let ends  := bare_words ", since no parentheses end it. Write ( in front of that"
+      " match and ) above this line";
+    let head  := "let f :=\\n  | 0 -> match b = \\\"a\\\" with";
+    let inner := next_open c "clause" (bare_words head "\\n    | _ -> x\\n  | _ -> y");
+    let where := bare_words
+      "This clause of f reads as an arm of match b = \\\"a\\\"" ends;
+    let _     := next_errors inner (next_item 3 2 3 "17" where) 1;
+    let quote := "let f := (\\n  let \\\"a\\\" :=\\n    | 0 -> match b with";
+    let rest  := "\\n      | _ -> x\\n    | _ -> y;\\n  0\\n)";
+    let bound := next_open c "bound" (bare_words quote rest);
+    let plain := bare_words "This clause reads as an arm of match b" ends;
+    let _     := next_errors bound (next_item 4 4 5 "17" plain) 1;
+    let level := next_open c "level" "let f :=\\n  | 0 -> match b with\\n  | _ -> x";
+    let right := bare_words
+      "The arms of a match without parentheses stand further right than the | in front of it"
+      ". Start each of them at column 4 or further right";
+    let _     := next_errors level (next_item 2 2 3 "17" right) 1;
+    finish c 0
+  )
+
+// An arm of several steps without its parentheses, whose first ; ends the match around
+// it. The parser finds it only in a source that is broken anyway. Else the checker
+// rejects what is left of the match, and the item says why.
+let cut_arms :=
+  | (c : client) : u32 -> (
+    let head   := "let f : u32 -> () / log :=\\n  | x -> (\\n    match x with\\n";
+    let arms   := "      | 0 -> log \\\"a\\\"; log \\\"b\\\"\\n      | _ -> ()\\n  )";
+    let whole  := bare_words head arms;
+    let need   := bare_words
+      "An arm with several steps needs parentheses, since a ; ends the match"
+      ". Write (log \\\"a\\\"; log \\\"b\\\")";
+    let opened := next_open c "arms" whole;
+    let _      := next_errors opened (next_item 3 13 29 "30" need) 1;
+    let broken := next_open c "broken" (bare_words whole "\\n\\nlet g :=");
+    let value  := next_item 7 8 8 "10" "Expected a value after :=";
+    let both   := cat (next_item 3 13 29 "18" need) (literal ",") value;
+    next_errors broken both 2
   )
 
 let bare_words :=

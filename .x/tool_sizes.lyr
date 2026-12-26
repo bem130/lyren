@@ -26,20 +26,28 @@ let tool_sizes :=
 // earlier limit of 128 KiB did not hold. The tasks on other workers, see
 // lyren/generate/away.lyr, take 14 KiB of next_generate. next_run grew by 35 KiB
 // in the night after it and filled its earlier limit of 512 KiB but for 151 bytes.
+// Finding an arm that lacks its parentheses, see lyren/lsp/cut_arms.lyr, takes 20 KiB of
+// lsp_syntax, which had room for 14 below 176.
 // What lyr says to an editor of a unit in the full dialect takes 6 KiB, and its earlier
 // limit of 736 KiB had room for 4. next_collect came within 2 KiB of its limit of
 // 160 KiB, and the search for functions that hand an input on, see
 // lyren/generate/places.lyr, takes 5. What plan says to a person instead of a number,
 // see lyren/build/plan/reports.lyr, takes 7. lsp_parse came within 6 KiB of its limit
 // of 224 KiB, and finding steps and constructors that lack their parentheses, see
-// lyren/syntax/ungrouped.md, takes 9.
+// lyren/syntax/ungrouped.md, takes 9. compile_wasi came within 5 KiB of its limit of
+// 128 KiB, and imports, see coda/graph/imports.md, take 17.
+// The types and calls of references, see coda/graph/references.md, took 13 more. They
+// take 20 of optimize, which had room for 17 below 320.
+// x64_linux had room for 8 below 256, and reading and checking them, beside the system
+// calls of coda/system/README.md, takes 13. Programs that call functions of C, see the same
+// page, take 15 more, and its limit of 288 had room for 11.
 let limits : [(bytes, u32)] := [
   ("arms", 128),
   ("bind", 160),
   ("c0", 160),
   ("c0_wide", 160),
   ("check", 160),
-  ("compile_wasi", 128),
+  ("compile_wasi", 192),
   ("configure", 192),
   ("cover", 32),
   ("coverage", 64),
@@ -66,7 +74,7 @@ let limits : [(bytes, u32)] := [
   ("lsp_render", 352),
   ("lsp_server", 160),
   ("lsp_settle", 608),
-  ("lsp_syntax", 176),
+  ("lsp_syntax", 224),
   ("lyr", 928),
   ("lyr-check", 160),
   ("lyr-sys", 32),
@@ -80,7 +88,7 @@ let limits : [(bytes, u32)] := [
   ("next_module", 224),
   ("next_observe", 96),
   ("next_run", 656),
-  ("optimize", 320),
+  ("optimize", 352),
   ("origins", 160),
   ("plan", 48),
   ("profile", 64),
@@ -93,7 +101,7 @@ let limits : [(bytes, u32)] := [
   ("types", 160),
   ("wasi", 32),
   ("wasm", 32),
-  ("x64_linux", 256),
+  ("x64_linux", 352),
 ]
 
 // The names of the executables, one on each line, in the order of the table. The

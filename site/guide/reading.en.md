@@ -6,6 +6,7 @@ Start with a boolean and print a plus or a minus. One function chooses a number.
 
 ```lyren
 let signal :=
+ // ^?
   | (true  : bool) : u32 -> 43
   | (false : bool) : u32 -> 45
 ```
@@ -36,6 +37,20 @@ Select a block in the B0 tab and switch to x86-64. The Linux backend turns the s
 The browser runs S0, the small dialect used to bootstrap the compiler. In the [tutorial](/learn/hello/), you will build up to a program that handles incomplete input.
 
 The following chapters use a [locally built driver](/learn/boot/). Explore slice bounds, effects and ownership in the full dialect. Then use the separate dependent checker to express the length of a vector in its type.
+
+## Choose a chapter by task {#map}
+
+If nothing appears on screen, revisit [the first output](/learn/hello/) and compare returning a value with printing it. For the first byte of a message see [guards](/learn/guards/). To consume the entire input see [streams](/learn/streams/).
+
+Start with [packets](/learn/packets/) to report incomplete input to a caller. Continue to [slices](/learn/native/) to show the checker why an access is safe.
+
+## Quick reference for byte I/O {#io}
+
+S0 reads one byte from standard input with `read 0`. The argument is ignored. An empty stream gives `4294967295`. A single newline gives `10` on the first call and `4294967295` on the next.
+
+The expression `write 65` prints `A` and returns 65. The expression `write 256` traps. Even a program that simply copies input must check for EOF before writing.
+
+In the browser the `wasm1` module imports `env.read` and `env.write` for this exchange. The host supplies bytes from the Playground input and collects the bytes you see in the output.
 
 ## Sources {#references}
 

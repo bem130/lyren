@@ -10,6 +10,9 @@ let machine :=
 let linux :=
   | (name : bytes) : target -> external (package := "coda/system/linux", name := name)
 
+let macos :=
+  | (name : bytes) : target -> external (package := "coda/system/macos", name := name)
+
 let system :=
   | (name : bytes) : target -> external (package := "coda/system", name := name)
 
@@ -46,9 +49,21 @@ let ranges := lib (
 
 let streams := lib (name := "streams", deps := [frame, ranges])
 
-let lower   := lib (
+let floats  := lib (
+  name := "floats",
+  deps := [graph "kinds", bank, machine "bring", branches],
+)
+
+let references := lib (
+  name := "references",
+  deps := [machine "bring", machine "jumps", branches, steps],
+)
+
+let lower := lib (
   name := "lower",
-  deps := [machine "lower", operations, access, charges, streams],
+  deps := [
+    machine "lower", operations, access, floats, references, charges, streams,
+  ],
 )
 
 let entry   := lib (name := "entry", deps := [frame])
@@ -73,10 +88,36 @@ let on_linux   := lib (
   ],
 )
 
+let services := lib (
+  name := "services",
+  deps := [machine "foreign", machine "jumps", on_linux],
+)
+
+let handed := lib (
+  name := "handed",
+  deps := [
+    bank, branches, steps, machine "foreign", machine "jumps", machine "widths",
+    machine "tables",
+  ],
+)
+
+let bridges := lib (
+  name := "bridges",
+  deps := [handed, on_linux, services, linux "calls"],
+)
+
+let linked := lib (name := "linked", deps := [machine "linkless"])
+
+// This one asks the package of macOS for the call of a symbol.
+let adapters := lib (
+  name := "adapters",
+  deps := [graph "imports", handed, macos "calls"],
+)
+
 let {pub} project := package (
   targets := [
-    encoder, bank, forms, branches, decide, operations, access, charges, steps,
-    frame, ranges, streams, lower, entry, exports, start_data, on_macos, faults, layout,
-    on_linux,
+    encoder, bank, forms, branches, decide, operations, access, charges, steps, frame,
+    ranges, streams, floats, references, lower, entry, exports, start_data, on_macos,
+    faults, layout, on_linux, services, handed, bridges, linked, adapters,
   ],
 )

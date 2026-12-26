@@ -9,3 +9,30 @@ units_of_pages | pages | usual exactly > C | return
 units_of_pages_more | pages | telling more | exhausted after 5.3125 billion steps
 output_long | long | usual count 20000 | -
 stack_deep | deep | usual down 5000 | -
+rounded_to_nearest | rounded | usual nearest > 111111 | return
+rounded_halves | rounded | usual halved > 111 | return
+quiet_results | rounded | usual quiet > 1111111 | return
+debt_before_conversion | rounded | usual short_float | exhausted
+paid_before_conversion | rounded | usual even_float | trap
+symbol_range | symbols | usual sums 16 5 0 > 532  | return
+symbol_range_over_the_end | symbols | usual sums 1114108 5 0 | trap
+symbol_that_writes | symbols | usual raises 16 5 > (HO | return
+symbol_packed_inputs | symbols | usual mixes -1 -2 -1 > 1844311  | return
+symbol_packed_inputs_above_zero | symbols | usual mixes 300 7 0 > 52701  | return
+symbol_register_inputs | symbols | usual sevens 1 0 > 7654321  | return
+symbol_results | symbols | usual widths -2004318072 -2004318072 > 4294967176 4294936712 136 34952 2290649224 -8608480567731124088  | return
+symbol_twice | symbols | usual counts > 1 2  | return
+symbol_after_output | symbols | usual prints 7 > A[7]B | return
+symbol_before_a_trap | symbols | usual guards 1114112 > A[65] | trap
+values_across_a_symbol | symbols | usual holds 2 > 14348905  | return
+symbol_at_some_depth | symbols | usual recurses 300 > 45451  | return
+symbol_rounds_as_its_runtime | symbols | usual rounds > 4591870180066957721 4591870180066957722  | return
+symbol_result_as_an_address | symbols | usual points 16 1 > h | return
+debt_behind_call_ref | indirect | usual short_return | exhausted
+reference_under_an_input | indirect | usual turned 65 66 67 > CBA@ | return
+reference_under_an_input_of_a_tail_call | indirect | usual turned_jump 65 66 67 > CBA@ | return
+reference_over_calls | indirect | usual kept 16 > #@@@ | return
+reference_in_a_slot | indirect | usual crowded 62 > A@@@ | return
+reference_with_many_inputs | indirect | usual many 65 66 > A@@@B@@@ | return
+reference_with_charges | indirect | usual most 1000 | return
+reference_in_one_frame | indirect | usual spins 1000 | return

@@ -1,7 +1,7 @@
 units_missing | 24352 * pages => 24351 * pages | spent | 1 exactly > AB | 1 started: Out of fuel after 5 billion steps
 fuel_line_wrong | 625 * sixteenths => 624 * sixteenths | pages | 1 more | 1 started: Out of fuel after 5.3120 billion steps
 stack_for_memory | branches.jump_if encoder.below) tables.crowded => branches.jump_if encoder.not_below) tables.crowded | memory | 1 guard 3145728 > A | 2 started: Out of stack
-frames_too_small | bank.word * names.frame b f => 2 * names.frame b f | wide | 1 most 300000 | 2 started: Out of stack
+frames_too_small | bank.word * calls_out.frame b f => 2 * calls_out.frame b f | wide | 1 most 300000 | 2 started: Out of stack
 output_lost | jumps.to_known b branches.call tables.flush trap => jumps.to_known b branches.jump tables.broken trap | memory | 1 guard 3145728 | 1
 output_not_sent | branches.call tables.flush start => branches.call tables.trap start | filled | 1 filled 65 300000 > A times 65536 | 1
 slots_mixed | encoder.at (encoder.stack, 8 * n) => encoder.at (encoder.stack, n / 2 * 8) | places | 1 crowd_kept < A > A | 1
@@ -10,6 +10,7 @@ room_asked_once | cells.load4 b there < e with => cells.load4 b there + 1 < 2 wi
 room_mark_taken | let most    := 65534 => let most    := 65535 | unlike | 1 same 1 4565 | 1
 room_not_lost | change b had e to => change b e e to | frames | 1 crowded 1 | 0
 debt_of_check_lost | jumps.to_known b branches.jump tables.owing => jumps.to_known b branches.jump tables.trap | owing | 1 short_check | 1
+debt_of_later_check_lost | leave_owing b (now b) over => leave_owing b 0 over | debts | 1 short_many 69 | 1
 debt_of_load_lost | cells.store4 b (at + 4) n; => cells.store4 b (at + 4) 0; | owing | 1 short_load | 1
 units_of_another_register | encoder.rdx, 96 => encoder.rdx, 160 | owing | 1 short_load | 1
 streak_payment_lost | words.add 1 budget (had + cost) first => words.add 1 budget 0 first | streaks | 1 short > A | 1 started: Out of fuel after 5 billion steps
@@ -37,3 +38,29 @@ data_first_run_only | encoder.different) run => encoder.equal) run | scattered |
 top_byte_forbidden | -> (0, 1) => -> (0, 0) | top | 1 literals | 1
 top_size_wraps | (65536 * pages, pages / 65536) => (65536 * pages, 0) | top | 1 fills -1 1 | 1
 far_literal_as_a_distance | 2147483647 - layout.memory < n => false | top | 1 literals | 1
+import_range_forbidden | bank.spare 65535 => bank.spare 65536 | system | 1 sends 65531 5 0 > ( | 1
+import_length_wraps | at_most b (place length) most to => to | system | 1 sends 1 -1 -1 > ()-14  | 0
+import_sign_lost | narrow b it encoder.signed_right n to => narrow b it encoder.right n to | system | 1 seeks -3 > 253 65533 253 65533 4294967293 -22  | 0
+import_not_paid | let next := debts.settle b 0 to => let next := debts.settle b (debts.now b) to | system | 1 short > abc | 0
+import_large_most_signed | match n < 2147483648 with => match n < 4294967295 with | system_far | 1 pairs 0 0 -2147483648 > -9  | 0
+import_large_start_signed | words.eq 0 (place k) last => words.eq 1 (place k) last | system_far | 1 four -3 > -9  | 0
+import_large_start_lost | start (last_start length) => start 4294967295 | system_far | 1 four -3 > -9  | 0
+hidden_input_passed | type = words.hidden  -> hidden => type = words.hidden  -> whole | system | 1 words 3 2 > (de)2  | 0
+rounding_of_the_system | encoder.load_control b place => encoder.store_number b 0 8064 place | rounded | 1 nearest > 000110 | 0
+nan_of_the_processor | encoder.literal b d 2143289344 0 number => encoder.literal b d 4290772992 0 number | rounded | 1 quiet > 0001110 | 0
+nan_not_noticed | encoder.skip_if b (encoder.opposite encoder.unordered) => encoder.skip_if b encoder.no_overflow | rounded | 1 quiet > 0000000 | 0
+lost_bit_forgotten | words.or 1 bank.spare 1 even => words.or 1 bank.spare 0 even | rounded | 1 halved > 011 | 0
+unsigned_never_large | trap_if b encoder.negative => trap_if b encoder.no_overflow | rounded | 1 goes_to_u_i64 0 1138753536 | 1
+nan_as_smallest | trap_if b encoder.unordered => trap_if b encoder.negative | rounded | 1 goes_to_s_i64 0 2146959360 > A | 0
+sign_lost | encoder.with_sign b bank.spare spare next => encoder.move b 0 bank.spare bank.spare next | rounded | 1 goes_to_s_i32 0 -1074790400 | 1
+conversion_not_paid | debts.trap b (branches.jump_if condition) to => (let _ := debts.owe b 0; debts.trap b (branches.jump_if condition) to) | rounded | 1 short_float | 1
+argument_before | encoder.load b 1 from (encoder.at (from, 8)) => encoder.load b 1 from (encoder.at (from, 0)) | process | 1 sizes 3 > 3 | 0
+argument_zero_counted | words.sub 1 length 1 => words.sub 1 length 0 | process | 1 sizes 2 > 4 | 0
+argument_whole_forbidden | encoder.compare b 0 length encoder.rdx => encoder.compare b 0 encoder.rdx length | process | 1 copies 2 0 2 | 1
+argument_target_unchecked | foreign.process it -> must_fit b at 0 count to => foreign.process it -> to | process | 1 shares 2 65535 3 > ............a1 | 0
+reference_overwritten | match is_passed b at v with => match false with | indirect | 1 turned 65 66 67 | 2 started: Out of stack
+reference_given_back | match bank.last_free < tables.spot b v with => match false with | indirect | 1 kept 16 | 2 started: Out of stack
+reference_not_paid | let ready := debts.settle b 0 to => let ready := to | indirect | 1 even_call | 1
+debt_behind_a_reference | names.set_mark b (cells.load b (at + 2)) 0 => 0 | indirect | 1 short_return | 1
+debt_of_a_tail_ref | names.set_mark b (group b f) 0 => 0 | indirect | 1 even_lent 1 | 1 started: Out of fuel after 5 billion steps
+reference_without_a_bound | names.count b + signatures.number b => names.count b | indirect | 1 most 300000 | 2 started: Out of stack

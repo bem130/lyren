@@ -30,8 +30,36 @@ wasi_data | data | - | 0 _start > hello! | return
 wasi_data_no_output | data | ["load8",1],["write",2] => ["load8",1],["check",2] | 0 _start | return
 wasi_data_many | limit | A1599985 | - | unsupported size
 wasi_imports | foreign | - | - | unsupported imports
-wasi_float_input | wasi_plain | "functions":[ => "functions":[{"name":"idle","results":[],"blocks":[{"args":["f64"],"body":[],"end":["return"]}]}, | - | unsupported type
-wasi_float_from_bits | wasi_plain | "functions":[ => "functions":[{"name":"idle","results":[],"blocks":[{"args":["i64"],"body":[["from_bits",0]],"end":["return"]}]}, | - | unsupported instruction
+wasi_services | process | - | - | unsupported imports
+wasi_float_input | wasi_plain | "functions":[ => "functions":[{"name":"idle","results":[],"blocks":[{"args":["f64"],"body":[],"end":["return"]}]}, | 0 _start | return
+wasi_float_write | wasi_plain | "body":[] => "body":[["const","f32",1115881472],["to_u","i32",0],["write",1]] | 0 _start > A | return
+wasi_float_trap | wasi_plain | "body":[] => "body":[["const","f64",0,2146435072],["to_s","i64",0]] | 0 _start | trap
 wasi_pages_most | wasi_mem | "memory":1 => "memory":65535 | - | valid
 wasi_pages_many | wasi_mem | "memory":1 => "memory":65536 | - | unsupported memory
 wasi_pages_alone | wasi_plain | "version":1 => "version":1,"memory":65536 | - | valid
+wasi_host | wasi_host | - | 0 _start > hello! | return
+wasi_host_and_write | wasi_host | ["check",4],["const","i32",0] => ["check",4],["const","i32",0],["read"],["write",6] | 0 _start < ? > hello!? | return
+wasi_host_range | wasi_host | ["const","i32",16] => ["const","i32",65529] | 0 _start | trap
+wasi_host_unknown | wasi_host | "proc_exit" => "proc_leave" | - | unsupported WASI import
+wasi_host_shorter | wasi_host | "proc_exit" => "proc_exi" | - | unsupported WASI import
+wasi_host_two_names | wasi_host | "proc_exit" => "sched_yield fd_close" | - | unsupported WASI import
+wasi_host_module | wasi_host | "wasi_snapshot_preview1","proc_exit" => "env","proc_exit" | - | unsupported WASI import
+wasi_host_no_result | wasi_host | "proc_exit" => "fd_close" | - | unsupported WASI signature
+wasi_host_wide | wasi_host | "fd_write" => "fd_seek" | - | unsupported WASI signature
+wasi_host_more | wasi_host | "fd_write" => "fd_fdstat_get" | - | unsupported WASI signature
+wasi_host_fewer | wasi_host | "fd_write" => "path_symlink" | - | unsupported WASI signature
+wasi_host_float | wasi_plain | "exports":["main"] => "imports":[{"name":"f","from":["wasm","wasi_snapshot_preview1","fd_close"],"args":["f32"],"results":[],"reach":"args"}],"exports":["main"] | - | unsupported WASI signature
+wasi_host_float_result | wasi_plain | "exports":["main"] => "imports":[{"name":"f","from":["wasm","wasi_snapshot_preview1","fd_close"],"args":["i32"],"results":["f64"],"reach":"args"}],"exports":["main"] | - | unsupported WASI signature
+wasi_ref_input | wasi_plain | "functions":[ => "functions":[{"name":"idle","results":[],"blocks":[{"args":[["fn",[],[]]],"body":[],"end":["return"]}]}, | 0 _start | return
+wasi_ref_made | wasi_plain | "functions":[ => "functions":[{"name":"idle","results":[],"blocks":[{"args":[],"body":[["ref","idle"]],"end":["return"]}]}, | 0 _start | return
+wasi_ref_called | wasi_plain | "functions":[ => "functions":[{"name":"idle","results":["i32"],"blocks":[{"args":[],"body":[["call","make"],["call_ref",0]],"end":["return",1]}]},{"name":"make","results":[["fn",[],["i32"]]],"blocks":[{"args":[],"body":[],"end":["trap"]}]}, | 0 _start | return
+wasi_ref_tail | wasi_plain | "functions":[ => "functions":[{"name":"idle","results":["i32"],"blocks":[{"args":[],"body":[["call","make"]],"end":["tail_ref",0]}]},{"name":"make","results":[["fn",[],["i32"]]],"blocks":[{"args":[],"body":[],"end":["trap"]}]}, | 0 _start | return
+wasi_ref_write | wasi_plain | "body":[],"end":["return"]}] => "body":[["ref","say"],["const","i32",65],["call_ref",0,1]],"end":["tail_ref",0,1]}]},{"name":"say","results":[],"blocks":[{"args":["i32"],"body":[["write",0]],"end":["return"]}] | 0 _start > AA | return
+wasi_ref_read | wasi_plain | "body":[],"end":["return"]}] => "body":[["ref","say"],["read"],["call_ref",0,1]],"end":["return"]}]},{"name":"say","results":[],"blocks":[{"args":["i32"],"body":[["write",0]],"end":["return"]}] | 0 _start < Z > Z | return
+wasi_ref_trap | wasi_plain | "body":[],"end":["return"]}] => "body":[["ref","ends"],["call_ref",0]],"end":["return"]}]},{"name":"ends","results":[],"blocks":[{"args":[],"body":[],"end":["trap"]}] | 0 _start | trap
+wasi_ref_beside_float | wasi_plain | "functions":[ => "functions":[{"name":"idle","results":[],"blocks":[{"args":["f64"],"body":[["ref","idle"]],"end":["return"]}]}, | 0 _start | return
+wasi_atomic_load | wasi_mem | "functions":[ => "functions":[{"name":"idle","results":[],"blocks":[{"args":["i32"],"body":[["atomic_load","i8","relaxed",0]],"end":["return"]}]}, | - | unsupported instruction
+wasi_atomic_store | wasi_mem | "functions":[ => "functions":[{"name":"idle","results":[],"blocks":[{"args":["i32","i32"],"body":[["atomic_store","i32","seq_cst",0,1]],"end":["return"]}]}, | - | unsupported instruction
+wasi_atomic_rmw | wasi_mem | "functions":[ => "functions":[{"name":"idle","results":[],"blocks":[{"args":["i32","i32"],"body":[["atomic_rmw","add","i16","acq_rel",0,1]],"end":["return"]}]}, | - | unsupported instruction
+wasi_atomic_cas | wasi_mem | "functions":[ => "functions":[{"name":"idle","results":[],"blocks":[{"args":["i32","i32"],"body":[["atomic_cas","i32","acquire","relaxed",0,1,1]],"end":["return"]}]}, | - | unsupported instruction
+wasi_fence | wasi_mem | "functions":[ => "functions":[{"name":"idle","results":[],"blocks":[{"args":[],"body":[["fence","seq_cst"]],"end":["return"]}]}, | - | unsupported instruction

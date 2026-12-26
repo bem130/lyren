@@ -4,7 +4,7 @@ some_fits | sum | - | some fold dead fold dead | = sum
 some_are_left | limit | v16384 | some inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs fold dead | < some dead
 some_is_too_much | limit | r70 | some inputs | ! unsupported size
 all_fit | sum | - | all | = sum
-all_are_left | limit | r70 | all | < some halt inputs line inline uncalled given fold ranges share embed uncalled ranges line loads hoist charges dead
+all_are_left | limit | r70 | all | < some halt inputs line inline uncalled given fold ranges share embed uncalled thread ranges line loads hoist charges dead
 all_and_more | sum | - | all fold | ! malformed request
 rules | rules | - | write fold | = rules_folded
 rules_counted | rules | - | report fold | fold same 16; fold fixed 13; fold wide 4; fold choose 2; cells 324 258
@@ -50,6 +50,10 @@ hoisted_counted | hoisted | - | report hoist | hoist chain 6; hoist nested 2; ho
 hoisted_again | hoisted_after | - | report hoist | cells 602 602
 hoist_actions | hoist_actions | - | write hoist | = hoist_actions_after
 hoist_actions_counted | hoist_actions | - | report hoist | hoist actions_kept 1; cells 134 134
+threaded | threaded | - | write thread | = threaded_after
+threaded_counted | threaded | - | report thread | thread flag 2; thread twice 4; thread computed 2; cells 385 327
+threaded_again | threaded_after | - | report thread | cells 327 327
+thread_actions | thread_actions | - | write thread | = thread_actions_after
 turns | series_loop | - | write inputs | = series_dropped
 table | numbers | - | report fold dead | fold main 1560; dead main 2582; cells 18700 2512
 no_module | unknown | - | write fold | ! P8@126
@@ -63,6 +67,7 @@ handed_counted | handed | - | report given | given begin 6; given relay 4; given
 handed_exported | handed | ["main"] => ["main","count"] | report given | given begin 4; given relay 1; given ping 2; given pong 2; given halves 1; cells 313 317
 handed_twice | handed | ["call","begin"]] => ["call","begin"],["call","begin"]] | report given | given begin 5; given relay 1; given count 2; given ping 2; given pong 2; given halves 1; cells 316 320
 handed_again | handed | ["call","sum",0,0] => ["call","begin"],["call","sum",0,0] | report given | given begin 5; given relay 1; given count 2; given ping 2; given pong 2; given halves 1; cells 316 320
+handed_referred | handed | ["call","begin"]] => ["call","begin"],["ref","begin"]] | report given | given begin 5; given relay 1; given count 2; given ping 2; given pong 2; given halves 1; cells 316 320
 handed_byte | handed | ["store32",0,1] => ["store32",0,1],["store8",0,1] | report given | given begin 5; given relay 1; given count 2; given ping 2; given pong 2; given halves 1; cells 316 320
 handed_word | handed | ["store32",0,1] => ["store32",0,1],["store32",1,0] | report given | given begin 5; given relay 1; given count 2; given ping 2; given pong 2; given halves 1; cells 316 320
 handed_read | handed | ["const","i32",1000],["store32" => ["read"],["store32" | report given | given begin 5; given relay 1; given count 2; given ping 2; given pong 2; given halves 1; cells 311 315
@@ -71,6 +76,12 @@ handed_half | handed | ["store32",0,1] => ["store32",0,1],["store16",0,0] | repo
 handed_filled | handed | ["store32",0,1] => ["store32",0,1],["fill",0,0,0] | report given | given begin 5; given relay 1; given count 2; given ping 2; given pong 2; given halves 1; cells 317 321
 handed_copied | handed | ["load32",0] => ["copy",0,0,0],["load32",0] | report given | given begin 5; given relay 1; given count 2; given ping 2; given pong 2; given halves 1; cells 317 321
 handed_elsewhere | handed | 8],["load32",0] => 12],["load32",0] | report given | given begin 5; given relay 1; given count 2; given ping 2; given pong 2; given halves 1; cells 313 317
+handed_fence | handed | ["store32",0,1] => ["store32",0,1],["fence","release"] | report given | given begin 5; given relay 1; given count 2; given ping 2; given pong 2; given halves 1; cells 315 319
+handed_atomic_store | handed | ["store32",0,1] => ["store32",0,1],["atomic_store","i32","relaxed",1,0] | report given | given begin 5; given relay 1; given count 2; given ping 2; given pong 2; given halves 1; cells 317 321
+handed_fence_behind | handed | ["load32",0] => ["fence","acquire"],["load32",0] | report given | given begin 5; given relay 1; given count 2; given ping 2; given pong 2; given halves 1; cells 315 319
+handed_atomic_behind | handed | ["load32",0] => ["atomic_store","i32","release",0,0],["load32",0] | report given | given begin 5; given relay 1; given count 2; given ping 2; given pong 2; given halves 1; cells 317 321
+handed_atomic_read | handed | ["const","i32",1000],["store32" => ["atomic_load","i32","relaxed",0],["store32" | report given | given begin 5; given relay 1; given count 2; given ping 2; given pong 2; given halves 1; cells 313 317
+handed_atomically | handed | ["store32",0,1] => ["atomic_store","i32","seq_cst",0,1] | report given | given begin 5; given relay 1; given count 2; given ping 2; given pong 2; given halves 1; cells 314 318
 embedded | embedded | - | write embed | = embedded_calls
 embedded_counted | embedded | - | report embed ranges line dead | embed twice 3; embed chain 2; embed halves 1; embed pairs 1; embed heavy 1; ranges halves 2; ranges pairs 2; line twice 6; line chain 2; line halves 3; line pairs 1; dead halves 1; dead pairs 1; cells 497 644
 embedded_blocks | limit | k1365 | report embed | embed f0 1365; cells 125499 144609
@@ -103,6 +114,7 @@ data_most | limit | A1599984 | report fold | cells 6 6
 data_many | limit | A1599985 | report fold | ! unsupported size
 imports | imports | - | write line inputs fold share pure ranges loads hoist charges dead | = imports
 imports_kept | foreign | - | write dead pure loads halt given uncalled | = foreign
+services_kept | process | - | write | = process
 imports_not_inlined | foreign | - | report uncalled inline embed | embed main 1; embed start 1; cells 79 120
 imports_refused | imports | "memory":1,"data":[[16,"68656c6c6f0a"]], =>  | write fold | ! G7@imports.write_out
 imports_most | limit | E1544 | report fold | cells 6 6
@@ -110,3 +122,12 @@ imports_given | foreign | ["call","around",1] => ["call","around",2] | report gi
 imports_control | foreign_local | - | report dead pure given | dead start 2; pure start 1; given peek 1; given start 2; given around 1; cells 91 80
 floats | inexact | - | all | = inexact_less
 floats_counted | inexact | - | report fold share hoist dead charges | share shared 2; dead idle 3; charges paid 1; cells 251 235
+references_kept | references | - | write | = references
+references_passes | referred | - | write embed given uncalled share loads charges hoist pure dead | = referred_less
+references_counted | referred | - | report embed given uncalled share loads charges hoist pure dead | embed asked 2; embed crossed 1; embed both 1; uncalled asks 1; uncalled behind 1; uncalled nobody 1; uncalled never 1; share shared 1; loads stored 1; charges paid 1; dead unmade 1; cells 337 281
+references_opaque | referred | - | report pure given halt loop inline line inputs fold ranges | inline crossed 1; fold crossed 2; cells 337 338
+references_direct | referred | ["ref","take"],["call_ref",3,0,2] => ["ref","leaf"],["call","take",1,1] | report given | given take 2; given crossed 2; cells 336 336
+ordered_passes | ordered | - | write fold share pure ranges loads hoist dead charges | = ordered_less
+ordered_counted | ordered | - | report fold share pure ranges loads hoist dead charges | fold moved 1; share twice 1; pure calls 1; loads kept 2; hoist around 1; dead unread 1; dead calls 1; dead moved 2; charges paid 1; cells 317 290
+ordered_same | ordered_less | - | report share pure ranges loads hoist line inputs dead charges | inputs around 1; cells 290 288
+ordered_inlined | ordered | - | report inline embed | inline small 1; inline calls 4; cells 317 304

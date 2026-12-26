@@ -167,6 +167,17 @@ A `send` with its three operands in slots costs more than any other action. It t
 its price at most, with 15 to 450 values at once. In the same place a `copy` took as long as
 a `send` within 1 %, and a `fill` and the wide accesses took no longer.
 
+An import costs by its [work](../graph/imports.md#what-each-tool-does). The same kind of
+measurement took modules with much of one type at the boundary on x86-64 and aarch64, and
+they spent 92 % of the price at most.
+
+An instruction for [floats](../graph/floats.md) takes more steps of the machine than one for
+words, and so it has a price of its own. Modules with 800 of each kind and up to 200 values
+at once took up to 111 % of what they would pay for words. A conversion to a word can trap,
+and its test takes up to three times as many instructions as another operation. So it has a
+price of its own, too. The same modules on all processors with floats spend up to 98 % of
+theirs, and riscv64 is the closest with an `f64` that becomes an `i32`.
+
 A run has 75,000 million units and pays with 72,000 million. If a change makes a lowerer
 slower than its prices, it can end with `Out of fuel` again. The row `tests_many` of the
 [programs for Linux](../../tests/compiler/coda/linux/programs.txt) is close to that: a run
@@ -186,6 +197,12 @@ of `main` and, for all charges that are held at once, the room times the largest
 each byte of a charge. If the calls of a module form no cycle, the deepest way through all of
 them is the bound, and the charges do not matter.
 
+A [reference](../graph/references.md) can stand for any function that has its signature and a
+`ref` in a function that `main` reaches. So each signature is searched like a function without
+a frame, and it ends with a tail call to every one of these. A call through a reference is a
+call of its signature. That can show a cycle that no run goes through. The module gets no
+program then, since nothing here knows which reference comes to which call.
+
 [calls_out.lyr](calls_out.lyr) follows the charges of each function that `main` reaches. A
 module gets no program if nothing shows a bound:
 
@@ -193,11 +210,17 @@ module gets no program if nothing shows a bound:
 | --- | --- |
 | `unsupported recursion without a charge` | A cycle of calls that are no tail calls holds nothing from the room, for example with `enter 0` |
 | `unsupported recursion with an uneven charge` | The calls form a cycle, and a function does not give back what it took before each return and tail call, gives back more, or takes different amounts on two ways to a block |
+| `unsupported import that can call back` | A function that `main` reaches calls an import with the reach `"all"`. Foreign code could call an export again and again, and nothing counts that |
 | `unsupported size of the stack` | There is a bound, and the system has no place for so many bytes |
 
 This needs the frames of all functions, so it is the last work of a lowerer and can take
 [a run of its own](#several-runs). It pays the price for `choosing`. In modules with much of
 one thing it took 52 % of that at most.
+
+An [import](../system/README.md#imports) with the reach `"args"` calls no function of the
+module. It takes a few words for its inputs, and the system has a stack of its own. Nothing
+says how much a [function of C](../system/README.md#functions-of-c) takes, so Linux refuses a
+module that has a `room` and imports one.
 
 Only [Linux](../system/README.md#linux) asks for the bound so far. A module without a `room`
 has none, and its functions look for the end of the stack themselves.
@@ -286,7 +309,7 @@ of the program. The last two also import its
 | [spots.lyr](spots.lyr) | The choice |
 | [witness.lyr](witness.lyr) | The check |
 | [sizes.lyr](sizes.lyr) | How much of the stack a function needs |
-| [calls_out.lyr](calls_out.lyr) | Which functions a function calls, and what it holds from the room then |
+| [calls_out.lyr](calls_out.lyr) | Which functions a function calls, which ones a signature stands for, and what it holds from the room then |
 | [bound.lyr](bound.lyr) | How much of the stack a program needs |
 | [jumps.lyr](jumps.lyr) | Branches to blocks and functions that may have no address yet |
 | [nearby.lyr](nearby.lyr) | Which branches forward can be short |
@@ -302,6 +325,13 @@ of the program. The last two also import its
 | [turns.lyr](turns.lyr) | The functions of a module, as many as a run can pay for |
 | [prices.lyr](prices.lyr), [allowance.lyr](allowance.lyr) | What the work costs, and what a run still has |
 | [rest.lyr](rest.lyr) | What one run hands to the next one |
+| [foreign.lyr](foreign.lyr) | What foreign code gets for each input of an import, and what has to hold for a range |
+| [bridgeless.lyr](bridgeless.lyr) | The answers of a processor that cannot call an import yet |
+| [floatless.lyr](floatless.lyr) | Those of one that cannot compute with floats |
+| [referenceless.lyr](referenceless.lyr) | Those of one that cannot call through a reference yet |
+| [linkless.lyr](linkless.lyr) | Those of one whose programs go to no linker |
+| [floats.lyr](floats.lyr) | Operations on floats, for all processors with them but aarch64 and x86-64 |
+| [limits.lyr](limits.lyr) | The floats right outside of the numbers that a word has |
 | [frame.lyr](frame.lyr) | The part of the stack that a function uses |
 | [streams.lyr](streams.lyr) | The buffers for input and output |
 | [main.lyr](main.lyr) | The function that a program starts |

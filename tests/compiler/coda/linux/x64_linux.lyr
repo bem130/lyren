@@ -4,6 +4,29 @@ let target := "x64_linux"
 // Whether its programs can send bytes to any stream and stop with a status.
 let sends := true
 
+// Whether its lowerer binds imports to system calls, and the numbers of those in the
+// module `system` that are others here.
+let binds := true
+
+let call_numbers : [(u32, u32)] := []
+
+// Whether its lowerer knows floats, and how a strange system rounds where a program
+// starts: toward zero, and with a zero in the place of each subnormal number.
+let computes := true
+
+let strange_rounding : bytes := append_bytes
+  " |> encoder.store_number b 0 65472 (encoder.fixed layout.aside)"
+  " |> encoder.load_control b (encoder.fixed layout.aside)"
+
+// The same for the module `process`.
+let process_numbers : [(u32, u32)] := []
+
+// Whether a program with imports of C goes to the linker of this machine.
+let links := true
+
+// Whether its lowerer knows references.
+let refers := true
+
 let starter :=
   | (exe : bytes) : argv -> arg (exe, no_args)
 

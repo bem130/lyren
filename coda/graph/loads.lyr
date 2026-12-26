@@ -14,6 +14,8 @@
 // - `call` clobbers all facts because a callee may write memory.
 // - `store16`, `store64`, `copy` and `fill` clobber all facts and record none.
 //   `load16` and `load64` neither use nor record one.
+// - Atomic forms clobber all facts, a relaxed one and a fence too, and record none. So no
+//   word moves over one.
 let env.package.graph.cells
 
 let env.package.graph.words
@@ -58,13 +60,16 @@ let instructions :=
       let next := code.after   b at;
       let def  := code.defined b at;
       match code.form b at with
-        | words.literal   -> instructions b next last (v + def) count found
-        | words.pair      -> instructions b next last (v + def) count found
-        | words.single    -> instructions b next last (v + def) count found
-        | words.charging  -> instructions b next last (v + def) count found
-        | words.calling   -> instructions b next last (v + def) 0     found
-        | words.on_floats -> instructions b next last (v + def) count found
-        | words.formless  -> instructions b next last (v + def) 0     found
+        | words.literal     -> instructions b next last (v + def) count found
+        | words.pair        -> instructions b next last (v + def) count found
+        | words.single      -> instructions b next last (v + def) count found
+        | words.charging    -> instructions b next last (v + def) count found
+        | words.calling     -> instructions b next last (v + def) 0     found
+        | words.on_floats   -> instructions b next last (v + def) count found
+        | words.referring   -> instructions b next last (v + def) count found
+        | words.calling_ref -> instructions b next last (v + def) 0     found
+        | words.atomic      -> instructions b next last (v + def) 0     found
+        | words.formless    -> instructions b next last (v + def) 0     found
         | words.acting -> (
           let (next_count, more) := on_action b at v count;
           instructions b next last (v + def) next_count (found + more)

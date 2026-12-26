@@ -343,6 +343,7 @@ let use_loans :=
 let use_local :=
   | (b e : bytes) (index : u32) (part : elements) (how at : u32) : u32 -> (
     let _  := mark_runtime_use e index + note_use e index how at;
+    let _  := count_awaited e index;
     let _  := use_binding e index part how at + use_loans e index part how at;
     let ty := moved_type b e (index + 1) how at;
     bring_type e (type_of_use e ty (used_place_type e ty how at) how at)
@@ -446,6 +447,7 @@ let end_argument :=
 // of a pipeline is found wrong at the stage that head starts.
 let apply_argument :=
   | (b e : bytes) (head callee argument : u32) : u32 -> (
+    let _ := suggest_function e callee (node_start b head);
     let f := resolve e callee;
     match type_kind e f with
       | _ when elaborate_failed e -> 0
@@ -478,7 +480,7 @@ let take_argument :=
     let d := resolve e domain;
     match type_kind e d with
       | _ when text_as_bytes b e argument d ->
-        0 < unsupported e missing_expression (node_start b argument)
+        reject_text_for_bytes b e argument d
       | 8 -> lend_input b e d argument use_shared
       | 9 when d = domain -> lend_input b e d argument use_exclusive
       | 9 -> lend_to_letter b e d argument
@@ -492,7 +494,7 @@ let take_argument :=
 let lend_input :=
   | (b e : bytes) (loan argument how : u32) : bool -> (
     let base := loan_count e;
-    let _    := meet_lent b e loan argument;
+    let _    := meet_lent b e loan argument + lend_awaited b e argument how;
     let lent := synth_lent b e loan argument how |> resolve e
       |> lent_refinement b e loan argument;
     let region := type_second e loan;
@@ -566,7 +568,7 @@ let state_within :=
 // The input of a pipeline x |> f a runs before f and a, so what it moves or
 // borrows comes before their uses. Which names either side has tells when
 // that matters: with a local on both sides the input is checked first,
-// against the input that f takes after a, see asks_constructor. Otherwise f a x is
+// against the input that f takes after a, see asks_last. Otherwise f a x is
 // checked as it is written, which lets a fix the type of a numeral in x.
 // Give the input in the first case, or zero. The parser makes a node after
 // those below it, so the stage's nodes follow those of the input.
@@ -580,7 +582,7 @@ let earlier_input :=
       | false -> false;
     match true with
       | _ when input = 0                 -> data_first b e call
-      | _ when asks_constructor b e call -> input
+      | _ when asks_last b e call        -> input
       | _ when nameless b e (call - 20) stage -> 0
       | _ when chain -> input
       | _ when nameless b e input (node_start b input) -> 0

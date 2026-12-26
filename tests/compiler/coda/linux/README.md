@@ -65,8 +65,32 @@ stream that does not exist, to stderr and between other output, and end with eac
 status. Only x86-64 runs them. One of them loses its pipe, and the signal has to end it.
 The other targets have to [refuse](../machine/README.md) the module.
 
-[refused.txt](refused.txt) changes a program, so that it has an import or a float, which
-no lowerer knows yet. Every target has to refuse it with the stated line.
+[refused.txt](refused.txt) changes a program, so that it has an atomic form, which no lowerer
+knows yet. Every target has to refuse it with the stated line.
+
+The file of a target says whether it `computes` with
+[floats](../../../../coda/graph/floats.md). A target that does not has to refuse the programs
+of [floatless.txt](floatless.txt), in the same form. No target is without them so far. One
+that does runs
+
+- the [runs of floats.txt](../graph/README.md#runs),
+- all rows of [floats.json and conversions.json](../graph/README.md#runs), as
+  [float_rows.lyr](../graph/float_rows.lyr) writes them into a program, before and after all
+  passes. The program compares the results itself, and is started once more for each row that
+  has to trap,
+- 40 modules of grow.lyr of the kind `real`,
+- the lines of [floats.txt](floats.txt) here, in the form of programs.txt, which are about
+  rounding, NaNs, the ends of the conversions and units that are missing right before one.
+
+The file also says whether the target knows
+[references](../../../../coda/graph/references.md#on-a-processor), in `refers`. One that does
+not has to refuse the programs of [referenceless.txt](referenceless.txt). One that does runs the
+[runs of references.txt](../graph/README.md#runs) and the lines of
+[references.txt](references.txt) here, in the form of programs.txt. In these the units end
+around a call through a reference, inputs move over the reference, and the
+[room](../../../../coda/graph/README.md#actions) admits as many calls as it can and then one
+more. It has to refuse the requests of [unbounded_references.txt](unbounded_references.txt),
+whose form is that of unbounded.txt.
 
 Every target has the [actions of flat memory](../../../../coda/graph/README.md#actions). It
 runs the [runs of flat.txt and data.txt](../graph/README.md#runs), and the programs of
@@ -82,6 +106,37 @@ Every target has the lines of programs.txt with
 [start data](../../../../coda/system/README.md#start-data), from the module
 [scattered](../graph/modules/scattered.json) and from two of limits.lyr with much of it.
 
+The file of a target says whether it `binds` [imports](../../../../coda/system/README.md#imports).
+A target that does runs [imports.txt](imports.txt), whose form is that of flat.txt. The
+interpreter cannot run these programs, so each END is worked out by hand from what the
+system call has to do. They call the module [system](../graph/modules/system.json), which has
+the numbers of x86-64. `call_numbers` lists those of another target. The module
+[process](../graph/modules/process.json) calls the
+[services of the process](../../../../coda/graph/imports.md#services-of-the-process), with its
+own list `process_numbers`. Every program gets three arguments behind its name: an empty one,
+`abc` and `é two`. No program sees its memory behind a trap, so `shares` puts memory there that a
+second process shares. That one makes the call, and the first one prints twelve bytes from 0 on,
+the last byte of the memory and the status of the second one. A target that binds has to
+refuse the programs of [unbound.txt](unbound.txt), and every other one that of
+[bridgeless.txt](bridgeless.txt). Both have the form of refused.txt.
+
+## Functions of C
+
+The file of a target also says whether a program with imports of C goes to a linker, in
+`links`. Such a target has the runs of [linked.lyr](linked.lyr). They take `/usr/bin/cc`,
+which compiles [callee.c](../linked/callee.c) and links it with the object file of the module
+[symbols](../graph/modules/symbols.json):
+
+- [symbols.txt](symbols.txt) has lines `NAME | REQUEST | END`, where the end can be a
+  `signal`. Each END follows from what the C code does. On a Mac
+  [coda_native.lyr](../../../../lyren/build/tests/coda_native.lyr) runs the same lines.
+- A static program starts 40 times. The system puts the heap somewhere else each time, and it
+  may not be in the way of the fixed region.
+- `TARGET.symbols.txt` has [mistakes](#mistakes) in lines `NAME | OLD => NEW | REQUEST | END`.
+- [symbols_refused.txt](symbols_refused.txt) has imports that no program can call.
+
+Every other target has to refuse the programs of [linkless.txt](linkless.txt).
+
 ## A strange system
 
 An emulator leaves registers alone that a real system
@@ -92,6 +147,10 @@ lowerer, whose programs fill these registers with garbage themselves:
 - behind each call of the system, those that Linux may change,
 - where the program starts, all but the stack pointer,
 - where the handler for a fault starts, all that the system does not promise.
+
+If the target computes with floats, the programs also start with another rounding and lose
+subnormal numbers, until they set both themselves. riscv64, loongarch64 and s390x have no
+mode for the second, and QEMU ignores the one of ppc64le.
 
 The programs of `programs.txt` have to end the same way with both lowerers. The file of each
 target has the three lists. Those for aarch64 have more registers than Linux changes, since
@@ -110,7 +169,9 @@ NAME | OLD => NEW | MODULE | REQUEST | END
 A target can have tables of the same form whose changes are no mistakes. The one for riscv64,
 [riscv64_linux.reach.txt](riscv64_linux.reach.txt), lets a jump get only 2 or 4 KiB far. So
 small programs have [far jumps and islands](../../../../coda/arch/riscv64/README.md#branches)
-as well, and must still do the same.
+as well, and must still do the same. In that for aarch64,
+[aarch64_linux.reach.txt](aarch64_linux.reach.txt), `adr` reaches no function, so each
+[reference](../../../../coda/arch/aarch64/README.md#references) names a jump.
 
 [wrapped.lyr](../wrapped.lyr) has what this suite shares with
 [suite 64](../machine/README.md#programs), which runs programs for aarch64 on a model.

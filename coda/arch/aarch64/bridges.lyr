@@ -1,0 +1,45 @@
+// The code between a call of an import and Linux, or a service of the process. A function
+// calls it like any other one. The answer of the system is in x0, where a caller looks for
+// the first result.
+let env.package.machine.foreign
+
+let env.package.arch.encoder
+
+let {pub} env.package.arch.handed.(words_of)
+
+let env.package.arch.handed
+
+let env.package.arch.linux
+
+let env.package.arch.services
+
+let {pub} env.package.arch.services.(keep_arguments)
+
+let env.package.system.calls
+
+// Whether this processor can call an import.
+let {pub} can_call := true
+
+// Do what the import says. Each way tests all ranges first.
+let {pub} bridge :=
+  | (b : bytes) (at count to : u32) : u32 -> match foreign.origin_of b at with
+    | foreign.system     -> ask b at count to
+    | foreign.process it -> handed.must_fit b at 0 count to |> services.serve b it
+
+// The inputs wait on the stack while the output goes out.
+let ask :=
+  | (b : bytes) (at count to : u32) : u32 -> (
+    let seen := foreign.seen b at;
+    handed.open b at count to
+      |> restore b seen
+      |> encoder.literal b linux.chosen (foreign.number b at) 0
+      |> calls.ask b
+      |> handed.close b seen
+  )
+
+let restore :=
+  | (b : bytes) (left to : u32) : u32 -> match left with
+    | 0 -> to
+    | _ ->
+      encoder.load b (linux.input_of (left - 1)) encoder.stack (left - 1) to
+        |> restore b (left - 1)

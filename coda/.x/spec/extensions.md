@@ -22,9 +22,15 @@ narrower accesses first. The tools of the package have [`data`](../../graph/data
 to a limit of each that reports no verdict. So do programs for
 [Linux and macOS](../../system/README.md#start-data), and the lowerer for a board refuses it
 as `unsupported data`. The reader, the verifier and the passes have
-[`imports`](../../graph/imports.md) without start services. No tool can call one yet: the
-interpreter answers `inconclusive import`, and each compiler and lowerer `unsupported
-imports`.
+[`imports`](../../graph/imports.md), whose page also names the
+[start services](../../graph/imports.md#services-of-the-process). Programs for Linux on
+x86-64 and aarch64 [bind](../../system/README.md#imports) those with the origins `linux` and
+`start`, and programs for Linux on x86-64 and for macOS leave those with the origin `c` to
+[a linker](../../system/README.md#functions-of-c), without a float or a callback. The
+compilers for WebAssembly and WASI call those from `"wasm"`, with the [rules of an
+instance](../../graph/imports.md#in-webassembly). The interpreter answers `inconclusive
+import`, and each compiler and lowerer `unsupported imports` for an origin that it does not
+take.
 
 Each reader takes up to 65536 pages, and so do the compiler for WebAssembly and all lowerers for
 Linux and macOS. The compiler for WASI declines 65536 as `unsupported memory` if the module reads
@@ -85,11 +91,21 @@ tables with checked dispatch or native code addresses. A C callback uses
 an explicit ABI thunk with a proven lifetime. Never export an internal
 address as a C function pointer.
 
+The reader, the verifier, the interpreter and the passes have these
+[references](../../graph/references.md). A `ref` to an import and an export that takes or
+gives a reference are invalid. The compilers for
+[WebAssembly and WASI](../../graph/references.md#in-webassembly) translate them with a table,
+and the lowerers for [x86-64 and aarch64](../../graph/references.md#on-a-processor) with code
+addresses. The other lowerers answer `unsupported type` or `unsupported instruction`.
+
 ## F1
 
 The reader, the verifier, the interpreter and the passes have [these
-floats](../../graph/floats.md), with a conversion to words only toward zero. No tool compiles
-one yet: the compilers and lowerers answer `unsupported type` or `unsupported instruction`.
+floats](../../graph/floats.md), with a conversion to words only toward zero. So have the
+compilers for [WebAssembly and WASI](../../graph/floats.md#in-webassembly) and the lowerers
+for all processors but the [Cortex-M3](../../arch/thumbv7m/README.md#floats), which has no
+instruction for floats. That lowerer answers `unsupported type` or `unsupported
+instruction`.
 
 Use binary32 and binary64 with gradual underflow and nearest ties to even.
 Round add, subtract, multiply, divide and square root once at result
@@ -127,6 +143,10 @@ order and synchronization across lowering. Reject or stop on a detected
 race. Never speculate a new conflicting access. Volatile preserves one
 ordered external access at the requested width to an approved mapping.
 It supplies no synchronization.
+
+The [atomic forms](../../graph/atomics.md) and the fence are read, checked, interpreted and
+kept by all passes. No compiler has them yet. Spawn, join and volatile access are not read,
+and neither are a minimum and a maximum, which this list does not have.
 
 ## M2
 

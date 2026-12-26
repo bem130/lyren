@@ -15,6 +15,8 @@ let env.package.graph.flow
 
 let env.package.graph.homes
 
+let env.package.graph.signatures
+
 // Four bytes for each value. The first two have the number of the one that stands for
 // it, which is its own at first, or from 32768 on the row of a literal. The others have
 // the cell of its instruction, counted from the start of the function, or 0 for an
@@ -39,6 +41,9 @@ let start         := places.own + 122884
 let loops   := places.own + 122888
 
 let hoisted := places.own + 122889
+
+// 1 if a jump goes through other blocks.
+let threaded := places.own + 122890
 
 // The rest of this space is for rewrite.lyr.
 let {pub} rest := places.own + 122892
@@ -216,8 +221,9 @@ let {pub} begin :=
   | (b : bytes) (at : u32) : u32 -> (
     let _     := cells.store4 b start at;
     let _     := cells.store4 b literal_count 0;
-    let _     := put (b, loops,   0);
-    let _     := put (b, hoisted, 0);
+    let _     := put (b, loops,    0);
+    let _     := put (b, hoisted,  0);
+    let _     := put (b, threaded, 0);
     let count := code.blocks b at |> cells.load b;
     blocks b 0 count 0 |> cells.store b places.value_count
   )
@@ -298,6 +304,31 @@ let {pub} hoist_first :=
     | 0 -> 0
     | _ -> cells.load b (hoist_head + 2 * n)
 
+// The edges that a jump follows while thread runs and rewrite emits the function. A block
+// has the number of its first edge plus one, or 0, and a 0 stands behind the last edge.
+// The block takes that one. rewrite.lyr copies what lies between them.
+let {pub} thread_head  := hoist_end
+
+let {pub} thread_edges := thread_head + 2 * places.block_room
+
+let {pub} thread_room  := 16384
+
+let {pub} thread_stop  := thread_edges + 4 * thread_room
+
+let {pub} mark_threads :=
+  | (b : bytes) : u32 -> put (b, threaded, 1)
+
+// The place of the first edge that a block follows, or 0.
+let {pub} first_thread :=
+  | (b : bytes) (n : u32) : u32 -> match get (b, threaded) with
+    | 0 -> 0
+    | _ -> (
+      let next := cells.load b (thread_head + 2 * n);
+      match next with
+        | 0 -> 0
+        | _ -> thread_edges + 4 * (next - 1)
+    )
+
 // A value of block n. Its own instruction is at a cell with this index.
 let define :=
   | (b : bytes) (n index type v : u32) : u32 -> (
@@ -345,7 +376,21 @@ let instructions :=
           let _ := put (b, settled + index, 0);
           v
         )
-        | words.on_floats -> define b n index (code.result_type b at) v
-        | words.formless  -> v;
+        | words.on_floats   -> define b n index (code.result_type b at) v
+        | words.referring   -> define b n index (code.signature   b at) v
+        | words.calling_ref -> (
+          let _    := put (b, settled + index, 0);
+          let list := code.signature b at |> signatures.results b;
+          define_all b n (list + 2) (code.after_list b list) index v
+        )
+        | words.atomic   -> (
+          let _    := put (b, settled + index, 0);
+          let type := code.type b at;
+          match words.atomic_given op with
+            | 0 -> v
+            | 1 -> define b n index type v
+            | _ -> define b n index type v |> define b n index 0
+        )
+        | words.formless -> v;
       instructions b n (code.after b at) stop next
     )

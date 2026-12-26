@@ -8,6 +8,8 @@ let places     := lib (name := "places")
 
 let cells      := lib (name := "cells")
 
+let signatures := lib (name := "signatures", deps := [places, cells])
+
 let words      := lib (name := "words",      deps := [places, cells])
 
 let text       := lib (name := "text",       deps := [places, cells])
@@ -16,11 +18,15 @@ let names      := lib (name := "names",      deps := [text])
 
 let segments   := lib (name := "segments",   deps := [text])
 
-let code       := lib (name := "code",       deps := [words, names])
+let orders     := lib (name := "orders")
+
+let code       := lib (name := "code",       deps := [words, names, signatures])
 
 let imports    := lib (name := "imports",    deps := [code])
 
 let parts      := lib (name := "parts",      deps := [words, text])
+
+let types      := lib (name := "types",      deps := [parts, signatures])
 
 let kinds      := lib (name := "kinds",      deps := [imports])
 
@@ -32,106 +38,125 @@ let flow       := lib (name := "flow",       deps := [code, dominators])
 
 let homes      := lib (name := "homes",      deps := [places, cells])
 
-let check      := lib (name := "check",      deps := [flow, homes, imports])
+let check      := lib (name := "check",      deps := [flow, homes, imports, orders])
 
 let work       := lib (name := "work",       deps := [imports])
 
-let reader     := lib (name := "reader",     deps := [segments, boundary])
+let reader     := lib (name := "reader",  deps := [segments, boundary, types, orders])
 
-let starts     := lib (name := "starts",     deps := [names, work])
+let starts     := lib (name := "starts",  deps := [names, work])
 
-let request    := lib (name := "request",    deps := [code])
+let request    := lib (name := "request", deps := [code])
 
-let number     := lib (name := "number",     deps := [words])
+let number     := lib (name := "number",  deps := [words])
 
-let floats     := lib (name := "floats",     deps := [number])
+let floats     := lib (name := "floats",  deps := [number])
 
-let bounds     := lib (name := "bounds",     deps := [number])
+let bounds     := lib (name := "bounds",  deps := [number])
 
-let state      := lib (name := "state",      deps := [words, segments])
+let state      := lib (name := "state",   deps := [words, segments])
 
-let run        := lib (name := "run",        deps := [check, floats, state])
+let atomics    := lib (name := "atomics", deps := [number, orders, state])
 
-let shape      := lib (name := "shape",      deps := [flow])
+let run        := lib (name := "run",     deps := [check, floats, atomics])
+
+let shape      := lib (name := "shape",   deps := [flow])
 
 let octets     := lib (name := "binary")
 
-let wasm       := lib (name := "wasm",      deps := [shape, octets, homes])
+let host_call  := lib (name := "host_call", deps := [imports, octets])
 
-let filled     := lib (name := "filled",    deps := [octets, segments])
+let table      := lib (name := "table",     deps := [code, octets])
 
-let stand      := lib (name := "stand",     deps := [flow, homes])
+let real_ops   := lib (name := "real_ops",  deps := [code, octets])
 
-let interface  := lib (name := "interface", deps := [stand])
+let wasm := lib (name := "wasm", deps := [shape, homes, real_ops, host_call, table])
 
-let given      := lib (name := "given",     deps := [imports, interface, starts])
+let host_type := lib (name := "host_type", deps := [wasm])
 
-let pen        := lib (name := "pen",       deps := [stand])
+let library   := lib (name := "library",   deps := [wasm])
 
-let shorter    := lib (name := "shorter",   deps := [stand])
+let preview1  := lib (name := "preview1",  deps := [host_type])
 
-let rewrite    := lib (name := "rewrite",   deps := [interface, pen, shorter])
+let filled    := lib (name := "filled",    deps := [octets, segments])
 
-let print      := lib (name := "print",     deps := [imports, segments])
+let stand     := lib (name := "stand",     deps := [flow, homes])
 
-let fold       := lib (name := "fold",      deps := [number, shorter])
+let interface := lib (name := "interface", deps := [stand])
 
-let notes      := lib (name := "notes",     deps := [stand, bounds])
+let given     := lib (name := "given",     deps := [imports, interface, starts])
 
-let ranges     := lib (name := "ranges",    deps := [fold, notes])
+let pen       := lib (name := "pen",       deps := [stand])
 
-let summary    := lib (name := "summary",   deps := [flow, imports])
+let shorter   := lib (name := "shorter",   deps := [stand])
 
-let ink        := lib (name := "ink",       deps := [words, text])
+let graft     := lib (name := "graft",     deps := [names, pen, stand])
 
-let wide       := lib (name := "wide",      deps := [ink])
+let rewrite   := lib (name := "rewrite",   deps := [graft, interface, pen, shorter])
 
-let helpers    := lib (name := "helpers",   deps := [names, wide])
+let print      := lib (name := "print",     deps := [imports, segments, orders])
 
-let halves     := lib (name := "halves",    deps := [code, helpers])
+let fold      := lib (name := "fold",      deps := [number, shorter])
 
-let dead       := lib (name := "dead",      deps := [stand, summary])
+let notes     := lib (name := "notes",     deps := [stand, bounds])
 
-let share      := lib (name := "share",     deps := [stand])
+let ranges    := lib (name := "ranges",    deps := [fold, notes])
 
-let pure       := lib (name := "pure",      deps := [stand, summary])
+let summary   := lib (name := "summary",   deps := [flow, imports])
 
-let inputs     := lib (name := "inputs",    deps := [stand])
+let ink       := lib (name := "ink",       deps := [words, text])
 
-let line       := lib (name := "line",      deps := [stand])
+let wide      := lib (name := "wide",      deps := [ink])
 
-let charges    := lib (name := "charges",   deps := [dead])
+let helpers   := lib (name := "helpers",   deps := [names, wide])
 
-let loads      := lib (name := "loads",     deps := [stand])
+let halves    := lib (name := "halves",    deps := [code, helpers])
 
-let hoist      := lib (name := "hoist",     deps := [stand])
+let dead      := lib (name := "dead",      deps := [stand, summary])
 
-let inline     := lib (name := "inline",    deps := [flow, starts])
+let share     := lib (name := "share",     deps := [stand])
 
-let embed      := lib (name := "embed",     deps := [names, stand, starts])
+let pure      := lib (name := "pure",      deps := [stand, summary])
 
-let loop       := lib (name := "loop",      deps := [stand])
+let inputs    := lib (name := "inputs",    deps := [stand])
 
-let uncalled   := lib (name := "uncalled",  deps := [stand])
+let line      := lib (name := "line",      deps := [stand])
 
-let halt       := lib (name := "halt",      deps := [names, stand, starts])
+let charges   := lib (name := "charges",   deps := [dead])
+
+let loads     := lib (name := "loads",     deps := [stand])
+
+let hoist     := lib (name := "hoist",     deps := [stand])
+
+let thread    := lib (name := "thread",    deps := [fold, hoist])
+
+let inline    := lib (name := "inline",    deps := [flow, starts])
+
+let embed     := lib (name := "embed",     deps := [names, stand, starts])
+
+let loop      := lib (name := "loop",      deps := [stand])
+
+let uncalled  := lib (name := "uncalled",  deps := [stand])
+
+let halt      := lib (name := "halt",      deps := [names, stand, starts])
 
 let passes := lib (
   name := "passes",
   deps := [
-    ranges, dead, share, pure, inputs, line, charges, loads, hoist, given, inline,
-    embed, loop, uncalled, halt,
+    ranges, dead, share, pure, inputs, line, charges, loads, hoist, thread, given,
+    inline, embed, loop, uncalled, halt,
   ],
 )
 
 let {pub} project := package (
   targets := [
-    places, cells, words, text, names, segments, code, imports, kinds, parts,
-    boundary, dominators, flow, homes, check, work, reader, starts, request, number,
-    floats, bounds, state, run, shape, octets, wasm, filled, stand, interface,
-    given, pen, shorter, rewrite, print, fold, notes, ranges, summary, ink, wide,
-    helpers, halves, dead, share, pure, inputs, line, charges, loads, hoist, inline,
-    embed, loop, uncalled, halt, passes,
+    places, cells, signatures, words, text, names, orders, segments, code, imports,
+    kinds, parts, types, boundary, dominators, flow, homes, check, work, reader, starts,
+    request, number, floats, bounds, state, atomics, run, shape, octets, host_call,
+    table, real_ops, wasm, host_type, library, preview1, filled, stand, interface,
+    given, pen, shorter, graft, rewrite, print, fold, notes, ranges, summary, ink, wide,
+    helpers, halves, dead, share, pure, inputs, line, charges, loads, hoist, thread,
+    inline, embed, loop, uncalled, halt, passes,
     binary (
       name   := "verify",
       source := "check_main.lyr",
@@ -145,12 +170,12 @@ let {pub} project := package (
     binary (
       name   := "compile",
       source := "compile_main.lyr",
-      deps   := [reader, work, check, kinds, wasm, filled],
+      deps   := [reader, work, check, kinds, host_type, library, filled],
     ),
     binary (
       name   := "compile_wasi",
       source := "wasi_main.lyr",
-      deps   := [reader, work, check, kinds, wasm, filled],
+      deps   := [reader, work, check, kinds, preview1, filled],
     ),
     binary (
       name   := "optimize",

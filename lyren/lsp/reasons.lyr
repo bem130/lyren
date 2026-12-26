@@ -34,6 +34,7 @@ let reason_text :=
       | _ -> match size (value_lead text word) with
         | 0 when needs_proof text word ->
           proof_text out b text root offset word first second proves
+        | 0 when open_range text word proves -> range_text out b text root offset word
         | 0 -> put_text out (state_text text word) 0
         | _ when has_part first -> (
           let _ := put_text out (value_lead text word) 0;
@@ -214,7 +215,7 @@ let expects_text :=
         let _ := put_told out text        wanted;
         let _ := put_text out ", found "  0;
         let _ := put_told out text        found;
-        expected_step out b text offset wanted found
+        expected_step out b text root offset wanted found
       )
 
 // The right side of an operator has another integer type than the left one.
@@ -241,12 +242,17 @@ let put_told :=
 
 // What mends a type that is not the expected one, where the two tell.
 let expected_step :=
-  | (out b text : bytes) (offset : u32) (wanted found : (u32, u32)) : u32 -> (
+  | (out b text : bytes) (root offset : u32) (wanted found : (u32, u32)) : u32 -> (
     let optional := part_starts text wanted "option ";
     let gives    := part_holds  text wanted " -> ";
     let width    := number_width text wanted;
     let given    := number_width text found;
+    let octets   := match part_is text wanted "bytes" with
+      | true  -> part_is text found "str"
+      | false -> false;
     match true with
+      | _ when octets ->
+        put_text out ". Write bytes before a literal or use str.bytes" 0
       | _ when optional -> match part_starts text found "option " with
         | true  -> 0
         | false -> put_text out ". Write some before the value" 0
@@ -256,10 +262,13 @@ let expected_step :=
       | _ when part_holds text found " -> " ->
         put_text out ". A function stands here, so an input may be missing" 0
       | _ when part_starts text wanted "("  -> 0
-      | _ when source_byte b offset = 40    -> match part_starts text found "(" with
-        | true  ->
+      | _ when source_byte b offset = 40    -> match true with
+        | _ when part_is text found "()" -> match ends_empty b root offset 0 with
+          | true  -> put_text out ". The last ; leaves no value, so remove it" 0
+          | false -> 0
+        | _ when part_starts text found "(" ->
           put_text out ". Inputs stand one after another without commas, as in f x y" 0
-        | false -> 0
+        | _                                 -> 0
       | _ when width = 0 -> 0
       | _ when given = 0 -> 0
       | _ -> (
@@ -267,6 +276,19 @@ let expected_step :=
         let _ := put_part out text wanted;
         put_text out " x" 0
       )
+  )
+
+// Whether steps in parentheses that start at an offset have a ; behind the last one.
+let ends_empty :=
+  | (b : bytes) (node offset steps : u32) : bool -> (
+    let (part, taken) := holding b (inner_parts b node offset) offset (steps + 1);
+    let inner         := first_child b part;
+    match node_kind b part with
+      | _ when part = 0                   -> false
+      | 8 when node_start b part = offset -> match node_kind b inner with
+        | 10 -> node_detail b inner = 1
+        | _  -> false
+      | _                                 -> ends_empty b part offset taken
   )
 
 let part_starts :=
@@ -311,12 +333,14 @@ let after_sign :=
     )
 
 // A signature leaves out an effect that the body has. Its row stands behind the last
-// slash of the body's type, outside of any parentheses. The first text is the type of
-// the signature.
+// slash of the body's type, outside of any parentheses. One with an unknown part, as _
+// is, cannot be written. The first text is the type of the signature.
 let row_text :=
   | (out text : bytes) (written found : (u32, u32)) : u32 -> (
     let (_, stop) := found;
-    let slash := row_start_of text found stop;
+    let slash := match get (text, stop - 1) with
+      | 95 -> 0
+      | _  -> row_start_of text found stop;
     match slash with
       | 0 -> put_text out "The body has an effect that its type does not name" 0
       | _ when ends_alike text written (slash, stop) ->

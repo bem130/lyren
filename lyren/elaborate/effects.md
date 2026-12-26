@@ -32,9 +32,14 @@ What the [checker](README.md) asks of effect rows, handlers and failures.
   copy: `oom`, `zero_divisor`, `bounds`, `invalid_shift` and `out_of_range`.
   `box x`, `box.init` and the constructors of a recursive sum request `alloc, fail
   oom`, a division whose divisor may be zero requests `fail zero_divisor` and the
-  index of a vector `fail bounds`. The name of such a type as a value is unsupported
-  `type`, so only the operations raise it. `err e` gives a value to pass on.
-  [EFF.FAIL](../.x/tests/effects/failure/named.lyr) shows them.
+  index of a vector `fail bounds`. The name is the constructor of the one value, too:
+  `oom ()`, by [chapter 30](../.x/spec/30-execution.md#prelude-failure-values). So
+  `fail (oom ())` requests `fail oom`, as an operation does. A written row that leaves
+  such a failure out is an effect error at the payload of `fail`, as at the index of
+  `xs[i]`, and not at the signature. `fail oom` would raise the constructor, which is
+  unsupported `effects`, and so is `oom ()` in a pattern as `pattern`.
+  [EFF.FAIL](../.x/tests/effects/failure/named.lyr) and
+  [EFF.JOIN](../.x/tests/effects/joins/values.lyr) show them.
 - **Effect variables.** A variable is rigid in the clause that binds it, and
   an [effect parameter](declarations.md) in its whole declaration.
   Each use of a function has variables of its own, as
@@ -71,10 +76,20 @@ What the [checker](README.md) asks of effect rows, handlers and failures.
   never generalizes what can be written. So such a use is unsupported until the
   local states its type, as `let held : cell (u32 -> u32 / log) := cell (make 1)`
   does.
-- **Alternatives.** The first arm of a match and the first element of an array give the
-  type of the others, unless one is written. So `[loud, calm]` holds functions that may
-  log, and `[calm, loud]` is a type error at `loud`. This is a gap against
-  [latent effect joins](../.x/spec/28-computation.md#joining-latent-effects).
+- **Alternatives.** The arms of a match and the elements of an array share the shape of
+  the first one, unless a type is written. The rows of its functions grow with every
+  later one, as [latent effect joins](../.x/spec/28-computation.md#joining-latent-effects)
+  ask, so `[calm, loud]` and `[loud, calm]` both hold functions that may log. That
+  reaches the result of an arrow, a product, an array and an option, see
+  [joins.lyr](joins.lyr). The inputs of such functions have to be the same, so a
+  function that takes `u8 -> u8` and one that takes `u8 -> u8 / log` are a type error in
+  either order. Where a written row leaves out an effect of an arm or an element, that
+  is an effect error there. An argument that has too many effects stays a type error.
+  The first alternative still fixes every other type around a function, as a box, a
+  cell, a future in an array, `result` and a sum. A local whose type is open, as after
+  `let n := none`, takes the effects of the alternatives before it, so in
+  `[some loud, n]` calling what `n` holds logs. See
+  [EFF.JOIN](../.x/tests/effects/joins/parts.lyr).
 - **Handlers.** `with h (e)` evaluates the handler `h` once, then checks
   `e` as a computation of its own, as
   [handler values](../.x/spec/28-computation.md#handler-values) asks.
@@ -199,8 +214,8 @@ in a guard or in the value of a declaration, which have no effects, and in the f
 with which a [handler](handlers.md) answers a request, which may not fail.
 
 The prover answers only when all types are known, so a row that the body gives cannot
-wait for it. Where no row is written, an index, the count of a shift or a number to
-convert gets a check if it is an input or a name of an arm and nothing in scope speaks
+wait for it. Where no row is written, an index, a bound of a range, the count of a shift
+or a number to convert gets a check if it is an input or a name of an arm and nothing in scope speaks
 of its value: `| (i : u32) -> xs[i]` has `fail bounds` in its row, and
 `with attempt (xs[i])` catches it. `| (n : u32) -> u8 n` has `fail out_of_range`. Any
 other place there without a proof is unsupported, and so is one beside a value that has
@@ -212,6 +227,6 @@ what the row of the clause around it names, and a place there gets its check. Th
 an `attempt` without a type tells nothing, since the failures in it fix the type of the
 result.
 
-An index fails with `bounds`, a divisor with `zero_divisor`, a count with
+An index and a [range](slices.md) fail with `bounds`, a divisor with `zero_divisor`, a count with
 `invalid_shift` and a conversion with `out_of_range`. RUN.PROG shows the
 [checks](../.x/tests/evaluation/programs/checks.lyr) in the evaluator and the program.

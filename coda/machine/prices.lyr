@@ -10,6 +10,8 @@ let env.package.graph.words
 
 let env.package.graph.code
 
+let env.package.graph.imports
+
 // To read a module and check it, to choose what holds for all of its functions, and to
 // lower them.
 let {pub} work := (
@@ -23,6 +25,8 @@ let {pub} work := (
 let thing := (
   | literal
   | computing
+  | floating
+  | fitting
   | calling
   | acting
   | charging
@@ -36,6 +40,8 @@ let price :=
     | reading  -> match one with
       | literal   -> 10
       | computing -> 23
+      | floating  -> 23
+      | fitting   -> 23
       | calling   -> 5
       | acting    -> 26
       | charging  -> 10
@@ -45,6 +51,8 @@ let price :=
     | choosing -> match one with
       | literal   -> 38
       | computing -> 44
+      | floating  -> 44
+      | fitting   -> 44
       | calling   -> 29
       | acting    -> 51
       | charging  -> 32
@@ -54,6 +62,8 @@ let price :=
     | lowering -> match one with
       | literal   -> 207
       | computing -> 172
+      | floating  -> 260
+      | fitting   -> 440
       | calling   -> 198
       | acting    -> 280
       | charging  -> 113
@@ -78,7 +88,19 @@ let {pub} state :=
   | (length : u32) : u32 -> length / 2 * 3 + 3
 
 let {pub} module :=
-  | (b : bytes) (to : work) : u32 -> functions b to places.code 0
+  | (b : bytes) (to : work) : u32 ->
+    imports.work b * import_price to |> functions b to (imports.stop b)
+
+// To write the code that calls the imports, see system/linux/bridges.lyr.
+let {pub} bridges :=
+  | (b : bytes) : u32 -> imports.work b * import_price lowering
+
+// What a unit of work costs, as imports.lyr counts it.
+let import_price :=
+  | (to : work) : u32 -> match to with
+    | reading  -> 4
+    | choosing -> 2
+    | lowering -> 12
 
 let functions :=
   | (b : bytes) (to : work) (at sum : u32) : u32 -> match at with
@@ -117,10 +139,21 @@ let body :=
       | words.single   -> sum + price to computing |> body b to next
       | words.acting   -> sum + price to acting    |> body b to next
       | words.charging -> sum + price to charging  |> body b to next
-      | words.calling  -> (
-        let values := (next - at) / 2 + code.defined b at;
-        sum + price to calling + values * price to passed |> body b to next
+      | words.calling  -> sum + call b to at next |> body b to next
+      | words.on_floats   -> (
+        let one := match code.operation b at |> words.can_miss with
+          | true  -> fitting
+          | false -> floating;
+        sum + price to one |> body b to next
       )
-      | words.on_floats -> sum + price to computing |> body b to next
-      | words.formless  -> (at, sum)
+      | words.referring   -> sum + price to computing |> body b to next
+      | words.calling_ref -> sum + call b to at next |> body b to next
+      | words.atomic   -> sum + price to acting |> body b to next
+      | words.formless -> (at, sum)
+  )
+
+let call :=
+  | (b : bytes) (to : work) (at next : u32) : u32 -> (
+    let values := (next - at) / 2 + code.defined b at;
+    price to calling + values * price to passed
   )
