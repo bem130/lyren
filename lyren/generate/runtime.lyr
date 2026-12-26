@@ -216,13 +216,15 @@ let part_put :=
   )
 
 // The same as copy_bytes, four at a time. The bytes may go to a place that starts in front
-// of them, but not to one that starts between them.
+// of them, but not to one that starts between them. A few bytes are not worth two copies.
 let copy_octets :=
-  | (m : bytes) (from to count : u32) : u32 -> (
-    let whole := count - count % 4;
-    let _     := copy_words m from to (count / 4);
-    copy_bytes m (from + whole) (to + whole) (count % 4)
-  )
+  | (m : bytes) (from to count : u32) : u32 -> match count < 16 with
+    | true  -> copy_bytes m from to count
+    | false -> (
+      let whole := count - count % 4;
+      let _     := copy_words m from to (count / 4);
+      copy_bytes m (from + whole) (to + whole) (count % 4)
+    )
 
 // Where the octets of a text start and how many there are, as bytes has them.
 let text_span :=
