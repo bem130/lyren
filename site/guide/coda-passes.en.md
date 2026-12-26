@@ -72,7 +72,7 @@ Now read `trunc_byte`. The store takes 300, but only its low byte reaches memory
 { echo 'report loads'; cat "$M/loads.json"; } | "$P/optimize"
 ```
 
-Look for `loads forward_byte 2` and `loads trunc_byte 1`. This pass tracks matching addresses and widths within one block. A call can change memory, so the pass discards what it knew before the call.
+Look for `loads forward_byte 2` and `loads trunc_byte 1`. This pass tracks matching addresses and widths within one block, and on into a block that only this one leads to. A call can change memory, so the pass discards what it knew before the call.
 
 ## Exercise — remove an unused load {#exercise}
 

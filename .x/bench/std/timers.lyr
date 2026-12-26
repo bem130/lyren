@@ -1,0 +1,40 @@
+// A clock with 100,000 timers. The one that rings first does so 2,000,000 times in all
+// and is set again to a later time, and then the clock runs empty.
+let env.std.cmp.(ordering, words)
+let env.std.heap
+let env.std.heap.(heap)
+
+let r := arena 4000000
+
+let main :=
+  | () -> (
+    let clock : heap u32 := mut (heap.empty_in r);
+    start 100000 1 clock;
+    let sum := ring 2000000 7 0 clock;
+    log "${sum} ${empty 0 clock}"
+  )
+
+let start : u32 -> u32 -> mut (heap u32) -> () / alloc, fail oom, state, diverge :=
+  | 0 _ _ -> ()
+  | n seed clock -> (
+    heap.push rising (seed >> 12) clock;
+    start (n - 1) (seed * 1664525 + 1013904223) clock
+  )
+
+let ring :
+  u32 -> u32 -> u32 -> mut (heap u32) -> u32 / alloc, fail oom, state, diverge :=
+  | 0 _ sum _ -> sum
+  | n seed sum clock -> match heap.pop rising clock with
+    | none   -> sum
+    | some t -> (
+      heap.push rising (t + (seed >> 12)) clock;
+      ring (n - 1) (seed * 1664525 + 1013904223) (sum * 31 + t) clock
+    )
+
+let empty : u32 -> mut (heap u32) -> u32 / state, diverge :=
+  | sum clock -> match heap.pop rising clock with
+    | none   -> sum
+    | some t -> empty (sum * 31 + t) clock
+
+let rising : ref u32 -> ref u32 -> ordering :=
+  | x y -> words (x + 0) (y + 0)
