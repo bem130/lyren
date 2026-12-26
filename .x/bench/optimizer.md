@@ -342,3 +342,35 @@ one run of `all` in place of 65,000. The tools of the compiler have 10.61 MB in 
 
 Of what is left, 14 to 17 percent of the instructions of `sort`, `tally` and `window` compare
 an address with the end of the memory.
+
+## What each operation takes and gives · 2026-12-26
+
+The machine is the one above, and the compiler before is the one of `0add0b96`. A profile of
+`optimize` had 21 percent of its instructions in four small functions that found out how long
+an instruction is, how many values it defines and of which type. They went through branches
+for the kind of the operation each time.
+
+[words.lyr](../../coda/graph/words.lyr) now writes three tables when a tool starts, with a byte
+for each operation, and such a question takes two loads. The parts of `optimize` that go over
+all instructions ask for a literal or an operation on two words first, since most are that.
+
+A byte, a remainder, a mask, a shift and a product by a literal now have a
+[greatest number](../../coda/arch/x64/README.md#distances) for the lowerer of x86-64. That lets
+an access to one of these tables hold its distance.
+
+| Tool | Times fewer instructions | Of that by the distances |
+| --- | ---: | ---: |
+| `optimize` | 1.15 to 1.16 | 1.01 |
+| `x64_linux` | 1.07 to 1.08 | 1.01 |
+| `bind` | 1.01 | 1.01 |
+| `c0_wide` | 1.01 | 1.01 |
+
+All tools that build a program with a map take 1.07 times fewer instructions together, and 1.09
+for one that splits text. The shortest of 60 runs of `optimize` takes 24.1 ms in place of 28.2
+for the map and 11.4 in place of 13.1 for the other program. That of `x64_linux` takes 4.7 in
+place of 5.0. `optimize` writes the same as before. 16 tools together have 317 bytes more, and
+the 27 programs of the sections above take as many instructions as before.
+
+Two more changes did not pay. A part of its own for the rare kinds of operations made
+`x64_linux` slower by 0.5 percent. To join `(x + a) + b` into one sum made the tools faster by
+up to 1.3 percent, but `optimize` had 1.0 percent more to do, so a build took 0.3 percent more.

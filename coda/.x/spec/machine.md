@@ -266,7 +266,9 @@ used (e.g., relocatable `ET_REL` objects or >255-page shared layouts):
 | `room` | `mov d, R` |
 
 Behind a comparison that keeps the address `a` below a limit L, the access at `a + D` with a
-literal D may be `[M + a + D]` without the sum, if `L + D` is at most `2^32`.
+literal D may be `[M + a + D]` without the sum, if `L + D` is at most `2^32`. The operation that
+gives `a` may show such an L as well: `load8`, `load16`, and `rem_u`, `and`, `shr_u`, `mul` or
+`shl` with a literal as the second operand.
 
 A literal address is compared when the code is written. `size` is a literal (`1 <= pages
 <= 65536`), so `size - w` fits in unsigned 32-bit `r11d` for all widths `w >= 1` up to

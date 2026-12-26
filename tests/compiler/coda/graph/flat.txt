@@ -101,3 +101,33 @@ distance_nothing_more | distant | 1000 nothing_more 6 > GH | return
 distance_literals | distant | 1000 literals > J | return
 distance_one_place | distant | 1000 one_place 5 > abcdefghij | return
 distance_widths | distant | 1000 widths 100 > ABEFABG | return
+bounded_byte_1 | bounded | 1000 byte 4 > M | return
+bounded_byte_2 | bounded | 1000 byte 263 > P | return
+bounded_half_1 | bounded | 1000 half 4 > M | return
+bounded_half_2 | bounded | 1000 half 65543 > P | return
+bounded_half_3 | bounded | 1000 half 65535 | trap
+bounded_product_1 | bounded | 1000 product 3 > M | return
+bounded_product_2 | bounded | 1000 product 5 > Q | return
+bounded_nothing | bounded | 1000 nothing 200 > J | return
+bounded_shifted | bounded | 1000 shifted 4 > O | return
+bounded_rest | bounded | 1000 rest -3 > N | return
+bounded_masked | bounded | 1000 masked -3 > N | return
+bounded_upper_1 | bounded | 1000 upper -1 > Q | return
+bounded_upper_2 | bounded | 1000 upper 268435456 > C | return
+bounded_brim_1 | bounded | 1000 brim 255 > I | return
+bounded_brim_2 | bounded | 1000 brim 0 | trap
+bounded_under | bounded | 1000 under 255 | trap
+bounded_over_1 | bounded | 1000 over 254 > I | return
+bounded_over_2 | bounded | 1000 over 255 | trap
+bounded_minus_1 | bounded | 1000 minus 12 > E | return
+bounded_minus_2 | bounded | 1000 minus 4 | trap
+bounded_high_bits_1 | bounded | 1000 high_bits -4 > E | return
+bounded_high_bits_2 | bounded | 1000 high_bits 6 > M | return
+bounded_by_some_shift_1 | bounded | 1000 by_some_shift -4 0 > E | return
+bounded_by_some_shift_2 | bounded | 1000 by_some_shift -1 29 > P | return
+bounded_by_some_width_1 | bounded | 1000 by_some_width 252 24 > I | return
+bounded_by_some_width_2 | bounded | 1000 by_some_width 1 0 | trap
+bounded_by_some_number_1 | bounded | 1000 by_some_number -4 -1 > E | return
+bounded_by_some_number_2 | bounded | 1000 by_some_number 13 7 > O | return
+bounded_by_some_number_3 | bounded | 1000 by_some_number 1 0 | trap
+bounded_of_products | bounded | 1000 of_products 5 > J | return

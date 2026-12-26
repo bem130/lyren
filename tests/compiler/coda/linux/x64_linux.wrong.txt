@@ -39,12 +39,15 @@ top_byte_forbidden | -> (0, 1) => -> (0, 0) | top | 1 literals | 1
 top_size_wraps | (65536 * pages, pages / 65536) => (65536 * pages, 0) | top | 1 fills -1 1 | 1
 far_literal_as_a_distance | 2147483647 - layout.memory < n => false | top | 1 literals | 1
 distance_too_far | 2147483647 - layout.memory < d => 4294967295 < d | top | 1 sums 3 | 1
-distance_over_the_end | 4294967295 - d < limit - 1 => 4294967295 < limit - 1 | distant | 1 too_loose -8 | 1
+distance_over_the_end | 4294967295 - d < most => 4294967295 < most | distant | 1 too_loose -8 | 1
 distance_from_elsewhere | flow.dominates b (cells.load b (fact i)) n => true | distant | 1 elsewhere -7 0 | 1
 distance_of_two_ways | cells.load b place + 1 => cells.load b place * 0 + 1 | distant | 1 around -7 > ! | 1
 distance_of_the_other_way | b (way - 4) = 1 -> way => b (way - 4) = 0 -> way | distant | 1 in_arm -9 | 1
 distance_of_another | when cells.load4 b (seat (i + 1)) = d -> => when 0 < cells.load4 b (seat (i + 1)) -> | distant | 1 one_place 5 > jjjjjjjjjj | 0
 distance_with_a_sign | offset_of b x - n => offset_of b x + n | distant | 1 minus 5 > I | 0
+distance_of_a_large_product | unknown / n < most => false | bounded | 1 over 254 | 1
+distance_of_a_large_mask | 8  -> with_literal b at left => 8  -> 7 | bounded | 1 high_bits -4 | 1
+distance_of_some_shift | 12 -> with_literal b at left => 12 -> 7 | bounded | 1 by_some_shift -4 0 | 1
 import_range_forbidden | bank.spare 65535 => bank.spare 65536 | system | 1 sends 65531 5 0 > ( | 1
 import_length_wraps | at_most b (place length) most to => to | system | 1 sends 1 -1 -1 > ()-14  | 0
 import_sign_lost | narrow b it encoder.signed_right n to => narrow b it encoder.right n to | system | 1 seeks -3 > 253 65533 253 65533 4294967293 -22  | 0

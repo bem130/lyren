@@ -171,8 +171,13 @@ is the one for `p < L`, if `L + 4` is at most 2^32. The access takes `p` then an
 [distance](distances.lyr). It may take any earlier value with such a limit, for example
 `p + 8` in place of `p + 12`. If nothing else reads the sum, it is not computed.
 
+A value can have a limit without a comparison. A byte is at most 255 and half a word at most
+65,535. A remainder, a mask, a shift to the right and a product tell the greatest number that
+they give, if their second operand is a literal. So `load32 (add (mul (load8 q) 4) 512)` needs
+no sum either. A product or a shift to the left says nothing once it can pass 2^32.
+
 A sum that something else needs stays as it is, and its accesses take it. An access with no
-such limit in front of it keeps its sum, too.
+such limit keeps its sum, too.
 
 ## Wide accesses and ranges
 

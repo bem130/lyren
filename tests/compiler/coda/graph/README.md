@@ -70,6 +70,7 @@ looks for each one among the last accesses spends its budget before it has an an
 | [most](modules/most.json) | A memory of 1 GiB and its last bytes |
 | [top](modules/top.json) | The largest memory, which ends at 2^32: accesses, `copy` and `fill` at its end, at literals around 2^31, with more values than registers and at sums with literals behind 2^31 |
 | [distant](modules/distant.json) | Accesses at sums with literals behind comparisons that say enough for a [distance](../../../../coda/arch/x64/README.md#distances) and behind some that do not, over both ends of an i32, with sums that something else needs, and with more distances than one place of the table |
+| [bounded](modules/bounded.json) | Accesses at sums of a literal and a value that no comparison limits, but its own operation: a byte, half a word, a remainder, a mask, a shift or a product. Beside them are the same operations with too large a result or with a second operand that nobody knows, where the sum begins again at 0 |
 | [top_long](modules/top_long.json) | A word of 64 bits in the largest memory |
 | [top_data](modules/top_data.json), [top_send](modules/top_send.json) | Start data on both sides of 2^31 and up to the last byte of the largest memory, and that byte for a stream |
 | [frames](modules/frames.json) | Functions that give back all room that they take, over branches, loops and calls |
