@@ -41,6 +41,7 @@ let host_operation := (
   | op_pass_command
   | op_pass_file
   | op_pass_text
+  | op_pour_peer
   | op_none
 )
 
@@ -85,4 +86,5 @@ let asked_operation :=
     | 236 -> op_pass_command
     | 237 -> op_pass_file
     | 238 -> op_pass_text
+    | 239 -> op_pour_peer
     | _   -> op_none

@@ -29,7 +29,7 @@ $ curl -X DELETE http://127.0.0.1:8080/notes/1
 | [json.lyr](json.lyr) | JSON for the replies | Nothing |
 | [notes.lyr](notes.lyr) | The notes, as a log in an arena | `state` |
 | [app.lyr](app.lyr) | The routes | `state`, and no `net` or `async` |
-| [input.lyr](input.lyr) | The pieces that a client sent | `state` |
+| [input.lyr](input.lyr) | What a client sent and has no answer yet | `state` |
 | [connection.lyr](connection.lyr) | Connections and their time limits | `net`, `async`, `state` |
 | [server.lyr](server.lyr) | `main` | `io` as well |
 
@@ -52,13 +52,15 @@ $ curl -X DELETE http://127.0.0.1:8080/notes/1
 
 Observed on 26 December 2026:
 
-- **The program ends.** Its texts end with their owners, so they no longer fill its room.
-  But the process linker gives it a budget of instructions. With `lyr build --memory 1024`
-  it stops with `Out of fuel after 5120 billion steps` after about 2,040,000 answers of `/`.
-  The bytes of the requests stay until then, about 25 for each answer.
+- **The program ends.** Its memory does not grow: texts end with their owners, and what a
+  client sends goes to the vector of its seat with `tcp.read_into`. But the process linker
+  gives it a budget of instructions. With `lyr build --memory 1024` it stops with
+  `Out of fuel after 5120 billion steps` after about 2,000,000 answers of `/`.
 - **`tcp.accept` takes no handler with `state`.** That is unsupported `sync` for any function
   that waits and takes another one. So a seat asks the operations of the host itself, and
   the promise that a connection is closed is gone.
+- **A task that waits may have no arena of its own** in native code. So the vectors of the
+  seats share a declared one.
 - **A cell takes no value from the heap** through a `ref` in native code. The log lies in
   a declared arena for that reason, which holds 1,000 entries and gets none back. So a
   removal needs an entry, too.

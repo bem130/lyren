@@ -1,37 +1,19 @@
-// The bytes that a client sent, in the pieces in which they came. A text is made of
-// them once all of it is there, so a letter may be cut between two pieces.
+// The bytes that a client sent and that have no answer yet, in one vector for the whole
+// connection. A text is made of them once all of it is there, so a letter may be cut
+// between two reads.
 let env.package.examples.http.message
+let env.std.vector
 
-let {pub} pieces := (
-  | start
-  | after (pieces, bytes)
-)
+let {pub} size : ref (vector u8) -> u32 :=
+  | data -> vector.len data
 
-let {pub} size : ref pieces -> u32 :=
-  | start                 -> 0
-  | (after (front, last)) -> size front + slice.len last
-
-// Where the head of the first request ends, once it is there. One piece is read where it
-// lies. Several are poured into one vector first, whose arena ends with the function.
-let {pub} head_size : ref pieces -> option u32 / alloc, state :=
-  | start                -> none
-  | (after (start, one)) -> message.head_end one 0
-  | parts -> (
-    let desk  := arena 400000;
-    let whole := mut (vector.empty_in desk ());
-    pour parts whole;
-    message.head_end (vector.view whole) 0
-  )
+// Where the head of the first request ends, once it is there.
+let {pub} head_size : ref (vector u8) -> option u32 :=
+  | data -> message.head_end (vector.view data) 0
 
 // The bytes between two offsets as a text, or none if they are no UTF-8.
-let {pub} text : u32 -> u32 -> ref pieces -> option string / alloc, state :=
-  | from to (after (start, one)) -> cut_text from to one
-  | from to parts -> (
-    let desk  := arena 400000;
-    let whole := mut (vector.empty_in desk ());
-    pour parts whole;
-    cut_text from to (vector.view whole)
-  )
+let {pub} text : u32 -> u32 -> ref (vector u8) -> option string :=
+  | from to data -> cut_text from to (vector.view data)
 
 let cut_text : u32 -> u32 -> bytes -> option string :=
   | from to data when to ≤ slice.len data ∧ from ≤ to -> (
@@ -41,27 +23,14 @@ let cut_text : u32 -> u32 -> bytes -> option string :=
   )
   | _ _ _ -> none
 
-// What came behind the first n bytes. They ended in the last piece, since nobody reads
-// on while a request is complete.
-let {pub} behind : u32 -> pieces -> pieces / alloc, fail oom :=
-  | _ start -> start
-  | n (after (front, last)) -> (
-    let from := n - size front;
-    match from < slice.len last with
-      | true  -> after (start, last[from..slice.len last])
-      | false -> start
+// Forget the first n bytes. What came behind them goes to the front.
+let {pub} forget : u32 -> mut (vector u8) -> () / state, diverge :=
+  | n data -> (
+    let left := vector.len data;
+    match n < left with
+      | true  -> (
+        vector.rotate n data;
+        vector.truncate (left - n) data
+      )
+      | false -> vector.truncate 0 data
   )
-
-let pour : ref pieces -> mut (vector u8) -> () / alloc, state :=
-  | start _ -> ()
-  | (after (front, last)) whole -> (
-    pour front whole;
-    put 0 last whole
-  )
-
-let put : u32 -> bytes -> mut (vector u8) -> () / alloc, state :=
-  | i data whole when i < slice.len data -> (
-    let _ := vector.push data[i] whole;
-    put (i + 1) data whole
-  )
-  | _ _ _ -> ()

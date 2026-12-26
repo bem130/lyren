@@ -56,10 +56,11 @@ let recorded_form :=
     | op_pass_command -> ("run_command", "nns", "re")
     | op_pass_file   -> ("take_file", "s", "rb")
     | op_pass_text   -> ("take_text",   "s",  "rs")
+    | op_pour_peer   -> ("pour_peer", "nn", "rb")
     | op_none        -> ("", "", "")
 
 let calls_operation :=
-  | (b : bytes) (head : u32) : bool -> word_code b head - 200 < 39
+  | (b : bytes) (head : u32) : bool -> word_code b head - 200 < 40
 
 // The scheduler of the run answers give_turn and pass_time itself, see tasks.lyr and
 // loops.lyr. An operation with async in its row pauses with the answer of the
@@ -73,17 +74,102 @@ let run_operation :=
         given
       )
       | 228 -> pass_time b v argument open at
+      | 239 -> pass_answer b v (pour_peer b v head argument at) open at
       | _ when word_code b head < 232 -> ask_host b v head argument at
       | _ -> (
         let given := ask_host b v head argument at;
         pass_answer b v given open at
       )
 
+// Bytes of the record that go behind those of a vector once their task goes on: the
+// vector, the bytes, and one if a call lent the vector. A task that is given up before
+// leaves the vector as it was.
+let value_poured := 58
+
+// The third input is the vector. It gets room for all that the second input wants before
+// the task waits, as in a native program. 12 says that none was granted.
+let pour_peer :=
+  | (b v : bytes) (head argument at : u32) : u32 -> (
+    let second := next_sibling b argument;
+    let _      := expect v "pour_peer";
+    let _      := expect_next b v 110 argument;
+    let wanted := expect_next b v 110 second;
+    let given  := answered_request b v "rb" head at;
+    let (vector, from) := match run_halted v with
+      | true  -> (0, place_lends)
+      | false -> changed_vector b v (next_sibling b second);
+    let found := match run_halted v with
+      | true  -> slot_refused
+      | false -> find_room v vector (value_first v wanted) at;
+    let refused := match found with
+      | slot_granted -> value_first v given = result_base + word_err
+      | slot_refused -> true;
+    match true with
+      | _ when run_halted v      -> 0
+      | _ when opposite refused  -> (
+        let lent := match from with
+          | place_lends -> 0
+          | call_lends  -> 1;
+        new_value v value_poured vector (value_second v given) lent at
+      )
+      | _ -> (
+        let _ := end_lent v vector from at;
+        match found with
+          | slot_granted -> given
+          | slot_refused ->
+            made_result v word_err (number_of v 12 word_u32 at) at
+      )
+  )
+
+// One read takes 65,536 bytes at most.
+let find_room :=
+  | (v : bytes) (vector wanted at : u32) : grant -> (
+    let slots    := value_first v vector;
+    let capacity := slots_capacity v slots;
+    let length   := value_second v slots;
+    let need     := match wanted < 65536 with
+      | true  -> length + wanted
+      | false -> length + 65536;
+    match true with
+      | _ when need < length       -> slot_refused
+      | _ when need < capacity + 1 -> slot_granted
+      | _ -> request_slots v vector (larger_room need capacity) at
+  )
+
+// The answer of the request is how many bytes came. A record may have more than the task
+// wanted, so the vector may still get no room for them.
+let end_pour :=
+  | (b v : bytes) (poured at : u32) : u32 -> (
+    let vector := value_first  v poured;
+    let part   := value_second v poured;
+    let count  := element_count b v part at;
+    let found  := find_slots b v vector part count at;
+    let _      := match found with
+      | slot_refused -> 0
+      | slot_granted -> append_from b v (value_first v vector) part 0 count at;
+    let from := match value_third v poured with
+      | 0 -> place_lends
+      | _ -> call_lends;
+    let _ := match run_halted v with
+      | true  -> 0
+      | false -> end_lent v vector from at;
+    match run_halted v with
+      | true  -> 0
+      | false -> match found with
+        | slot_granted -> made_result v word_ok  (number_of v count word_u32 at) at
+        | slot_refused -> made_result v word_err (number_of v 12 word_u32 at) at
+  )
+
 let ask_host :=
   | (b v : bytes) (head argument at : u32) : u32 -> (
     let (name, inputs, answer) := recorded_form (asked_operation (word_code b head));
     let _     := expect v name;
     let _     := expect_inputs b v inputs 0 argument;
+    answered_request b v answer head at
+  )
+
+let answered_request :=
+  | (b v answer : bytes) (head at : u32) : u32 -> (
     let _     := expect v " = ";
     let given := recorded_answer b v answer 0 head;
     let _     := end_request v;
@@ -99,15 +185,22 @@ let expect_inputs :=
     | _ when i = size letters -> 0
     | 0 -> mismatch v
     | _ -> (
-      let at    := node_start b argument;
-      let given := evaluate b v argument take_consume;
-      let value := match run_halted v with
-        | true  -> 0
-        | false -> read_loan v given at;
-      let _ := expect v " ";
-      let _ := expect_input b v (get (letters, i)) value at;
+      let _ := expect_next b v (get (letters, i)) argument;
       expect_inputs b v letters (i + 1) (next_sibling b argument)
     )
+
+// Return the value of the input.
+let expect_next :=
+  | (b v : bytes) (letter argument : u32) : u32 -> (
+    let at    := node_start b argument;
+    let given := evaluate b v argument take_consume;
+    let value := match run_halted v with
+      | true  -> 0
+      | false -> read_loan v given at;
+    let _ := expect v " ";
+    let _ := expect_input b v letter value at;
+    value
+  )
 
 let expect_input :=
   | (b v : bytes) (letter value at : u32) : u32 -> match letter with
@@ -122,7 +215,7 @@ let expect_input :=
       expect_octets v spells_text v first (first + length)
     )
     | 98  -> (
-      let (start, length) := read_octets b v value at;
+      let (start, length) := held_octets b v value at;
       let first := byte_place start;
       let _     := expect v "(bytes \"";
       let _     := expect_octets v spells_octets v first (first + length);

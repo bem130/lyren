@@ -95,7 +95,7 @@ let wait_in_body :=
       | _ -> wait_for_tasks b v scope until_round at;
     match true with
       | _ when run_halted v -> forget_request v request
-      | _ when asks_due v request at -> given_answer v request
+      | _ when asks_due v request at -> given_answer b v request at
       | _ when run_halted v -> 0
       | _ -> wait_in_body b v request at
   )
@@ -125,20 +125,21 @@ let submit_time :=
 
 // Zero stands for give_turn, whose caller goes on at its next turn.
 let go_on_turn :=
-  | (v : bytes) (request at : u32) : u32 -> match request with
+  | (b v : bytes) (request at : u32) : u32 -> match request with
     | 0 -> (
       let _ := note_progress v 1;
       shared_value shared_unit
     )
     | _ -> match asks_due v request at with
-      | true  -> given_answer v request
+      | true  -> given_answer b v request at
       | false -> pause_step v step_turn request 0 at
 
 let given_answer :=
-  | (v : bytes) (request : u32) : u32 -> (
+  | (b v : bytes) (request at : u32) : u32 -> (
     let given := value_third v (value_first v request);
     match given with
       | 0 -> shared_value shared_unit
+      | _ when value_kind v given = value_poured -> end_pour b v given at
       | _ -> given
   )
 

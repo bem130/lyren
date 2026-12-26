@@ -2,11 +2,11 @@
 // next one.
 let env.package.examples.http.app
 let env.package.examples.http.input
-let env.package.examples.http.input.(pieces)
 let env.package.examples.http.message
 let env.package.examples.http.message.(head, reply)
 let env.package.examples.http.notes.(log_book)
 let env.std.net.tcp
+let env.std.vector
 
 // Eight seats beside each other. The join has a function of its own, since the generator
 // stops at one of six in serve and takes this one.
@@ -29,18 +29,32 @@ let {pub} table :
     ()
   )
 
+// What came to a seat lies in one vector, which each caller finds empty. A request has at
+// most 73,728 bytes, so the vector grows to 131,072 and asks for 262,144 in all. A task
+// that waits may not have an arena of its own, so the eight seats share this one.
+let desk := arena 2400000
+
 let {pub} seat :
   tcp.listener -> ref (cell log_book) ->
     () / net, async, state, alloc, fail oom, diverge :=
-  | (tcp.listening at) book -> match take_peer at with
+  | at book -> (
+    let so_far := mut (vector.empty_in desk ());
+    sit at book so_far
+  )
+
+let sit :
+  tcp.listener -> ref (cell log_book) -> mut (vector u8) ->
+    () / net, async, state, alloc, fail oom, diverge :=
+  | (tcp.listening at) book so_far -> match take_peer at with
     | err _     -> (
       rest 100;
-      seat (tcp.listening at) book
+      sit (tcp.listening at) book so_far
     )
     | ok number -> (
-      talk (tcp.connected number) book input.start;
+      talk (tcp.connected number) book so_far;
       let _ := drop_peer number;
-      seat (tcp.listening at) book
+      vector.truncate 0 so_far;
+      sit (tcp.listening at) book so_far
     )
 
 // tcp.accept takes what a connection does as a function, and a function with the effect
@@ -52,15 +66,15 @@ let drop_peer : u32 -> result () u32 / net
 // Answer the requests of one connection, one after another. so_far holds what came and
 // has no answer yet.
 let talk :
-  tcp.stream -> ref (cell log_book) -> pieces ->
+  tcp.stream -> ref (cell log_book) -> mut (vector u8) ->
     () / net, async, state, alloc, fail oom, diverge :=
   | peer book so_far -> match input.head_size so_far with
     | none when 8192 < input.size so_far -> refuse peer 431 "the head is too long"
     | some n when 8192 < n               -> refuse peer 431 "the head is too long"
     | none   -> (
-      match hear peer with
-        | data part -> talk peer book (input.after (so_far, part))
-        | silent    -> ()
+      match hear peer so_far with
+        | more   -> talk peer book so_far
+        | silent -> ()
     )
     | some n -> match input.text 0 n so_far with
       | none -> refuse peer 400 "the head is no UTF-8"
@@ -70,20 +84,23 @@ let talk :
 
 // Wait for the body, whose first byte is the byte n, and answer.
 let reply_to :
-  tcp.stream -> ref (cell log_book) -> head -> u32 -> pieces ->
+  tcp.stream -> ref (cell log_book) -> head -> u32 -> mut (vector u8) ->
     () / net, async, state, alloc, fail oom, diverge :=
   | peer book asked n so_far -> match input.size so_far < n + asked.length with
     | true  -> (
-      match hear peer with
-        | data part -> reply_to peer book asked n (input.after (so_far, part))
-        | silent    -> ()
+      match hear peer so_far with
+        | more   -> reply_to peer book asked n so_far
+        | silent -> ()
     )
     | false -> match input.text n (n + asked.length) so_far with
       | none -> refuse peer 400 "the body is no UTF-8"
       | some body -> (
         let answer := app.answer book asked (string.view body);
         match send peer answer asked.keep asked.bare with
-          | true  -> talk peer book (input.behind (n + asked.length) so_far)
+          | true  -> (
+            input.forget (n + asked.length) so_far;
+            talk peer book so_far
+          )
           | false -> ()
       )
 
@@ -116,23 +133,25 @@ let rest : u32 -> () / async :=
 let pass_time : u32 -> u32 -> () / async
 
 let heard := (
-  | data bytes
+  | more
   | silent
 )
 
-// The next bytes of a client, unless it says nothing for ten seconds. An error and the
-// end of the connection count as silence.
-let hear : tcp.stream -> heard / net, async :=
-  | peer -> (
-    let news  := future (listen_to peer);
+// Put the next bytes of a client behind the others, unless it says nothing for ten
+// seconds. An error and the end of the connection count as silence.
+let hear :
+  tcp.stream -> mut (vector u8) -> heard / net, async, state, alloc, fail oom :=
+  | peer so_far -> (
+    let news  := future (listen_to peer so_far);
     let limit := future (patience ());
     (race (news, limit)).await
   )
 
-let listen_to : tcp.stream -> heard / net, async :=
-  | peer -> match tcp.read peer 65536 with
-    | ok part when 0 < slice.len part -> data part
-    | _                               -> silent
+let listen_to :
+  tcp.stream -> mut (vector u8) -> heard / net, async, state, alloc, fail oom :=
+  | peer so_far -> match tcp.read_into peer 4096 so_far with
+    | ok n when 0 < n -> more
+    | _               -> silent
 
 let patience : () -> heard / async :=
   | () -> (

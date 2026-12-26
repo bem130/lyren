@@ -249,3 +249,95 @@ let caller_without_async := (
     message := "A task waits for a caller, so take_peer names async too.",
   ),
 )
+
+// The bytes go behind those that are there. A vector without room for all that the task
+// wants gives 12, whatever came, and stays as it was.
+let poured_bytes := (
+  id := "EFF.HOST.062",
+  source := raw """
+    let pour_peer :
+      u32 -> u32 -> mut (vector u8) -> result u32 u32 / alloc, async, net, state
+
+    let desk := arena 16
+
+    let main :
+      () ->
+        (result u32 u32, result u32 u32, result u32 u32, option u8) /
+          alloc, async, net, state :=
+      | () -> (
+        let data   := mut (vector.empty_in desk ());
+        let first  := pour_peer 5 3 data;
+        let second := pour_peer 5 3 data;
+        let third  := pour_peer 5 9 data;
+        (first, second, third, vector.pop data)
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    host := raw """
+      pour_peer 5 3 = ok (bytes "abc")
+      pour_peer 5 3 = err 104
+      pour_peer 5 9 = ok (bytes "1")
+      """,
+    value := "(ok 3, err 104, err 12, some 99)",
+    native := pass,
+  ),
+)
+
+// The bytes go to the vector once the task goes on. So the reader that loses a race takes
+// nothing, though its answer was there.
+let poured_too_late := (
+  id := "EFF.HOST.063",
+  source := raw """
+    let pour_peer :
+      u32 -> u32 -> mut (vector u8) -> result u32 u32 / alloc, async, net, state
+
+    let desk := arena 8
+
+    let hear :
+      mut (vector u8) -> u32 / alloc, async, net, state :=
+      | data -> match pour_peer 5 3 data with
+        | ok n  -> n
+        | err e -> e
+
+    let quick : () -> u32 / async :=
+      | () -> 7
+
+    let first :
+      mut (vector u8) -> u32 / alloc, async, net, state :=
+      | data -> (
+        let one := future (hear data);
+        let two := future (quick ());
+        (race (one, two)).await
+      )
+
+    let main :
+      () -> (u32, u32, option u8, option u8) / alloc, async, net, state :=
+      | () -> (
+        let data := mut (vector.empty_in desk ());
+        let won  := first data;
+        let none := vector.pop data;
+        let next := hear data;
+        (won, next, none, vector.pop data)
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    host := raw """
+      pour_peer 5 3 = ok (bytes "abc")
+      pour_peer 5 3 = ok (bytes "de")
+      """,
+    value := "(7, 2, none, some 101)",
+    native := pass,
+  ),
+)
