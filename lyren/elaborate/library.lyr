@@ -172,6 +172,7 @@ let word_member :=
       | _ when spells_short b member 4 (packed 112 117 115 104) -> true
       | _ when spells_short b member 4 (packed 118 105 101 119) -> true
       | _ when spells b member (packed 101 109 112 116) (packed 121 95 105 110) -> true
+      | _ when spells b member (packed 97 112 112 101) (packed 110 100 0 0)     -> true
       | _ -> spells b member (packed 99 97 112 97) (packed 99 105 116 121)
     | _  -> false
 

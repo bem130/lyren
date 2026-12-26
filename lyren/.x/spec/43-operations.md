@@ -519,27 +519,28 @@ owner cannot acquire growth from an ambient allocation handler.
 | pop | mut C | option A |
 | reserve | additional index, mut G | result unit alloc_error |
 | push | A, mut G | result unit (A, alloc_error) |
+| append | ref slice[A] whose A copies, mut G | result unit alloc_error |
 | spare | mut C | exclusive tail guard |
 | write | A, mut guard | result unit A |
 | put | A, mut guard with a free slot | unit |
 | finish | owned guard | unit |
 
-Fixed construction checks inline layout and initializes no A. Empty
-dynamic construction fixes the provider and starts at capacity zero
-without requesting storage. Infer A from uses. An unresolved A needs
-context. Moving an owner transfers its provider obligation. Changing
-the surrounding [handler](25-placement.md) never redirects growth or
-release. A provider borrow must cover the last release, including after
-moves across tasks. Sharing and transfer require the corresponding
-element **and** provider evidence.
+Fixed construction checks inline layout and initializes no A. Empty dynamic
+construction fixes the provider and starts at capacity zero without requesting
+storage. Infer A from uses. An unresolved A needs context. Moving an owner transfers
+its provider obligation. Changing the surrounding [handler](25-placement.md) never
+redirects growth or release. A provider borrow must cover the last release, including
+after moves across tasks. Sharing and transfer require the corresponding element
+**and** provider evidence.
 
-`try_push x xs` checks room, writes once and increments length, or
-returns x intact. It never requests storage. `push x xs` reserves one
-additional slot then inserts, returning x with the cause on failure.
-Both evaluate arguments once in ordinary call order. The pipeline
-evaluates its input first. Propagation with `?` transfers the entire
-error payload. Neither form clones x. Pop moves the last item out or
-returns absence, retaining capacity. Removal never triggers shrinking.
+`try_push x xs` checks room, writes once and increments length, or returns x intact.
+It never requests storage. `push x xs` reserves one additional slot then inserts,
+returning x with the cause on failure. `append part xs` reserves the length of part at
+once, then copies its elements in order. On failure it adds none of them. The loan of
+part excludes xs itself. All evaluate arguments once in ordinary call order. The
+pipeline evaluates its input first. Propagation with `?` transfers the entire error
+payload. No form clones x. Pop moves the last item out or returns absence, retaining
+capacity. Removal never triggers shrinking.
 
 ### Reserve and relocation
 

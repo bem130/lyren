@@ -33,6 +33,7 @@ let lower_vector_op :=
       | gives_view     -> lower_vector_view b e f arg at
       | pops           -> lower_vector_pop  b e f arg at
       | pushes         -> lower_vector_push b e f node arg at
+      | appends        -> (unsupported e missing_expression at, 0)
       | no_member      -> (unsupported e missing_expression at, 0)
   )
 

@@ -477,6 +477,7 @@ let vector_member := (
   | gives_length
   | gives_capacity
   | pushes
+  | appends
   | pops
   | gives_view
   | no_member
@@ -489,13 +490,17 @@ let member_of :=
       | false -> 0;
     let first  := spelled_word b label 0;
     let second := match length with
-      | 8 -> spelled_word b label 4
+      | _ when 4 < length -> spelled_word b label 4
       | _ -> 0;
     match length with
       | 3 when first % 16777216 = packed 108 101 110 0 -> gives_length
       | 3 when first % 16777216 = packed 112 111 112 0 -> pops
       | 4 when first = packed 112 117 115 104          -> pushes
       | 4 when first = packed 118 105 101 119          -> gives_view
+      | 6 when second % 65536 = packed 110 100 0 0 ->
+        match first = packed 97 112 112 101 with
+          | true  -> appends
+          | false -> no_member
       | 8 when second = packed 121 95 105 110 ->
         match first = packed 101 109 112 116 with
           | true  -> makes_empty

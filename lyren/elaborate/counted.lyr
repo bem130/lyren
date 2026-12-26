@@ -58,6 +58,7 @@ let names_vector_length :=
     | gives_length   -> true
     | gives_capacity -> false
     | pushes         -> false
+    | appends        -> false
     | pops           -> false
     | gives_view     -> false
     | no_member      -> false

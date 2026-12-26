@@ -4,8 +4,8 @@
 
 `env.std.vector` works on a [vector](../../elaborate/vectors.md) in place: it searches
 one, brings its items in order and throws some of them out. The operations of the
-prelude, `vector.push`, `vector.pop`, `vector.len`, `vector.view` and `vector.empty_in`,
-keep their names beside these once a program imports the module.
+prelude, `vector.push`, `vector.append`, `vector.pop`, `vector.len`, `vector.view` and
+`vector.empty_in`, keep their names beside these once a program imports the module.
 
 ```text
 $ cat guests.lyr
@@ -85,9 +85,10 @@ value ()
 - `sort` and `search` take an [order](README.md#orders) of loans. `search` and `bound`
   ask for items that stand in that order. Any others give some place, and an order that
   contradicts itself gives the items in some order. Each is still there once.
-- Functions that add items, as `insert` and `extend`, are not here yet. `vector.push`
-  gives an element back with its cause when storage is refused, and a function that
-  pushes several has no way to say so: a type cannot name `alloc_error`.
+- `vector.append part xs` of the prelude adds the items of a slice, if they copy. Other
+  functions that add items, as `insert`, are not here yet. `vector.push` gives an
+  element back with its cause when storage is refused, and a function that pushes several
+  has no way to say so: a type cannot name `alloc_error`.
 
 `search` and `bound` look at one item for each digit that the length has in base two.
 `remove` moves each item behind the place by one, and `swap_remove` moves one. For the

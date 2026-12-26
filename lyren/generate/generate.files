@@ -85,6 +85,7 @@ lyren/elaborate/members.lyr
 lyren/generate/vectors.lyr
 lyren/generate/vector_sizes.lyr
 lyren/generate/pops.lyr
+lyren/generate/appends.lyr
 lyren/generate/texts.lyr
 lyren/generate/octets.lyr
 lyren/generate/pointers.lyr
