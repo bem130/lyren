@@ -86,7 +86,8 @@ let main :=
   for the call is dropped after it.
 - **Elements.** `xs[i]` lends `xs`, runs `i` and copies the element. The array that a
   call gives, as in `(make ())[0]`, is dropped after that. An array in a record, as in
-  `p.xs[i]`, stays there while its element is read.
+  `p.xs[i]`, stays there while its element is read. The array keeps the texts of an
+  element, so `xs[i]` and `xs[i].name` with a `string` are loans, see `lent_texts`.
 
 ## Slices
 

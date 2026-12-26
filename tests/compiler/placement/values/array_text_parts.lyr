@@ -1,0 +1,34 @@
+// The array keeps the text in a part of its element, so each reader of `xs[i].name` has
+// a loan. A text that is made after the first reader takes no room of a kept one.
+let guest := (
+  name : string,
+  age  : u32,
+)
+
+let seat := (
+  who : guest,
+  row : u32,
+)
+
+let size : ref string -> u32 :=
+  | t -> str.len (string.view t)
+
+let names : ref (slice seat) -> u32 -> u32 -> u32 / log :=
+  | xs i sum when i < slice.len xs -> (
+    log "${i} ${xs[i].who.name}";
+    sum + size xs[i].who.name * 10 + xs[i].who.age
+  )
+  | _ _ sum -> sum
+
+let main :=
+  | () -> (
+    let n  := u32 7;
+    let xs := [
+      seat (who := guest (name := "ada${n}", age := 3), row := 1),
+      seat (who := guest (name := "leo${n}", age := 4), row := 2),
+    ];
+    let first := names xs[0..2] 1 0;
+    let made  := "made after ${first}";
+    let again := names xs[0..2] 1 first;
+    (again, "${xs[1].who.name} ${xs[0].who.name}", made)
+  )
