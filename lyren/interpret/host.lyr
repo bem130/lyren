@@ -56,10 +56,11 @@ let recorded_form :=
     | op_pass_command -> ("run_command", "nns", "re")
     | op_pass_file   -> ("take_file", "s", "rb")
     | op_pass_text   -> ("take_text",   "s",  "rs")
+    | op_pour_peer   -> ("pour_peer", "nn", "rb")
     | op_none        -> ("", "", "")
 
 let calls_operation :=
-  | (b : bytes) (head : u32) : bool -> word_code b head - 200 < 39
+  | (b : bytes) (head : u32) : bool -> word_code b head - 200 < 40
 
 // The scheduler of the run answers give_turn and pass_time itself, see tasks.lyr and
 // loops.lyr. An operation with async in its row pauses with the answer of the
@@ -73,11 +74,32 @@ let run_operation :=
         given
       )
       | 228 -> pass_time b v argument open at
+      | 239 -> pass_answer b v (pour_peer b v head argument at) open at
       | _ when word_code b head < 232 -> ask_host b v head argument at
       | _ -> (
         let given := ask_host b v head argument at;
         pass_answer b v given open at
       )
+
+// The record has the bytes that came. They go behind those of the vector, which is the
+// third input, and the answer is how many they are. 12 says that no room was granted.
+let pour_peer :=
+  | (b v : bytes) (head argument at : u32) : u32 -> (
+    let given := ask_host b v head argument at;
+    match true with
+      | _ when run_halted v              -> 0
+      | _ when value_first v given = result_base + word_err -> given
+      | _ -> (
+        let target := next_sibling b (next_sibling b argument);
+        let part   := value_second v given;
+        let count  := element_count b v part at;
+        match append_part b v part target at with
+          | slot_granted ->
+            made_result v word_ok (number_of v count word_u32 at) at
+          | slot_refused ->
+            made_result v word_err (number_of v 12 word_u32 at) at
+      )
+  )
 
 let ask_host :=
   | (b v : bytes) (head argument at : u32) : u32 -> (
@@ -122,7 +144,7 @@ let expect_input :=
       expect_octets v spells_text v first (first + length)
     )
     | 98  -> (
-      let (start, length) := read_octets b v value at;
+      let (start, length) := held_octets b v value at;
       let first := byte_place start;
       let _     := expect v "(bytes \"";
       let _     := expect_octets v spells_octets v first (first + length);

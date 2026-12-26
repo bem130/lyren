@@ -87,6 +87,10 @@ let operation_type :=
         let told := number_result e word at;
         passed_type e word (peer_type e (byte_type e at) told at) at
       )
+      | op_pour_peer   -> (
+        let last := pouring_type e (number_result e word at) at;
+        passed_type e word (passed_type e word last at) at
+      )
   )
 
 // An operation only reads the texts that it is given, so it takes a loan of each. One
@@ -118,6 +122,16 @@ let peer_type :=
   | (e : bytes) (input output at : u32) : u32 -> (
     let row := merge_words e effect_async (request_of host_net);
     new_type e type_arrow input output row at
+  )
+
+// The same for a vector that gets what comes, which vector.append would change as well.
+let pouring_type :=
+  | (e : bytes) (output at : u32) : u32 -> (
+    let region := fresh_region e;
+    let held   := new_type e type_vector (prim type_u8) 0 0 at;
+    let lent   := new_type e type_mut held region 0 at;
+    let writes := merge_words e (effect_alloc + state_of region) effect_async;
+    new_type e type_arrow lent output (merge_words e writes (request_of host_net)) at
   )
 
 let request_type :=

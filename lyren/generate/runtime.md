@@ -123,4 +123,4 @@ Some of them end late or only with the program:
 - a text in a field of a slot, until another value takes the slot,
 - the elements of an array of texts,
 - a text made for `string.view` alone,
-- `bytes` that the host gives, as those of `tcp.read`.
+- `bytes` that the host gives, as those of `tcp.read`. `tcp.read_into` gives none.

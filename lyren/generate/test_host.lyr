@@ -494,6 +494,19 @@ let driver_net :=
         let _ := block_put m request 9 length;
         keep_words m request tag start
       )
+      | 10 -> (
+        let _ := ask_with m "pour_peer" first;
+        let _ := expect m " ";
+        let _ := expect_number m second;
+        let _ := begin_answer m "pour_peer";
+        let (tag, start, length) := read_file_result m "pour_peer";
+        let answer := match tag with
+          | 0 -> match vector_append m third 1 start length with
+            | 0 -> (0, length)
+            | _ -> (1, 12)
+          | _ -> (1, start);
+        keep_answer m request answer
+      )
       | _ -> (
         let _ := ask_with m "tell_peer" first;
         let _ := expect_bytes m second third;

@@ -152,6 +152,9 @@ writes to it. So each wait has a copy of the descriptor, which goes with the req
 `tell_peer` writes when it is submitted, since a text can move until later. If there is
 no room, its answer is 0 as soon as there is some, and the library writes again.
 
+`pour_peer` has a vector on loan while the task waits. The driver makes room in it at the
+turn of the task and lets the system write there, so no byte is copied and none stays.
+
 This way waits alike with `epoll` and `poll`. A driver that hands accept, read and write
 to io_uring can take its place, since the requests stay the same.
 
