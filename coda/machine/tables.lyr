@@ -37,7 +37,8 @@ let {pub} list_room := 12288
 // While the lists grow, the tables above hold what needs.lyr has to know:
 // ways between blocks and uses of values with four bytes each, and two
 // bytes for the newest use of each value and for the block of each entry. The ways take
-// the room of the arrivals, which only the check of the function needs.
+// the room of the arrivals, which only the check of the function needs. What x86-64 has to
+// know for distances.lyr is there before that, in all tables up to here.
 let {pub} ways     := places.arrivals
 
 let {pub} way_room := 8192

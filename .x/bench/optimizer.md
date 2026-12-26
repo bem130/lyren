@@ -206,3 +206,48 @@ loads take turns at 64 addresses it had taken up to 40,000 units of the budget f
 of work, and its price was 23,000. So the tool took requests that it could not finish, such as
 one `loads` for 1,143,000 units of work, and ended without an answer. The list takes at most
 26,000, and 14,000 for that module. The price is 28,000.
+
+## Distances in addresses · 2026-12-26
+
+The machine and the programs are those of the sections above. The lowerer before is the one
+of `b347db2d`, and both took the same modules. An access of x86-64 now holds
+[the literal of its address](../../coda/arch/x64/README.md#distances), so most sums of an
+address and a literal need no instruction and no register.
+
+| Programs | Times fewer instructions | Bytes of the program |
+| --- | ---: | ---: |
+| 27 with collections, numbers and text | 1.057 | 0.969 of before |
+| 6 of the [library probe](std/README.md) | 1.086 | 0.948 of before |
+
+A list gains 1.17, a queue 1.15, sorting 1.13 and a map 1.11. The programs with text gain
+1.02 to 1.06, and random numbers nothing, since that program hardly asks the memory.
+
+Each time is a mean over 4 to 12 places of the code, and at each place the shortest of 3 to
+5 runs. The start of the process is part of it:
+
+| Program | Before (ms) | After (ms) | Times |
+| --- | ---: | ---: | ---: |
+| lists | 8.30 | 7.18 | 1.16 |
+| checks UTF-8 | 20.21 | 18.18 | 1.11 |
+| `sort` | 241.3 | 217.6 | 1.11 |
+| `tally` | 809.5 | 737.0 | 1.10 |
+| `names` | 1,787 | 1,640 | 1.09 |
+| searches in text | 4.22 | 3.93 | 1.07 |
+| `search` | 309.3 | 292.9 | 1.06 |
+| `stable` | 314.1 | 299.0 | 1.05 |
+| `sweep` | 86.70 | 82.80 | 1.05 |
+| sorting | 49.95 | 47.62 | 1.05 |
+| map | 42.11 | 40.37 | 1.04 |
+| words of a text | 3.05 | 2.98 | 1.03 |
+| changes to capitals | 16.97 | 16.61 | 1.02 |
+| queue | 39.45 | 39.08 | 1.01 |
+| hashes text | 20.62 | 20.73 | 0.99 |
+
+A second measurement of six of them differed by up to 7 percent, and of `tally` by 17. So a
+single row is not sure to more than that, but all together they gain about 5 percent.
+
+The tools of the compiler that a lifted program became gain on fixed inputs: `c0_wide` 1.08,
+`lsp_parse` and `lift` 1.04, `filter` and `lower` 1.03. `x64_linux` takes 1.3 percent fewer
+instructions, although it has more to do. `optimize`, `lsp_check` and `next_generate` keep
+their code. Their addresses are a sum of two values, and nothing says how large one of them
+is.

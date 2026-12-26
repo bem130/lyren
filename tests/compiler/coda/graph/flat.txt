@@ -62,3 +62,42 @@ range_zero_half | ranges | 1000 upper > @@@@ABCD | return
 range_long_moved | ranges | 1000 eights > IJKLMNOP | return
 range_in_a_leaf | ranges | 1000 stamps 2 > @@BBB@@@@ | return
 range_keeps_values | ranges | 1000 held 65 > ABCDEFGHIJKLMNOPQRSTUVWXYZ | return
+distance_behind_1 | distant | 1000 behind 4 > MKM | return
+distance_behind_2 | distant | 1000 behind 15 > XVX | return
+distance_behind_3 | distant | 1000 behind 16 | trap
+distance_wraps_1 | distant | 1000 wraps -4 > E | return
+distance_wraps_2 | distant | 1000 wraps -8 > A | return
+distance_wraps_3 | distant | 1000 wraps -9 | trap
+distance_too_loose_1 | distant | 1000 too_loose -8 > A | return
+distance_too_loose_2 | distant | 1000 too_loose -5 > D | return
+distance_just_enough_1 | distant | 1000 just_enough 2 > K | return
+distance_just_enough_2 | distant | 1000 just_enough -9 | trap
+distance_larger_1 | distant | 1000 larger 4 > IN | return
+distance_larger_2 | distant | 1000 larger -4 > AF | return
+distance_larger_3 | distant | 1000 larger 12 | trap
+distance_smaller_1 | distant | 1000 smaller -6 > C | trap
+distance_smaller_2 | distant | 1000 smaller -2 > GA | return
+distance_smaller_3 | distant | 1000 smaller 2 > KE | return
+distance_minus_1 | distant | 1000 minus 5 > C | return
+distance_minus_2 | distant | 1000 minus 2 | trap
+distance_minus_and_plus_1 | distant | 1000 minus_and_plus 8 > J | return
+distance_minus_and_plus_2 | distant | 1000 minus_and_plus 7 | trap
+distance_in_arm_1 | distant | 1000 in_arm 7 > P | return
+distance_in_arm_2 | distant | 1000 in_arm -9 > A | return
+distance_stated_one_1 | distant | 1000 stated_one 7 > P | return
+distance_stated_one_2 | distant | 1000 stated_one -9 > A | return
+distance_around_1 | distant | 1000 around 7 > P | return
+distance_around_2 | distant | 1000 around -7 > !B | return
+distance_elsewhere_1 | distant | 1000 elsewhere 7 1 > P | return
+distance_elsewhere_2 | distant | 1000 elsewhere -7 0 > B | return
+distance_elsewhere_3 | distant | 1000 elsewhere -7 1 | trap
+distance_above_1 | distant | 1000 above 7 1 > QP | return
+distance_above_2 | distant | 1000 above 7 0 > P | return
+distance_later_1 | distant | 1000 later 3 > LM | return
+distance_later_2 | distant | 1000 later -3 > F | trap
+distance_told | distant | 1000 told 6 > OP | return 14
+distance_handed | distant | 1000 handed 6 > PPO | return
+distance_nothing_more | distant | 1000 nothing_more 6 > GH | return
+distance_literals | distant | 1000 literals > J | return
+distance_one_place | distant | 1000 one_place 5 > abcdefghij | return
+distance_widths | distant | 1000 widths 100 > ABEFABG | return

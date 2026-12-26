@@ -178,6 +178,13 @@ and its test takes up to three times as many instructions as another operation. 
 price of its own, too. The same modules on all processors with floats spend up to 98 % of
 theirs, and riscv64 is the closest with an `f64` that becomes an `i32`.
 
+x86-64 looks for [distances](../arch/x64/README.md#distances) since then, and an operation on
+words costs 205 in place of 172 for that. Modules with much of one thing spend up to 97 % of
+what they pay. The exceptions are divisions and shifts whose 200 values are in slots: they
+take up to 1.36 and 1.02 times their price. Their code is long, though. It fills the space
+for the code of a program after 38,000 and 57,000 million units, so no run ends with
+`Out of fuel` for them.
+
 A run has 75,000 million units and pays with 72,000 million. If a change makes a lowerer
 slower than its prices, it can end with `Out of fuel` again. The row `tests_many` of the
 [programs for Linux](../../tests/compiler/coda/linux/programs.txt) is close to that: a run

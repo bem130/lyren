@@ -160,6 +160,18 @@ module without a [room](../../system/README.md#linux) can reach. An
 access at a literal address is decided when the program is lowered. An instruction holds an
 address below 2^31, so a literal behind that goes through a register.
 
+### Distances
+
+An instruction adds a number to the address of its access. So `load8 (add p 4)` needs no sum
+if `p + 4` stays below 2^32. Behind that a sum of i32 begins again at 0, and the one of the
+instruction does not. A `check` of `p < L` shows it, or a `switch` whose only way to a block
+is the one for `p < L`, if `L + 4` is at most 2^32. The access takes `p` then and has 4 as its
+[distance](distances.lyr). It may take any earlier value with such a limit, for example
+`p + 8` in place of `p + 12`. If nothing else reads the sum, it is not computed.
+
+A sum that something else needs stays as it is, and its accesses take it. An access with no
+such limit in front of it keeps its sum, too.
+
 ## Wide accesses and ranges
 
 An access of two or eight bytes needs no aligned address. It faults like any other, also if
@@ -261,6 +273,7 @@ the files of the unit.
 | [frame.lyr](frame.lyr) | The part of the stack that a function uses |
 | [values.lyr](values.lyr) | Where an instruction finds its operands |
 | [zeros.lyr](zeros.lyr) | Operations that read a word where a longer one is asked for |
+| [distances.lyr](distances.lyr) | Accesses that add a literal to their [address](#distances) |
 | [moves.lyr](moves.lyr) | Moves that happen at once |
 | [compute.lyr](compute.lyr) | Operations and comparisons |
 | [floats.lyr](floats.lyr) | The same for floats |

@@ -49,7 +49,7 @@ let env.package.arch.rooms
 
 let env.package.arch.frame
 
-let env.package.arch.zeros
+let env.package.arch.distances
 
 let env.package.arch.values
 
@@ -91,7 +91,7 @@ let {pub} exits :=
 // Find out what each block of the function needs, before anything is written.
 let {pub} prepare :=
   | (b : bytes) (at reached : u32) : needs.outcome -> (
-    let _ := zeros.function b reached;
+    let _ := distances.function b at reached;
     needs.function b at reached
   )
 

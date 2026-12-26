@@ -5,6 +5,11 @@ let env.package.graph.code
 
 let env.package.machine.tables
 
+// Forget where the first values are defined.
+let {pub} forget :=
+  | (b : bytes) (values : u32) : u32 ->
+    cells.clear b tables.definitions (tables.definitions + 4 * values)
+
 let {pub} define :=
   | (b : bytes) (v at : u32) : u32 -> put4 (b, tables.definitions + 4 * v, at)
 

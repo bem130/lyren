@@ -38,9 +38,9 @@ let {pub} instruction :=
   | (b : bytes) (at v to : u32) : u32 -> (
     let terms := code.terms b at;
     match code.operation b at with
-      | 65 -> aligned b at to |> actions.load b (at + 2) v (many terms)
+      | 65 -> aligned b at to |> actions.load b (at + 2) v (many terms) 0
       | 66 -> match orders.is_total terms with
-        | false -> aligned b at to |> actions.store b (at + 2) (many terms)
+        | false -> aligned b at to |> actions.store b (at + 2) (many terms) 0
         | true  -> (
           let (it, next) := place b at to;
           let w := work_beside it 16;
@@ -81,7 +81,7 @@ let aligned :=
 // The word that the form is about. Its address may take the register of the lowerer.
 let place :=
   | (b : bytes) (at to : u32) : (encoder.place, u32) ->
-    aligned b at to |> actions.reach b (address b at) (code.terms b at |> many)
+    aligned b at to |> actions.reach b (address b at) (code.terms b at |> many) 0
 
 let takes_spare :=
   | (it : encoder.place) : bool -> match it with

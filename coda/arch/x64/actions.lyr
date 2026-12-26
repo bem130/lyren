@@ -28,6 +28,8 @@ let env.package.machine.jumps
 
 let env.package.arch.layout
 
+let env.package.arch.distances
+
 let env.package.arch.debts
 
 let env.package.arch.rooms
@@ -39,24 +41,24 @@ let env.package.arch.compute
 let {pub} instruction :=
   | (b : bytes) (at v to : u32) : u32 ->
     match code.operation b at |> words.action_of with
-      | words.load8     -> load b at v one  to
-      | words.load32    -> load b at v four to
+      | words.load8     -> load b at v one  (distances.of b at) to
+      | words.load32    -> load b at v four (distances.of b at) to
       | words.input     ->
         debts.settle b 0 to |> take b |> values.hand_over b v bank.spare
       | words.room_left -> rooms.settle b to |> values.hand_over b v bank.room
       | words.check     -> check b at to
       | words.output    -> debts.settle b 0 to |> give b (cells.load b (at + 2))
-      | words.store8    -> store b at one  to
-      | words.store32   -> store b at four to
+      | words.store8    -> store b at one  (distances.of b at) to
+      | words.store32   -> store b at four (distances.of b at) to
       | words.sending   -> send b at to |> values.hand_over b v bank.spare
       | words.stopping  ->
         debts.settle b 0 to
           |> values.bring b (cells.load b (at + 2)) bank.spare
           |> jumps.to_known b branches.jump tables.stop
-      | words.load16    -> load b at v two   to
-      | words.load64    -> load b at v eight to
-      | words.store16   -> store b at two   to
-      | words.store64   -> store b at eight to
+      | words.load16    -> load b at v two   (distances.of b at) to
+      | words.load64    -> load b at v eight (distances.of b at) to
+      | words.store16   -> store b at two   (distances.of b at) to
+      | words.store64   -> store b at eight (distances.of b at) to
       | words.copying   -> ask b at tables.copy to
       | words.filling   -> ask b at tables.fill to
 
@@ -129,9 +131,9 @@ let is_in_register :=
 
 // The access has to happen even if nobody reads the result, since it can trap.
 let {pub} load :=
-  | (b : bytes) (at v : u32) (many : width) (to : u32) : u32 -> (
+  | (b : bytes) (at v : u32) (many : width) (more to : u32) : u32 -> (
     let d := values.target b v;
-    let (from, next) := reach b (cells.load b (at + 2)) many to;
+    let (from, next) := reach b (cells.load b (at + 2)) many more to;
     fetch b d many from next |> values.keep b v d
   )
 
@@ -144,17 +146,17 @@ let {pub} fetch :=
       | eight -> encoder.load b 1 d from to
 
 let {pub} store :=
-  | (b : bytes) (at : u32) (many : width) (to : u32) : u32 -> (
+  | (b : bytes) (at : u32) (many : width) (more to : u32) : u32 -> (
     let v := cells.load b (at + 4);
     match is_held b v many with
       | true  -> (
-        let (target, next) := reach b (cells.load b (at + 2)) many to;
+        let (target, next) := reach b (cells.load b (at + 2)) many more to;
         store_literal b (constants.low b v) many target next
       )
       | false -> match values.register b v with
-        | 16 -> store_brought b at v many to
+        | 16 -> store_brought b at v many more to
         | _  -> (
-          let (target, next) := reach b (cells.load b (at + 2)) many to;
+          let (target, next) := reach b (cells.load b (at + 2)) many more to;
           store_register b (values.register b v) many target next
         )
   )
@@ -189,18 +191,18 @@ let store_register :=
 // The value is in the frame or a long literal, so it needs the register of the lowerer. If
 // the address needs it as well, rax helps out.
 let store_brought :=
-  | (b : bytes) (at v : u32) (many : width) (to : u32) : u32 -> (
+  | (b : bytes) (at v : u32) (many : width) (more to : u32) : u32 -> (
     let place := cells.load b (at + 2);
     match place with
       | _ when takes_spare b place -> (
         let ready := encoder.store b 1 encoder.rax (encoder.fixed layout.aside) to
           |> values.bring b v encoder.rax;
-        let (target, next) := reach b place many ready;
+        let (target, next) := reach b place many more ready;
         store_register b encoder.rax many target next
           |> encoder.load b 1 encoder.rax (encoder.fixed layout.aside)
       )
       | _ -> (
-        let (target, next) := reach b place many to;
+        let (target, next) := reach b place many more to;
         values.bring b v bank.spare next
           |> store_register b bank.spare many target
       )
@@ -214,14 +216,14 @@ let takes_spare :=
 
 // Find the address of an access. The system stops one that is outside of the memory
 // and calls the handler in linux.lyr. A literal could lead somewhere else, so it traps
-// here.
+// here. Nothing is known about its sums, so such an operand has no distance.
 let {pub} reach :=
-  | (b : bytes) (v : u32) (many : width) (to : u32) : (encoder.place, u32) ->
+  | (b : bytes) (v : u32) (many : width) (more to : u32) : (encoder.place, u32) ->
     match constants.is_known b v with
       | true  -> fixed b (constants.low b v) many to
       | false -> (
         let (x, next) := debts.mark b to |> values.in_register b v bank.spare;
-        (encoder.at (x, layout.memory), next)
+        (encoder.at (x, layout.memory + more), next)
       )
 
 let fixed :=

@@ -265,6 +265,9 @@ used (e.g., relocatable `ET_REL` objects or >255-page shared layouts):
 | `enter` `leave` | `sub R, n` and `jb trap`, `add R, n`, with 32 bits |
 | `room` | `mov d, R` |
 
+Behind a comparison that keeps the address `a` below a limit L, the access at `a + D` with a
+literal D may be `[M + a + D]` without the sum, if `L + D` is at most `2^32`.
+
 A literal address is compared when the code is written. `size` is a literal (`1 <= pages
 <= 65536`), so `size - w` fits in unsigned 32-bit `r11d` for all widths `w >= 1` up to
 4 GiB without needing a second scratch register. For `copy`/`fill`, 64-bit unsigned

@@ -39,7 +39,12 @@ let frame := lib (
 
 let values    := lib (name := "values",    deps := [machine "constants", frame])
 
-let zeros     := lib (name := "zeros",     deps := [graph "flow", machine "constants"])
+let zeros     := lib (name := "zeros",     deps := [machine "constants"])
+
+let distances := lib (
+  name := "distances",
+  deps := [graph "flow", layout, zeros],
+)
 
 let moves     := lib (name := "moves",     deps := [machine "order", values])
 
@@ -59,7 +64,7 @@ let compute := lib (
 
 let actions := lib (
   name := "actions",
-  deps := [machine "witness", machine "widths", rooms, compute],
+  deps := [machine "witness", machine "widths", rooms, compute, distances],
 )
 
 let atomics := lib (
@@ -83,7 +88,7 @@ let streams := lib (name := "streams", deps := [bank, ranges])
 
 let lower   := lib (
   name := "lower",
-  deps := [machine "spots", zeros, moves, atomics, bursts],
+  deps := [machine "spots", distances, moves, atomics, bursts],
 )
 
 let faults := lib (
@@ -119,8 +124,8 @@ let linked := lib (
 
 let {pub} project := package (
   targets := [
-    encoder, branches, bank, forms, layout, debts, rooms, frame, values, zeros, moves,
-    quotients, floats, references, compute, actions, atomics, streaks, bursts, ranges,
-    streams, lower, faults, on_linux, services, bridges, linked,
+    encoder, branches, bank, forms, layout, debts, rooms, frame, values, zeros,
+    distances, moves, quotients, floats, references, compute, actions, atomics, streaks,
+    bursts, ranges, streams, lower, faults, on_linux, services, bridges, linked,
   ],
 )

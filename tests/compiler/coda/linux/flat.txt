@@ -24,6 +24,7 @@ top_copy_up | top | 1 copies -4 0 4 > adad | 0
 top_copy_overlapping | top | 1 copies -3 -4 3 > adwy | 0
 top_copy_source_across | top | 1 copies 0 -3 4 | 1
 top_copy_target_across | top | 1 copies -3 0 4 | 1
+top_sums | top | 1 sums 3 > ABC | 0
 top_literals | top | 1 literals > ABCDEFGAaAH@ | 0
 top_literal16 | top | 1 across16 | 1
 top_literal32 | top | 1 across32 | 1

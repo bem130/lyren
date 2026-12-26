@@ -61,7 +61,7 @@ let price :=
       | edge      -> 70
     | lowering -> match one with
       | literal   -> 207
-      | computing -> 172
+      | computing -> 205
       | floating  -> 260
       | fitting   -> 440
       | calling   -> 198
