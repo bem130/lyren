@@ -1,0 +1,113 @@
+$ exec history.lyr
+to undo: light the lamp, sweep the floor, water the plants,
+undo water the plants
+undo feed the cat
+undo sweep the floor
+undo light the lamp
+nothing to undo
+value ()
+[0]
+$ exec --native history.lyr
+to undo: light the lamp, sweep the floor, water the plants,
+undo water the plants
+undo feed the cat
+undo sweep the floor
+undo light the lamp
+nothing to undo
+value ()
+[0]
+$ exec --native walks.lyr
+67 508605876312633296
+26 1158181816585832092
+67 10949557873910947669
+25 13412991070114431504
+32 261192175940193833
+20 9668805402610884690
+16 6085585975870986859
+32 6770098435651463323
+1 3226195791918033201
+1 15534651374557111685
+28 6661633555110587395
+26 3757979836710782838
+value ()
+[0]
+$ exec --native laws.lyr
+0 of 3360 laws are broken
+value ()
+[0]
+$ exec owned.lyr
+5 names: Eve Leo Mio Ada Kim
+Leo went for Abe
+no one went for Zoe
+from the third on: Mio Ada Kim Eve Abe
+Mio
+Ada
+Kim
+no one is left
+size 0
+the third is 5
+sum 90
+box 1
+box 3
+box 50
+box 7
+box 9
+and 4 more
+value ()
+[0]
+$ exec --native owned.lyr
+5 names: Eve Leo Mio Ada Kim
+Leo went for Abe
+no one went for Zoe
+from the third on: Mio Ada Kim Eve Abe
+Mio
+Ada
+Kim
+no one is left
+size 0
+the third is 5
+sum 90
+box 1
+box 3
+box 50
+box 7
+box 9
+and 4 more
+value ()
+[0]
+$ exec refused.lyr
+pushes refused: 36
+items 64, sum 4384
+push_back of 7: refused
+push_front of 7: refused
+items 64, sum 4384
+then 95
+push_front of 7: made
+items 64, sum 4296
+after 1000 rounds: made
+items 64, sum 4296
+value ()
+[0]
+$ exec --native refused.lyr
+pushes refused: 36
+items 64, sum 4384
+push_back of 7: refused
+push_front of 7: refused
+items 64, sum 4384
+then 95
+push_front of 7: made
+items 64, sum 4296
+after 1000 rounds: made
+items 64, sum 4296
+value ()
+[0]
+$ check shared.lyr
+shared.lyr:5:32  error[N30] This loan only reads. A write needs a mut in place of the ref
+  |   | d -> match deque.pop_front d with
+  |                                ^
+[1]
+$ check kept.lyr
+kept.lyr:11:23  error[N30] A loan of this place is still in use. Use it before the loan or after its end
+  |     deque.push_back 3 d;
+  |                       ^
+[1]

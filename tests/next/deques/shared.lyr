@@ -1,0 +1,7 @@
+let env.std.deque
+let env.std.deque.(deque)
+
+let next_of : ref (deque u32) -> u32 / state :=
+  | d -> match deque.pop_front d with
+    | none   -> 0
+    | some x -> x

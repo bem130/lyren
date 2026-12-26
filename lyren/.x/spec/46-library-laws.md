@@ -287,6 +287,37 @@ itself. With any other one each call still ends, and `drain` gives each item onc
 A [program](../../../tests/next/heaps/laws.lyr) runs these laws on heaps of up to 40 items,
 with few and with many different ones. None of them has a proof yet.
 
+## A row with two ends
+
+`env.std.deque` changes a deque d in place. `items d` is its row of items from the first to
+the last, as `look` visits them, `[]` the empty row, and ++ puts one row behind another. n,
+i and j are numbers and x an item. A line with an arrow says what a change makes of
+`items d`.
+
+```text
+push_back x d        items d -> items d ++ [x]
+push_front x d       items d -> [x] ++ items d
+pop_back d           xs ++ [x] -> xs, and gives x; [] stays, and gives none
+pop_front d          [x] ++ xs -> xs, and gives x; [] stays, and gives none
+rotate n d           xs ++ ys -> ys ++ xs, where n is the size of xs and ys is not empty
+replace n x d        xs ++ [y] ++ ys -> xs ++ [x] ++ ys, and gives y, where n is the size of xs
+swap i j d           the items behind the first i and the first j trade places
+truncate n d         xs ++ ys -> xs, where n is the size of xs
+clear d              items d -> []
+
+size d = the number of items of d
+at n d = the item behind the first n, or none
+first d = at 0 d
+last d = at (size d - 1) d, or none where size d = 0
+```
+
+Where a number reaches past the last item, `rotate`, `swap` and `truncate` change nothing,
+and `replace` gives none and drops x. A refused push fails with `oom` and leaves `items d`.
+
+A [program](../../../tests/next/deques/laws.lyr) runs these laws on rows of up to 20 items
+from each of ten slots on, against [items in place](#items-in-place). None of them has a
+proof yet.
+
 ## Texts in place
 
 `env.std.text.builder` changes a text b in place. `view b` is the text so far, "" the empty

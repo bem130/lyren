@@ -1,0 +1,96 @@
+// Twelve walks of a hundred steps over a deque of numbers. A line has the number of items
+// and a hash of what each step of a walk answers and leaves, as Python has them for a list.
+let env.std.deque
+let env.std.deque.(deque)
+
+let r := arena 200000
+
+let main :=
+  | () -> walk_from 1
+
+let walk_from : u32 -> () / log, alloc, fail oom, state, diverge :=
+  | seed when seed < 13 -> (
+    let d : deque u32 := mut (deque.empty_in r);
+    log (walk 100 (seed * 7919) 0 d);
+    walk_from (seed + 1)
+  )
+  | _                   -> ()
+
+let walk :
+  u32 -> u32 -> u64 -> mut (deque u32) -> string / alloc, fail oom, state, diverge :=
+  | 0 _ hash d    -> "${deque.size d} ${hash}"
+  | n seed hash d -> (
+    let next := seed * 1664525 + 1013904223;
+    let x    := next >> 16;
+    let said := step (rem x 16) (rem (x >> 4) 50) d;
+    walk (n - 1) next (taken (taken hash said) (hash_of d)) d
+  )
+
+let taken : u64 -> u64 -> u64 :=
+  | hash x -> hash * 1099511628211 + x
+
+// Every item in its order, and those that one asks for by their place.
+let hash_of : ref (deque u32) -> u64 / diverge :=
+  | d -> (
+    let all  := deque.look (| (n : u64) (x : ref u32) -> n * 31 + u64 x) 7 d;
+    let ends := lent (deque.first d) * 64 + lent (deque.last d);
+    all * 4096 + ends * 8 + lent (deque.at (deque.size d >> 1) d)
+  )
+
+let lent : option (ref u32) -> u64 :=
+  | none   -> 0
+  | some x -> u64 x + 1
+
+// Do one of sixteen things with a small number, and tell what it answers.
+let step : u32 -> u32 -> mut (deque u32) -> u64 / alloc, fail oom, state, diverge :=
+  | 0 _ d -> told (deque.pop_front d)
+  | 1 _ d -> told (deque.pop_front d)
+  | 2 _ d -> told (deque.pop_back  d)
+  | 3 k d -> told (deque.replace (rem k 9) (k + 50) d)
+  | 4 k d -> (
+    deque.swap (rem k 7) (k >> 3) d;
+    1
+  )
+  | 5 k d -> (
+    deque.rotate (rem k 11) d;
+    2
+  )
+  | 6 k d -> (
+    deque.rotate k d;
+    3
+  )
+  | 7 k d when k < 6 -> (
+    deque.clear d;
+    4
+  )
+  | 7 k d -> (
+    deque.truncate k d;
+    5
+  )
+  | 8 k d -> (
+    several (rem k 7) k d;
+    6
+  )
+  | 9 k d -> (
+    several (rem k 7) k d;
+    7
+  )
+  | n k d when n < 13 -> (
+    deque.push_back k d;
+    8
+  )
+  | _ k d -> (
+    deque.push_front k d;
+    9
+  )
+
+let several : u32 -> u32 -> mut (deque u32) -> () / alloc, fail oom, state, diverge :=
+  | 0 _ _ -> ()
+  | n k d -> (
+    deque.push_back (rem (k * n) 50) d;
+    several (n - 1) k d
+  )
+
+let told : option u32 -> u64 :=
+  | none   -> 0
+  | some x -> u64 x + 1

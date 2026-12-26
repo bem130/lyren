@@ -1,0 +1,53 @@
+// A provider with little storage. A push that it refuses fails with oom and leaves the
+// deque as it was. A pop makes room for a push, and what waits in a deque may go round
+// without end, since no storage is lost on the way.
+let env.std.deque
+let env.std.deque.(deque)
+
+let r := arena 200
+
+let main :=
+  | () -> (
+    let d : deque u32 := mut (deque.empty_in r);
+    log "pushes refused: ${filled 100 0 d}";
+    log "items ${deque.size d}, sum ${sum d}";
+    log "push_back of 7: ${made (with (attempt oom) (deque.push_back 7 d))}";
+    log "push_front of 7: ${made (with (attempt oom) (deque.push_front 7 d))}";
+    log "items ${deque.size d}, sum ${sum d}";
+    deque.rotate 5 d;
+    match deque.pop_front d with
+      | none   -> log "empty"
+      | some x -> log "then ${x}";
+    log "push_front of 7: ${made (with (attempt oom) (deque.push_front 7 d))}";
+    log "items ${deque.size d}, sum ${sum d}";
+    log "after 1000 rounds: ${made (with (attempt oom) (round 1000 d))}";
+    log "items ${deque.size d}, sum ${sum d}"
+  )
+
+// Put in the numbers from n down to 1, and count those that do not fit.
+let filled : u32 -> u32 -> mut (deque u32) -> u32 / alloc, state, diverge :=
+  | 0 lost _ -> lost
+  | n lost d -> (
+    let done := with (attempt oom) (deque.push_back n d);
+    filled (n - 1) (lost + refused done) d
+  )
+
+let round : u32 -> mut (deque u32) -> () / alloc, fail oom, state, diverge :=
+  | 0 _ -> ()
+  | n d -> (
+    match deque.pop_front d with
+      | none   -> ()
+      | some x -> deque.push_back x d;
+    round (n - 1) d
+  )
+
+let refused : result () oom -> u32 :=
+  | ok _  -> 0
+  | err _ -> 1
+
+let made : result () oom -> string :=
+  | ok _  -> "made"
+  | err _ -> "refused"
+
+let sum : ref (deque u32) -> u32 / diverge :=
+  | d -> deque.look (| (n : u32) (x : ref u32) -> n + u32 x) 0 d

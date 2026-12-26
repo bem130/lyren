@@ -19,6 +19,7 @@ the module header that gives its import path.
 | [map.lyr](map.lyr) and [set.lyr](set.lyr) | `env.std.map` and `env.std.set`, see [maps and sets](map.md) |
 | [hash_map.lyr](hash_map.lyr), [hash_set.lyr](hash_set.lyr) and [table.lyr](table.lyr) | `env.std.hash_map` and `env.std.hash_set`, see [maps and sets that change in place](hash_map.md), and `env.std.table` below them |
 | [heap.lyr](heap.lyr) | `env.std.heap`, see [the first of many](heap.md) |
+| [deque.lyr](deque.lyr) | `env.std.deque`, see [a row with two ends](deque.md) |
 | [num.lyr](num.lyr) | `env.std.num` |
 | [num/u8.lyr](num/u8.lyr) and its neighbors | `env.std.num.u8` to `u64`, also for [bits](#bits-of-a-word), and `env.std.num.i8` to `i64` |
 | [num/arithmetic.lyr](num/arithmetic.lyr) | `env.std.num.arithmetic`, see [steps that fail](#steps-that-fail) |
@@ -85,10 +86,9 @@ $ lyr exec name.lyr
 value "Ada"
 ```
 
-A function that takes another one passes on its effects, as the letter `e` says
-in `map : (a -> b / e) -> option a -> option b / e`. So `shown` above is pure,
-and with a `name` that writes to the log its type would have to say
-`string / log`.
+A function that takes another one passes on its effects, as the letter `e` says in
+`map : (a -> b / e) -> option a -> option b / e`. So `shown` above is pure, and with a
+`name` that writes to the log its type would have to say `string / log`.
 
 A small function can stand where it is needed. It writes the type of its input
 and may use the names around it, as `n` here:

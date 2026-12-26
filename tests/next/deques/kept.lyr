@@ -1,0 +1,15 @@
+let env.std.deque
+let env.std.deque.(deque)
+
+let r := arena 1000
+
+let main :=
+  | () -> (
+    let d : deque u32 := mut (deque.empty_in r);
+    deque.push_back 5 d;
+    let seen := deque.last d;
+    deque.push_back 3 d;
+    match seen with
+      | some n -> u32 n
+      | none   -> 0
+  )
