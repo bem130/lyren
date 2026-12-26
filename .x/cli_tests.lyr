@@ -16,6 +16,7 @@ let main : u32 -> u32 :=
     let _   := replay_transcript (arg 1) "tests/next/refusals";
     let _   := replay_transcript (arg 1) "tests/next/untyped";
     let _   := replay_library (arg 1);
+    let _   := replay_numbers (arg 1);
     let _   := replay_transcript (arg 1) "tests/lanes";
     let _   := replay_transcript (arg 1) "tests/coverage";
     let _   := replay_transcript (arg 1) "tests/usage";
@@ -28,7 +29,8 @@ let main : u32 -> u32 :=
     replay_transcript (arg 1) "lyren/compiler/examples/dependent"
   )
 
-// The modules of the next dialect. One function holds only so many names.
+// The modules of the next dialect for files, texts and items. One function holds only so
+// many names, so those for numbers and all others follow in the next one.
 let replay_library :=
   | (driver : u32) : u32 -> (
     let _ := replay_transcript driver "tests/next/fmt";
@@ -54,7 +56,11 @@ let replay_library :=
     let _ := replay_transcript driver "tests/next/non_empty";
     let _ := replay_transcript driver "tests/next/queue";
     let _ := replay_transcript driver "tests/next/tree";
-    let _ := replay_transcript driver "tests/next/map";
+    replay_transcript driver "tests/next/map"
+  )
+
+let replay_numbers :=
+  | (driver : u32) : u32 -> (
     let _ := replay_transcript driver "tests/next/num";
     let _ := replay_transcript driver "tests/next/bits";
     let _ := replay_transcript driver "tests/next/hash";
