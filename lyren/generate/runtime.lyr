@@ -210,9 +210,18 @@ let part_put :=
     match built_capacity m < used + length with
       | true  -> machine_full m "text space"
       | false -> (
-        let _ := copy_bytes m start (machine_built_bytes + used) length;
+        let _ := copy_octets m start (machine_built_bytes + used) length;
         set_word m 28 (used + length)
       )
+  )
+
+// The same as copy_bytes, four at a time. The bytes may go to a place that starts in front
+// of them, but not to one that starts between them.
+let copy_octets :=
+  | (m : bytes) (from to count : u32) : u32 -> (
+    let whole := count - count % 4;
+    let _     := copy_words m from to (count / 4);
+    copy_bytes m (from + whole) (to + whole) (count % 4)
   )
 
 // Where the octets of a text start and how many there are, as bytes has them.

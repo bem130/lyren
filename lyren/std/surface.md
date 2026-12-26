@@ -205,7 +205,7 @@ A function on a type of numbers belongs into the module of that type, as
 | --- | --- | --- | --- | --- | --- |
 | `task` | `aio.h`, `poll.h`, `sys/select.h`, Go `context` | Prelude: [`future`, `.await`](../elaborate/README.md#fragment) | `tasks`, `parameters` | async | large |
 | `thread` | `threads.h`, `pthread.h`, `sched.h` | Library: [jobs on workers](thread/README.md) | `tasks`, `services`, `closures` | thread | large |
-| `sync` | locks of `threads.h` and `pthread.h`, `semaphore.h`, Go `sync` | Library: [word channel](sync/README.md#word-channels) | `tasks`, `pointers`, `destructors` | sync | large |
+| `sync` | locks of `threads.h` and `pthread.h`, `semaphore.h`, Go `sync` | Library: [word channel](sync/README.md#word-channels). Next dialect: [channel of texts](next/channel.md) | `tasks`, `pointers`, `destructors` | sync | large |
 | `sync.atomic` | `stdatomic.h`, Go `sync/atomic` | Library: [order rules, dependent checker](sync/README.md#atomic-orders). Prelude: [`atomic`](../elaborate/atomics.md) in the checker and eval | `pointers`, `integers` | sync | medium |
 
 ### Networking

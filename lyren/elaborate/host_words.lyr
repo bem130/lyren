@@ -34,6 +34,7 @@ let host_operation := (
   | op_open_port
   | op_read_port
   | op_drop_peer
+  | op_pair_peers
   | op_take_peer
   | op_call_peer
   | op_hear_peer
@@ -47,6 +48,7 @@ let host_operation := (
 
 let asked_operation :=
   | (code : u32) : host_operation -> match code with
+    | 199 -> op_pair_peers
     | 200 -> op_argument
     | 201 -> op_take_input
     | 202 -> op_take_file

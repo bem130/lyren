@@ -4,7 +4,7 @@
 
 | Limit | Bound |
 | --- | --- |
-| 1 | 256 declarations that `main` names, itself or through others, constructors and the instances of sums with theirs included, in 256 name buckets |
+| 1 | 384 declarations that `main` names, itself or through others, constructors and the instances of sums with theirs included, in 256 name buckets, and 256 constructors in one sum |
 | 2 | 512 locals in scope |
 | 3 | 512 unwind entries |
 | 4 | 800,000 steps |

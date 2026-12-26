@@ -38,8 +38,9 @@ let machine_text_capacity   := 32768
 
 let machine_loop_base       := 131272
 
+// Four words of program_lines.lyr stand between the loop and this.
 // Room for the rings of io_uring and what is read through them, see program_ring.lyr.
-let machine_ring_base := 131312
+let machine_ring_base := 131328
 
 let machine_kept_base := 176624
 

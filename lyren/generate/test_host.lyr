@@ -477,6 +477,24 @@ let host_drop_peer :=
     read_result m "drop_peer" holds_nothing
   )
 
+let host_pair_peers :=
+  | (m : bytes) : (u32, u32, u32) -> (
+    let _ := ask_unit m "pair_peers";
+    match upcoming m with
+      | 111 -> (
+        let _      := expect m "ok (";
+        let first  := recorded_number m;
+        let second := next_number m;
+        let _      := expect m ")";
+        let _      := end_answer m "pair_peers";
+        (0, first, second)
+      )
+      | _   -> (
+        let (tag, cause) := read_result m "pair_peers" holds_number;
+        (tag, cause, 0)
+      )
+  )
+
 let driver_net :=
   | (m : bytes) (request first second third : u32) : u32 ->
     match block_word m request 5 with

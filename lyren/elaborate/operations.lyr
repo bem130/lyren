@@ -29,7 +29,7 @@
 // code of paused_word.
 let install_operations :=
   | (b : bytes) (from : u32) : u32 -> (
-    let first := "8argument:take_input9take_file:give_bytes9give_text";
+    let first := ":pair_peers8argument:take_input9take_file:give_bytes9give_text";
     let later := "8put_file;run_program9take_time;take_random8put_text";
     let taken := "9take_text:take_facts:take_names9take_link;take_folder";
     let made  := ";make_folder8set_mode9drop_file;drop_folder9move_path";

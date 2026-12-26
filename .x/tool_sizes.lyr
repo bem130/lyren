@@ -48,6 +48,7 @@ let tool_sizes :=
 // 10 KiB, lsp_parse 20 and next_arms 28, where 9, 11 and 15 were free.
 // The passes frames and once, see coda/graph/frames.md, cost optimize 45 KiB, where 21
 // were free.
+// The tables of 384 declarations, see lyren/generate/arena.lyr, take 6 of next_collect.
 // embed goes round a third time, once the other passes have made the functions lighter, see
 // coda/graph/README.md. The tools take up to 4 % fewer instructions for it. That costs
 // x64_linux 16 KiB, where 7 were free, and leaves lsp_syntax and next_collect one.

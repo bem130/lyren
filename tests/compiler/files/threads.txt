@@ -13,3 +13,12 @@ own place: 1
 own thread: 1
 no worker: 4294967274
 single bytes: 786432
+copied: 0
+adder: 4
+sum: 40000
+read: 0
+first: 112
+last: 110
+past the end: 1
+past the place: 1
+no such word: 1

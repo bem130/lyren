@@ -93,6 +93,11 @@ The driver of a program makes its queue for epoll with the first descriptor. If 
 system has none or refuses a descriptor, the driver closes the queue and uses `poll` from
 then on. It can do so at any time, since the requests themselves name what they wait for.
 
+While some task can go on, the driver asks the system in one round of four only, since a
+call of the system costs more than many a turn. So the news of a deadline or a descriptor
+can come three rounds late, and never while all tasks wait. A request without a delay takes
+the time that the driver read last.
+
 ### Programs beside the tasks
 
 A started program holds one end of a pipe, whose other end is ready when that closes. So
@@ -146,8 +151,15 @@ The others stand in line, and the first hands the wait on once it has its caller
 given up. So a caller wakes one task of each worker, not all of them, and a worker is less
 likely to take several callers that come at once.
 
+A connection that a task reads stays in `epoll` from its first wait until it closes. The
+queue tells once for each arrival, and the driver then lets all tasks of the worker that
+read this connection look again. So a wait for the next bytes costs one call of the
+system. If a task closes a connection, those of its worker that read it get their answer.
+One on another worker may not hear of that, so end its task first.
+
 `epoll` takes a descriptor once, but one task may read a connection while another one
-writes to it. So each wait has a copy of the descriptor, which goes with the request.
+writes to it. So a wait for a caller or for room has a copy of the descriptor, which goes
+with the request.
 
 `tell_peer` writes when it is submitted, since a text can move until later. If there is
 no room, its answer is 0 as soon as there is some, and the library writes again.
@@ -253,6 +265,25 @@ time, and these rules hold for it alone:
   goes on until then. If the program ends early with a reason of its own, it closes these
   pipes as well. After a trap or without fuel it cannot, and then waits for the tasks.
 - One that waits for a time alone, without `net`, stays, since it needs no thread.
+
+### Lines between workers
+
+`pair_peers` gives two ends that tasks on different workers can use, and
+[`env.std.channel`](../std/next/channel.md) stands on it. Each way is a ring of 32,768
+octets in the memory that all threads [share](../compiler/backends/native/workers.md#shared-memory),
+see [program_lines.lyr](program_lines.lyr). No thread takes a lock:
+
+- Only the sender writes how many octets went in, and only the receiver how many came out.
+- A task that finds the ring empty, or full, says so in the ring and then looks once more.
+  So the other side either sees that somebody waits or has put its octets in time.
+- Each worker says whether it is awake or sleeps. To tell an awake one takes a word in
+  memory. Only one that sleeps gets a byte on a socket, which its `epoll` watches.
+- Before a worker sleeps it looks for news up to about 2,000 times. The number doubles
+  each time that a line wakes the worker and halves each time that something else does. So
+  a worker that uses no line does not look at all.
+
+On a machine with 4 cores a text of 60 bytes and its answer took 24 microseconds this way,
+and 74 without the last rule.
 
 ### What a thread costs
 

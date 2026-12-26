@@ -533,7 +533,7 @@ let linux_routines :=
         | 26             -> linux_finish   b
         | 27             -> linux_identity b
         | 28             -> linux_start    b
-        | 29             -> linux_prepare (base + slot * room)
+        | 29             -> linux_prepare (base + slot * room) (end = 50)
         | _              -> linux_file_routine b (number - 36);
       // Restore rsp before the way back.
       let leave   := elf_three 76 137 204;

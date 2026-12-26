@@ -43,7 +43,67 @@ let main :=
     let _ := line "own place" (get (place, 0));
     let _ := line "own thread" (word_of (host_thread 0 = host_thread 0));
     let _ := line "no worker" (joined 1 (alloc 1));
-    line "single bytes" (joined (sparse (alloc 786432)) place)
+    let _ := line "single bytes" (joined (sparse (alloc 786432)) place);
+    share place
+  )
+
+// Two threads that add to one word of the memory that all of them share. The word before
+// it is a lock, which takes 1 in one step, so no addition is lost. Each thread also
+// leaves some octets there.
+let share :=
+  | (place : bytes) : u32 -> (
+    let _     := put_text place "of the parent" 0;
+    let _     := line "copied" (host_socket (2049, 8388595, 0, 13, place));
+    let child := adder place;
+    let _     := add 20000;
+    let _     := line "adder" (joined child place);
+    let _     := line "sum"   (host_socket (2050, 4096, 0, 0, ""));
+    let _     := line "read"  (host_socket (2051, 8192, 4, 5, place));
+    let _     := line "first" (get (place, 4));
+    let _     := line "last"  (get (place, 8));
+    let _     := line "past the end"   (joined (reaches 1) place);
+    let _     := line "past the place" (joined (reaches 2) place);
+    line "no such word" (joined (reaches 3) place)
+  )
+
+let adder :=
+  | (place : bytes) : u32 -> (
+    let handle := host_spawn 0;
+    match handle with
+      | 0 -> (
+        let _ := add 20000;
+        let _ := host_socket (2051, 8388595, 0, 13, place);
+        let _ := host_socket (2049, 8192, 7, 5, place);
+        host_finish "done"
+      )
+      | _ -> handle
+  )
+
+let add :=
+  | (times : u32) : u32 -> match times with
+    | 0 -> 0
+    | _ -> match host_socket (2048, 4092, 1, 0, "") with
+      | 0 -> (
+        let next := host_socket (2050, 4096, 0, 0, "") + 1;
+        let _    := host_socket (2048, 4096, next, 0, "");
+        let _    := host_socket (2048, 4092, 0, 0, "");
+        add (times - 1)
+      )
+      | _ -> add times
+
+// A worker that leaves the memory or the place, which traps.
+let reaches :=
+  | (what : u32) : u32 -> (
+    let handle := host_spawn 0;
+    match handle with
+      | 0 -> (
+        let _ := match what with
+          | 1 -> host_socket (2049, 8388596, 0, 13, alloc 13)
+          | 2 -> host_socket (2051, 0, 4, 10, alloc 13)
+          | _ -> host_socket (2050, 8388608, 0, 0, "");
+        host_finish "none of this"
+      )
+      | _ -> handle
   )
 
 // A thread with a copy of the memory, which waits this long and then ends.

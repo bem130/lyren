@@ -63,6 +63,19 @@ let start_job :=
   cancelled. Only `host_exec` and `host_command` in the caller and a signal that
   ends the process stop the workers too. A forked child drops the copied handles.
 
+## Shared memory
+
+An LRPE program has 8 MiB that all of its threads share, zero at the start. No
+address of B0 leads there. Four numbers of `host_socket` that no system has copy octets in
+and out, read a word, and put a word while they return the one before, see
+[socket_process.lyr](socket_process.lyr). What a thread wrote before it put a word is there
+for each thread that has read this word. A place outside of the memory traps, and in a
+program without workers the calls return an error. The linker for Linux maps the memory at
+0x50000000 before the program starts, and that for macOS asks for it at the first use or
+the first spawn. A forked child has a copy.
+
+## Differences between the systems
+
 The systems differ in the following. Errors keep their numbers, so EAGAIN is 35
 on macOS and 11 on Linux, while EPERM, ENOMEM and EINVAL are 1, 12 and 22 on
 both. A failed spawn returns ENOMEM or the error of `pthread_create` on macOS,

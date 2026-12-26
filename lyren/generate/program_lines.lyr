@@ -1,0 +1,412 @@
+// The lines between the workers of a program, whose ends pair_peers gives. Both ends lie
+// in the memory that all threads share, see socket_process.lyr, so octets go from one
+// worker to another without the system. It has a part in that only if a worker sleeps:
+// whoever has something for it then wakes it.
+//
+// The shared memory has three parts, whose places are:
+//
+//   0      32 workers of 64 octets: 1 if it is taken, then 0 while the worker is awake, 1
+//          once it was told something and 2 while it sleeps, and one more than both ends of
+//          the pair of sockets that wakes it. The ends stay open for the next worker, since
+//          another thread may still write there.
+//   4096   120 lines of 512 octets: 1 if it is taken, how often it was, the numbers of its
+//          two ends, or zeros once they are closed, and 1 once one of them is. The two ways
+//          follow at 128 and 320, the first one from the end 0 to the end 1. Each has how
+//          many octets ever went in, 64 behind it how many came out, and 128 behind it one
+//          more than the worker that waits for octets and then the one that waits for room.
+//   65536  a ring of 32,768 octets for each way
+//
+// No thread writes a word that another one may write, but for the marks, which are put and
+// read in one step. A thread puts how far it is only behind the octets themselves. A task
+// that finds nothing first says that it waits and then looks again. So either it sees the
+// octets, or their sender sees that it waits.
+//
+// The number of an end is above that of any descriptor. It has the end in its lowest bit,
+// the line in the next seven and how often that was taken in those up to the highest one.
+// A program without other workers has no shared memory, and one can take all lines. Then
+// a line is a pair of sockets.
+let line_mark    := 2147483648
+
+let line_count   := 120
+
+let line_room    := 32768
+
+let line_workers := 32
+
+let worker_told   := 1
+
+let worker_sleeps := 2
+
+// Put a word and return the one before.
+let shared_put :=
+  | (at word : u32) : u32 -> host_socket (2048, at, word, 0, "")
+
+let shared_word :=
+  | (at : u32) : u32 -> host_socket (2050, at, 0, 0, "")
+
+let is_line :=
+  | (number : u32) : bool -> line_mark - 1 < number
+
+let line_place :=
+  | (number : u32) : u32 -> 4096 + number / 2 % 128 * 512
+
+let line_side :=
+  | (number : u32) : u32 -> number % 2
+
+// The place where an end has its number as long as it is open.
+let line_end :=
+  | (number side : u32) : u32 -> line_place number + 8 + 4 * side
+
+// The way on which the end side sends.
+let line_way :=
+  | (number side : u32) : u32 -> line_place number + 128 + 192 * side
+
+let line_ring :=
+  | (number side : u32) : u32 -> 65536 + (number / 2 % 128 * 2 + side) * line_room
+
+let line_stands :=
+  | (number : u32) : bool -> shared_word (line_end number (line_side number)) = number
+
+let line_ends_there :=
+  | (number : u32) : bool -> shared_word (line_end number (1 - line_side number)) = 0
+
+// The first end of a new line, or zero if there is none to have.
+let line_open :=
+  | (_ : u32) : u32 -> match host_failed (shared_word 0) with
+    | true  -> 0
+    | false -> line_take 0
+
+let line_take :=
+  | (i : u32) : u32 -> match i with
+    | 120 -> 0
+    | _   -> match shared_put (line_place (i * 2)) 1 with
+      | 0 -> (
+        let place  := line_place (i * 2);
+        let times  := (shared_word (place + 4) + 1) % 8388608;
+        let number := line_mark + times * 256 + i * 2;
+        let _      := shared_put (place + 4) times;
+        let _      := shared_put (place + 16) 0;
+        let _      := line_clear (line_way number 0);
+        let _      := line_clear (line_way number 1);
+        let _      := shared_put (line_end number 0) number;
+        let _      := shared_put (line_end number 1) (number + 1);
+        number
+      )
+      | _ -> line_take (i + 1)
+
+let line_clear :=
+  | (way : u32) : u32 -> (
+    let _ := shared_put way 0;
+    let _ := shared_put (way + 64) 0;
+    let _ := shared_put (way + 128) 0;
+    shared_put (way + 132) 0
+  )
+
+// The other end learns of it, and so do the tasks that wait for this one. The second end
+// that closes gives the line back.
+let line_close :=
+  | (number : u32) : (u32, u32) -> match line_stands number with
+    | false -> (1, 9)
+    | true  -> (
+      let place := line_place number;
+      let _     := shared_put (line_end number (line_side number)) 0;
+      let _     := line_tell_all (line_way number 0);
+      let _     := line_tell_all (line_way number 1);
+      let _     := match shared_put (place + 16) 1 with
+        | 0 -> 0
+        | _ -> shared_put place 0;
+      (0, 0)
+    )
+
+let line_tell_all :=
+  | (way : u32) : u32 -> (
+    let _ := line_wake (way + 128);
+    line_wake (way + 132)
+  )
+
+// Tell the worker that waits at this place, if there is one. Only one that sleeps costs a
+// call of the system.
+let line_wake :=
+  | (at : u32) : u32 -> match shared_word at with
+    | 0 -> 0
+    | _ -> line_ring_bell (shared_put at 0)
+
+let line_ring_bell :=
+  | (worker : u32) : u32 -> match worker with
+    | 0 -> 0
+    | _ -> (
+      let record := (worker - 1) * 64;
+      match shared_put (record + 4) worker_told with
+        | 2 -> host_socket (89, shared_word (record + 8) - 1, 0, 1, "w")
+        | _ -> 0
+    )
+
+// Send up to count octets of m from at on, and return as send of the system does: how many
+// went, or below zero 9 for a closed end, 32 if the other one is and 11 without room.
+let line_send :=
+  | (m : bytes) (number at count : u32) : u32 -> (
+    let side := line_side number;
+    let way  := line_way number side;
+    let sent := shared_word way;
+    let room := line_room - (sent - shared_word (way + 64));
+    let part := match room < count with
+      | true  -> room
+      | false -> count;
+    match true with
+      | _ when count = 0                       -> 0
+      | _ when opposite_of (line_stands number) -> 0 - 9
+      | _ when line_ends_there number          -> 0 - 32
+      | _ when part = 0                        -> 0 - 11
+      | _ -> (
+        let _ := line_copy m 2049 (line_ring number side) (sent % line_room) at part;
+        let _ := shared_put way (sent + part);
+        let _ := line_wake (way + 128);
+        part
+      )
+  )
+
+let opposite_of : bool -> bool :=
+  | true  -> false
+  | false -> true
+
+// Receive up to count octets in m from at on. None mean that the other end is closed. That
+// is asked before the octets, since it may send and close at once.
+let line_hear :=
+  | (m : bytes) (number at count : u32) : u32 -> (
+    let side  := 1 - line_side number;
+    let way   := line_way number side;
+    let over  := line_ends_there number;
+    let taken := shared_word (way + 64);
+    let held  := shared_word way - taken;
+    let part  := match held < count with
+      | true  -> held
+      | false -> count;
+    match true with
+      | _ when opposite_of (line_stands number) -> 0 - 9
+      | _ when part = 0 -> match over with
+        | true  -> 0
+        | false -> 0 - 11
+      | _ -> (
+        let _ := line_copy m 2051 (line_ring number side) (taken % line_room) at part;
+        let _ := shared_put (way + 64) (taken + part);
+        let _ := line_wake (way + 132);
+        part
+      )
+  )
+
+// A part that goes past the end of the ring goes on at its start.
+let line_copy :=
+  | (m : bytes) (call ring from at count : u32) : u32 -> (
+    let first := match line_room - from < count with
+      | true  -> line_room - from
+      | false -> count;
+    let _ := host_socket (call, ring + from, at, first, m);
+    match first < count with
+      | true  -> host_socket (call, ring, at + first, count - first, m)
+      | false -> 0
+  )
+
+// The place where a request says that it waits. One of kind 7 waits for room.
+let line_mark_of :=
+  | (m : bytes) (request : u32) : u32 -> (
+    let number := block_word m request 7;
+    match block_word m request 5 with
+      | 7 -> line_way number (line_side number) + 132
+      | _ -> line_way number (1 - line_side number) + 128
+  )
+
+// Whether a request that said so has to wait. What came in between counts.
+let line_has_none :=
+  | (m : bytes) (request : u32) : bool -> (
+    let number := block_word m request 7;
+    match true with
+      | _ when line_ends_there number          -> false
+      | _ when opposite_of (line_stands number) -> false
+      | _ -> match block_word m request 5 with
+        | 7 -> (
+          let way := line_way number (line_side number);
+          shared_word way - shared_word (way + 64) = line_room
+        )
+        | _ -> (
+          let way := line_way number (1 - line_side number);
+          shared_word way = shared_word (way + 64)
+        )
+  )
+
+let line_wait :=
+  | (m : bytes) (request : u32) : u32 -> (
+    let worker := line_worker m;
+    match worker with
+      | 0 -> settle_net m request (0 - 24)
+      | _ -> line_wait_as m request worker
+  )
+
+let line_wait_as :=
+  | (m : bytes) (request worker : u32) : u32 -> (
+    let _ := shared_put (line_mark_of m request) worker;
+    match line_has_none m request with
+      | true  -> (
+        let _ := block_put m request 6 (word_at m loop_wakes);
+        0 * set_word m loop_waits (word_at m loop_waits + 1)
+      )
+      | false -> match driver_ready m request with
+        | true  -> 1
+        | false -> 0
+  )
+
+// The number of this worker plus one. The first wait takes a place among the workers.
+let line_worker :=
+  | (m : bytes) : u32 -> match word_at m loop_worker with
+    | 0 -> line_enter m 0
+    | _ -> word_at m loop_worker
+
+let line_enter :=
+  | (m : bytes) (i : u32) : u32 -> match i with
+    | 32 -> 0
+    | _  -> match shared_put (i * 64) 1 with
+      | 0 -> line_enter_as m i (line_bell (i * 64))
+      | _ -> line_enter m (i + 1)
+
+let line_enter_as :=
+  | (m : bytes) (i bell : u32) : u32 -> match bell with
+    | 0 -> 0 * shared_put (i * 64) 0
+    | _ -> (
+      let _     := shared_put (i * 64 + 4) 0;
+      let _     := set_word m loop_worker (i + 1);
+      let _     := set_word m loop_wakes bell;
+      let queue := queue_of m;
+      let _     := match queue with
+        | 1 -> 0
+        | _ -> match watch_long queue (bell - 1) with
+          | 0 -> 0
+          | _ -> end_queue m queue;
+      i + 1
+    )
+
+// One more than the descriptor that wakes the worker of this record, or zero.
+let line_bell :=
+  | (record : u32) : u32 -> match shared_word (record + 12) with
+    | 0 -> (
+      let (tag, near, far) := socket_pair 0;
+      match tag with
+        | 0 -> (
+          let _ := shared_put (record + 8)  (near + 1);
+          let _ := shared_put (record + 12) (far + 1);
+          far + 1
+        )
+        | _ -> 0
+    )
+    | _ -> shared_word (record + 12)
+
+// A worker that ends gives its place back.
+let line_leave :=
+  | (m : bytes) : u32 -> match word_at m loop_worker with
+    | 0 -> 0
+    | _ -> shared_put (worker_record m) 0
+
+let worker_record :=
+  | (m : bytes) : u32 -> (word_at m loop_worker - 1) * 64
+
+// Whether there are news at once, so that the worker does not sleep.
+let line_busy :=
+  | (m : bytes) : bool -> match word_at m loop_worker with
+    | 0 -> false
+    | _ -> match line_comes (worker_record m + 4) (word_at m loop_looks) with
+      | true  -> line_rise m
+      | false -> match line_doze m with
+        | true  -> false
+        | false -> true
+
+// An answer often comes sooner than a thread sleeps and wakes, so the worker looks for it
+// for a moment first. The moment grows while a line is what wakes it and shrinks to nothing
+// while that is something else.
+let line_woke :=
+  | (m : bytes) : u32 -> (
+    let looks := word_at m loop_looks;
+    match line_rise m with
+      | true  -> match looks < longest_look with
+        | true  -> set_word m loop_looks (looks * 2 + 16)
+        | false -> 0
+      | false -> set_word m loop_looks (looks / 2)
+  )
+
+let longest_look := 1000
+
+let line_comes :=
+  | (at looks : u32) : bool -> match looks with
+    | 0 -> false
+    | _ -> match shared_word at with
+      | 0 -> line_comes at (looks - 1)
+      | _ -> true
+
+// Before the worker sleeps it says so, unless it was told something since it last looked.
+// Return whether it may sleep.
+let line_doze :=
+  | (m : bytes) : bool -> match word_at m loop_worker with
+    | 0 -> true
+    | _ -> match shared_put (worker_record m + 4) worker_sleeps with
+      | 1 -> (
+        let _ := shared_put (worker_record m + 4) 0;
+        let _ := line_look m (word_at m loop_worker) (word_at m machine_loop_base);
+        false
+      )
+      | _ -> true
+
+// The worker is awake. Let the tasks look again whose lines have something. Return whether
+// it was told so.
+let line_rise :=
+  | (m : bytes) : bool -> match word_at m loop_worker with
+    | 0 -> false
+    | _ -> match shared_put (worker_record m + 4) 0 with
+      | 1 -> (
+        let _ := line_look m (word_at m loop_worker) (word_at m machine_loop_base);
+        true
+      )
+      | _ -> false
+
+// The same between two turns, where most often there is nothing.
+let line_listen :=
+  | (m : bytes) : u32 -> match word_at m loop_worker with
+    | 0 -> 0
+    | _ -> match shared_word (worker_record m + 4) with
+      | 0 -> 0
+      | _ -> (
+        let _ := line_rise m;
+        0
+      )
+
+// Whoever tells the worker of a line takes the mark of the request there.
+let line_look :=
+  | (m : bytes) (worker request : u32) : u32 -> match request with
+    | 0 -> 0
+    | _ -> (
+      let _ := match waits_for_line m request with
+        | false -> 0
+        | true  -> match shared_word (line_mark_of m request) = worker with
+          | true  -> 0
+          | false -> end_hearing m request;
+      line_look m worker (block_word m request 4)
+    )
+
+let waits_for_line :=
+  | (m : bytes) (request : u32) : bool -> match block_word m request 6 with
+    | 0 -> false
+    | _ -> match hears m request with
+      | true  -> is_line (block_word m request 7)
+      | false -> false
+
+// The queue tells of each new octet once, so the worker need not read one each time.
+let line_rang :=
+  | (m : bytes) : u32 -> (
+    let woken := word_at m loop_woken + 1;
+    let _     := set_word m loop_woken woken;
+    match woken % 64 with
+      | 0 -> line_still m
+      | _ -> 0
+  )
+
+let line_still :=
+  | (m : bytes) : u32 -> match word_at m loop_wakes with
+    | 0 -> 0
+    | _ ->
+      host_socket (91, word_at m loop_wakes - 1, machine_number_base, 128, m)

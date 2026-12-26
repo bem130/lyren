@@ -105,6 +105,42 @@ let method_of : str -> method :=
   | "DELETE" -> delete
   | _        -> other
 
+// A head in one line, for a worker that has not read the request. The body needs no
+// length there, since it is all that follows.
+let {pub} short : ref head -> string :=
+  | asked -> (
+    let last := match asked.keep with
+      | true  -> "keep"
+      | false -> "close";
+    "${verb_of asked.method asked.bare} ${last} ${asked.target}\n"
+  )
+
+let verb_of : method -> bool -> string :=
+  | get true   -> "HEAD"
+  | get false  -> "GET"
+  | post _     -> "POST"
+  | delete _   -> "DELETE"
+  | other _    -> "OTHER"
+
+// The head from such a line, and what follows it.
+let {pub} read_short : str -> option (head, str) :=
+  | whole -> match text.cut "\n" whole with
+    | none -> none
+    | some (line, body) -> match text.cut " " line with
+      | none -> none
+      | some (verb, rest) -> match text.cut " " rest with
+        | none -> none
+        | some (last, target) -> (
+          let asked := head (
+            method := method_of verb,
+            target := "${target}",
+            length := str.len body,
+            keep   := decide_bool (last = "keep"),
+            bare   := decide_bool (verb = "HEAD"),
+          );
+          some (asked, body)
+        )
+
 let field : fields -> str -> fields / fail refusal :=
   | so_far ""   -> so_far
   | so_far line -> match text.cut ":" line with

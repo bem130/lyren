@@ -28,12 +28,26 @@ let page := """
 // The answer to a request, whose body has arrived.
 let {pub} answer :
   ref (cell log_book) -> ref head -> str -> reply / state, alloc, fail oom, diverge :=
-  | book asked body -> (
-    let path := string.view asked.target;
-    match with (attempt refusal) (routed book asked.method (route_of path) body) with
-      | ok found -> found
-      | err why  -> message.refused why
-  )
+  | book asked body -> match plain asked with
+    | some ready -> ready
+    | none       -> (
+      let path := string.view asked.target;
+      match with (attempt refusal) (routed book asked.method (route_of path) body) with
+        | ok found -> found
+        | err why  -> message.refused why
+    )
+
+// The answer to a request that is not about notes. Nothing here names them, so a worker
+// that does not have them can call it.
+let {pub} plain : ref head -> option reply :=
+  | asked -> match with attempt (route_of (string.view asked.target)) with
+    | err why  -> some (message.refused why)
+    | ok place -> match (place, asked.method) with
+      | (front, message.get) -> (
+        some (sent 0 200 "text/html; charset=utf-8" "${string.view page}")
+      )
+      | (nap, message.get)   -> some (sent 1000 200 "text/plain" "good morning\n")
+      | _                    -> none
 
 let route_of : str -> route / fail refusal :=
   | "/"      -> front
@@ -48,8 +62,6 @@ let route_of : str -> route / fail refusal :=
 let routed :
   ref (cell log_book) -> message.method -> route -> str ->
     reply / state, alloc, fail oom, fail refusal, diverge :=
-  | _ message.get front _ -> sent 0 200 "text/html; charset=utf-8" "${string.view page}"
-  | _ message.get nap _   -> sent 1000 200 "text/plain" "good morning\n"
   | book message.get shelf _     -> (
     let all := notes.read book listed;
     shown 200 (json.items all)
@@ -64,8 +76,7 @@ let routed :
   )
   | _ _ shelf _   -> only "GET, HEAD, POST"
   | _ _ (one _) _ -> only "GET, HEAD, DELETE"
-  | _ _ front _   -> only "GET, HEAD"
-  | _ _ nap _     -> only "GET, HEAD"
+  | _ _ _ _       -> only "GET, HEAD"
 
 let only : string -> a / fail refusal :=
   | methods ->

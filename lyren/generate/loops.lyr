@@ -33,15 +33,15 @@
 //                                    deadline at the longest if idle is 1
 //
 // Where no function waits, none of this is written.
-let loop_point := 16385
+let loop_point := 24577
 
-let loops_register := 1208
+let loops_register := 1464
 
-let commands_register := 1212
+let commands_register := 1468
 
-let files_register := 1216
+let files_register := 1472
 
-let net_register := 1220
+let net_register := 1476
 
 let waits_for_times :=
   | (g : bytes) : bool -> 0 < pause_register g loops_register
@@ -49,7 +49,7 @@ let waits_for_times :=
 let emit_loops_point :=
   | (g : bytes) : u32 -> match waits_for_times g with
     | false -> 0
-    | true  -> emit_text g "\n        | 16385 -> loop_poll m f w"
+    | true  -> emit_text g "\n        | 24577 -> loop_poll m f w"
 
 let emit_loops_runtime :=
   | (g : bytes) : u32 -> match waits_for_times g with
@@ -100,7 +100,9 @@ let emit_request_runtime :=
     let _ := emit_text g "\nlet loop_submit :=\n";
     let _ := emit_text g "  | (m : bytes) (seconds nanos : u32) : u32 -> (\n";
     let _ := emit_text g "    let request := block_new m 10;\n";
-    let _ := emit_text g "    let (now, part) := driver_submit m request;\n";
+    let _ := emit_text g "    let (now, part) := match seconds with\n";
+    let _ := emit_text g "      | 0 when nanos = 0 -> (loop_word m 1, loop_word m 2)\n";
+    let _ := emit_text g "      | _                -> driver_submit m request;\n";
     let _ := emit_text g "    let sum    := part + nanos % 1000000000;\n";
     let _ := emit_text g "    let carry  := nanos / 1000000000 + sum / 1000000000;\n";
     let _ := emit_text g "    let left   := 4294967295 - now;\n";
@@ -108,7 +110,7 @@ let emit_request_runtime :=
     let _ := emit_text g "      | _ when left < seconds         -> 4294967295\n";
     let _ := emit_text g "      | _ when left - seconds < carry -> 4294967295\n";
     let _ := emit_text g "      | _ -> now + seconds + carry;\n";
-    let _ := emit_text g "    let _ := block_put m request 0 16385;\n";
+    let _ := emit_text g "    let _ := block_put m request 0 24577;\n";
     let _ := emit_text g "    let _ := block_put m request 1 second;\n";
     let _ := emit_text g "    let _ := block_put m request 2 (sum % 1000000000);\n";
     let _ := emit_text g "    let _ := block_put m request 3 (loop_word m 3);\n";

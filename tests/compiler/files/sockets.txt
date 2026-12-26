@@ -23,3 +23,9 @@ no socket: 9
 a pipe: 88
 a pipe: 88
 refused: 111
+pair: 0
+sent: 3
+read: 3
+letter: 119
+end: 0
+read: 0

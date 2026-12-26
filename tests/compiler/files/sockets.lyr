@@ -60,8 +60,25 @@ let with_socket :=
     let (reader, writer) := host_pipe 0;
     let _ := line "a pipe" (error (host_socket (91, reader, 0, 8, named)));
     let _ := line "a pipe" (error (host_socket (96, writer, 2, 0, "")));
-    line "refused" (refusal place)
+    let _ := line "refused" (refusal place);
+    two_ends named
   )
+
+// Two ends that are connected from the start.
+let two_ends :=
+  | (place : bytes) : u32 -> (
+    let _ := line "pair"  (host_socket (106, 1, 1, 0, place));
+    let near := word_at place 0;
+    let far  := word_at place 4;
+    let _ := line "sent"  (host_socket (89, near, 2, 3, "a word"));
+    let _ := line "read"  (host_socket (91, far, 8, 8, place));
+    let _ := line "letter" (get (place, 8));
+    let _ := line "end"   (host_close near);
+    line "read" (host_socket (91, far, 8, 8, place))
+  )
+
+let word_at :=
+  | (b : bytes) (i : u32) : u32 -> get (b, i) + 256 * get (b, i + 1)
 
 // The error of an answer by its number on Linux. macOS has other numbers for there is
 // nothing yet, for a connection that does not stand yet, for no socket and for a port

@@ -11,6 +11,8 @@
 //   host_socket (96, socket, how, 0, "")       shutdown
 //   host_socket (100, socket, count, 0, "")    listen
 //   host_socket (102, socket, name, size, place) getsockname
+//   host_socket (106, 1, 1, 0, place)          socketpair, two streams of this machine,
+//                                              whose numbers fill eight octets of place
 //   host_socket (108, socket, 1, 2, word)      setsockopt, SO_REUSEADDR
 //   host_socket (144, file, what, word, "")    fcntl, F_DUPFD_CLOEXEC and F_SETFL
 //
@@ -25,6 +27,18 @@
 //   host_socket (89, socket, b, c, place)      sendto, without a signal
 //   host_socket (91, socket, b, c, place)      recvfrom
 //   host_socket (99, socket, b, 16, place)     bind
+//
+// A program with workers also has a memory of 8 MiB that all of its threads share, zero at
+// the start. These calls work on it and ask nothing of the system. at is an offset there:
+//
+//   host_socket (2048, at, word, 0, "")        put a word and return the one before, in one
+//                                              step that all threads see in one order
+//   host_socket (2050, at, 0, 0, "")           read a word
+//   host_socket (2049, at, b, c, place)        copy c octets of place from b on to at
+//   host_socket (2051, at, b, c, place)        copy them from there to the place
+//
+// What a thread wrote before it put a word is there for one that has read this word. at is
+// a multiple of four for a word. In a program without workers all four are an error.
 //
 // macOS has the same calls behind these numbers, see darwin_sockets.lyr, which also
 // turns the address into its own form. The call asks once. An error of the system is

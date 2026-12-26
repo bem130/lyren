@@ -80,9 +80,7 @@ let block_fill :=
   | (m : bytes) (block from part extent : u32) : u32 -> (
     let source := block_start m part;
     let target := block_start m block + from;
-    let whole  := extent - extent % 4;
-    let _      := copy_words m source target (extent / 4);
-    copy_bytes m (source + whole) (target + whole) (extent % 4)
+    copy_octets m source target extent
   )
 
 let clear_words :=

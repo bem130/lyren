@@ -1,0 +1,93 @@
+// The notes belong to one worker. The seats of all workers send it the requests that are
+// about notes, and it sends the finished replies back.
+let env.package.examples.http.app
+let env.package.examples.http.message
+let env.package.examples.http.message.(head)
+let env.package.examples.http.notes.(log_book)
+let env.std.channel
+let env.std.channel.(line)
+
+// The lines between the seats of a worker and the owner, one for each seat, so none waits
+// for another. A seat has the first end.
+let {pub} lines := (
+  | none_left
+  | wired (line, line, lines)
+)
+
+let {pub} wires : u32 -> lines / net, alloc, fail oom, diverge :=
+  | 0 -> none_left
+  | n -> match channel.pair () with
+    | err _              -> none_left
+    | ok (seat, counter) -> wired (seat, counter, wires (n - 1))
+
+let {pub} seat_end : u32 -> ref lines -> line :=
+  | place all -> match all with
+    | none_left          -> channel.held 0
+    | wired (seat, _, more) -> match place with
+      | 0 -> seat
+      | _ -> seat_end (place - 1) more
+
+let {pub} owner_end : u32 -> ref lines -> line :=
+  | place all -> match all with
+    | none_left          -> channel.held 0
+    | wired (_, counter, more) -> match place with
+      | 0 -> counter
+      | _ -> owner_end (place - 1) more
+
+// How long the reply waits, and the reply as it goes to the client.
+let {pub} decided :
+  line -> ref head -> str ->
+    (u32, string) / net, async, state, alloc, diverge :=
+  | owner asked body -> match app.plain asked with
+    | some ready -> (ready.delay, message.written ready asked.keep asked.bare)
+    | none       -> (
+      let whole := "${message.short asked}${body}";
+      match channel.ask owner (string.view whole) with
+        | ok (some text) -> (0, text)
+        | _              -> (0, "")
+    )
+
+// Answer the questions of the seats of a worker.
+let {pub} serve :
+  ref (cell log_book) -> ref lines ->
+    () / net, async, state, alloc, fail oom, diverge :=
+  | book wired_up -> (
+    let _ := (
+      join (
+        future (answer_place book wired_up 0),
+        future (answer_place book wired_up 1),
+        future (answer_place book wired_up 2),
+        future (answer_place book wired_up 3),
+        future (answer_place book wired_up 4),
+        future (answer_place book wired_up 5),
+        future (answer_place book wired_up 6),
+        future (answer_place book wired_up 7)
+      )
+    ).await;
+    ()
+  )
+
+let answer_place :
+  ref (cell log_book) -> ref lines -> u32 ->
+    () / net, async, state, alloc, fail oom, diverge :=
+  | book wired_up place -> answer_seat book (owner_end place wired_up)
+
+let answer_seat :
+  ref (cell log_book) -> line -> () / net, async, state, alloc, fail oom, diverge :=
+  | book asker -> match channel.receive asker with
+    | ok (some question) -> (
+      let answer := settled book (string.view question);
+      match channel.send asker (string.view answer) with
+        | ok _  -> answer_seat book asker
+        | err _ -> channel.close asker
+    )
+    | _ -> channel.close asker
+
+let settled :
+  ref (cell log_book) -> str -> string / state, alloc, fail oom, diverge :=
+  | book question -> match message.read_short question with
+    | none -> ""
+    | some (asked, body) -> (
+      let answer := app.answer book asked body;
+      message.written answer asked.keep asked.bare
+    )

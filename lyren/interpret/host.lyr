@@ -49,6 +49,7 @@ let recorded_form :=
     | op_open_port   -> ("open_port", "sn", "rn")
     | op_read_port   -> ("read_port", "n",  "rn")
     | op_drop_peer   -> ("drop_peer", "n",  "ru")
+    | op_pair_peers  -> ("pair_peers", "u", "rp")
     | op_take_peer   -> ("take_peer", "n",  "rn")
     | op_call_peer   -> ("call_peer", "sn", "rn")
     | op_hear_peer   -> ("hear_peer", "nn", "rb")
@@ -60,7 +61,8 @@ let recorded_form :=
     | op_none        -> ("", "", "")
 
 let calls_operation :=
-  | (b : bytes) (head : u32) : bool -> word_code b head - 200 < 40
+  | (b : bytes) (head : u32) : bool ->
+    word_code b head - operation_first < operation_count
 
 // The scheduler of the run answers give_turn and pass_time itself, see tasks.lyr and
 // loops.lyr. An operation with async in its row pauses with the answer of the

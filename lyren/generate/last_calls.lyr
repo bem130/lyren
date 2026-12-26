@@ -2,7 +2,7 @@
 //
 // The register says how many locals the inputs of the current function are, with those of
 // the functions around it.
-let generate_inputs := 655452
+let generate_inputs := 58348
 
 // A call that ends a body or an arm is the last to use what these hold. A place of words
 // alone has no destructor, so it ends before such a call, which then takes no frame.

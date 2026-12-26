@@ -74,6 +74,10 @@ let operation_type :=
       )
       | op_read_port   -> request_type e word (number_result e word at) host_net at
       | op_drop_peer   -> request_type e word (number_result e unit at) host_net at
+      | op_pair_peers  -> (
+        let ends := number_result e (words_type e 2 at) at;
+        request_type e unit ends host_net at
+      )
       | op_take_peer   -> peer_type e word (number_result e word at) at
       | op_call_peer   -> (
         let last := peer_type e word (number_result e word at) at;

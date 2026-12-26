@@ -44,15 +44,21 @@ let taken_among :=
     | _ when load_word g (taken_record row + 4) = name -> true
     | _ -> taken_among g clause name (row + 1)
 
+// The declarations lie behind the other tables, and those behind them start with zeros.
+let declared_bytes := generate_group_base - generate_declaration_base
+
 // Lower the loaded unit. Before that, keep what a second run needs: the tables, and
 // the nodes, which lowering marks with the types of numerals.
 let lower_unit :=
   | (g b : bytes) (last : ending) : u32 -> (
-    let nodes  := load_word b 20;
-    let tables := alloc generate_taken_base;
+    let nodes  := load_word b 20 - syntax_node_base;
+    let tables := alloc (generate_taken_base + declared_bytes);
     let tree   := alloc nodes;
-    let _      := copy_between g tables 0 generate_taken_base;
-    let _      := copy_between b tree syntax_node_base nodes;
+    let _      := copy_between g tables 0 0 generate_taken_base;
+    let _      :=
+      copy_between g tables generate_declaration_base generate_taken_base
+        declared_bytes;
+    let _      := copy_between b tree syntax_node_base 0 nodes;
     let _      := clear_registers g generate_taken_base generate_output_base;
     run_again g b tables tree last
   )
@@ -66,8 +72,13 @@ let run_again :=
     match again with
       | false -> 0
       | true  -> (
-        let _ := copy_between tables g 0 generate_taken_base;
-        let _ := copy_between tree b syntax_node_base (load_word b 20);
+        let _ := copy_between tables g 0 0 generate_taken_base;
+        let _ :=
+          copy_between tables g generate_taken_base generate_declaration_base
+            declared_bytes;
+        let _ := clear_registers g generate_group_base (generate_filler_base + 4);
+        let _ :=
+          copy_between tree b 0 syntax_node_base (load_word b 20 - syntax_node_base);
         run_again g b tables tree last
       )
   )
@@ -128,16 +139,16 @@ let gives_up :=
     | false -> false
 
 let copy_between :=
-  | (from to : bytes) (i stop : u32) : u32 -> match true with
-    | _ when i + 15 < stop -> (
-      let _ := store_word to i (load_word from i);
-      let _ := store_word to (i + 4)  (load_word from (i + 4));
-      let _ := store_word to (i + 8)  (load_word from (i + 8));
-      let _ := store_word to (i + 12) (load_word from (i + 12));
-      copy_between from to (i + 16) stop
+  | (from to : bytes) (source target count : u32) : u32 -> match true with
+    | _ when 15 < count -> (
+      let _ := store_word to target (load_word from source);
+      let _ := store_word to (target + 4)  (load_word from (source + 4));
+      let _ := store_word to (target + 8)  (load_word from (source + 8));
+      let _ := store_word to (target + 12) (load_word from (source + 12));
+      copy_between from to (source + 16) (target + 16) (count - 16)
     )
-    | _ when i < stop -> (
-      let _ := store_word to i (load_word from i);
-      copy_between from to (i + 4) stop
+    | _ when 0 < count -> (
+      let _ := store_word to target (load_word from source);
+      copy_between from to (source + 4) (target + 4) (count - 4)
     )
     | _               -> 0

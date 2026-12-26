@@ -13,8 +13,9 @@
 //        asked_unknown, or asked_text if a text literal among them is a str
 //   12   the node whose value a sequence discards
 //   16   1 once the program has an expression that gives no value
-//   20   the first one for each declaration, whose byte at generate_reason_base has
-//        the second
+//
+// generate_failed_base has the first one for each declaration, and generate_reason_base
+// the second.
 let asked_unknown := 4294967295
 
 let asked_text    := 4294967294
@@ -48,7 +49,7 @@ let emit_failed :=
     | _ -> emit_text g "failed_with m 773"
 
 let failure_record :=
-  | (index : u32) : u32 -> generate_failure_base + 20 + index * 4
+  | (index : u32) : u32 -> generate_failed_base + index * 4
 
 let raised_types :=
   | (g : bytes) : u32 -> load_word g generate_failure_base

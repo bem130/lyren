@@ -149,7 +149,7 @@ let stop_pipe :=
 // The worker has a loop of its own, without the requests of the caller, and no output.
 let away_enter :=
   | (m : bytes) (i : u32) : u32 -> match i with
-    | 10 -> set_word m 48 0
+    | 14 -> set_word m 48 0
     | _  -> (
       let _ := set_word m (machine_loop_base + i * 4) 0;
       away_enter m (i + 1)
@@ -194,6 +194,7 @@ let away_leave :=
     let _ := match block_word m ticket 6 with
       | 0 -> 0
       | _ -> end_wait m ticket;
+    let _ := line_leave m;
     match word_at m loop_queue with
       | 1 -> 0
       | _ -> host_close (word_at m loop_queue - 2)

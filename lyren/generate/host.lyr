@@ -3,7 +3,8 @@
 // function for each operation, see program_host.lyr. That of a test reads a recorded
 // run, see test_host.lyr.
 let calls_host :=
-  | (b : bytes) (head : u32) : bool -> prelude_code b head - 200 < 40
+  | (b : bytes) (head : u32) : bool ->
+    prelude_code b head - operation_first < operation_count
 
 // The inputs wait on the unwind stack, a word for each word of theirs, and the answer
 // lands in new variables. An operation cannot fail: its answer says what went wrong.
@@ -209,6 +210,7 @@ let operation_function :=
     | op_open_port   -> "host_open_port m"
     | op_read_port   -> "host_read_port m"
     | op_drop_peer   -> "host_drop_peer m"
+    | op_pair_peers  -> "host_pair_peers m"
     | op_take_peer   -> ""
     | op_call_peer   -> ""
     | op_hear_peer   -> ""
@@ -256,6 +258,10 @@ let answer_type :=
     | op_open_port    -> outcome_type g type_word  type_word lacking_instance at
     | op_read_port    -> answer_type g op_open_port at
     | op_drop_peer    -> answer_type g op_set_mode at
+    | op_pair_peers   -> (
+      let ends := words_product g 2 0 at;
+      outcome_type g ends type_word lacking_instance at
+    )
     | op_take_peer    -> answer_type g op_open_port at
     | op_call_peer    -> answer_type g op_open_port at
     | op_hear_peer    -> answer_type g op_take_file at

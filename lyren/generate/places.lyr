@@ -242,10 +242,6 @@ let has_fillers :=
     1 < load_word g generate_filler_base
   )
 
-let generate_filler_base  := 25092
-
-let generate_filler_limit := 256
-
 // The declarations for which writes_input holds. Their number plus one lies at
 // generate_filler_base, then the node of each. Each round finds those that lead to any
 // found before, until it finds none.
@@ -276,7 +272,7 @@ let add_fillers :=
       let value := last_sibling b (first_child b node);
       let found := match true with
         | _ when is_filler g node count        -> false
-        | _ when generate_filler_limit < count -> false
+        | _ when generate_declaration_limit < count -> false
         | _ when opposite (names_mut b node node) -> false
         | _ when fills_input   b node node -> true
         | _ when hands_input g b node node -> true
