@@ -276,6 +276,9 @@ NAME | MODULE | EDIT | REQUEST | ANSWER
 | [hash](modules/hash.json), [hash_joined](modules/hash_joined.json) | A loop over helper functions. After two rounds of `inline` nothing calls the helpers |
 | [series](modules/series.json), [series_loop](modules/series_loop.json) | The tail call of `series` becomes a jump, since two of its five inputs change. That of `ramp` stays, with two of four |
 | [embedded](modules/embedded.json), [embedded_calls](modules/embedded_calls.json) | Functions of several blocks in the place of calls: twice in one block, with several results, a tail call, a call and a trap. One that turns, calls itself, never returns or weighs one too much stays |
+| [detours](modules/detours.json), [detours_taken](modules/detours_taken.json) | Edges with literals pass one block, two and eight, with their charges, output and a division by 0, to a case, to a default and to a place that others reach too. They stay in front of the first block of a loop, a call, a ninth operation, a 33rd instruction, a number that nobody knows and a value that is needed later |
+| [threaded](modules/threaded.json), [threaded_after](modules/threaded_after.json), [thread_actions](modules/thread_actions.json) | The numbers 1 and 0 of a test decide the next switch, and the one behind it. A literal of the passed block that is needed later moves to the first block |
+| [doubled](modules/doubled.json) | Three blocks add a number to itself six times each. To follow both operands each time would take 262,144 steps for one edge |
 | [foreign](modules/foreign.json), [foreign_local](modules/foreign_local.json) | Calls of an import that nobody reads, that repeat and that get one number stay as they are, and so does an import that nothing calls. In the second module `peek` is an ordinary function, and the same passes change each of these calls |
 | [inexact](modules/inexact.json), [inexact_less](modules/inexact_less.json) | With floats, only two equal operations with the same order of operands become one, and an unused one goes unless it can trap. x + 0, x * 1, x - x, x / x, sums in another order, sums of literals and a root in a loop stay, and charges do not join over a conversion that can trap |
 | [referred](modules/referred.json), [referred_less](modules/referred_less.json) | A call through a reference stays where nobody reads it and where it repeats, and nothing is known about the memory or joined over it. A function with a `ref` to it stays with all its inputs, although each call by name gives one number. In the line `references_direct` that call is by name as well, and `given` takes the inputs |
@@ -304,10 +307,12 @@ from a list of ten numbers, and all numbers of the list between them. It
 finds bounds that leave out a number, not those that are wider than they
 have to be. What takes the place of an operation has to be its result.
 
-The suite also builds the optimizer with three mistakes. One makes `x - 0` give
+The suite also builds the optimizer with five mistakes. One makes `x - 0` give
 0, and the sweep has to notice it. The second counts new values wrongly. The
 verifier has to refuse that code, and the old code has to stay. The third takes
 inputs from functions but not from their calls, and then no function may change.
+Two are in `thread`. One takes the wrong way at a switch, which a run notices. The
+other lets an edge pass a value that is needed behind it, and the verifier refuses that.
 
 ### Steps
 

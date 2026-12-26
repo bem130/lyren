@@ -87,7 +87,7 @@ let {pub} cost :=
     | charging      -> 11
     | forwarding    -> 12
     | hoisting      -> 22
-    | threading     -> 22
+    | threading     -> 33
     | inlining      -> 28
     | embedding     -> 20
     | looping       -> 21
@@ -123,7 +123,7 @@ let {pub} named :=
       folding
     )
 
-// Look at all functions before any changes. In the usual order `ranges` is the dearest of
+// Look at all functions before any changes. In the usual order `thread` is the dearest of
 // the passes behind `embed`, and most is what all passes of a run may cost.
 let {pub} prepare :=
   | (b : bytes) (it : pass) (most : u32) : u32 -> match it with
@@ -139,7 +139,7 @@ let {pub} prepare :=
     | hoisting      -> 0
     | threading     -> 0
     | inlining      -> inline.choose b (starts.count b)
-    | embedding     -> embed.choose b (most / (base_cost + cost bounding))
+    | embedding     -> embed.choose b (most / (base_cost + cost threading))
     | looping       -> 0
     | dropping      -> uncalled.choose b
     | giving        -> given.choose b

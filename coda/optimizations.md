@@ -32,7 +32,7 @@ One row is one optimization, whatever the projects call it.
 | Area | Rows | Exists | Partial | Missing | No subject |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Values | 18 | 2 | 4 | 11 | 1 |
-| Control flow | 11 | 4 | 2 | 5 | 0 |
+| Control flow | 11 | 5 | 2 | 4 | 0 |
 | Checks | 7 | 1 | 1 | 4 | 1 |
 | Memory | 21 | 0 | 7 | 12 | 2 |
 | Loops | 14 | 0 | 1 | 13 | 0 |
@@ -40,7 +40,7 @@ One row is one optimization, whatever the projects call it.
 | Whole program | 23 | 1 | 8 | 13 | 1 |
 | Machine code | 19 | 1 | 8 | 10 | 0 |
 | JIT techniques | 13 | 1 | 4 | 4 | 4 |
-| Total | 136 | 10 | 35 | 79 | 12 |
+| Total | 136 | 11 | 35 | 78 | 12 |
 
 *Exists* means in Coda or a native lowerer. *Partial* means a narrower form,
 sometimes in a stage before Coda. *No subject* means that Lyren has nothing for

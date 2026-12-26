@@ -430,7 +430,7 @@ then the passes in their order. With `report` it prints what they did. With
 | `ranges` | Finds the least and the greatest number that a value can have, and decides operations, checks and switches by them | S7, S12, C4, K1 |
 | `inputs` | Drops an input of a block if every edge gives it the same value or literal. An edge around a loop can also give it back to itself | C3 |
 | `line` | Makes a switch with equal edges a jump. Joins a block to the only jump that leads to it. Leaves out an empty block that only jumps on | C1 |
-| `thread` | Where a jump leads to a test whose answer it settles, such as a test of the 1 or 0 that it hands over, it goes on to where that test leads. Charges, literals and at most 6 operations of each block on the way that cannot trap are copied in front of the jump, over at most 12 edges. The header of a loop stays, and so does a block with a value that is used behind it. A literal used there moves to the entry | C5 |
+| `thread` | Lets an edge pass blocks whose switch the literals of the edge [decide](thread.md) | C5 |
 | `charges` | Joins two `spend`, `enter` or `leave` charges of one kind in a block if their sum is at most 2147483647 and nothing between them forbids it, as the [charge rules](../.x/spec/semantics.md#charges) allow | K5 |
 | `loads` | Forwards stored values and eliminates repeated `load8` and `load32` instructions at the same address within a basic block when no store or call intervenes (`store8` forwards only values provably in `0..255`). Any other write clears what it knows, and `load16` and `load64` stay | [M6](../optimizations/memory.md) |
 | `hoist` | Moves loop-invariant pure, non-trapping computations (and loop-local constants that feed them) out of single-entry natural loops into a ready preheader block | [L2](../optimizations/loops.md) |
@@ -502,7 +502,7 @@ A request has a price, and 72,000,000 is the most. To read, check and print the 
 costs 31 times its [work](#refusals), and 3 for each byte of start data. Each pass costs
 6 to 40 times the work of the module at that moment, as `cost` in
 [passes.lyr](passes.lyr) says. So any single pass fits for 1,000,000 units of work, all
-passes in the first order above fit for 202,000 and those of `all` for 163,000.
+passes in the first order above fit for 202,000 and those of `all` for 159,000.
 
 Passes that change one function without a look at others go over each function together
 if they follow one another, so it is only read, checked and written once. `dead`,
@@ -597,8 +597,8 @@ loses at most 2 * m + 1 steps. The engine confirms these counts in
 [steps.txt](../../tests/compiler/coda/graph/steps.txt). A native target has
 other costs and will need a rule of its own.
 
-In the report `inline`, `embed` and `loop` count calls, and `halt` counts the blocks
-that end earlier. `given` counts the inputs that a
+In the report `inline`, `embed` and `loop` count calls, `thread` counts edges, and `halt`
+the blocks that end earlier. `given` counts the inputs that a
 function loses, its calls that give less and the load. `uncalled` has a line with the
 number 1 for each function that goes. `too large` stands for a function that would
 have more than 131,072 bytes of cells or 4,096 blocks, or for which the module has no
@@ -654,8 +654,8 @@ Each file is a [module](../../lyren/build/packages.md#modules) of the package
 | [interface.lyr](interface.lyr) | The inputs of all functions, and which of them go |
 | [shorter.lyr](shorter.lyr) | Tests that need fewer instructions, and literals that stand in their way |
 | [pen.lyr](pen.lyr) | The space for new code |
-| [rewrite.lyr](rewrite.lyr), [graft.lyr](graft.lyr) | The function written again with that, and a function in the place of a call to it |
-| [fold.lyr](fold.lyr), [ranges.lyr](ranges.lyr), [dead.lyr](dead.lyr), [share.lyr](share.lyr), [pure.lyr](pure.lyr), [inputs.lyr](inputs.lyr), [line.lyr](line.lyr), [charges.lyr](charges.lyr), [loads.lyr](loads.lyr), [hoist.lyr](hoist.lyr), [thread.lyr](thread.lyr) | The passes on one function |
+| [rewrite.lyr](rewrite.lyr), [graft.lyr](graft.lyr), [detours.lyr](detours.lyr) | The function written again with that, a function in the place of a call to it, and the edges that pass blocks |
+| [fold.lyr](fold.lyr), [ranges.lyr](ranges.lyr), [dead.lyr](dead.lyr), [share.lyr](share.lyr), [pure.lyr](pure.lyr), [inputs.lyr](inputs.lyr), [line.lyr](line.lyr), [thread.lyr](thread.lyr), [charges.lyr](charges.lyr), [loads.lyr](loads.lyr), [hoist.lyr](hoist.lyr) | The passes on one function |
 | [summary.lyr](summary.lyr) | Whole-module function summaries: actions, traps and divergence |
 | [inline.lyr](inline.lyr), [embed.lyr](embed.lyr), [given.lyr](given.lyr), [loop.lyr](loop.lyr), [halt.lyr](halt.lyr), [uncalled.lyr](uncalled.lyr) | The passes on calls |
 | [print.lyr](print.lyr) | Cells as the text of a module |

@@ -127,12 +127,13 @@ names. A new pass needs [decision A](#7-decisions-that-are-needed).
 | `dead` (with `summary`) | S5, S6, I6 |
 | `ranges` | S7, S12, C4, K1, K7 |
 | `inputs`, `line` | C3; C1, C2 |
+| `thread` | C5 (not for the state of a loop) |
 | `charges` | K5 |
 | `loads` | M6 (intra-block flat memory) |
 | `hoist` | L2 (pure loop-invariant code motion) |
 | `inline`, `embed`, `given`, `loop`, `halt`, `uncalled` | I1 (`inline`, `embed`); I3 (`given`); C9 (`loop`); C2, I6 (`halt`); I7 (`uncalled`) |
 | **New** | |
-| `switch-and-cfg` | S13, C5, C6, C7, C8 |
+| `switch-and-cfg` | S13, C5 (state of a loop), C6, C7, C8 |
 | `load-elimination` | M6 (inter-block / owned), M19, M20 |
 | `store-and-copy-opt` | S14, M7, M8, M9, M21 |
 | `sroa-and-slot-reuse` | M1, M2, M3, M10, M11, M12, J11 |
@@ -168,7 +169,7 @@ hold. All other checks belong to the validation of the rewrite.
 | S15 | Shift counts modulo the width | The recipes for rotate and byte swap match without a condition. Counting bits has no instruction | The recipe |
 | S16 | `fmuladd` | Only a `fast` scope writes it. A pass never makes `fma` or `fmuladd` from `fmul` and `fadd`, since the rounding differs | No such rewrite |
 | S17 | One NaN pattern ([ADR-076](decisions.md#adr-076)) | The lowering may leave out its correction only where nothing reads the bits (required before `bits`, stores, calls, returns, and `v128` bit-observing forms) | Uses of the value |
-| C5 | The tag of a failure is a literal on each edge | The block that is skipped has no trap, call or action, or the edge gets a copy of the whole block. Values of the block that are used further down become block inputs | Edge values |
+| C5 | The tag of a failure is a literal on each edge | The block that is skipped has no trap, call or action, or the edge gets a copy of the whole block. Values of the block that are used further down become block inputs. [`thread`](../../graph/thread.md) copies the block and leaves an edge alone where such a value is used | Edge values |
 | C6 | `switch` | A table needs a comparison with its size, unless `ranges` proves the word | The last edge |
 | C9 | `tail` always reuses the frame ([ADR-072](decisions.md#adr-072)) | A call becomes `tail` only if no live `slot`, no cleanup and no `leave` stands behind it | Verifier for tokens |
 | C10 | `add`, `mul`, `and`, `or`, `xor` can be regrouped | Not for a function that charges `enter` for the recursion: a pass may not take less room than the producer asked for | Charges on each path |
@@ -275,7 +276,7 @@ in this proposal. Steps P, M and F are those of the [order of work](overview.md)
 
 | Step of main | Waits here for |
 | --- | --- |
-| 1 to 3. Driver, clean-up, control flow | Nothing for K5 (`charges`) and K6. Decision A for C5 and S13 |
+| 1 to 3. Driver, clean-up, control flow | Nothing for K5 (`charges`), C5 (`thread`) and K6. Decision A for S13 |
 | 4. Summaries | The persistent summary record of section 3 (in-module `summary.lyr` already exists on main) |
 | 5. A real producer | Done for Wire v1 (`next_coda`); F0/F1/F3 lowering and P2 (`I10`) follow |
 | 6. Machine path | Done for Wire v1 across seven targets; F0 objects/imports and step M2 for the stack follow |
@@ -290,12 +291,11 @@ in this proposal. Steps P, M and F are those of the [order of work](overview.md)
 | 15. Large single items | A design for each |
 
 For the programs of step P1 (`next_coda`), which carry failures as tags and data in flat
-memory (with 8 x86-64 result registers, multi-block `embed`, and intra-block `loads`
-already on main), the next highest-impact passes are:
+memory (with 8 x86-64 result registers, multi-block `embed`, intra-block `loads` and jump
+threading with `thread` already on main), the next highest-impact passes are:
 
-1. C5 (jump threading), then clean-up again. This removes failure tags after inlining.
-2. `ranges` for `i64` and for two varying values (today it covers `i32` vs literals).
-3. Inter-block / loop `load-elimination` and store forwarding in flat memory.
+1. `ranges` for `i64` and for two varying values (today it covers `i32` vs literals).
+2. Inter-block / loop `load-elimination` and store forwarding in flat memory.
 
 After step F2 come the [rules for bounds](memory.md#12-open-points), then
 `sroa-and-slot-reuse` with decision B, then `loop-opt`. Without those rules the verifier
@@ -356,7 +356,7 @@ Main lists the texts behind each question and four places where the texts disagr
 | Point | State |
 | --- | --- |
 | Last edge of an exhaustive match (F15) | It leads to a `trap` block today, which costs a comparison. A producer could give the edge to the last variant instead. Then a wrong tag takes that variant and no trap shows the mistake |
-| Names of passes | Main has sixteen short words, the old text eleven other names and nine candidates. Section 4 uses main's where they exist |
+| Names of passes | Main has seventeen short words, the old text eleven other names and nine candidates. Section 4 uses main's where they exist |
 | When a pass is worth it | No text has a formula or a threshold for the benefit of inlining, unrolling, a table or a larger slot. [Verification](verification.md#6-duties-of-each-pass) has only upper limits. Each contract under decision A has to bring one |
 | Fields of a summary | Ranges and constants of inputs and results, "this result is that input" and whether a pointer escapes are missing in section 3. Without them checks return in every callee |
 | Calls with a `state` | Section 3 lets no such call go or be shared. If its list has only `r` and all of it comes back, an equal earlier call would do. That needs a rule for the `state` that goes past it |

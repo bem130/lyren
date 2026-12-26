@@ -165,3 +165,36 @@ loads_narrow_to_wide_oob | loads | 100 narrow_to_wide 65535 | trap
 loads_narrow_to_wide_ok | loads | 100 narrow_to_wide 0 | return 0
 loads_loop | loads | 1000 loop_loads 50 0 7 | return 700
 memory_top | top | 100 across16 | inconclusive room
+thread_either_0 | detours | 100 either 0 9 | return 0; spent 5
+thread_either_1 | detours | 100 either 1 9 | return 9; spent 5
+thread_case_none | detours | 100 cases 0 | trap
+thread_case_1 | detours | 100 cases 1 | return 10
+thread_case_2 | detours | 100 cases 2 | return 20
+thread_case_3 | detours | 100 cases 3 | return 10
+thread_behind_0 | detours | 100 behind 0 | return 8
+thread_behind_1 | detours | 100 behind 1 | return 1
+thread_behind_2 | detours | 100 behind 2 | return 8
+thread_behind_4 | detours | 100 behind 4 | return 4
+thread_needed_0 | detours | 100 needed 0 | return 0
+thread_needed_5 | detours | 100 needed 5 | return 6
+thread_later_0 | detours | 100 later 0 | return 0
+thread_later_minus_1 | detours | 100 later -1 | return 0
+thread_later_5 | detours | 100 later 5 | return 6
+thread_divided_by_0 | detours | 100 acting 0 66 > B | trap
+thread_divided_by_2 | detours | 100 acting 3 66 > B! | return 66
+thread_turned | detours | 100 turning 3 | return 3
+thread_turned_on | detours | 100 turning 0 | inconclusive fuel
+thread_full | detours | 100 full 10 > G | return 10
+thread_over | detours | 100 over 10 > Q | return 10
+thread_long | detours | 100 long 0 | return 10; spent 32
+thread_longer | detours | 100 longer 1 | return 10; spent 33
+thread_many | detours | 100 many 3 | return 10; spent 8
+thread_many_others | detours | 100 many 40 | return 20; spent 8
+thread_calling | detours | 100 calling 33 > B | return 10
+thread_stairs_down | detours | 100 stairs 0 | return 10
+thread_stairs_out | detours | 100 stairs 2 | return 20
+thread_halfway_5 | detours | 100 halfway 0 4 | return 0
+thread_halfway_4 | detours | 100 halfway 0 3 | return 4
+thread_halfway_not | detours | 100 halfway 1 4 | return 1
+thread_wide_low_1 | detours | 100 wide 0 | return 10
+thread_wide_low_0 | detours | 100 wide 1 | return 20

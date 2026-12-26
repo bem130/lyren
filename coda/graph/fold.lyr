@@ -34,23 +34,27 @@ let instructions :=
   | (b : bytes) (at last v found : u32) : u32 -> match at with
     | _ when at = last -> found
     | _ -> (
-      let change := match code.form b at with
-        | words.literal  -> 0
-        | words.pair     -> match pair b at v with
-          | 0 -> narrower b at
-          | _ -> 1
-        | words.single   -> single b at v
-        | words.calling  -> 0
-        | words.acting   -> 0
-        | words.charging -> 0
-        | words.on_floats   -> 0
-        | words.referring   -> 0
-        | words.calling_ref -> 0
-        | words.atomic      -> 0
-        | words.formless    -> 0;
-      let next := v + code.defined b at;
+      let change := instruction b at v;
+      let next   := v + code.defined b at;
       instructions b (code.after b at) last next (found + change)
     )
+
+// Find out what stands for value v, which the instruction at a place defines.
+let {pub} instruction :=
+  | (b : bytes) (at v : u32) : u32 -> match code.form b at with
+    | words.literal  -> 0
+    | words.pair     -> match pair b at v with
+      | 0 -> narrower b at
+      | _ -> 1
+    | words.single   -> single b at v
+    | words.calling  -> 0
+    | words.acting   -> 0
+    | words.charging -> 0
+    | words.on_floats   -> 0
+    | words.referring   -> 0
+    | words.calling_ref -> 0
+    | words.atomic      -> 0
+    | words.formless    -> 0
 
 let use :=
   | (b : bytes) (v to : u32) : u32 -> (
