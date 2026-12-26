@@ -16,8 +16,8 @@ Read on 2026-12-26: the standard library of go1.27.5, `core`, `alloc` and `std` 
 | Step | Module | Go | Rust | MoonBit | Why it stands there | State |
 | ---: | --- | --- | --- | --- | --- | --- |
 | 1 | [`vector`](next/vector.md): search, sort, retain, remove | `slices`, `sort` | `slice`, `Vec` | `array` | Every program keeps items in a row, and the steps below are built on one | done, but for [adding several items](#what-the-language-lacks) |
-| 2 | `hash_map` and `hash_set` that change in place | `map` | `HashMap`, `HashSet` | `hashmap`, `hashset` | The [map](next/map.md) of today is a tree, so each look takes a walk of comparisons and each change new nodes | next |
-| 3 | `text.builder` | `strings.Builder`, `bytes.Buffer` | `String` | `StringBuilder`, `buffer` | A text of many parts copies the first ones again and again | |
+| 2 | [`hash_map` and `hash_set`](next/hash_map.md) that change in place | `map` | `HashMap`, `HashSet` | `hashmap`, `hashset` | The [map](next/map.md) is a tree, so each look takes a walk of comparisons and each change new nodes | done, but for [values that are vectors](#what-the-language-lacks) |
+| 3 | `text.builder` | `strings.Builder`, `bytes.Buffer` | `String` | `StringBuilder`, `buffer` | A text of many parts copies the first ones again and again | next |
 | 4 | `heap` | `container/heap` | `BinaryHeap` | `priority_queue` | Schedulers and searches for the shortest way need the least item over and over | |
 | 5 | `deque` | `container/ring` | `VecDeque` | `deque` | The [queue](next/queue.md) of today makes a cell for each item and takes from one end alone | |
 | 6 | `encoding.base64`, `encoding.csv`, `encoding.json`, `checksum` | `encoding/...`, `hash/crc32` | none | `encoding/...`, `json` | Programs trade data with others. The [S0 libraries](README.md) have the rules and the cases | |
@@ -40,13 +40,16 @@ in brackets the median, in milliseconds.
 
 | Program | Lyren | Go | Rust | MoonBit |
 | --- | ---: | ---: | ---: | ---: |
-| `sort`: `sort_unstable` of 1,000,000 numbers | 252.0 (259.2) | 135.5 (136.0) | 20.4 (26.4) | 104.9 (107.3) |
-| `stable`: `sort` of 500,000 records by a key | 363.2 (374.5) | 135.4 (142.4) | 9.3 (9.9) | 99.8 (104.7) |
-| `search`: 2,000,000 searches in 100,000 numbers | 437.2 (456.9) | 232.0 (242.2) | 33.7 (36.9) | 258.3 (275.3) |
-| `sweep`: `retain`, `reverse`, `rotate` and `dedup` of 3,000,000 numbers | 107.7 (116.6) | 78.5 (84.3) | 21.4 (23.4) | 30.5 (32.1) |
+| `sort`: `sort_unstable` of 1,000,000 numbers | 246.6 (309.9) | 134.1 (149.3) | 21.7 (26.7) | 102.7 (112.3) |
+| `stable`: `sort` of 500,000 records by a key | 336.1 (412.2) | 136.2 (141.9) | 10.2 (10.6) | 109.2 (118.7) |
+| `search`: 2,000,000 searches in 100,000 numbers | 382.1 (401.9) | 216.3 (234.6) | 32.3 (33.6) | 246.0 (267.1) |
+| `sweep`: `retain`, `reverse`, `rotate` and `dedup` of 3,000,000 numbers | 107.7 (128.3) | 73.4 (85.0) | 21.9 (25.7) | 30.8 (37.1) |
+| `tally`: 4,000,000 counts of 500,000 numbers in a map, then looks and removals | 756.6 (772.6) | 356.8 (377.9) | 262.8 (272.7) | 463.8 (519.6) |
+| `names`: 3,000,000 looks for texts in a map of 200,000 | 2,123.5 (2,602.0) | 526.4 (577.3) | 987.0 (1,070.6) | 1,030.0 (1,068.9) |
 
-Before step 1 the same programs took 1,409, 2,153, 2,297 and 276 ms. The
-[report](../../.x/bench/performance.md#a-vector-in-place--2026-12-26) says what changed.
+Before step 1 the first four took 1,409, 2,153, 2,297 and 276 ms. The reports on
+[step 1](../../.x/bench/performance.md#a-vector-in-place--2026-12-26) and
+[step 2](../../.x/bench/performance.md#a-map-in-place--2026-12-26) say what changed.
 
 What is left, in the order of what it costs:
 
@@ -56,12 +59,22 @@ What is left, in the order of what it costs:
   a few blocks in place of a call, and a comparison of two loans has more.
 - `sort` turns neighbors round in place, where the other three merge through a second
   array.
+- A hash of a text asks for each byte by its number, and each of these calls looks up where
+  the text stands and how long it is.
 
 ## What the language lacks
 
 - **A name for `alloc_error`.** `vector.push` gives an element back with its cause when
   storage is refused. A function that pushes several has no type to say so, and that keeps
-  `insert`, `extend` and `split_off` out of step 1.
+  `insert`, `extend` and `split_off` out of step 1. The maps of step 2 drop what does not
+  fit and fail with `oom`.
+- **Vectors in a container.** An item that is a vector or has one in it is an `unsupported
+  region`, in a vector of vectors as in `hash_map u32 (vector u32)`. The type of the
+  container has [no place](../elaborate/vectors.md) for the provider that serves the inner
+  one. So a program cannot group items under a key yet.
+- **A literal as a key.** `hash_map.get hash same "tea" m` is an `unsupported region`, since
+  `get` gives a loan and the checker cannot tell that it is not one of the new text. A `let`
+  in front of the call gives the text a name, and then it works.
 - **More instances.** A program has at most 192
   [instances](../generate/limits.md) of generic functions. One that sorts by many orders
   written where they are used reaches that.

@@ -404,6 +404,41 @@ turns and a million. The numbers of `endless` differ in 19 suites, since turns e
 runs than arms do, and a run that spent the budget of its program only counted as noticed
 before.
 
+## A map in place · 2026-12-26
+
+The [programs of the library probe](std/README.md) on a virtual machine with Linux x86-64
+and four processors. Both columns run the same programs. The compiler and the library before
+the change are those of `7292008e` with the new maps and the rule of the generator that they
+need. Times are the shortest of 9 runs in turn and in brackets the median, with the start of
+the process.
+
+| Program | Before (ms) | After (ms) | Bytes before | After |
+| --- | ---: | ---: | ---: | ---: |
+| `sort` | 249.8 (250.6) | 246.9 (248.1) | 17,920 | 15,892 |
+| `stable` | 360.8 (364.4) | 337.2 (342.2) | 16,310 | 14,540 |
+| `search` | 422.5 (425.1) | 400.4 (411.0) | 11,926 | 10,666 |
+| `sweep` | 111.7 (115.7) | 116.1 (126.5) | 14,563 | 12,940 |
+| `tally` | 976.4 (1,124.0) | 733.9 (822.9) | 27,439 | 24,208 |
+| `names` | 2,592.1 (2,690.1) | 2,159.8 (2,610.3) | 23,731 | 20,738 |
+
+`names` varies much from run to run. `sweep` runs 13 percent fewer instructions, and the
+difference of its times is noise: 39 more runs gave 108.3 and 111.0 ms, with medians of
+121.5 and 123.7. Three changes, with what they save:
+
+1. `main` of a generated program [asks for its memory
+   itself](../../lyren/generate/entry.lyr). A function did that before, so Coda did not know
+   the address, and every function took it and the size as inputs. Now both are numbers in
+   the code. That is 15 percent of the instructions of `tally` and of `names`.
+2. The [lifter](../../coda/lift/README.md) makes one multiplication of the function that
+   multiplies two words in parts of 16 bits. A product of two `u64`s takes 15 instructions
+   in place of 38, which is 8 percent of `names`.
+3. `hash.text` asks once for the length of a text and not for each byte. That is 6 percent
+   of `names`.
+
+One more was tried and left out: Coda forgets at the start of each block which words it has
+loaded. A pass that kept them along blocks with one way in saved less than 1 percent of the
+instructions of `sort` and nothing in the maps.
+
 ## A vector in place · 2026-12-26
 
 The [programs of the library probe](std/README.md) on a virtual machine with Linux x86-64

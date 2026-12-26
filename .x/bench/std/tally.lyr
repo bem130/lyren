@@ -1,0 +1,59 @@
+// Count how often each of 500,000 numbers comes among four million, look for a million
+// others, take every third number out and count again.
+let env.std.hash_map
+let env.std.hash_map.(hash_map)
+
+let r := arena 4000000000
+
+let main :=
+  | () -> (
+    let counts : hash_map u32 u32 := mut (hash_map.empty_in r);
+    tally 4000000 1 counts;
+    let found := asked 1000000 7 0 counts;
+    drop_thirds 0 counts;
+    let left := hash_map.size counts;
+    tally 1000000 5 counts;
+    log "${found} ${left} ${hash_map.size counts} ${sum_of counts}"
+  )
+
+let tally :
+  u32 -> u32 -> mut (hash_map u32 u32) -> () / alloc, fail oom, state, diverge :=
+  | 0 _ _ -> ()
+  | n seed counts -> (
+    hash_map.update hashed same one_more 0 (rem (seed >> 8) 500000) counts;
+    tally (n - 1) (next seed) counts
+  )
+
+let hashed : ref u32 -> u64 :=
+  | key -> u64 key
+
+let same : ref u32 -> ref u32 -> bool :=
+  | x y -> decide_bool (x = y)
+
+let one_more : mut u32 -> () / state :=
+  | n -> (n := n + 1;)
+
+let next : u32 -> u32 :=
+  | seed -> seed * 1664525 + 1013904223
+
+let asked : u32 -> u32 -> u32 -> ref (hash_map u32 u32) -> u32 / diverge :=
+  | 0 _ sum _ -> sum
+  | n seed sum counts -> (
+    let key := rem (seed >> 8) 1000000;
+    match hash_map.get hashed same key counts with
+      | some times -> asked (n - 1) (next seed) (sum + times) counts
+      | none       -> asked (n - 1) (next seed) sum counts
+  )
+
+let drop_thirds : u32 -> mut (hash_map u32 u32) -> () / state, diverge :=
+  | key counts when key < 500000 -> (
+    let _ := hash_map.remove hashed same key counts;
+    drop_thirds (key + 3) counts
+  )
+  | _ _ -> ()
+
+let sum_of : ref (hash_map u32 u32) -> u32 / diverge :=
+  | counts -> (
+    let step := | (h : u32) (key : ref u32) (n : ref u32) -> h + key * 31 + n;
+    hash_map.look step 7 counts
+  )
