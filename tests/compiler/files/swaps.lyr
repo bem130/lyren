@@ -46,7 +46,8 @@ let workers_end :=
 
 let main :=
   | (_ : u32) : u32 -> (
-    let m       := machine_new 0;
+    let m       := alloc machine_size;
+    let _       := machine_begin m;
     let room    := alloc 4096;
     let dir     := slice_name room (host_arg (1, room));
     let _       := host_monotonic 0;

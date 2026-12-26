@@ -1,0 +1,150 @@
+// The laws of chapter 46 on maps of 0 to 30 keys, once with a hash that spreads the keys
+// and once with one that gives all of them the same number. Two maps are alike if they
+// have as many keys and each number up to 99 leads to the same value.
+let env.std.hash
+let env.std.hash_map
+let env.std.hash_map.(hash_map)
+
+let r := arena 4000000
+
+let main :=
+  | () -> (
+    let spread := sizes 0 0 0;
+    let all    := sizes 5 0 spread;
+    log "${all} of 620 laws are broken"
+  )
+
+let sizes : u32 -> u32 -> u32 -> u32 / log, alloc, fail oom, state, diverge :=
+  | kind n broken when n < 31 -> (
+    let put  := puts kind n broken;
+    let out  := takes kind n put;
+    let kept := keeps kind n out;
+    sizes kind (n + 1) kept
+  )
+  | _ _ broken -> broken
+
+// Key 7 is in the map from the second size on, and key 200 never is.
+let puts : u32 -> u32 -> u32 -> u32 / log, alloc, fail oom, state, diverge :=
+  | kind n broken -> (
+    let m   := made kind n;
+    let one := mut (made kind n);
+    hash_map.insert (number kind) same 7 1 one;
+    let got  := law "get of insert" n (equal (value kind 7 one) 2) broken;
+    let rest := law "insert of another" n (alike_without 7 kind one m) got;
+    let two  := mut (made kind n);
+    hash_map.insert (number kind) same 7 5 two;
+    hash_map.insert (number kind) same 7 1 two;
+    let twice := law "insert again" n (alike kind two one) rest;
+    let roomy := mut (made kind n);
+    hash_map.reserve (3 * n) roomy;
+    law "reserve" n (alike kind roomy m) twice
+  )
+
+let takes : u32 -> u32 -> u32 -> u32 / log, alloc, fail oom, state, diverge :=
+  | kind n broken -> (
+    let m   := made kind n;
+    let one := mut (made kind n);
+    hash_map.remove (number kind) same 7 one;
+    let gone := law "get of remove" n (equal (value kind 7 one) 0) broken;
+    let rest := law "remove of another" n (alike_without 7 kind one m) gone;
+    let back := mut (made kind n);
+    hash_map.insert (number kind) same 200 1 back;
+    hash_map.remove (number kind) same 200 back;
+    law "remove of insert" n (alike kind back m) rest
+  )
+
+let keeps : u32 -> u32 -> u32 -> u32 / log, alloc, fail oom, state, diverge :=
+  | kind n broken -> (
+    let m   := made kind n;
+    let one := mut (made kind n);
+    hash_map.retain odd one;
+    let few   := law "get of retain" n (kept_from 0 kind one m) broken;
+    let count := hash_map.look (| (c : u32) (k v : ref u32) -> c + 1) 0 one;
+    let seen  := law "look" n (equal count (present 0 0 kind one)) few;
+    law "size" n (equal count (hash_map.size one)) seen
+  )
+
+// The values of a map are the products of its keys with themselves.
+let made : u32 -> u32 -> hash_map u32 u32 / alloc, fail oom, state, diverge :=
+  | kind n -> (
+    let m : hash_map u32 u32 := mut (hash_map.empty_in r);
+    fill kind n m;
+    m
+  )
+
+let fill :
+  u32 -> u32 -> mut (hash_map u32 u32) -> () / alloc, fail oom, state, diverge :=
+  | _ 0 _    -> ()
+  | kind n m -> (
+    let k := rem (n * 7) 100;
+    hash_map.insert (number kind) same k (k * k) m;
+    fill kind (n - 1) m
+  )
+
+// The value under a key and one more, or 0.
+let value : u32 -> u32 -> ref (hash_map u32 u32) -> u32 / diverge :=
+  | kind k m -> match hash_map.get (number kind) same k m with
+    | some v -> u32 v + 1
+    | none   -> 0
+
+let alike : u32 -> ref (hash_map u32 u32) -> ref (hash_map u32 u32) -> bool / diverge :=
+  | kind x y when hash_map.size x < hash_map.size y -> false
+  | kind x y when hash_map.size y < hash_map.size x -> false
+  | kind x y -> alike_without 100 kind x y
+
+let alike_without :
+  u32 -> u32 -> ref (hash_map u32 u32) -> ref (hash_map u32 u32) -> bool / diverge :=
+  | but kind x y -> alike_from 0 but kind x y
+
+let alike_from :
+  u32 -> u32 -> u32 -> ref (hash_map u32 u32) -> ref (hash_map u32 u32) ->
+    bool / diverge :=
+  | k but kind x y when k < 100 -> (
+    let same_value := match k with
+      | _ when k = but -> true
+      | _              -> equal (value kind k x) (value kind k y);
+    match same_value with
+      | true  -> alike_from (k + 1) but kind x y
+      | false -> false
+  )
+  | _ _ _ _ _ -> true
+
+let kept_from :
+  u32 -> u32 -> ref (hash_map u32 u32) -> ref (hash_map u32 u32) -> bool / diverge :=
+  | k kind x y when k < 100 -> (
+    let there := match rem k 2 with
+      | 0 -> 0
+      | _ -> value kind k y;
+    match equal (value kind k x) there with
+      | true  -> kept_from (k + 1) kind x y
+      | false -> false
+  )
+  | _ _ _ _ -> true
+
+let present : u32 -> u32 -> u32 -> ref (hash_map u32 u32) -> u32 / diverge :=
+  | k count kind m when k < 100 -> (
+    match value kind k m with
+      | 0 -> present (k + 1) count kind m
+      | _ -> present (k + 1) (count + 1) kind m
+  )
+  | _ count _ _ -> count
+
+let equal : u32 -> u32 -> bool :=
+  | x y -> decide_bool (x = y)
+
+let odd : ref u32 -> ref u32 -> bool :=
+  | k _ -> 0 < rem k 2
+
+let law : string -> u32 -> bool -> u32 -> u32 / log :=
+  | _ _ true broken     -> broken
+  | name n false broken -> (
+    log "${name} of ${n} keys";
+    broken + 1
+  )
+
+let number : u32 -> ref u32 -> u64 :=
+  | 0 k   -> hash.mix (u64 k)
+  | all _ -> u64 all
+
+let same : ref u32 -> ref u32 -> bool :=
+  | x y -> decide_bool (u32 x = u32 y)

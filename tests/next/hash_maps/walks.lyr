@@ -1,0 +1,133 @@
+// Twelve walks of sixty steps over a map from a number to a number and over a set. A
+// line has how many keys there are and a hash of the rows after every step of a walk, as
+// a model in Python has them. Walks 1 to 4 spread the keys, 5 to 8 give eight hashes to
+// all of them, and 9 to 12 give every key the same one.
+let env.std.hash
+let env.std.hash_map
+let env.std.hash_map.(entry, hash_map)
+let env.std.hash_set
+let env.std.hash_set.(hash_set)
+
+let r := arena 1000000
+
+let main :=
+  | () -> walk_from 1
+
+let walk_from : u32 -> () / log, alloc, fail oom, state, diverge :=
+  | seed when seed < 13 -> (
+    let m : hash_map u32 u32 := mut (hash_map.empty_in r);
+    let s : hash_set u32     := mut (hash_set.empty_in r);
+    log (walk (seed - 1 >> 2) 60 (seed * 7919) 0 m s);
+    walk_from (seed + 1)
+  )
+  | _                   -> ()
+
+let walk :
+  u32 -> u32 -> u32 -> u64 -> mut (hash_map u32 u32) -> mut (hash_set u32) ->
+    string / alloc, fail oom, state, diverge :=
+  | _ 0 _ h m s -> "${hash_map.size m} ${hash_set.size s} ${h}"
+  | kind n seed h m s -> (
+    let next := seed * 1664525 + 1013904223;
+    let x    := next >> 16;
+    let k    := rem (x >> 4) 40;
+    let told := step kind (rem x 16) k m;
+    let set  := put kind (rem x 5) k s;
+    let all  := taken (taken (taken (taken h told) set) (hash_of m)) (set_hash s);
+    walk kind (n - 1) next all m s
+  )
+
+let taken : u64 -> u64 -> u64 :=
+  | h x -> h * 1099511628211 + x
+
+let hash_of : ref (hash_map u32 u32) -> u64 / diverge :=
+  | m ->
+    hash_map.look (| (h : u64) (k v : ref u32) -> (h * 31 + u64 k) * 31 + u64 v + 1) 7 m
+
+let set_hash : ref (hash_set u32) -> u64 / diverge :=
+  | s -> hash_set.look (| (h : u64) (x : ref u32) -> h * 31 + u64 x + 1) 7 s
+
+// Do one of sixteen things with a small number, and tell what it answers.
+let step :
+  u32 -> u32 -> u32 -> mut (hash_map u32 u32) ->
+    u64 / alloc, fail oom, state, diverge :=
+  | kind 0 k m -> gone (hash_map.remove (number kind) same k m)
+  | kind 1 k m -> gone (hash_map.remove (number kind) same k m)
+  | kind 2 k m -> gone (hash_map.remove (number kind) same k m)
+  | kind 3 k m -> (
+    hash_map.retain (leaves (rem k 5)) m;
+    0
+  )
+  | kind 4 k m -> clear_at k m
+  | kind 5 k m -> (
+    hash_map.reserve k m;
+    0
+  )
+  | kind 6 k m -> seen (hash_map.get (number kind) same k m)
+  | kind 7 k m -> yes (hash_map.contains (number kind) same k m)
+  | kind 8 k m -> (
+    hash_map.update (number kind) same (doubled k) 3 k m;
+    0
+  )
+  | kind 9 k m -> (
+    hash_map.update (number kind) same (doubled k) 5 (k + 1) m;
+    0
+  )
+  | kind a k m -> (
+    let old := hash_map.insert (number kind) same k (a * k) m;
+    let new := hash_map.insert (number kind) same (rem (k * 7) 40) a m;
+    back old * 1000 + back new
+  )
+
+let clear_at : u32 -> mut (hash_map u32 u32) -> u64 / state, diverge :=
+  | 7 m -> (
+    hash_map.clear m;
+    1
+  )
+  | _ _ -> 0
+
+let put :
+  u32 -> u32 -> u32 -> mut (hash_set u32) -> u64 / alloc, fail oom, state, diverge :=
+  | kind 0 k s -> back (hash_set.remove (number kind) same k s)
+  | kind 1 k s -> yes (hash_set.contains (number kind) same k s)
+  | kind 2 k s -> (
+    hash_set.retain (stays (rem k 7)) s;
+    0
+  )
+  | kind _ k s -> yes (hash_set.insert (number kind) same k s)
+
+let number : u32 -> ref u32 -> u64 :=
+  | 0 x -> hash.mix (u64 x)
+  | 1 x -> u64 x & 7
+  | _ _ -> 5
+
+let same : ref u32 -> ref u32 -> bool :=
+  | x y -> decide_bool (u32 x = u32 y)
+
+let doubled : u32 -> mut u32 -> () / state :=
+  | k v -> (
+    v := v * 2 + k;
+  )
+
+let leaves : u32 -> ref u32 -> ref u32 -> bool :=
+  | n k v when rem (k + v) 5 = n -> false
+  | _ _ _ -> true
+
+let stays : u32 -> ref u32 -> bool :=
+  | n x when rem x 7 = n -> false
+  | _ _ -> true
+
+let gone : option (entry u32 u32) -> u64 :=
+  | some x -> u64 x.key * 1000 + u64 x.value + 1
+  | none   -> 0
+
+let seen : option (ref u32) -> u64 :=
+  | some v -> u64 v + 1
+  | none   -> 0
+
+let back : option u32 -> u64 :=
+  | some v -> u64 v + 1
+  | none   -> 0
+
+let yes : bool -> u64 :=
+  | true  -> 1
+  | false -> 0

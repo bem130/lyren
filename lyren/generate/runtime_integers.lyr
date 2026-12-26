@@ -170,7 +170,9 @@ let wide_difference :=
 
 // The product of two words is whole in 64 bits. Each is two parts of 16
 // bits, and no sum of the parts' products here leaves a word: the largest
-// product, 65535 times 65535, still leaves room for two more parts.
+// product, 65535 times 65535, still leaves room for two more parts. The lifter knows this
+// function by its records and makes one multiplication of it, see product_place of
+// coda/lift/runtime.lyr. So change both together.
 let word_product :=
   | (first second : u32) : (u32, u32) -> (
     let (a, b) := (first  % 65536, first  / 65536);

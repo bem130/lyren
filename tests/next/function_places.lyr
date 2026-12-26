@@ -1,0 +1,38 @@
+// A generic function that takes a function which changes a place. That one comes first,
+// so it alone tells the type of the place.
+let r := arena 1000
+
+let main :=
+  | () -> (
+    let n := mut 3;
+    act_on one_more n;
+    act_on (plus 5) n;
+    let xs : vector u32 := mut (vector.empty_in r ());
+    act_on seven xs;
+    act_on seven xs;
+    let s := mut "a";
+    act_on (
+      | (t : mut string) -> (
+        t := "b";
+      )
+    ) s;
+    log "${n} ${vector.len xs} ${s}"
+  )
+
+let act_on : (mut v -> () / e) -> mut v -> () / e :=
+  | act x -> act x
+
+let one_more : mut u32 -> () / state :=
+  | n -> (
+    n := n + 1;
+  )
+
+let plus : u32 -> mut u32 -> () / state :=
+  | k n -> (
+    n := n + k;
+  )
+
+let seven : mut (vector u32) -> () / alloc, state :=
+  | xs -> (
+    vector.push 7 xs;
+  )

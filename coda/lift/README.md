@@ -44,6 +44,7 @@ function `main` for the entry, `alloc` for the routine that takes memory, and
 | The index of `get` or `put` | `lt_u` with the size, `check`, `add`, and then `load8` or `store8` |
 | The index p of `get4` or `put4` | p + 3 as an `i64`, `lt_u` with the size, `check`, `add`, and then `load32` or `store32` |
 | The sum of sixteen digits that programs of S0 write for [the bits that two words share](../../lyren/std/num/bits.lyr), 351 records | `and` |
+| The function of programs of S0 that [multiplies two words](../../lyren/generate/lowering.md) in parts of 16 bits and gives both halves, 92 records | `extend_u` of both, `mul`, `wrap` for the low half, `shr_u` by 32 and `wrap` for the high one |
 | A byte that is stored or written | A `check` that it is less than 256 before it |
 | A word of a sum or a list in the arena | `load32` or `store32` |
 | The two bytes at address 0 that count the free bytes for frames | A room of 64,512 bytes, with `enter N` and `leave N` for a frame of N bytes, and `room` where `slack ()` reads them |

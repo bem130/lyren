@@ -67,7 +67,7 @@ let walk :=
     let _     := match calls_itself b first stop with
       | false -> 0
       | true  -> functions.inputs b n |> turn b;
-    let _ := functions.body b n |> records b stop;
+    let _ := functions.body b n |> product b |> records b stop;
     let _ := match cells.load b room.joins with
       | _ when cells.load b room.joins = cells.load b room.opened -> 0
       | _ -> refusal.record b first;
@@ -338,6 +338,37 @@ let shared_bits :=
     let _ := out.pair b "and" x y;
     let _ := values.define b |> values.push b;
     behind
+  )
+
+// A function that only multiplies two words has its two inputs on the stack here, and
+// both halves of the product at its end.
+let product :=
+  | (b : bytes) (i : u32) : u32 -> match runtime.product_place b i with
+    | runtime.nowhere  -> i
+    | runtime.behind k -> (
+      let _     := run b runtime.product_records;
+      let y     := values.pop b |> widen b;
+      let x     := values.pop b |> widen b;
+      let _     := out.pair b "mul" x y;
+      let whole := values.define b;
+      let _     := narrow b whole;
+      let _     := out.wide_literal b 32;
+      let width := values.define b;
+      let _     := out.pair b "shr_u" whole width;
+      let _     := values.define b |> narrow b;
+      k
+    )
+
+let widen :=
+  | (b : bytes) (v : u32) : u32 -> (
+    let _ := out.single b "extend_u" v;
+    values.define b
+  )
+
+let narrow :=
+  | (b : bytes) (v : u32) : u32 -> (
+    let _ := out.single b "wrap" v;
+    values.define b |> values.push b
   )
 
 let last_is_below :=

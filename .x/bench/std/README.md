@@ -3,8 +3,9 @@
 [Benchmarks](../README.md)
 
 Each program here makes its input itself, does its work with
-[env.std.vector](../../../lyren/std/next/vector.md) and prints a line that depends on every
-item. The report times them, alone or beside the same programs in three other languages. It
+[env.std.vector](../../../lyren/std/next/vector.md) or
+[env.std.hash_map](../../../lyren/std/next/hash_map.md) and prints a line that depends on
+every item. The report times them, alone or beside the same programs in three other languages. It
 stops if two programs of one name print different lines.
 
 | Program | Work | Lyren | Go | Rust | MoonBit |
@@ -13,8 +14,11 @@ stops if two programs of one name print different lines.
 | `stable` | 500,000 records by a key that many share | `sort` | `slices.SortStableFunc` | `sort_by` | `stable_sort_by` |
 | `search` | 2,000,000 searches in 100,000 numbers | `search` | `slices.BinarySearchFunc` | `binary_search_by` | `binary_search_by` |
 | `sweep` | 3,000,000 numbers: keep some, turn round, rotate, drop neighbors | `retain`, `reverse`, `rotate`, `dedup` | `slices`, three `Reverse` to rotate | `Vec` | `Array`, a loop to rotate |
+| `tally` | 4,000,000 counts of 500,000 numbers, 1,000,000 looks, every third key out, 1,000,000 more counts | `update`, `get`, `remove` | `map` | `HashMap` | `HashMap` |
+| `names` | 3,000,000 looks for texts among 200,000 that are there and as many that are not | `insert`, `get` | `map` | `HashMap` | `HashMap` |
 
-All take the order or the test as a function, as programs with records do. Run the report
+All take the order or the test as a function, as programs with records do, and the
+maps of the other three hash as they do by default. Run the report
 from the root of the repository on Linux x86-64.
 
 ```sh
@@ -42,7 +46,9 @@ folder or without the compiler. The latest table comes from `go build` of go1.27
 `rustc -O` 1.100.1 and `moon build --target native --release` of moon 0.1.20261218.
 
 [core.md](../../../lyren/std/core.md#speed) has that table.
-[performance.md](../performance.md#a-vector-in-place--2026-12-26) tells what changed it.
+performance.md tells what changed it for
+[vectors](../performance.md#a-vector-in-place--2026-12-26) and for
+[maps](../performance.md#a-map-in-place--2026-12-26).
 
 To add a program write it here and put its name into `program_name` in
 [report.lyr](report.lyr).

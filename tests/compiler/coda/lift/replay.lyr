@@ -34,7 +34,8 @@ let main :=
     let _     := in_child dir "tools" built;
     let runs  := every_line dir (lift_file "runs.txt") lifted;
     let _     := report runs " programs did the same as modules\n";
-    let _     := in_child dir "joined" counted;
+    let _     := in_child dir "joined 2 [\"and\"" counted;
+    let _     := in_child dir "multiplied 1 [\"shr_u\"" counted;
     let _     := every_line dir (lift_file "changed.txt")   changed_run;
     let asks  := every_line dir (lift_file "processes.txt") asked;
     let _     := report asks " runs of a process ended as stated\n";
@@ -61,7 +62,7 @@ let answer_line :=
     | lifted      -> lift_line dir line
     | carried     -> carry_line dir line
     | refused     -> refuse_line dir line
-    | counted     -> count_joined dir line
+    | counted     -> count_line dir line
     | changed_run -> change_line dir line
     | asked       -> ask_line dir line
 
@@ -143,23 +144,31 @@ let make_module :=
     0
   )
 
-// Two sums of the program are those that become an instruction, if C0 makes the records
-// for them that the lifter knows.
-let count_joined :=
-  | (dir name : bytes) : u32 -> (
-    let _     := program name |> prepare dir;
-    let count := append_bytes dir "module.json" |> load |> joins_from 0 0;
-    count = 2 |> demand "it joins bits " (digits count)
+// A line has a program, a number and an instruction. The program computes the same in
+// other ways too, so the module has the instruction as often as the lifter knows the
+// records that C0 makes.
+let count_line :=
+  | (dir line : bytes) : u32 -> (
+    let name   := find line 32 0;
+    let number := find line 32 (name + 1);
+    let sought := behind line 32 |> after_space;
+    let _      := slice line 0 name |> program |> prepare dir;
+    let count  := append_bytes dir "module.json" |> load |> times 0 0 sought |> digits;
+    let stated := slice line (name + 1) number;
+    same count stated |> demand (append_bytes line " times ") count
   )
 
-let joins_from :=
-  | (n i : u32) (module : bytes) : u32 -> (
-    let at := find module 91 i;
-    match size module - at with
-      | 0 -> n
-      | _ -> match slice module at (at + 6) |> same "[\"and\"" with
-        | true  -> joins_from (n + 1) (at + 1) module
-        | false -> joins_from n (at + 1) module
+let after_space :=
+  | (text : bytes) : bytes -> slice text (find text 32 0 + 1) (size text)
+
+let times :=
+  | (n i : u32) (sought module : bytes) : u32 -> (
+    let at := find module (get (sought, 0)) i;
+    match size module - at < size sought with
+      | true  -> n
+      | false -> match slice module at (at + size sought) |> same sought with
+        | true  -> times (n + 1) (at + 1) sought module
+        | false -> times n (at + 1) sought module
   )
 
 let image_outcome :=
