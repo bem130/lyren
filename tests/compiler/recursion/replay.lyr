@@ -21,8 +21,8 @@ let recursion_shards : u32 -> bytes :=
     append_bytes (append_bytes types calls) (append_bytes streams numbers)
   )
 
-// One more than the last serial, TYP.REC.305 at this revision.
-let recursion_count := 306
+// One more than the last serial, TYP.REC.306 at this revision.
+let recursion_count := 307
 
 // Build every tool in a child so its buffers stay out of this arena.
 let build_tools : bytes -> bytes -> bytes -> (bytes, bytes) -> bytes -> bytes -> u32 :=
@@ -464,24 +464,44 @@ let write_ring : u32 -> u32 -> u32 -> u32 -> bytes -> bytes -> u32 :=
       | false -> write_ring fd first (i + 1) stop head tail
   )
 
-// All rings before last have count members. The final ring has one more.
-let write_rings : u32 -> u32 -> u32 -> u32 -> bytes -> bytes -> u32 :=
-  | fd first last count head tail -> match first < last with
-    | false -> write_ring fd first first (first + count + 1) head tail
+// All rings before last have count members, and head stands behind each name. The final
+// ring has one more, with final there.
+let write_rings : u32 -> u32 -> u32 -> u32 -> bytes -> bytes -> bytes -> u32 :=
+  | fd first last count head final tail -> match first < last with
+    | false -> write_ring fd first first (first + count + 1) final tail
     | true  -> (
       let _ := write_ring fd first first (first + count) head tail;
-      write_rings fd (first + count) last count head tail
+      write_rings fd (first + count) last count head final tail
     )
 
-let check_rings :
-  bytes -> bytes -> bytes -> u32 -> u32 -> bytes -> bytes -> bytes -> u32 :=
-  | dir buffer said last count head tail expected -> (
+let rings_line :
+  bytes -> bytes -> bytes -> u32 -> u32 -> bytes -> bytes -> bytes -> bytes :=
+  | dir buffer said last count head final tail -> (
     let program := append_bytes dir "recursion-rings.lyr";
     let fd      := checked (open_file program 577 384) program;
-    let _       := write_rings fd 0 last count head tail;
+    let _       := write_rings fd 0 last count head final tail;
     let _       := checked (host_close fd) program;
-    let line    := program_verdict dir buffer said program;
+    program_verdict dir buffer said program
+  )
+
+let check_rings :
+  bytes -> bytes -> bytes -> u32 -> u32 -> bytes -> bytes -> bytes -> bytes -> u32 :=
+  | dir buffer said last count head final tail expected -> (
+    let line := rings_line dir buffer said last count head final tail;
     case_require "rings" line (same_bytes line expected) expected
+  )
+
+// The closure of the final ring takes more than its budget. So a member that asks to be
+// total ends with the limit, and a ring in which none does so keeps diverge.
+let check_budget :
+  bytes -> bytes -> bytes -> u32 -> u32 -> bytes -> bytes -> bytes -> bytes -> u32 :=
+  | dir buffer said last count types inputs tail expected -> (
+    let given := append_bytes " :=\n  | " (append_bytes inputs " -> f");
+    let head  := append_bytes types (append_bytes " / diverge" given);
+    let final := append_bytes types given;
+    let _     := check_rings dir buffer said last count head final tail expected;
+    let line  := rings_line dir buffer said last count head head tail;
+    case_require "rings" line (same_bytes (verdict_named line) "accept") "accept"
   )
 
 let rings_verdict : bytes -> bytes -> bytes -> u32 :=
@@ -489,24 +509,27 @@ let rings_verdict : bytes -> bytes -> bytes -> u32 :=
     // Just the final pair, both requesting totality. The second call
     // starts the first loop when the graphs meet in both orders.
     let total := " : u32 -> u32 :=\n  | (x : u32) -> f";
-    let _   := check_rings dir buffer said 0 1 total " x\n\n" "rejected termination@86";
-    let one := " : u32 -> u32 / diverge :=\n  | (x : u32) -> f";
-    let _   := check_rings dir buffer said 320 10 one " x\n\n" "limit calls@18984";
+    let _     :=
+      check_rings dir buffer said 0 1 total total " x\n\n" "rejected termination@86";
+    let one := " : u32 -> u32";
+    let _   :=
+      check_budget dir buffer said 320 10 one "(x : u32)" " x\n\n" "limit calls@18984";
     // All 96 rings of ten must finish before the ring at f960.
-    let two := " : u32 -> u32 -> u32 / diverge :=\n  | (x : u32) (y : u32) -> f";
-    let _   := check_rings dir buffer said 960 10 two " x y\n\n" "limit calls@75624";
+    let two  := append_bytes one " -> u32";
+    let pair := "(x : u32) (y : u32)";
+    let _    :=
+      check_budget dir buffer said 960 10 two pair " x y\n\n" "limit calls@75624";
     // A ring of ten with three inputs exceeds the budget only when the
     // unknown entries count too.
-    let triple := " : u32 -> u32 -> u32 -> u32 / diverge :=\n";
-    let bind   := "  | (x : u32) (y : u32) (z : u32) -> f";
-    let three  := append_bytes triple bind;
-    let _      := check_rings dir buffer said 9 9 three " x y z\n\n" "limit calls@850";
+    let three  := append_bytes two  " -> u32";
+    let triple := append_bytes pair " (z : u32)";
+    let _      :=
+      check_budget dir buffer said 9 9 three triple " x y z\n\n" "limit calls@850";
     // Eight rotations restore all four inputs. A ninth leaves a permutation
     // whose powers add distinct graphs for the same endpoints.
-    let signature := " : u32 -> u32 -> u32 -> u32 -> u32 / diverge :=\n";
-    let inputs    := "  | (x : u32) (y : u32) (z : u32) (w : u32) -> f";
-    let four      := append_bytes signature inputs;
-    check_rings dir buffer said 320 8 four " y z w x\n\n" "limit calls@37224"
+    let four   := append_bytes three  " -> u32";
+    let inputs := append_bytes triple " (w : u32)";
+    check_budget dir buffer said 320 8 four inputs " y z w x\n\n" "limit calls@37224"
   )
 
 // Only the last of the sixteen entries distinguishes the shrinking call
@@ -535,7 +558,7 @@ let main : u32 -> u32 :=
     let groups := next_filter dir "next-groups.lyr" "elaborate/groups";
     let _      := build_tools dir parse groups checkers evaluator observer;
     let t      := new_tally 0;
-    let said   := alloc 1024;
+    let said   := alloc 32768;
     let _      := replay_shards dir buffer said (alloc 65536) (recursion_shards 0) t 0;
     let _      := complete_tally t 1;
     let _      := locals_verdict dir buffer said 511 "accepted";
