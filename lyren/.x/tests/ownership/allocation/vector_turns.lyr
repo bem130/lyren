@@ -173,3 +173,84 @@ let pour_pure := (
     message := "Growth may ask the provider for slots.",
   ),
 )
+
+// An element of any type may hold a loan, but not one of the vector that gave it back:
+// nobody who says what the element is can name that one.
+let popped_goes_back := (
+  id := "MEM.ALLOC.320",
+  source := raw """
+    let last_first : mut (vector a) -> u32 / alloc, state :=
+      | xs -> match vector.pop xs with
+        | none   -> 0
+        | some x -> (
+          vector.push x xs;
+          vector.len xs
+        )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+)
+
+let refused_goes_back := (
+  id := "MEM.ALLOC.321",
+  source := raw """
+    let either : a -> mut (vector a) -> mut (vector a) -> u32 / alloc, state :=
+      | x xs ys -> match vector.push x xs with
+        | ok _       -> vector.len xs
+        | err (x, _) -> (
+          vector.push x ys;
+          vector.len xs
+        )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+)
+
+// The view lends the elements of a vector that left the other one.
+let popped_vector_viewed := (
+  id := "MEM.ALLOC.322",
+  source := raw """
+    let main :=
+      | (xs : mut (vector (vector u32))) -> match vector.pop xs with
+        | none    -> 0
+        | some ys -> (
+          let part := vector.view ys;
+          vector.truncate 0 xs;
+          slice.len part
+        )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+)
+
+let popped_vector_changed := (
+  id := "MEM.ALLOC.323",
+  source := raw """
+    let main :=
+      | (xs : mut (vector (vector u32))) -> match vector.pop xs with
+        | none    -> 0
+        | some ys -> (
+          let zs   := mut ys;
+          let part := vector.view zs;
+          vector.pop zs;
+          slice.len part
+        )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := overlapping_loans,
+    at := (line := 7, text := "zs;"),
+    message := "The vector that came out has loans of its own.",
+  ),
+)

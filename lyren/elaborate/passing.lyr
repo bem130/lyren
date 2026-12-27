@@ -22,10 +22,47 @@ let end_call : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
           );
         let _ := match true with
           | _ when loan_free e result -> 0
-          | _ when makes              -> hold_part e base (made_place b e head callee)
-          | _ -> pass_call b e head argument base callee result found;
+          | _ when makes -> (
+            let _ := end_vector_loan b e head base;
+            hold_part e base (made_place b e head callee)
+          )
+          | _            -> pass_call b e head argument base callee result found;
         end_value e base held_by_value (opposite (loan_free e result))
       )
+
+// An element that pop or a refused push gives may hold what the vector held, but no loan
+// of the vector itself: whoever says what the element is cannot name that one. A view is
+// such a loan.
+let end_vector_loan : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b e head base -> match vector_head b e head with
+    | false -> 0
+    | true  -> match member_of b (next_sibling b (first_child b head)) with
+      | makes_empty    -> 0
+      | gives_length   -> 0
+      | gives_capacity -> 0
+      | pushes         -> end_taken_loans e base 2
+      | appends        -> 0
+      | pops           -> end_taken_loans e base 1
+      | cuts           -> 0
+      | trades_parts   -> 0
+      | moves_parts    -> 0
+      | gives_view     -> 0
+      | no_member      -> 0
+
+// The loans of the places that the argument with this number lends itself.
+let end_taken_loans : bytes -> u32 -> u32 -> u32 :=
+  | e i number -> match i < loan_count e with
+    | false -> 0
+    | true  -> (
+      let flags := loan_flags e i;
+      let _     := match true with
+        | _ when 0 < loan_holder e i -> 0
+        | _ when opposite (mask_has flags loan_taken) -> 0
+        | _ when flags % loan_part / loan_argument = number ->
+          store_half e (loan_row i) place_unused
+        | _                                                 -> 0;
+      end_taken_loans e (i + 1) number
+    )
 
 let pass_call : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b e head argument base callee result found -> (
