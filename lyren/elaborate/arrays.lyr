@@ -123,7 +123,7 @@ let synth_array : bytes -> bytes -> u32 -> u32 -> u32 :=
     let _       := defer b e (reads_array node) element;
     match expected with
       | 0 -> new_type e type_array element count 0 at
-      | _ when unify_index e (type_second e expected) count -> expected
+      | _ when unify_dimension e expected 0 (type_second e expected) count -> expected
       | _ -> (
         let made := new_type e type_array element count 0 at;
         refuse_type e expected made at

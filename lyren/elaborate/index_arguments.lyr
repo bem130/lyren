@@ -6,6 +6,52 @@ let env.core.num.(u32)
 let env.s0.io.(write)
 let env.s0.mem.(alloc, bytes, get, size)
 
+let dimension_heads := settle_arena_size + syntax_node_limit
+
+let dimension_rows  := dimension_heads + syntax_node_limit * 2
+
+let dimension_end   := dimension_rows + 4096 * 12
+
+let checked_arena : u32 -> bytes :=
+  | tag -> match tag with
+    | 826496076 -> alloc settle_arena_size
+    | 827151436 -> alloc settle_arena_size
+    | 827020364 -> alloc dimension_heads
+    | 843797580 -> alloc dimension_end
+    | _         -> alloc (write 256)
+
+// LTK2 adds a count and twelve bytes per equation. Replace each node
+// number by the next row for the same node. Walking backwards keeps the
+// order of the comparisons within a dimension list.
+let load_dimensions : bytes -> u32 -> u32 :=
+  | e length -> (
+    let _     := load_traces e length;
+    let count := read_image_word 0;
+    match 4096 < count with
+      | true  -> write 256
+      | false -> (
+        let _ := read_image_bytes e dimension_rows (dimension_rows + count * 12);
+        link_dimensions e (length / 4) count
+      )
+  )
+
+let link_dimensions : bytes -> u32 -> u32 -> u32 :=
+  | e nodes count -> match count with
+    | 0 -> 0
+    | _ -> (
+      let row    := dimension_rows + (count - 1) * 12;
+      let number := load_half e row;
+      match true with
+        | _ when number = 0     -> write 256
+        | _ when nodes < number -> write 256
+        | _ -> (
+          let at := dimension_heads + (number - 1) * 2;
+          let _  := store_half e row (load_half e at);
+          let _  := store_half e at count;
+          link_dimensions e nodes (count - 1)
+        )
+    )
+
 let load_traces : bytes -> u32 -> u32 :=
   | e length -> match length % 4 with
     | 0 -> (
@@ -57,7 +103,10 @@ let indexed_calls : bytes -> bytes -> bytes -> bytes -> u32 -> u32 :=
             | _                           -> 0;
           match row with
             | 0 -> 0
-            | n -> index_inputs b e out n (stated_type b e head) (next_sibling b head)
+            | n -> (
+              let _ := show_dimensions b e out n head true;
+              index_inputs b e out n (stated_type b e head) (next_sibling b head)
+            )
         )
         | _ -> 0;
       indexed_calls b e uses out (node + 20)
@@ -83,6 +132,7 @@ let index_inputs : bytes -> bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
         | 36 when type_kind e actual = type_fin   ->
           length_equation b e out n arg (type_first e domain) (type_first e actual)
         | _                                       -> 0;
+      let _    := show_dimensions b e out n arg false;
       let next := resolve e (type_second e ty);
       index_inputs b e out n next (next_sibling b arg)
     )
@@ -126,10 +176,8 @@ let length_equation :
     | _ when closed_index expected -> 0
     | _ when expected = actual     -> 0
     | _ -> (
-      let at    := load_word b (unsettled_row (n - 1) + 4);
-      let left  := spell_constraint b e out 1 n expected;
-      let right := spell_text out left " = " 0;
-      match spell_constraint b e out right 0 actual with
+      let at := load_word b (unsettled_row (n - 1) + 4);
+      match equation_text b e out n expected actual with
         | 0   -> 0
         | end -> (
           let _ := index_place at " argument@" (node_start b arg);
@@ -139,10 +187,63 @@ let length_equation :
         )
     )
 
+let show_dimensions : bytes -> bytes -> bytes -> u32 -> u32 -> bool -> u32 :=
+  | b e out n node result -> match size e = dimension_end with
+    | false -> 0
+    | true  -> (
+      let start := dimension_heads + (node - syntax_node_base) / 10;
+      dimension_lines b e out n node result (load_half e start)
+    )
+
+let dimension_lines :
+  bytes -> bytes -> bytes -> u32 -> u32 -> bool -> u32 -> u32 :=
+  | b e out n node result number -> match number with
+    | 0 -> 0
+    | _ -> (
+      let row    := dimension_rows + (number - 1) * 12;
+      let formal := load_word e (row + 4);
+      let actual := load_word e (row + 8);
+      let _      := match equation_text b e out n formal actual with
+        | 0   -> 0
+        | end -> (
+          let at := load_word b (unsettled_row (n - 1) + 4);
+          let _  := dimension_place at result (node_start b node) (get (e, row + 2));
+          let _  := print_spelling out 1 end;
+          let _  := show_role (get (e, row + 3));
+          write 10
+        );
+      dimension_lines b e out n node result (load_half e row)
+    )
+
+let dimension_place : u32 -> bool -> u32 -> u32 -> u32 :=
+  | at result place axis -> (
+    let _ := print_text "use@" 0;
+    let _ := print_decimal at;
+    let _ := match result with
+      | true  -> print_text " result" 0
+      | false -> (
+        let _ := print_text " argument@" 0;
+        print_decimal place
+      );
+    let _ := write 91;
+    let _ := print_decimal axis;
+    print_text "] " 0
+  )
+
+let equation_text : bytes -> bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b e out n expected actual -> (
+    let left  := spell_constraint b e out 1 n expected;
+    let right := spell_text out left " = " 0;
+    spell_constraint b e out right 0 actual
+  )
+
 let index_role : bytes -> u32 -> u32 :=
   | e arg -> match size e = settle_arena_size with
     | true  -> 0
-    | false -> match get (e, settle_arena_size + (arg - syntax_node_base) / 20) with
+    | false -> show_role (get (e, settle_arena_size + (arg - syntax_node_base) / 20))
+
+let show_role : u32 -> u32 :=
+  | role -> match role with
       | 1 -> print_text " [confirms]"     0
       | 2 -> print_text " [solves]"       0
       | 3 -> print_text " [waited]"       0

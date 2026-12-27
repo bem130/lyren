@@ -530,26 +530,27 @@ let cell_write : bytes -> u32 -> u32 :=
     new_type e type_arrow lent replace 0 at
   )
 
-// Before its arguments are checked, a call's result meets the type expected
-// of it, so some 3 checked against option u8 fixes the input of some to u8
-// and 3 checks as an octet. The walk follows at most 64 arrows of the
-// callee: an overload set chooses by its arguments, and a result that does
-// not meet the type is a type error where the call is checked, as before.
-// Only the shapes meet, since no argument has given its effects yet, and the
-// callee takes a copy: effect variables in the type belong to a call around
-// this one, which solves them later. A constructor that a polymorphic input names
-// waits for the arguments, since the type expected of f u32 only proposes one: for
-// result u32 string that is result u32, and the argument may be the map of a result.
+// Meet the expected result before checking arguments. For example,
+// option u8 tells some 3 to check 3 as an octet. Only shapes meet,
+// since the arguments have given no effects yet. Copy the expected
+// type to keep the outer call's effect variables for it to solve later.
+// Wait for the arguments at overloads and higher-kinded inputs. Keep
+// a direct call head for the trace. Other calls pass zero.
 let meet_result : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
-  | b e callee argument expected left -> (
+  | b e callee argument expected left ->
+    follow_result b e 0 callee argument expected left
+
+let follow_result : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> bool :=
+  | b e head callee argument expected left -> (
     let f := resolve e callee;
     match true with
-      | _ when argument = 0 -> meet_early e expected f
+      | _ when argument = 0 -> result_indices e head expected f
       | _ when left = 0     -> false
       | _ when opposite (type_kind e f = type_arrow) -> false
       | _ when hands_constructor e (type_first e f)  -> false
       | _ ->
-        meet_result b e (type_second e f) (next_sibling b argument) expected (left - 1)
+        follow_result b e head (type_second e f) (next_sibling b argument)
+          expected (left - 1)
   )
 
 let hands_constructor : bytes -> u32 -> bool :=

@@ -259,7 +259,9 @@ With the marks from checker request `M`, request `J` adds
 for array lengths and `fin` bounds and points to indexes written in braces.
 Use checker request `K` with the same `J` to see
 [which arguments fixed an index](../lyren/elaborate/indices.md#which-argument-fixed-the-index)
-and which confirmed a value already found.
+and which confirmed a value already found. The same trace identifies
+[the expected result and inner lengths](../lyren/elaborate/indices.md#matrix-dimensions)
+when a call checks a matrix product.
 
 Ownership, dependent types and effects come first. The
 [roadmap](../lyren/.x/roadmap.md) says in which order they are finished and then

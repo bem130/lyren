@@ -1,19 +1,19 @@
 // Checker request K records which input led to an assignment. The
 // ordinary arena ends after the snapshots. K adds a byte per syntax node
-// and a one-based node number per waiting equation. Zero means no origin.
+// and a one-based origin per waiting equation. Zero means no origin.
 // index_arguments.lyr prints the roles. A retry can promote a waiting
 // argument, but it must never demote a joint solution to a confirmation.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
-let env.s0.mem.(bytes, get, put)
+let env.s0.mem.(bytes, get, put, size)
 
 let check_size   := marked_arena_size + elaborate_snapshot_limit * 2
 
 let trace_input  := check_size
 
-let trace_index  := trace_input  + 4
+let trace_domain := trace_input  + 4
 
-let trace_origin := trace_index  + 4
+let trace_origin := trace_domain + 4
 
 let trace_peer   := trace_origin + 4
 
@@ -21,38 +21,130 @@ let trace_rows   := trace_peer   + 4
 
 let trace_queue  := trace_rows + syntax_node_limit
 
-let traced_size  := trace_queue + elaborate_type_limit * 2
+// Extra origins follow the syntax nodes. Each fits in a half word.
+// A row has a one-based node, axis and role, then the two raw indices.
+// The node is a call head for a result or an argument for an inner axis.
+let trace_last  := trace_queue + elaborate_type_limit * 2
+
+let trace_count := trace_last + 64 * 2
+
+let trace_table := trace_count + 4
+
+let traced_size := trace_table + 4096 * 12
 
 // Save the enclosing call while checking an argument that may itself
 // contain calls. Only compare the index in this input's domain.
 let traced_argument : bytes -> bytes -> u32 -> u32 -> bool :=
   | b e callee argument -> (
     let previous := load_word e trace_input;
-    let expected := load_word e trace_index;
+    let expected := load_word e trace_domain;
     let domain   := lent_type e (type_first e callee);
-    let index    := match type_kind e domain with
-      | 46 -> type_second e domain
-      | 36 -> type_first  e domain
-      | _  -> 0;
-    let number := (argument - syntax_node_base) / 20 + 1;
-    let _      := store_word e trace_input number;
-    let _      := store_word e trace_index index;
-    let fits   := take_used b e callee argument;
-    let _      := store_word e trace_index expected;
-    let _      := store_word e trace_input previous;
+    let number   := (argument - syntax_node_base) / 20 + 1;
+    let _        := store_word e trace_input  number;
+    let _        := store_word e trace_domain domain;
+    let fits     := take_used b e callee argument;
+    let _        := store_word e trace_domain expected;
+    let _        := store_word e trace_input  previous;
     fits
   )
 
-let trace_equation : bytes -> u32 -> u32 -> bool :=
-  | e left right -> (
-    let index := load_word e trace_index;
-    let input := match true with
-      | _ when closed_index index -> 0
-      | _ when index = left       -> load_word e trace_input
-      | _ when index = right      -> load_word e trace_input
-      | _                         -> 0;
-    trace_solve e input left right
+// meet_early checks the result against its context before the arguments.
+// A head above syntax_node_limit distinguishes this from an input.
+let result_indices : bytes -> u32 -> u32 -> u32 -> bool :=
+  | e head expected found -> match size e = traced_size with
+    | false -> meet_early e expected found
+    | true  -> (
+      let previous := load_word e trace_input;
+      let outer    := load_word e trace_domain;
+      let number   := match head with
+        | 0 -> 0
+        | _ -> syntax_node_limit + (head - syntax_node_base) / 20 + 1;
+      let _    := store_word e trace_input number;
+      let _    := store_word e trace_domain (lent_type e found);
+      let fits := meet_early e expected found;
+      let _    := store_word e trace_domain outer;
+      let _    := store_word e trace_input  previous;
+      fits
+    )
+
+// Track the array or fin record itself. In a square matrix the same
+// index occurs twice but only the first comparison can assign it.
+let unify_dimension : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
+  | e one two left right -> match size e = traced_size with
+    | false -> solve_index e left right
+    | true  -> (
+      let domain := load_word e trace_domain;
+      let input  := load_word e trace_input;
+      let slot   := match input with
+        | 0 -> 0
+        | _ -> dimension_origin e input domain one two left right 1;
+      trace_solve e slot left right
+    )
+
+let dimension_origin :
+  bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | e input domain one two left right axis -> match true with
+    | _ when domain = 0   -> 0
+    | _ when domain = one -> save_dimension e input axis left  right
+    | _ when domain = two -> save_dimension e input axis right left
+    | _ when axis = 64    -> 0
+    | _ when type_kind e domain = type_array -> (
+      let inner := lent_type e (type_first e domain);
+      dimension_origin e input inner one two left right (axis + 1)
+    )
+    | _                                      -> 0
+
+let save_dimension : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | e input axis formal actual -> match true with
+    | _ when closed_index formal -> 0
+    | _ when input < syntax_node_limit + 1 -> match axis with
+      | 1 -> input
+      | _ -> extra_dimension e input axis formal actual
+    | _ -> extra_dimension e (input - syntax_node_limit) axis formal actual
+
+// A nested literal checks the same inner length for every row.
+// Reuse its origin so a later confirmation keeps the first assignment.
+let extra_dimension : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | e number axis formal actual -> (
+    let last  := trace_last + (axis - 1) * 2;
+    let prior := load_half e last;
+    let saved := trace_table + (prior - 1) * 12;
+    match true with
+      | _ when formal = actual -> 0
+      | _ when prior = 0       -> add_dimension e number axis formal actual last
+      | _ when load_half e saved = number ->
+        same_dimension e saved prior formal actual
+      | _ -> add_dimension e number axis formal actual last
   )
+
+let same_dimension : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | e saved prior formal actual -> match true with
+    | _ when load_word e (saved + 4) = formal -> match load_word e (saved + 8) with
+      | other when other = actual -> syntax_node_limit + prior
+      | _                         -> 0
+    | _                                       -> 0
+
+let add_dimension : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | e number axis formal actual last -> (
+    let count := load_word e trace_count;
+    let row   := trace_table + count * 12;
+    match true with
+      | _ when row = traced_size -> 0
+      | _ -> (
+        let _ := store_half e last (count + 1);
+        let _ := store_half e row number;
+        let _ := put (e, row + 2, axis);
+        let _ := store_word e (row + 4) formal;
+        let _ := store_word e (row + 8) actual;
+        let _ := store_word e trace_count (count + 1);
+        syntax_node_limit + count + 1
+      )
+  )
+
+let trace_slot : u32 -> u32 :=
+  | input -> match syntax_node_limit < input with
+    | false -> trace_rows + input - 1
+    | true  -> trace_table + (input - syntax_node_limit - 1) * 12 + 3
 
 let trace_solve : bytes -> u32 -> u32 -> u32 -> bool :=
   | e input left right -> (
@@ -74,9 +166,9 @@ let trace_known : bytes -> u32 -> u32 -> u32 :=
     | _ when elaborate_failed e         -> 0
     | _ when 0 < load_word e trace_peer -> 0
     | input -> match terms_of e one type_meta + terms_of e two type_meta with
-      | 0 -> match get (e, trace_rows + input - 1) with
-        | 0 -> put (e, trace_rows + input - 1, 1)
-        | 3 -> put (e, trace_rows + input - 1, 6)
+      | 0 -> match get (e, trace_slot input) with
+        | 0 -> put (e, trace_slot input, 1)
+        | 3 -> put (e, trace_slot input, 6)
         | _ -> 0
       | _ -> 0
 
@@ -86,8 +178,8 @@ let trace_wait : bytes -> u32 -> u32 :=
     let _     := store_half e (trace_queue + (number - 1) * 2) input;
     match input with
       | 0 -> 0
-      | _ -> match get (e, trace_rows + input - 1) with
-        | 0 -> put (e, trace_rows + input - 1, 3)
+      | _ -> match get (e, trace_slot input) with
+        | 0 -> put (e, trace_slot input, 3)
         | _ -> 0
   )
 
@@ -114,14 +206,14 @@ let trace_assignment : bytes -> u32 :=
       | _ when 0 < peer    -> (
         let _ := match peer with
           | 1 -> 0
-          | _ -> put (e, trace_rows + peer - 2, 5);
+          | _ -> put (e, trace_slot (peer - 1), 5);
         match current with
           | 0 -> 0
-          | _ -> put (e, trace_rows + current - 1, 5)
+          | _ -> put (e, trace_slot current, 5)
       )
       | _ when current = 0 -> 0
       | _ -> (
-        let row := trace_rows + current - 1;
+        let row := trace_slot current;
         match get (e, row) with
           | 3 -> put (e, row, 4)
           | 4 -> 0

@@ -199,6 +199,50 @@ nothing about whether an argument can be removed. The rows retain their
 source order. An explicit index and an equation without a recorded origin
 keep the spelling of `J` with `M`.
 
+### Matrix dimensions
+
+The result of a call meets its expected type before the arguments are
+checked. Ask for `K` and `J` on this [matrix product](../.x/tests/inference/indices/products.lyr).
+
+```lyren
+let product :=
+  {m @ 0 : nat} -> {k @ 0 : nat} -> {n @ 0 : nat} ->
+    array (array f32 k) m -> array (array f32 n) k -> array (array f32 n) m
+
+let target :=
+  | (matmul : product) (a : array (array f32 4) 3) (b : array (array f32 8) 4)
+    : array (array f32 8) 3 ->
+    matmul a b
+```
+
+```text
+accepted
+use@273 n@52 = 8
+use@273 k@35 = 4
+use@273 m@18 = 3
+use@273 result[1] m = 3 [solves]
+use@273 result[2] n = 8 [solves]
+use@273 argument@280 m = 3 [confirms]
+use@273 argument@280[2] k = 4 [solves]
+use@273 argument@282 k = 4 [confirms]
+use@273 argument@282[2] n = 8 [confirms]
+```
+
+The expected matrix has three rows and eight columns. These counts fix
+`m` and `n`. The four columns of `a` fix `k`, which the four rows of `b`
+confirm. Remove the result annotation and the rows of `a` fix `m`, while
+the columns of `b` fix `n`.
+
+Read `[1]` as the outer length and `[2]` as the length of each row.
+The outer argument keeps its original label without a number in brackets.
+A `fin` in an array contributes its bound at the next dimension.
+`result` refers to the type expected at this call, which can come from
+a surrounding expression. The offset after `use@` points to the call.
+A product in the result can wait for a factor from an argument.
+Only direct calls with printable equations have these rows. See the
+[trace format and limits](README.md#index-trace-format) for the two
+versions of the checked image.
+
 ### Why a length fails
 
 The checker reports the constraint that remains after cancellation.

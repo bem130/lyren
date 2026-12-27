@@ -98,7 +98,7 @@ let meet_expected : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
       | false -> 0;
     match expected with
       | 0 -> false
-      | _ -> meet_result b e callee given expected 64
+      | _ -> follow_result b e head callee given expected 64
   )
 
 // ANSWERS (c ()) s f g runs c () and answers its requests: f and g take the inputs s of
