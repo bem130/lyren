@@ -57,8 +57,8 @@ ok goes up before it comes down
 - **Notes explain.** `note "for ${n}"` says with which values a loop or a
   [sample](sample.md) got to a wrong expectation. Those before the first miss stand
   below the title and those after it where they come. A case that is right shows none.
-- **Many inputs.** [env.std.testing.sample](sample.md) draws the inputs of a case and
-  finds a small one that goes wrong.
+- **Many inputs.** [env.std.testing.sample](sample.md) can look for a small failing
+  sample or [try every row](sample.md#every-row) within a limit.
 - **Other effects pass.** A case may ask a [state](handlers.md) that is open around it or
   within it, and the operations of the host. A failure that no case answers with
   `attempt` leaves the program, which names it and ends there with status 1.

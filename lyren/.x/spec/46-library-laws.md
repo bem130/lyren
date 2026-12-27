@@ -518,6 +518,23 @@ The last two hold for a body that keeps nothing from one run to the next.
 [ranges.lyr](../../../tests/next/testing/ranges.lyr) and
 [smaller.lyr](../../../tests/next/testing/smaller.lyr) test them. None has a proof.
 
+For `exhaustive limit body`, take a terminating body whose draws and expectations
+depend only on the answers so far. Each `draw most one` branches on every number
+from zero to `most` in order, whatever the sampling weight `one`. Finish each
+branch before the next. A body without draws has one row, the empty one.
+
+- A successful search visits every row once. It may finish on row `limit`.
+- The first row that misses an expectation ends the search. Replay it once for
+  the report, outside the limit. The order here compares the first differing
+  answers and gives no preference to shorter rows.
+- If another row remains at the limit, or storage for a row runs out, report
+  an incomplete search through `missed`. A limit of zero runs no body.
+
+[Exhaustive draws](../../../tests/next/testing/exhaustive.lyr),
+[incomplete searches](../../../tests/next/testing/incomplete.lyr) and
+[long rows](../../../tests/next/testing/long_rows.lyr) exercise these laws.
+They have no proof yet.
+
 ## Sums and texts of data
 
 `env.std.checksum.crc32` and `env.std.checksum.adler32` have the same names. x and y are

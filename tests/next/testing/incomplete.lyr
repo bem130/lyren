@@ -1,0 +1,60 @@
+let env.std.state.(get, put, run)
+let env.std.testing.(it, missed, note, suite)
+let env.std.testing.sample.(draw, exhaustive, flag, index, up_to)
+
+let main :=
+  | () -> with suite (
+    with (
+      it "zero leaves even the empty row"
+    ) (exhaustive 0 (| () -> log "unexpected"));
+    with (it "the bound can be the largest word") (exhaustive 3 wide);
+    with (it "the last row misses") (exhaustive 4 late);
+    with (it "a longer row misses before a shorter one") (exhaustive 3 early);
+    with (it "the prefix needs the same bounds") (
+      let _ := with (run (u32 1)) (exhaustive 3 different);
+    );
+    with (it "a prefix cannot end early") (
+      let _ := with (run (u32 1)) (exhaustive 3 shorter);
+    )
+  )
+
+let wide : () -> () / draw, log :=
+  | () -> log "draw ${up_to 0xffffffffffffffff}"
+
+let late : () -> () / draw, missed, note :=
+  | () -> (
+    let a := flag ();
+    let b := flag ();
+    note "the switches are ${a} and ${b}";
+    match (a, b) with
+      | (true, true) -> missed ("both on", "one off")
+      | _            -> ()
+  )
+
+let early : () -> () / draw, log, missed :=
+  | () -> match flag () with
+    | true -> (
+      log "a later row";
+      missed ("one on", "both off")
+    )
+    | false -> (
+      let b := flag ();
+      log "second switch ${b}";
+      match b with
+        | true  -> missed ("one on", "both off")
+        | false -> ()
+    )
+
+let different : () -> () / draw, get u32, put u32 :=
+  | () -> (
+    let _ := up_to (u64 (get ()));
+    put 2;
+  )
+
+let shorter : () -> () / draw, get u32, put u32 :=
+  | () -> match get () with
+    | 0 -> ()
+    | _ -> (
+      let _ := index 2;
+      put 0;
+    )

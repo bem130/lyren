@@ -1,10 +1,8 @@
 // env.std.testing.sample: tests that draw their inputs, see sample.md.
 //
-// A test asks for each number with draw, and each answers. A sample is the row of the
-// numbers that it drew. A sample that misses something runs again on shorter rows and
-// on rows with smaller numbers for as long as one of them misses something, too, so no
-// type needs a function that makes a value smaller. What comes out of such a row went
-// through the same draws, so it is a value that the test could have drawn.
+// A test asks for each number with draw. The same body can sample rows with each
+// or visit every row with exhaustive. Replaying answers through the draws keeps
+// later values within their bounds even when these depend on earlier answers.
 let env.core.arith.(div, mod)
 let env.core.array.(slice, vector)
 let env.core.bool.(bool, false, true)
@@ -12,7 +10,7 @@ let env.core.effect.(diverge, fail, state)
 let env.core.failure.(oom)
 let env.core.mem.(alloc, arena, mem, mut, provider, ref)
 let env.core.num.(i64, u32, u64)
-let env.core.result.(err, ok)
+let env.core.result.(err, ok, result)
 let env.core.text.(string)
 let env.std.hash
 let env.std.num.u64.(width)
@@ -57,10 +55,101 @@ let {pub} seeded :
       | n when n < count -> (
         shrink body c;
         note "sample ${n + 1} of ${count} drew ${row 0 (vector.view c.least) ""}";
-        replay body c
+        replay body c.least
       )
       | _                -> ()
   )
+
+// Only the prefix through the last draw with a larger answer survives a run.
+// A new answer there can change both the length and the bounds of the suffix.
+let progress := (
+  | complete
+  | advance u32
+  | changed
+  | full
+)
+
+let prefix := (
+  values : vector u64,
+  bounds : vector u64,
+  next   : progress,
+)
+
+let {pub} exhaustive :
+  u32 -> (() -> () / (missed, note, draw, e)) -> () / missed, note, alloc, diverge, e :=
+  | limit body -> (
+    let storage := arena 262144;
+    let p       := mut (
+      prefix (
+        values := vector.empty_in storage (),
+        bounds := vector.empty_in storage (),
+        next   := complete,
+      )
+    );
+    explore 0 limit body p
+  )
+
+let explore :
+  u32 -> u32 -> (() -> () / (missed, note, draw, e)) -> mut {r} prefix ->
+    () / missed, note, alloc, state r, diverge, e :=
+  | count limit _ _ when count = limit -> missed ("more after ${count}", "every sample")
+  | count limit body p -> (
+    p.next := complete;
+    let visit : u32 -> bool -> (
+      () -> () / (draw, missed, note, e)
+    ) -> (u32, bool) / alloc, state r, e :=
+      | i bad (draw most _ k) -> k (i + 1) bad (choice i most p)
+      | i _   (missed _ k)    -> k i true ()
+      | i bad (note   _ k)    -> k i bad  ()
+      | i bad _               -> (i, bad);
+    let (used, bad) := with (visit 0 false) (body ());
+    match p.next with
+      | changed -> missed ("a different bound on the same prefix", "every sample")
+      | full    -> missed ("no room for another draw", "every sample")
+      | _ when used < vector.len p.values ->
+        missed ("fewer draws on the same prefix", "every sample")
+      | _ when bad -> (
+        note "sample ${count + 1} drew ${row 0 (vector.view p.values) ""}";
+        replay body p.values
+      )
+      | complete   -> ()
+      | advance i when i < vector.len p.values -> (
+        p.values[i] := p.values[i] + 1;
+        vector.truncate (i + 1) p.values;
+        vector.truncate (i + 1) p.bounds;
+        explore (count + 1) limit body p
+      )
+      | _ -> missed ("a missing draw", "every sample")
+  )
+
+// A draw has to resume its caller even when the row cannot be recorded. Keep
+// the first problem until the body returns and give zeros for the rest.
+let choice : u32 -> u64 -> mut {r} prefix -> u64 / alloc, state r :=
+  | i most p -> match p.next with
+    | changed -> 0
+    | full    -> 0
+    | _ -> match recorded i most p with
+      | err why -> (
+        p.next := why;
+        0
+      )
+      | ok n when n < most -> (
+        p.next := advance i;
+        n
+      )
+      | ok n -> n
+
+let recorded : u32 -> u64 -> mut {r} prefix -> result u64 progress / alloc, state r :=
+  | i most p when i < vector.len p.values -> (
+    match number_at i p.bounds with
+      | bound when bound = most -> ok (number_at i p.values)
+      | _                       -> err changed
+  )
+  | _ most p -> match vector.push most p.bounds with
+    | err _ -> err full
+    | ok _  -> match vector.push (u64 0) p.values with
+      | err _ -> err full
+      | ok _  -> ok 0
 
 let empty_in : provider -> u64 -> choices :=
   | p seed ->
@@ -103,28 +192,26 @@ let misses :
     with (quiet false) (body ())
   )
 
-// The smallest sample again, and everybody hears. A test that asks something else than
+// The failing sample again, and everybody hears. A test that asks something else than
 // draw may do other things this time.
 let replay :
-  (() -> () / (missed, note, draw, e)) -> mut {r} choices ->
-    () / alloc, state r, missed, note, e :=
-  | body c -> (
-    plan_least c;
-    vector.truncate 0 c.made;
-    let open : bool -> (
+  (() -> () / (missed, note, draw, e)) -> ref (vector u64) -> () / missed, note, e :=
+  | body xs -> (
+    let open : u32 -> bool -> (
       () -> () / (missed, note, draw, e)
-    ) -> bool / missed, note, alloc, state r, e :=
-      | _ (missed texts k)  -> (
+    ) -> bool / missed, note, e :=
+      | i _ (missed texts k)    -> (
         missed texts;
-        k true ()
+        k i true ()
       )
-      | found (note line k) -> (
+      | i found (note line k)   -> (
         note line;
-        k found ()
+        k i found ()
       )
-      | found (draw most one k) -> k found (answer most one c)
-      | found _                 -> found;
-    match with (open false) (body ()) with
+      | i found (draw most _ k) ->
+        k (smaller (i + 1) (vector.len xs)) found (planned i most xs)
+      | _ found _ -> found;
+    match with (open 0 false) (body ()) with
       | true  -> ()
       | false -> missed ("nothing wrong when it ran again", "the same each time")
   )
@@ -188,9 +275,6 @@ let copy_row : u32 -> u32 -> mut {r} choices -> () / alloc, state r :=
 let number_at : u32 -> ref (vector u64) -> u64 :=
   | i xs when i < vector.len xs -> xs[i]
   | _ _ -> 0
-
-let plan_least : mut {r} choices -> () / alloc, state r :=
-  | c -> plan_without 0 0 c
 
 // Whether the planned row misses something and is a smaller one. Then it is the new
 // smallest row.
@@ -268,7 +352,7 @@ let put_at :
   u32 -> u64 -> (() -> () / (missed, note, draw, e)) -> mut {r} choices ->
     bool / alloc, state r, diverge, e :=
   | i n body c -> (
-    plan_least c;
+    plan_without 0 0 c;
     match i < vector.len c.plan with
       | true  -> (
         c.plan[i] := n;
@@ -281,7 +365,7 @@ let put_at :
 let row : u32 -> slice u64 -> string -> string / diverge :=
   | 0 xs _ when slice.len xs = 0 -> "nothing"
   | 0 xs _ when 0 < slice.len xs -> row 1 xs "${xs[0]}"
-  | 24 _ text -> "${text}, ..."
+  | 24 xs text when 24 < slice.len xs -> "${text}, ..."
   | i xs text when i < slice.len xs -> row (i + 1) xs "${text}, ${xs[i]}"
   | _ _ text -> text
 
@@ -289,7 +373,7 @@ let answer : u64 -> u32 -> mut {r} choices -> u64 / alloc, state r :=
   | most one c -> (
     let n := match c.fresh with
       | true  -> fresh_number most one c
-      | false -> planned most c;
+      | false -> planned (vector.len c.made) most c.plan;
     match vector.push n c.made with
       | ok _  -> n
       | err _ -> 0
@@ -297,8 +381,8 @@ let answer : u64 -> u32 -> mut {r} choices -> u64 / alloc, state r :=
 
 // Behind the end of a row stand zeros, since nothing makes a sample simpler. A sample
 // whose row has no room for more goes on with them, too, as a run on that row will.
-let planned : u64 -> ref choices -> u64 :=
-  | most c -> match number_at (vector.len c.made) c.plan with
+let planned : u32 -> u64 -> ref (vector u64) -> u64 :=
+  | i most xs -> match number_at i xs with
     | n when n < most -> n
     | _               -> most
 

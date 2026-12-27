@@ -3,8 +3,9 @@
 [Library modules of the next dialect](README.md)
 
 With `env.std.testing.sample` a [test](testing.md) draws its inputs and says what holds
-for all of them. Where a sample misses something, the module looks for a smaller one that
-does, too, and the report shows that one. No type needs a function for it.
+for all of them. For a small set of inputs, [try every row](#every-row). For a
+larger one, `each` draws samples and looks for a smaller example of a miss.
+No type needs a function for it.
 
 ```text
 $ cat middle.lyr
@@ -44,6 +45,7 @@ The sum has no room in 64 bits. With `a + ((b - a) >> 1)` the test passes.
 | --- | --- |
 | `each count body` | Runs the body on so many samples, and shows the smallest one that missed something |
 | `seeded seed count body` | The same with other samples. `each` has the seed 0 |
+| `exhaustive limit body` | Tries every row in order, reporting the first miss or an unfinished search |
 | `draw most one` | The operation behind all of these: a number from 0 to `most`. With `one` above 0 it is 0 once in so many draws |
 
 | A draw | Its values | The simplest one |
@@ -97,11 +99,43 @@ let word : u32 -> mut {r} builder -> () / draw, alloc, fail oom, state r, diverg
 - **No proof.** That 1,000 samples passed says nothing about the next one. A
   [proof](../../.x/spec/09-types.md#propositions-and-equality) does.
 
-[samples.lyr](../../../tests/next/testing/samples.lyr) has laws of
-[large integers](big.md), [base64](encoding.md), the [heap](heap.md) and the
-[deque](deque.md), and [ranges.lyr](../../../tests/next/testing/ranges.lyr) those of the
-draws. [smaller.lyr](../../../tests/next/testing/smaller.lyr) misses something in each case,
+[division.lyr](../../../tests/next/testing/division.lyr) tests [large integers](big.md),
+[samples.lyr](../../../tests/next/testing/samples.lyr) tests [base64](encoding.md),
+the [heap](heap.md) and the [deque](deque.md), and
+[ranges.lyr](../../../tests/next/testing/ranges.lyr) tests the draws.
+[smaller.lyr](../../../tests/next/testing/smaller.lyr) misses something in each case,
 and the [transcript](../../../tests/next/testing/transcript.txt) shows the smallest samples.
+
+## Every row
+
+Use the same body with `exhaustive` as with `each`. The
+[deque test](../../../tests/next/testing/samples.lyr) samples long runs against
+a vector and checks all runs of up to four steps. Each step can push or pop
+at either end. With the empty run, that gives 1 + 4 + 16 + 64 + 256 = 341 rows.
+
+```lyren
+with (it "a deque has the items of a vector") (each 1000 (| () -> rows 60));
+with (it "all deque runs of up to four steps") (exhaustive 341 (| () -> rows 5))
+```
+
+The first draw picks a length below 60 or 5. Each later draw tries its answers
+from zero up to its bound, finishing all the rows behind one answer before the
+next. The bound and the number of draws can depend on earlier answers. For
+example, drawing `a` with `index 3` and then drawing `index (a + 1)` gives
+`0,0`, `1,0`, `1,1`, `2,0`, `2,1` and `2,2`. Weights affect sampling only.
+
+- The limit counts rows. If even one remains, the case fails. A body without
+  draws has one row and needs a limit of at least one.
+- The first miss stops the search. The report runs that row once more with
+  notes, without shrinking it. Only this replay is outside the limit.
+- Give each run fresh state. A changed bound or fewer draws on a repeated
+  prefix fails the case. Other changes of state can go undetected.
+- The handler keeps the current row and its bounds in a private arena. If
+  they do not fit, it answers zero for remaining draws and fails the case
+  when the body returns. Each run must terminate on its own.
+
+See the [laws](../../.x/spec/46-library-laws.md#samples-that-a-test-draws) and
+the [failure reports](../../../tests/next/testing/transcript.txt).
 
 ## Not yet
 
