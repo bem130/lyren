@@ -632,7 +632,7 @@ while read -r leaf <&3; do
         if head -n 1 "$work/program" | grep -q 'with host$'; then
           runtime+=(lyren/interpret/record.lyr "$g/test_host.lyr")
         fi
-        cat "${runtime[@]}" "$work/program" | "$work/c0" | "$seed" > "$work/native"
+        cat "${runtime[@]}" "$work/program" | "$work/c0_wide" | "$work/lower" > "$work/native"
         chmod 700 "$work/native"
         "$work/native" < "$work/record" | paste -s -d ' ' - >> "$work/observed"
       else
