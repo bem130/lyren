@@ -79,7 +79,7 @@ let mutex_call :=
     let head     := first_child b node;
     let at       := node_start b head;
     let member   := mutex_member_of b (first_child b head);
-    let contents := fresh_meta e at;
+    let contents := stepping_meta e at;
     let callee   := mutex_type e member contents at;
     let inputs   := match member with
       | writes_guarded -> 2
@@ -100,14 +100,26 @@ let mutex_call :=
       | copies_guarded -> 0
       | writes_guarded -> 0
       | no_mutex -> 0;
-    let _ := match expected with
+    let early := match member with
+      | makes_mutex    -> expected
+      | tries_mutex    -> expected
+      | copies_guarded -> 0
+      | writes_guarded -> 0
+      | no_mutex       -> 0;
+    let _ := match early with
       | 0 -> false
       | _ when elaborate_failed e -> false
-      | _                         -> meet_result b e callee argument expected 64;
+      | _                         -> meet_result b e callee argument early 64;
     let result := match elaborate_failed e with
       | true  -> 0
       | false -> apply_call b e head callee argument (earlier_input b e node);
     let _ := check_protected e contents at;
+    let _ := match member with
+      | makes_mutex    -> 0
+      | tries_mutex    -> 0
+      | copies_guarded -> ask_step b e head contents at
+      | writes_guarded -> ask_step b e head contents at
+      | no_mutex       -> 0;
     result
   )
 

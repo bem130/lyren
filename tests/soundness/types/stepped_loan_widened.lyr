@@ -1,0 +1,20 @@
+// attack: a function that writes any number gets the loan of a phase
+// source: own
+// expect: refused
+
+let phase := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let reset : mut u32 -> () / state :=
+  | s -> (
+    s := 0;
+  )
+
+let f : mut phase -> () / state :=
+  | s -> reset s
+
+let main :=
+  | () -> (
+    let s : phase := mut 2;
+    f s;
+    s
+  )

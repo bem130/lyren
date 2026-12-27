@@ -23,13 +23,18 @@ let refined_row :=
 
 let state_predicate :=
   | (b e p : bytes) (refined step : u32) : u32 -> (
-    let inputs  := first_child b (first_child b (type_second e refined));
-    let pattern := first_child b inputs;
-    let inner   := unwrapped b pattern;
-    let _       := match node_kind b inner = tree_tuple with
-      | true  -> note_components b e p (first_child b inner) (steps.known step)
-      | false -> note e (written_name b pattern) step;
+    let inputs := first_child b (first_child b (type_second e refined));
+    let _      := note_input b e p (first_child b inputs) step;
     read_value b e p (next_sibling b inputs)
+  )
+
+// The input of a predicate names a value, or each component of one.
+let note_input :=
+  | (b e p : bytes) (pattern step : u32) : u32 -> (
+    let inner := unwrapped b pattern;
+    match node_kind b inner = tree_tuple with
+      | true  -> note_components b e p (first_child b inner) (steps.known step)
+      | false -> note e (written_name b pattern) step
   )
 
 let note_components :=
@@ -77,6 +82,7 @@ let ask_refined :=
     let row := refined_row e node;
     let _   := match row with
       | 0 -> 0
+      | _ when node_kind b node = tree_assignment -> 0
       | _ -> (
         let ty := load_word b (unsettled_base + row * 12 - 4);
         steps.ask p steps.valid (state_predicate b e p ty step) 0 node
@@ -124,14 +130,37 @@ let keep_refined :=
   | (b e p : bytes) (node head : u32) : u32 -> (
     let cell    := next_sibling b head;
     let operand := next_sibling b cell;
-    let ty      := load_word b (unsettled_base + refined_row e head * 12 - 4);
+    let ty      := type_of_row b e head;
     let form    := carrier_of e ty |> integer_form e;
     let _       := read_value b e p cell;
     let given   := read_value b e p operand;
     let _       := steps.open_block p;
     let old     := steps.add_free p form;
     let _       := state_predicate b e p ty old |> steps.hold p;
-    let made    := match atomic_update b (next_sibling b (first_child b head)) with
+    let desired := match atomic_member b (next_sibling b (first_child b head)) with
+      | makes_atomic     -> 0
+      | loads_atomic     -> 0
+      | stores_atomic    -> given
+      | updates_atomic _ -> 0
+      | compares_atomic  -> expect_old b e p operand old given
+      | fences_memory    -> 0
+      | no_atomic        -> 0;
+    let made := match desired with
+      | 0 -> updated b p head old given form
+      | _ -> desired;
+    let holding := state_predicate b e p ty made;
+    let wanted  := match is_stepped e ty with
+      | true  -> steps.add_both p holding (state_step b e p ty old made)
+      | false -> holding;
+    let _ := steps.ask p steps.valid wanted 0 head;
+    let _ := steps.close_block p;
+    some_value b e p node
+  )
+
+// What an update leaves in the cell, for the operator that joins the two numbers.
+let updated :=
+  | (b p : bytes) (head old given form : u32) : u32 ->
+    match atomic_update b (next_sibling b (first_child b head)) with
       | 43  -> steps.compute p steps.sum        old given form
       | 45  -> steps.compute p steps.difference old given form
       | 38  -> steps.compute p steps.masked     old given form
@@ -139,10 +168,15 @@ let keep_refined :=
       | 94  -> steps.compute p steps.crossed    old given form
       | 60  -> winner p given old   given
       | 62  -> winner p old   given given
-      | _   -> steps.add_unread p;
-    let _ := steps.ask p steps.valid (state_predicate b e p ty made) 0 head;
-    let _ := steps.close_block p;
-    some_value b e p node
+      | 61  -> given
+      | _   -> steps.add_unread p
+
+// A comparison writes its desired number only where the cell holds the expected one.
+let expect_old :=
+  | (b e p : bytes) (operand old given : u32) : u32 -> (
+    let desired := read_value b e p (next_sibling b operand);
+    let _       := steps.compare p steps.equal old given |> steps.hold p;
+    desired
   )
 
 let winner :=

@@ -463,3 +463,50 @@ let generic_open := (
     message := "Thirty is not less than ten.",
   ),
 )
+
+// A second condition says which number may follow another one in a place.
+let step_taken := (
+  id := "TYP.PROOF.035",
+  source := raw """
+    let phase := refine u32 (| s -> s < 4) (| old new -> new = old + 1)
+
+    let machine := (now : phase, count : u32)
+
+    let start : mut machine -> () / state :=
+      | m -> match m.now with
+        | 0 -> (m.now := 1;)
+        | _ -> ()
+
+    let main : () -> u32 / state :=
+      | () -> (
+        let m := mut (machine (now := 0, count := 7));
+        start m;
+        m.now + m.count
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "8"),
+)
+
+// The same machine leaves out a phase.
+let step_skipped := (
+  id := "TYP.PROOF.036",
+  source := raw """
+    let phase := refine u32 (| s -> s < 4) (| old new -> new = old + 1)
+
+    let machine := (now : phase, count : u32)
+
+    let start : mut machine -> () / state :=
+      | m -> match m.now with
+        | 0 -> (m.now := 2;)
+        | _ -> ()
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 7, text := "m.now := 2"),
+    message := "Phase two does not follow phase zero.",
+  ),
+)

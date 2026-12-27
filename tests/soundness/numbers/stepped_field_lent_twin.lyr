@@ -1,0 +1,27 @@
+// attack: the twin of stepped_field_lent, which lends the field and writes no more
+// source: own
+// expect: value 1
+
+let phase   := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let machine := (
+  now   : phase,
+  count : u32
+)
+
+let on : mut phase -> () / state :=
+  | s -> match s with
+    | 0 -> (
+      s := 1;
+    )
+    | _ -> ()
+
+let f : mut machine -> () / state :=
+  | m -> on m.now
+
+let main :=
+  | () -> (
+    let m := mut (machine (now := 0, count := 1));
+    f m;
+    m.now
+  )

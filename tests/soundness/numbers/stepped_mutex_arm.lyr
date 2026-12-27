@@ -1,0 +1,21 @@
+// attack: one arm writes, and what follows still takes the old phase
+// source: own
+// expect: refused
+
+let phase := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let main :=
+  | () -> (
+    let m : mutex phase := mutex.new 0;
+    match mutex.try_lock m with
+      | ok held -> (
+        let g := mut held;
+        let n := mutex.get g;
+        let _ := match n with
+          | 0 -> mutex.write g 1
+          | _ -> 0;
+        let _ := mutex.write g n;
+        mutex.get g
+      )
+      | err _   -> 99
+  )

@@ -29,3 +29,45 @@ let shown_type :=
       | 9 -> shown_type e (type_first e t)
       | _ -> carrier_of e t
   )
+
+// The third word of a refinement has the clause that says which value may follow another
+// one in a place, or zero, see transitions.md.
+//
+// Asks holds_kind for a refinement with such a condition, whose third word has its clause.
+// Only its own operations write to an atomic cell, a mutex or a guard, so none of them
+// counts.
+let type_stepped := 80
+
+// Nonzero once the unit has such a refinement.
+let stepped_made := 83564
+
+let is_stepped :=
+  | (e : bytes) (ty : u32) : bool -> match is_refined e ty with
+    | false -> false
+    | true  -> 0 < type_effects e (resolve e ty)
+
+// The rest of holds_kind for that question: inner is the type inside of r, and first says
+// whether an earlier part has one.
+let holds_step_in :=
+  | (e : bytes) (r inner : u32) (first : bool) : bool -> match type_kind e r with
+    | _ when first -> true
+    | 66           -> 0 < type_effects e r
+    | 16           -> holds_step_field e (type_first e r)
+    | 68           -> false
+    | 69           -> false
+    | _ when type_kind e r = type_atomic -> false
+    | _ when inner = 0 -> false
+    | _ when opposite (elaborate_step e 0) -> false
+    | _                                    -> holds_kind e inner type_stepped
+
+let holds_stepped :=
+  | (e : bytes) (ty : u32) : bool -> match load_word e stepped_made with
+    | 0 -> false
+    | _ -> holds_kind e ty type_stepped
+
+let holds_step_field :=
+  | (e : bytes) (field : u32) : bool -> match true with
+    | _ when field = 0 -> false
+    | _ when opposite (elaborate_step e 0) -> false
+    | _ when holds_kind e (field_type e field) type_stepped -> true
+    | _ -> holds_step_field e (next_field e field)

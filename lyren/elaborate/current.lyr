@@ -1,0 +1,305 @@
+// What a proof knows of the number in a place that may change, for the refinements that
+// say which number may follow another one, see transitions.md. One place at a time has a
+// step here: the last one that was read or written. It is a local, a field of a local or
+// the contents of the mutex whose guard a local has.
+//
+// Whatever this file does not know forgets the place: a name that may change and stands
+// anywhere else, a function, parts that may run later or in another order, and the end of
+// arms that wrote. A second name for a place can only write by one of these, or takes the
+// register for itself.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+
+// The local as marks.lyr counts it, the name of the field or zero, and the step.
+let current_local := 83568
+
+let current_field := 83572
+
+let current_step  := 83576
+
+// While it is nonzero nothing is remembered.
+let current_apart := 83580
+
+// The settling filter has no word of the checker, so the rows from i on tell it whether
+// any place has such a type.
+let tell_stepped :=
+  | (b e : bytes) (i count : u32) : u32 -> match i < count with
+    | false -> 0
+    | true  -> (
+      let row := unsettled_row i;
+      let ty  := match row_code b row with
+        | 17 -> load_word b (row + 8)
+        | _  -> 0;
+      match ty with
+        | 0 -> tell_stepped b e (i + 1) count
+        | _ when is_stepped e ty -> store_word e stepped_made 1
+        | _                      -> tell_stepped b e (i + 1) count
+    )
+
+let forget_current :=
+  | (e : bytes) : u32 -> store_word e current_local 0
+
+let type_of_row :=
+  | (b e : bytes) (node : u32) : u32 ->
+    load_word b (unsettled_base + refined_row e node * 12 - 4) |> resolve e
+
+// The local and the field that a place names, or zeros.
+let place_named :=
+  | (b e : bytes) (written : u32) : (u32, u32) -> (
+    let place := unwrapped b written;
+    let root  := match node_kind b place with
+      | 26 -> unwrapped b (first_child b place)
+      | _  -> place;
+    let meaning := match node_kind b root = tree_name with
+      | true  -> marked_meaning e root
+      | false -> 0;
+    match true with
+      | _ when meaning = 0 -> (0,       0)
+      | _ when opposite (meaning < declared_meaning) -> (0,       0)
+      | _ when root = place -> (meaning, 0)
+      | _                   -> (meaning, next_sibling b (first_child b place))
+  )
+
+let remember :=
+  | (e : bytes) (place : (u32, u32)) (step : u32) : u32 -> (
+    let (meaning, field) := place;
+    match load_word e current_apart with
+      | 0 -> (
+        let _ := store_word e current_local meaning;
+        let _ := store_word e current_field field;
+        store_word e current_step step
+      )
+      | _ -> 0
+  )
+
+// The step of what is in the place now, or zero.
+let remembered :=
+  | (b e : bytes) (place : (u32, u32)) : u32 -> (
+    let (meaning, field) := place;
+    let known := load_word e current_field;
+    match true with
+      | _ when meaning = 0 -> 0
+      | _ when opposite (load_word e current_local = meaning) -> 0
+      | _ when field = known           -> load_word e current_step
+      | _ when field = 0               -> 0
+      | _ when known = 0               -> 0
+      | _ when same_name b field known -> load_word e current_step
+      | _                              -> 0
+  )
+
+// Any other use of a name. A number or a truth value that never changes writes nothing,
+// and neither does a declaration. A function may have captured the place, and a loan may
+// lend it.
+let use_name :=
+  | (b e : bytes) (node : u32) : u32 -> (
+    let meaning := match node_kind b node = tree_name with
+      | true  -> marked_meaning e node
+      | false -> 0;
+    let binder := syntax_node_base + (meaning - 1) * 20;
+    match true with
+      | _ when meaning = 0 -> 0
+      | _ when opposite (meaning < declared_meaning) -> 0
+      | _ when opposite (steady b e binder)          -> forget_current e
+      | _ when gives_integer b e binder              -> 0
+      | _ when type_kind e (marked_type b e binder) = type_bool -> 0
+      | _                                                       -> forget_current e
+  )
+
+let keep_current :=
+  | (e : bytes) : (u32, u32, u32) ->
+    (load_word e current_local, load_word e current_field, load_word e current_step)
+
+let set_current :=
+  | (e : bytes) (kept : (u32, u32, u32)) : u32 -> (
+    let (meaning, field, step) := kept;
+    let _ := store_word e current_local meaning;
+    let _ := store_word e current_field field;
+    store_word e current_step step
+  )
+
+// Behind parts of which not every one runs: what was known before them, if none changed it.
+let join_current :=
+  | (e : bytes) (kept : (u32, u32, u32)) : u32 -> (
+    let (meaning, field, step) := kept;
+    match true with
+      | _ when opposite (load_word e current_local = meaning) -> forget_current e
+      | _ when opposite (load_word e current_field = field)   -> forget_current e
+      | _ when opposite (load_word e current_step = step)     -> forget_current e
+      | _                                                     -> 0
+  )
+
+let enter_apart :=
+  | (e : bytes) : u32 -> (
+    let _      := forget_current e;
+    let around := load_word e current_apart;
+    let _      := store_word e current_apart 1;
+    around
+  )
+
+let leave_apart :=
+  | (e : bytes) (around : u32) : u32 -> (
+    let _ := forget_current e;
+    store_word e current_apart around
+  )
+
+// The type of the number in a place, if it says which one may follow, or zero. A read
+// through an exclusive loan may have the mark of what it gives, so the binder tells too.
+let stepped_in :=
+  | (b e : bytes) (node : u32) : u32 -> match lent_step b e node with
+    | 0 -> match node_kind b node = tree_name with
+      | false -> 0
+      | true  -> lent_step b e (syntax_node_base + (marked_meaning e node - 1) * 20)
+    | _ -> lent_step b e node
+
+let lent_step :=
+  | (b e : bytes) (written : u32) : u32 -> match stated_type b e written with
+    | 0 -> 0
+    | _ -> (
+      let ty := lent_type e (stated_type b e written);
+      match is_stepped e ty with
+        | true  -> ty
+        | false -> 0
+    )
+
+// The form of the number that a place, which may be a loan of it, gives, or zero.
+let read_form :=
+  | (b e : bytes) (written : u32) : u32 -> match stated_type b e written with
+    | 0 -> 0
+    | _ -> integer_form e (shown_type e (stated_type b e written))
+
+// Whether an operand gives an integer, itself or as such a place.
+let reads_integer :=
+  | (b e : bytes) (written : u32) : bool -> match gives_integer b e written with
+    | true  -> true
+    | false -> match load_word e stepped_made with
+      | 0 -> false
+      | _ -> (
+        let (meaning, _) := place_named b e written;
+        match meaning with
+          | 0 -> false
+          | _ -> 0 < stepped_in b e (unwrapped b written)
+      )
+
+// Whether a numeral in a pattern stands for a number of such a place behind a loan.
+let lends_integer :=
+  | (b e : bytes) (head : u32) : bool -> match load_word e stepped_made with
+    | 0 -> false
+    | _ when opposite (word_numeral b head) -> false
+    | _                                     -> 0 < read_form b e head
+
+// An operand, the subject of a match or the value of a let. A number that is read there
+// leaves its place as it is.
+let read_operand :=
+  | (b e p : bytes) (written : u32) : u32 -> (
+    let node  := unwrapped b written;
+    let place := place_named b e node;
+    let (meaning, _) := place;
+    let kept := keep_current e;
+    match true with
+      | _ when load_word e stepped_made = 0 -> read_value b e p written
+      | _ when meaning = 0            -> read_value b e p written
+      | _ when 0 < refined_row e node -> read_value b e p written
+      | _ when read_form b e node = 0 -> read_value b e p written
+      | _ when stepped_in b e node = 0 -> (
+        let step := read_value b e p written;
+        let _    := set_current e kept;
+        step
+      )
+      | _ -> match remembered b e place with
+        | 0 -> (
+          let _    := read_value b e p written;
+          let step := any_refined b e p (stepped_in b e node);
+          let _    := remember e place step;
+          step
+        )
+        | _ -> remembered b e place
+    )
+
+// Some value of the type, for which its condition holds.
+let any_refined :=
+  | (b e p : bytes) (ty : u32) : u32 -> (
+    let carrier := carrier_of e ty;
+    let step    := match type_kind e carrier = type_product with
+      | true  -> some_product e p carrier
+      | false -> steps.add_free p (integer_form e carrier);
+    let _ := state_predicate b e p ty step |> steps.hold p;
+    step
+  )
+
+// Ask whether given may follow what is in the place, which is old or, for zero, any value
+// of the type.
+let ask_following :=
+  | (b e p : bytes) (row old given : u32) : u32 -> (
+    let ty   := type_of_row b e row;
+    let _    := steps.open_block p;
+    let from := match old with
+      | 0 -> any_refined b e p ty
+      | _ -> old;
+    let _ := steps.ask p steps.valid (state_step b e p ty from given) 0 row;
+    steps.close_block p
+  )
+
+// The statement that the second condition of a type makes of two values.
+let state_step :=
+  | (b e p : bytes) (ty old new : u32) : u32 -> (
+    let clauses := type_effects e (resolve e ty);
+    let inputs  := first_child b (first_child b clauses);
+    let before  := first_child b inputs;
+    let _       := note_input b e p before old;
+    let _       := note_input b e p (next_sibling b before) new;
+    read_value b e p (next_sibling b inputs)
+  )
+
+// x := e; and x.y := e; with the row of a step, see ask_step. The place was read behind e.
+let write_step :=
+  | (b e p : bytes) (node place given : u32) : (u32, u32) -> (
+    let named := place_named b e place;
+    let _     := ask_following b e p node (remembered b e named) given;
+    named
+  )
+
+// A write without a row changes no number of such a type, but it may put another guard in
+// the place. So what is known stays only if the write names another place.
+let pass_write :=
+  | (b e : bytes) (place : u32) (kept : (u32, u32, u32)) : u32 -> (
+    let (meaning, field) := place_named b e place;
+    let (known, part, _) := kept;
+    match true with
+      | _ when meaning = 0                -> 0
+      | _ when opposite (meaning = known) -> set_current e kept
+      | _ when field = 0              -> 0
+      | _ when part = 0               -> 0
+      | _ when same_name b field part -> forget_current e
+      | _                             -> set_current e kept
+  )
+
+// mutex.get g and mutex.write g e for contents of such a type. While the guard lives,
+// nobody else writes there.
+let read_contents :=
+  | (b e p : bytes) (node head : u32) : u32 -> (
+    let guard := next_sibling b head;
+    let place := place_named b e guard;
+    let (meaning, _) := place;
+    let _ := match meaning with
+      | 0 -> read_value b e p guard
+      | _ -> 0;
+    let writes := match next_sibling b guard with
+      | 0 -> false
+      | _ -> true;
+    match writes with
+      | false -> (
+        let step := match remembered b e place with
+          | 0 -> any_refined b e p (type_of_row b e head)
+          | _ -> remembered b e place;
+        let _ := remember e place step;
+        let _ := steps.ask p steps.valid (steps.add_truth p 1) 0 head;
+        step
+      )
+      | true  -> (
+        let given := read_value b e p (next_sibling b guard);
+        let _     := ask_following b e p head (remembered b e place) given;
+        let _     := remember e place given;
+        some_value b e p node
+      )
+  )

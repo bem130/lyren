@@ -431,12 +431,11 @@ let limited :=
 // in an option, kind 7, or as a nominal representation, 6: a cell, which
 // threads would share, or an unknown, which generalization would leave
 // open. An unknown also stays open in the result of a function, 10, after
-// any number of inputs, while a function holds no cell of its own. A
-// result has two parts and a product some, and each but the last takes a level
-// of depth. Any other type has one part to look into at most, so the walk is a
-// loop on the step budget: a function of 64 inputs is no deeper than one. An
-// atomic cell counts as a cell. f a has two parts too, and an unknown that stands
-// for such an application, 11, has that one.
+// any number of inputs, while a function holds no cell of its own. A result has two
+// parts and a product some, and each but the last takes a level of depth. Any other
+// type has one part to look into at most, so the walk is a loop on the step budget: a
+// function of 64 inputs is no deeper than one. An atomic cell counts as a cell. f a has
+// two parts too, and an unknown that stands for such an application, 11, has that one.
 let holds_kind :=
   | (e : bytes) (ty kind : u32) : bool -> (
     let r     := resolve e ty;
@@ -476,6 +475,7 @@ let holds_kind :=
     match true with
       | _ when found = kind        -> true
       | _ when indexed_by e r kind -> true
+      | _ when kind = type_stepped -> holds_step_in e r inner first
       | _ when found = type_atomic -> kind = type_cell
       | _ when first               -> true
       | _ when inner = 0           -> false

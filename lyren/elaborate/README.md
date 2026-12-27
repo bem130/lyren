@@ -115,7 +115,8 @@ start with `lyren/syntax/arena.lyr`, [tree.lyr](tree.lyr) and the first six of t
     [vectors and masks](lanes.md).
 26. [conversions.lyr](conversions.lyr) reads guards for integer conversions and
     [guarded_indices.lyr](guarded_indices.lyr) for `fin` inputs.
-    [refinements.lyr](refinements.lyr) checks [refinements](refinements.md).
+    [refinements.lyr](refinements.lyr) checks [refinements](refinements.md) and
+    [stepped.lyr](stepped.lyr) their [transitions](transitions.md).
 27. [arrays.lyr](arrays.lyr) checks the type of an array, its literal, the
     element `xs[i]` and `stack.array t n`. [places.lyr](places.lyr) tells which places
     may change and [elements.lyr](elements.lyr) what a pattern reads in place.

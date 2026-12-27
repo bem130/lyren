@@ -49,13 +49,17 @@ let refuses_duty :=
     let t      := resolve e ty;
     let result := has_note e unknown hands_on;
     match type_kind e t with
-      | _ when has_duty e t     -> opposite result
-      | _ when holds_guard e t  -> opposite result
-      | 11 when opposite result -> (
-        let _ := drop_note e t hands_on;
+      | _ when has_duty e t      -> opposite result
+      | _ when holds_guard e t   -> opposite result
+      | _ when holds_stepped e t -> opposite (takes_step e unknown)
+      | 11 -> (
+        let _ := pass_step e unknown t;
+        let _ := match result with
+          | true  -> 0
+          | false -> drop_note e t hands_on;
         false
       )
-      | _                       -> false
+      | _  -> false
   )
 
 // linear t. One of a loan or of storage in an arena would need its duty beside their

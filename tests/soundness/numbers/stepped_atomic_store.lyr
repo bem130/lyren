@@ -1,0 +1,16 @@
+// attack: a store of the number just read does not see what another thread left since
+// source: own
+// expect: refused
+
+let phase := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let f : ref (atomic phase) -> () / sync :=
+  | c -> match atomic.load c relaxed with
+    | n -> atomic.store c n release
+
+let main :=
+  | () -> (
+    let c : atomic phase := atomic.new 0;
+    let _ := f c;
+    atomic.load c acquire
+  )

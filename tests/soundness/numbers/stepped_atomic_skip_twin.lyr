@@ -1,0 +1,21 @@
+// attack: the twin of stepped_atomic_skip, which takes the next phase
+// source: own
+// expect: value 1
+
+let phase := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let f : ref (atomic phase) -> () / sync :=
+  | c -> match atomic.load c relaxed with
+    | n when n < 3 -> (
+      match atomic.compare_exchange c n (n + 1) acq_rel relaxed with
+        | ok _  -> ()
+        | err _ -> ()
+    )
+    | _            -> ()
+
+let main :=
+  | () -> (
+    let c : atomic phase := atomic.new 0;
+    let _ := f c;
+    atomic.load c acquire
+  )

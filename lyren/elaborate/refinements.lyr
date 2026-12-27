@@ -35,6 +35,12 @@ let refines_components :=
       | true  -> refines_components e (type_second e component)
       | false -> false
 
+// Whether something follows the two conditions.
+let step_behind :=
+  | (b : bytes) (predicate : u32) : u32 -> match next_sibling b predicate with
+    | 0 -> 0
+    | _ -> next_sibling b (next_sibling b predicate)
+
 // The type of a declaration that refines an integer type or a product of them.
 let refined_type :=
   | (b e : bytes) (node : u32) : u32 -> (
@@ -45,25 +51,34 @@ let refined_type :=
     let at := node_start b node;
     match predicate with
       | 0 -> unsupported e missing_type_form at
-      | _ when 0 < next_sibling b predicate -> unsupported e missing_type_form at
+      | _ when 0 < step_behind b predicate -> unsupported e missing_type_form at
       | _ -> (
         let ty := resolve e (type_of_tree b e carrier);
         match true with
           | _ when elaborate_failed e -> 0
           | _ when refinable e ty     -> (
             let clauses := unwrapped b predicate;
-            let _       := check_predicate b e clauses ty;
-            new_type e type_refined ty clauses 0 at
+            let _       := check_predicate b e clauses ty 1;
+            let step    := match next_sibling b predicate with
+              | 0 -> 0
+              | _ -> (
+                let written := unwrapped b (next_sibling b predicate);
+                let _       := store_word e stepped_made 1;
+                let _       := check_predicate b e written ty 2;
+                written
+              );
+            new_type e type_refined ty clauses step at
           )
           | _ -> unsupported e missing_type_form (node_start b carrier)
       )
   )
 
-// The predicate is one clause with one input and no guard. Its body is a condition,
-// as that of a guard is, and the prover has to read it at each value, so it holds
-// numbers, comparisons and what joins them alone. Such a body is total and pure.
+// A predicate is one clause without a guard. The first has one input, and the second,
+// which says what may follow a value, has two. The body is a condition, as that of a guard
+// is, and the prover has to read it at each value, so it holds numbers, comparisons and
+// what joins them alone. Such a body is total and pure.
 let check_predicate :=
-  | (b e : bytes) (clauses carrier : u32) : u32 -> (
+  | (b e : bytes) (clauses carrier count : u32) : u32 -> (
     let clause  := first_child b clauses;
     let inputs  := first_child b clause;
     let pattern := first_child b inputs;
@@ -72,23 +87,34 @@ let check_predicate :=
     match true with
       | _ when opposite (node_kind b clauses = tree_clauses) ->
         unsupported e missing_expression at
-      | _ when 0 < next_sibling b clause  -> unsupported e missing_clause_set at
-      | _ when pattern = 0                -> unsupported e missing_pattern    at
-      | _ when 0 < next_sibling b pattern -> unsupported e missing_type_form  at
-      | _ when node_kind b body = tree_guard  -> unsupported e missing_type_form  at
-      | _ when node_kind b body = tree_result -> unsupported e missing_type_form  at
-      | _ when opposite (names_value b pattern carrier e) ->
-        unsupported e missing_pattern (node_start b pattern)
+      | _ when 0 < next_sibling b clause -> unsupported e missing_clause_set at
+      | _ when pattern = 0               -> unsupported e missing_pattern    at
+      | _ when opposite (count_arguments b pattern 0 = count) ->
+        unsupported e missing_type_form at
+      | _ when node_kind b body = tree_guard  -> unsupported e missing_type_form at
+      | _ when node_kind b body = tree_result -> unsupported e missing_type_form at
       | _ -> (
-        let mark   := binding_count e;
-        let domain := bind_parameter b e pattern carrier;
-        let _      := match unify e carrier domain with
-          | true  -> 0
-          | false -> reject_rule e rule_type (node_start b pattern);
-        let _ := check_claim b e body;
+        let mark := binding_count e;
+        let _    := bind_values b e pattern carrier;
+        let _    := check_claim b e body;
         pop_bindings b e mark
       )
   )
+
+// Each input of a predicate is a value of the carrier.
+let bind_values :=
+  | (b e : bytes) (pattern carrier : u32) : u32 -> match pattern with
+    | 0 -> 0
+    | _ when elaborate_failed e -> 0
+    | _ when opposite (names_value b pattern carrier e) ->
+      unsupported e missing_pattern (node_start b pattern)
+    | _ -> (
+      let domain := bind_parameter b e pattern carrier;
+      let _      := match unify e carrier domain with
+        | true  -> 0
+        | false -> reject_rule e rule_type (node_start b pattern);
+      bind_values b e (next_sibling b pattern) carrier
+    )
 
 let check_claim :=
   | (b e : bytes) (body : u32) : u32 -> (

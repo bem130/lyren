@@ -49,7 +49,7 @@ let exchange_call :=
     let head     := first_child b node;
     let at       := node_start b head;
     let around   := (load_word e apart_first, load_word e apart_second);
-    let contents := fresh_meta e at;
+    let contents := stepping_meta e at;
     let callee   := exchange_type e contents (replaces b head) at;
     let _        := match true with
       | _ when opposite (count_arguments b argument 0 = 2) ->
@@ -67,6 +67,7 @@ let exchange_call :=
       | false -> apply_call b e head callee argument (earlier_input b e node);
     let _ := set_apart e around;
     let _ := check_exchanged e contents at;
+    let _ := forbid_step e contents at;
     result
   )
 

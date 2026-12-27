@@ -1,0 +1,22 @@
+// attack: a write of the whole record replaces the phase in it
+// source: own
+// expect: refused
+
+let phase   := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let machine := (
+  now   : phase,
+  count : u32
+)
+
+let f : mut machine -> () / state :=
+  | m -> (
+    m := machine (now := 0, count := 2);
+  )
+
+let main :=
+  | () -> (
+    let m := mut (machine (now := 3, count := 1));
+    f m;
+    m.now
+  )

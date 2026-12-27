@@ -1,0 +1,25 @@
+// attack: the twin of stepped_field_skip, which writes another field and the next phase
+// source: own
+// expect: value 1
+
+let phase   := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let machine := (
+  now   : phase,
+  count : u32
+)
+
+let f : mut machine -> () / state :=
+  | m -> match m.now with
+    | 0 -> (
+      m.count := m.count + 1;
+      m.now := 1;
+    )
+    | _ -> ()
+
+let main :=
+  | () -> (
+    let m := mut (machine (now := 0, count := 1));
+    f m;
+    m.now
+  )

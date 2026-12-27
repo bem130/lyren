@@ -1,0 +1,35 @@
+// attack: the first component is read before the second one changes the field
+// source: own
+// expect: refused
+
+let phase   := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let machine := (
+  now   : phase,
+  count : u32
+)
+
+let bump : mut machine -> u32 / state :=
+  | m -> match m.now with
+    | 0 -> (
+      m.now := 1;
+      1
+    )
+    | n -> n
+
+let f : mut machine -> () / state :=
+  | m -> (
+    let (n, _) := (m.now, bump m);
+    match n with
+      | 0 -> (
+        m.now := n;
+      )
+      | _ -> ()
+  )
+
+let main :=
+  | () -> (
+    let m := mut (machine (now := 0, count := 1));
+    f m;
+    m.now
+  )

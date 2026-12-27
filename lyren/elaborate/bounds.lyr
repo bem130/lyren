@@ -246,11 +246,25 @@ let settle_refined :=
 
 // The head of an update has the row for every number that the cell may hold.
 let missing_proof :=
-  | (b : bytes) (node : u32) : u32 -> match node_kind b node = tree_select with
-    | false -> reason_unproved
-    | true  -> match family_code b (first_child b node) = word_atomic with
-      | true  -> reason_joined
-      | false -> reason_unproved
+  | (b : bytes) (node : u32) : u32 -> match node_kind b node with
+    | _ when node_kind b node = tree_assignment -> reason_stepped
+    | _ when node_kind b node = tree_select     -> match joins_cell b node with
+      | false -> reason_stepped
+      | true  -> match atomic_member b (next_sibling b (first_child b node)) with
+        | makes_atomic     -> reason_joined
+        | loads_atomic     -> reason_joined
+        | stores_atomic    -> reason_joined
+        | updates_atomic _ -> reason_joined
+        | compares_atomic  -> reason_stepped
+        | fences_memory    -> reason_joined
+        | no_atomic        -> reason_joined
+    | _                                         -> reason_unproved
+
+// Whether the head of a call is an operation of atomic.
+let joins_cell :=
+  | (b : bytes) (head : u32) : bool -> match node_kind b head = tree_select with
+    | true  -> family_code b (first_child b head) = word_atomic
+    | false -> false
 
 let settle_open :=
   | (b e : bytes) (row held ty at : u32) : u32 -> match standing_at b row with

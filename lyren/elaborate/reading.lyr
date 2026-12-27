@@ -133,6 +133,7 @@ let read_term :=
     match node_kind b node with
       | _ when slack () < reading_calls -> (
         let _ := forget_lengths e p;
+        let _ := forget_current e;
         steps.add_unread p
       )
       | 1  -> read_name    b e p node
@@ -147,7 +148,10 @@ let read_term :=
       | 25 -> read_write      b e p node
       | 27 -> read_prefix     b e p node
       | 30 -> read_element_of b e p node
-      | 26 when plain_field b e node -> some_value b e p node
+      | 26 when plain_field b e node -> (
+        let _ := forget_current e;
+        some_value b e p node
+      )
       | 26 -> read_children b e p node
       | _  -> read_later    b e p node
 
@@ -159,12 +163,16 @@ let read_children :=
 
 // The parts of an expression about whose order nothing is known.
 let read_apart :=
-  | (b e p : bytes) (node : u32) : u32 -> (
-    let _ := steps.open_block p;
-    let _ := read_each b e p (first_child b node);
-    let _ := steps.close_block p;
-    some_value b e p node
-  )
+  | (b e p : bytes) (node : u32) : u32 -> match first_child b node with
+    | 0 -> some_value b e p node
+    | _ -> (
+      let around := enter_apart e;
+      let _      := steps.open_block p;
+      let _      := read_each b e p (first_child b node);
+      let _      := steps.close_block p;
+      let _      := leave_apart e around;
+      some_value b e p node
+    )
 
 // They may run again, or behind what follows, so no length is known on either side.
 let read_later :=
@@ -182,7 +190,10 @@ let read_each :=
     | 0 -> 0
     | _ -> (
       let _ := match written_child b node + refined_row e node with
-        | 0 -> pass_name b e node
+        | 0 -> (
+          let _ := use_name b e node;
+          pass_name b e node
+        )
         | _ when node_with b node tree_group 123 -> 0
         | _                                      -> read_value b e p node;
       read_each b e p (next_sibling b node)
@@ -209,15 +220,19 @@ let read_name :=
       | _ when meaning < declared_meaning -> match steady b e binder with
         | false -> (
           let _ := pass_name b e node;
+          let _ := forget_current e;
           some_value b e p node
         )
-        | true  -> match note_of e binder with
-          | 0 -> (
-            let step := input_value b e p binder;
-            let _    := note e binder step;
-            step
-          )
-          | _ -> note_of e binder
+        | true  -> (
+          let _ := use_name b e node;
+          match note_of e binder with
+            | 0 -> (
+              let step := input_value b e p binder;
+              let _    := note e binder step;
+              step
+            )
+            | _ -> note_of e binder
+        )
       | _ when meaning < prelude_meaning  ->
         read_constant b e p node (declared_value e meaning) constant_depth
       | _ -> match word_code b node with
@@ -282,11 +297,11 @@ let read_infix :=
 
 let read_operands :=
   | (b e p : bytes) (node left right : u32) : u32 -> (
-    let first  := read_value b e p left;
-    let second := read_value b e p right;
+    let first  := read_operand b e p left;
+    let second := read_operand b e p right;
     let form   := number_form_of b e node;
-    let whole  := match gives_integer b e left with
-      | true  -> gives_integer b e right
+    let whole  := match reads_integer b e left with
+      | true  -> reads_integer b e right
       | false -> false;
     match node_detail b node with
       | 60 when whole     -> steps.compare p steps.less   first  second
@@ -312,7 +327,9 @@ let read_logical :=
     let _     := match joint with
       | true  -> steps.hold p first
       | false -> steps.fail p first;
+    let kept   := keep_current e;
     let second := read_value b e p right;
+    let _      := join_current e kept;
     let _      := steps.close_block p;
     match joint with
       | true  -> steps.add_both   p first second
@@ -355,7 +372,9 @@ let read_call :=
     let start  := steps.count p;
     let head   := first_child b node;
     let step   := match owed_by b e head with
-      | _ when 0 < refined_row e head -> keep_refined b e p node head
+      | _ when 0 < refined_row e head -> match joins_cell b head with
+        | true  -> keep_refined b e p node head
+        | false -> read_contents b e p node head
       | 0 -> read_plain_call  b e p node
       | _ -> read_proved_call b e p node;
     let _ := end_passing b e p node before start;
@@ -500,7 +519,7 @@ let read_sequence :=
     match node_kind b part with
       | 22 -> (
         let pattern := first_child b part;
-        let step    := read_value b e p (last_sibling b pattern);
+        let step    := read_operand b e p (last_sibling b pattern);
         let _       := read_pattern b e p pattern (steps.known step);
         match next with
           | 0 -> step
@@ -522,8 +541,12 @@ let read_sequence :=
 let read_write :=
   | (b e p : bytes) (node : u32) : u32 -> (
     let place := unwrapped b (first_child b node);
-    let _     := read_value b e p (next_sibling b (first_child b node));
-    let _     := match node_kind b place with
+    let given := read_value b e p (next_sibling b (first_child b node));
+    let named := match refined_row e node with
+      | 0 -> (0, 0)
+      | _ -> write_step b e p node place given;
+    let kept := keep_current e;
+    let _    := match node_kind b place with
       | 30 -> read_value b e p place
       | _ when writes_steady b e place   -> (
         let _ := steps.spoil p;
@@ -536,6 +559,9 @@ let read_write :=
         let _ := forget_lengths e p;
         read_value b e p place
       );
+    let _ := match refined_row e node with
+      | 0 -> pass_write b e place kept
+      | _ -> remember e named given;
     steps.add_unread p
   )
 
@@ -558,9 +584,11 @@ let read_functions :=
   | (b e p : bytes) (clause : u32) : u32 -> match clause with
     | 0 -> steps.add_unread p
     | _ -> (
-      let _ := forget_lengths e p;
-      let _ := steps.open_block p;
-      let _ := match node_kind b clause with
+      let _      := forget_lengths e p;
+      let around := enter_apart e;
+      let _      := store_word e current_apart 0;
+      let _      := steps.open_block p;
+      let _      := match node_kind b clause with
         | 13 -> (
           let inputs := first_child b (first_child b clause);
           let _      := know_inputs b e p inputs;
@@ -576,6 +604,7 @@ let read_functions :=
         | _  -> 0;
       let _ := steps.close_block p;
       let _ := forget_lengths e p;
+      let _ := leave_apart e around;
       read_functions b e p (next_sibling b clause)
     )
 
