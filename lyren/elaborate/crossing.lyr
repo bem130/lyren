@@ -208,7 +208,12 @@ let note_crossing : bytes -> u32 -> u32 -> u32 -> u32 :=
           | true  -> match index < forked - 1 with
             | true  -> mark_crossed e (binding_type e index) arrives passage_levels
             | false -> 0;
-        match passage_of e (binding_type e index) arrives 0 passage_levels with
+        let before := load_word e crossing_changed;
+        let passed := passage_of e (binding_type e index) arrives 0 passage_levels;
+        let _      := match pins_lock e (binding_type e index) with
+          | true  -> store_word e crossing_changed before
+          | false -> 0;
+        match passed with
           | may_cross     -> 0
           | never_crosses -> record_stay e index at
           | not_told      -> add_crossing e index captures_untold at
@@ -258,21 +263,14 @@ let mark_crossed : bytes -> u32 -> arrival -> u32 -> u32 :=
   )
 
 // A body changes a place that it lends exclusively. So it may through a loan or a
-// function that it captures, unless the value copies. A shared loan
-// of a mutex can also write through a guard. Only direct captures
-// can be pinned by the generator. Keep hidden locks on this worker.
+// function that it captures, unless the value copies.
 let note_change : bytes -> u32 -> u32 -> u32 :=
   | e index how -> (
     let ty      := binding_type e index;
     let changes := match true with
-      | _ when how = use_exclusive       -> true
-      | _ when copyable e ty             -> false
-      | _ when opposite (loan_free e ty) -> true
-      | _ when how = use_shared -> match type_kind e (resolve e ty) with
-        | 68 -> false
-        | 76 -> false
-        | _  -> holds_kind e ty type_mutex
-      | _                       -> false;
+      | _ when how = use_exclusive -> true
+      | _ when copyable e ty       -> false
+      | _                          -> opposite (loan_free e ty);
     let first := load_word e crossing_changed - 1;
     match changes with
       | false -> 0
@@ -337,7 +335,10 @@ let passage_of : bytes -> u32 -> arrival -> u32 -> u32 -> passage :=
       | 48 -> may_cross
       | 51 -> not_told
       | 57 -> passage_of e first how inside (depth - 1)
-      | 68 -> passage_of e first for_itself inside (depth - 1)
+      | 68 -> (
+        let _ := note_shared_lock e how;
+        passage_of e first for_itself inside (depth - 1)
+      )
       | 69 -> never_crosses
       | 75 -> never_crosses
       | 76 -> shared_passage e first inside (depth - 1)
@@ -350,6 +351,23 @@ let passage_of : bytes -> u32 -> arrival -> u32 -> u32 -> passage :=
       | _ when holds_part (type_kind e t)   -> passage_of e first how inside (depth - 1)
       | _                                   -> may_cross
   )
+
+// A shared loan of a mutex can also write through a guard. The generator pins one that a
+// task captures itself or through an arc. For one inside of another value it copies the
+// memory, and the write would be lost. So that counts as a change of the first name,
+// which is outside of any body.
+let note_shared_lock : bytes -> arrival -> u32 :=
+  | e how -> match how with
+    | for_itself  -> 0
+    | with_others -> match load_word e crossing_open % 256 with
+      | 0 -> 0
+      | _ -> store_word e crossing_changed 1
+
+let pins_lock : bytes -> u32 -> bool :=
+  | e ty -> match transfer_kind (type_kind e (resolve e ty)) with
+    | 68 -> true
+    | 76 -> true
+    | _  -> false
 
 let worse : passage -> passage -> passage :=
   | left right -> match left with

@@ -1,0 +1,37 @@
+// Tasks reach the mutex through a field of a record that they share, one record deeper as
+// well. Only a mutex that a task captures itself is shared between workers, so both stay
+// on the worker whose memory has it. A third task can leave.
+let held := (
+  m : mutex u32,
+  k : u32
+)
+
+let outer := (
+  a : u32,
+  h : held
+)
+
+let add : ref held -> u32 -> u32 / state :=
+  | h n -> match mutex.try_lock h.m with
+    | ok lock -> (
+      let g := mut lock;
+      mutex.write g (mutex.get g + n)
+    )
+    | err _   -> 99
+
+let run :=
+  | (workers : u32) -> (
+    let near : held  := (m := mutex.new 1, k := 4);
+    let far  : outer := (a := 1, h := (m := mutex.new 2, k := 4));
+    let other := with (scope workers) (
+      let a := fork (future (add near 10));
+      let b := fork (future (add far.h 20));
+      let c := fork (future (workers - workers + 7));
+      let _ := a.await + b.await;
+      c.await
+    );
+    (add near 0, add far.h 0, other)
+  )
+
+let main :=
+  | () -> (run 1, run 4)

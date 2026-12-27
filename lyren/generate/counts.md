@@ -137,7 +137,9 @@ A worker can borrow a mutex directly or reach it through a captured `arc`.
 The [generator](counts.lyr) requires at most 40 plain words. A private
 address would point into a different heap on the next worker, so a
 [mutex holding a cell](../../tests/compiler/program/mutex_cell.lyr) or a
-counted handle keeps its borrowers local.
+counted handle keeps its borrowers local. So does a mutex
+[inside of a record](../../tests/compiler/program/mutex_held.lyr) or another
+value that a task shares.
 
 Before copying the machine, the parent [pins](program_mutexes.lyr) the
 mutex in shared memory. The block header now points to a record holding
