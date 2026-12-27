@@ -41,6 +41,8 @@ let bring     := lib (name := "bring",     deps := [seats, tables])
 
 let widths    := lib (name := "widths",    deps := [graph "places", graph "cells"])
 
+let within    := lib (name := "within",    deps := [graph "flow", constants, widths])
+
 let foreign   := lib (name := "foreign",   deps := [graph "imports", widths])
 
 let streams   := lib (name := "streams",   deps := [frame, widths])
@@ -146,11 +148,12 @@ let texts  := lib (name := "texts",  deps := [graph "text"])
 
 let {pub} project := package (
   targets := [
-    kinds, links, tables, constants, pairs, seats, passing, sizes, jumps, frame, bring,
-    widths, ranges, foreign, bridgeless, floatless, wideless, linkless, referenceless,
-    atomicless, limits, floats, streams, operands, needs, lasts, wishes, weights,
-    spots, eager, nearby, witness, order, moves, compute, actions, lowering, main,
-    whole, budget, texts, prices, allowance, rest, turns, run, calls_out, bound,
+    kinds, links, tables, constants, pairs, seats, passing, sizes, jumps, frame,
+    bring, widths, within, ranges, foreign, bridgeless, floatless, wideless, linkless,
+    referenceless, atomicless, limits, floats, streams, operands, needs, lasts,
+    wishes, weights, spots, eager, nearby, witness, order, moves, compute, actions,
+    lowering, main, whole, budget, texts, prices, allowance, rest, turns, run,
+    calls_out, bound,
   ],
   packages := ["flagless", "registers"],
 )

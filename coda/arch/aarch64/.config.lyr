@@ -40,7 +40,9 @@ let debts := lib (
 
 let access := lib (
   name := "access",
-  deps := [machine "widths", machine "bring", debts, bank, branches, packed],
+  deps := [
+    machine "widths", machine "within", machine "bring", debts, bank, branches, packed,
+  ],
 )
 
 let charges := lib (name := "charges", deps := [debts])
@@ -89,8 +91,8 @@ let atomics := lib (
 let lower := lib (
   name := "lower",
   deps := [
-    machine "lower", operations, access, wides, floats, references, atomics, charges,
-    streams,
+    machine "lower", machine "within", operations, access, wides, floats, references,
+    atomics, charges, streams,
   ],
 )
 

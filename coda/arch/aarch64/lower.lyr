@@ -1,4 +1,19 @@
 // aarch64 computes in registers only, so the functions come from the shared lowerer.
-let {pub} env.package.machine.lower.(function, prepare)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.machine.lower
+
+let env.package.machine.needs
+
+let env.package.machine.within
+
+let {pub} env.package.machine.lower.(function)
 
 let {pub} env.package.arch.debts.(begin, exits)
+
+// Look for accesses that need no check before needs.lyr takes the room of the tables.
+let {pub} prepare : bytes -> u32 -> u32 -> needs.outcome :=
+  | b at reached -> (
+    let _ := within.function b at reached;
+    lower.prepare b at reached
+  )

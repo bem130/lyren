@@ -68,3 +68,7 @@ no_range | count (charges.settle b to) => count to | ranges | usual short_copy |
 no_edge | left (cells.load4 b debt) => left 0 | debts | usual diamond 1 > A | return
 overflow_unpaid | owed 0 start => 0 0 start | debts | usual last 69 | trap
 no_call | v (charges.settle b to) => v to | start_services | usual last_exit 1 | stop 7
+access_past_the_end | when end < limit + d => when end + 1 < limit + d | inside | usual past_end 65529 | an address is out of reach
+access_that_wraps | 4294967295 - d < limit => 4294967295 < limit | inside | usual below_first 0 | an address is out of reach
+access_of_either_way | when no = yes => when no = 65536 | inside | usual either_way 65536 | an address is out of reach
+access_from_elsewhere | match flow.dominates b (cells.load b (fact i)) n with => match true with | inside | usual not_always 65536 0 | an address is out of reach

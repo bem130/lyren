@@ -354,6 +354,21 @@ A processor adds its `encoder`, its `access`, its `distances`, which say how a b
 its distance, and `linux` with the facts for the file. Its `bank` also names the registers
 that a call of the system uses and those that it changes.
 
+## Accesses that are inside
+
+[within.lyr](within.lyr) goes through a function once, before anything has a spot, and finds
+accesses that need no comparison with the end of the memory. A `check` or a switch says that
+a value is below a literal, and an access that did not trap says that its address is below
+the end for its width. An access at this value and a literal more is inside if the largest
+sum still is, and if it does not start again at zero. The fact also has to hold there: its
+block dominates that of the access. At most eight facts about one value are looked at.
+
+A program that the [lifter](../lift/README.md) makes compares each address with its own
+memory first and then adds the place of that memory. So most of its accesses need only that
+one comparison. Only aarch64 asks so far. The other processors with this lowerer get the
+place of the access in `reach` and do not look at it, x86-64 has its
+[distances](../arch/x64/README.md#distances), and an atomic access is always compared.
+
 ## Ranges of the memory
 
 `load16`, `load64`, `store16` and `store64` are loads and stores of another
@@ -408,6 +423,7 @@ of the program. The last two also import its
 | [bring.lyr](bring.lyr) | Where an instruction finds its operands and leaves its result |
 | [compute.lyr](compute.lyr) | Operations, conversions and comparisons |
 | [widths.lyr](widths.lyr) | How many bytes an access takes |
+| [within.lyr](within.lyr) | Which [accesses are inside](#accesses-that-are-inside) by what stands before them |
 | [actions.lyr](actions.lyr) | Memory, streams, checks and charges of a program |
 | [ranges.lyr](ranges.lyr) | The [routines](#ranges-of-the-memory) for `copy` and `fill` of riscv64, loongarch64 and ppc64le |
 | [lower.lyr](lower.lyr) | One function: its blocks, calls and edges |

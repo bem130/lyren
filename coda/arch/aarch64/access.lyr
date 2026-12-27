@@ -23,6 +23,8 @@ let env.package.arch.debts
 
 let env.package.machine.bring
 
+let env.package.machine.within
+
 let env.package.machine.widths.(beyond, eight, four, one, sixteen, two, width)
 
 let env.package.machine.widths.(end_for, is_inside)
@@ -84,9 +86,16 @@ let is_zero : bytes -> u32 -> bool :=
       | false -> true
 
 // Find the address of the access at a place, and trap if one of its bytes is outside of
-// the memory.
+// the memory. within.lyr knows the accesses that cannot be.
 let {pub} reach : bytes -> u32 -> u32 -> width -> u32 -> (place, u32) :=
-  | b _ v many to -> checked b v many to
+  | b at v many to -> match within.is_known b at with
+    | false -> checked b v many to
+    | true  -> match v with
+      | _ when constants.is_known b v -> fixed b (constants.low b v) many to
+      | _ -> (
+        let (x, next) := bring.value b v bank.spare to;
+        (register x, next)
+      )
 
 let {pub} checked : bytes -> u32 -> width -> u32 -> (place, u32) :=
   | b v many to -> match v with
