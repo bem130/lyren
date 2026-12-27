@@ -116,3 +116,16 @@ value ok ((3, 4), (5, 8))
 $ exec --native unfitting.lyr
 value ok ((3, 4), (5, 8))
 [0]
+$ check near_root.lyr
+[0]
+$ check far_root.lyr
+far_root.lyr:4:20  error[N30] This value does not meet the condition of its type
+  | let root : near := 1413
+  |                    ^
+[1]
+$ exec low_bits.lyr
+value 163
+[0]
+$ exec --native low_bits.lyr
+value 163
+[0]

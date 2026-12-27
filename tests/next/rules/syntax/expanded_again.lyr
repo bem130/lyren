@@ -1,0 +1,6 @@
+// R265: the inner call expands, and then the outer one with what it gave. The message
+// still points to the operand that the source has.
+let twice := macro (| (x : u32) : u32 -> x + x)
+
+let main :=
+  | () -> twice (twice (3 * true))

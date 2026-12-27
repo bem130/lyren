@@ -59,3 +59,40 @@ build_time_effect.lyr:13:20  error[N30] Rejected by the effect check
 [1]
 $ fmt --check laid_out_again.lyr
 [0]
+$ check expanded_name.lyr
+expanded_name.lyr:6:22  error[N30] Nothing here has the name missing
+  |   | () -> twice (3 * missing)
+  |                      ^
+[1]
+$ check expanded_again.lyr
+expanded_again.lyr:6:29  error[N30] This operator takes numbers, and not bool
+  |   | () -> twice (twice (3 * true))
+  |                             ^
+[1]
+$ check forged_part.lyr
+forged_part.lyr:6:17  error[N30] Expected u32, found str
+  |   | () -> twice "3"
+  |                 ^
+[1]
+$ exec same_spelling.lyr
+value (1, (true, true), 1)
+[0]
+$ exec --native same_spelling.lyr
+value (1, (true, true), 1)
+[0]
+$ exec no_completer.lyr
+value (true, false)
+[0]
+$ exec --native no_completer.lyr
+value (true, false)
+[0]
+$ check typed_operator.lyr
+typed_operator.lyr:11:15  error[N30] Expected u32, found str
+  |   | () -> 1 ∪ "2"
+  |               ^
+[1]
+$ check typed_macro.lyr
+typed_macro.lyr:6:22  error[N30] Expected u32, found str
+  |   | () -> 1 + joined "2"
+  |                      ^
+[1]

@@ -46,3 +46,19 @@ value (1, 1)
 $ exec --native by_name.lyr
 value (1, 1)
 [0]
+$ check --dependent sine_zero.lyr
+[0]
+$ check --dependent sine_unknown.lyr
+sine_unknown.lyr:4:22  error[E38] Declared result mismatch. Expected ((sin zero) = zero), found ((sin zero) = (sin zero)).
+  |   | real zero sin -> refl
+  |                      ^
+  = help: Check the body against its result type. The universe of type u is type (u + 1).
+[1]
+$ check --dependent length_kept.lyr
+[0]
+$ check --dependent length_changed.lyr
+length_changed.lyr:3:20  error[E37] Argument type mismatch. Expected (vec 4), found (vec 2).
+  |   | vec two -> (4, two)
+  |                    ^
+  = help: Check the argument against the domain after substituting earlier inputs.
+[1]

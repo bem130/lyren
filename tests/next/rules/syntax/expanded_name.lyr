@@ -1,0 +1,6 @@
+// R250: twice puts its argument into another expression. The message still points to the
+// name in the call.
+let twice := macro (| (x : u32) : u32 -> x + x)
+
+let main :=
+  | () -> twice (3 * missing)

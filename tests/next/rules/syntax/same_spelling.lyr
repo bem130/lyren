@@ -1,0 +1,11 @@
+// R251: the inner x is another one, which the outer x, before and after it, does not
+// become.
+let main :=
+  | () -> (
+    let x     := u32 1;
+    let inner := (
+      let x := true;
+      (x, x)
+    );
+    (x, inner, x)
+  )

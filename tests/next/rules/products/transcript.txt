@@ -67,3 +67,14 @@ old_length.lyr:9:20  error[N30] Expected array u8 3, found array u8 2
   |     (b.name, third b.data)
   |                    ^
 [1]
+$ exec swapped.lyr
+value (2, 1)
+[0]
+$ exec --native swapped.lyr
+value (2, 1)
+[0]
+$ check watched.lyr
+watched.lyr:12:18  error[N30] A loan of this place is still in use. Use it before the loan or after its end
+  |     let seen := (x, y);
+  |                  ^
+[1]
