@@ -1,0 +1,248 @@
+// Keep how many rules have evidence of each class, both/one/model/none, while
+// witnesses come and go. Input: the number of rules, one witness per line, an
+// empty line, then edits as "- LINE" and "+ LINE". A leading "= " groups two
+// edits of different witnesses on the same rule. The README explains a line.
+//
+// b holds four counts of 16 bits for rule n from 8 * n on: the witnesses that a
+// compiler ran on the accepting and on the rejecting side, then those that only
+// a model or the literal adapter ran. Behind them each line of the evidence has
+// four bytes: its rule, which of the four counts it is in and whether it stands.
+let env.core.num.(u32)
+let env.s0.io.(read, write)
+let env.s0.mem.(alloc, bytes, get, put, size)
+
+let main : u32 -> u32 :=
+  | _ -> (
+    let b     := alloc 248000;
+    let rules := number_to 10 0 0;
+    let _     := require (rules / 1000);
+    let start := load b rules (0, 0, 0, rules);
+    let _     := text "start" 0;
+    let _     := counts start;
+    edits b start
+  )
+
+// Loading adds one witness after the other to a specification without any.
+let load : bytes -> u32 -> (u32, u32, u32, u32) -> (u32, u32, u32, u32) :=
+  | b rules tally -> (
+    let x := read 0;
+    match x with
+      | 10 -> tally
+      | _  -> (
+        let line   := number_to 32 (digit x) 1;
+        let _      := expect 82;
+        let n      := number_to 32 0 0;
+        let shown  := read 0;
+        let _      := expect 32;
+        let stages := number_to 32 0 0;
+        let _      := skip 0;
+        let _      := require (n / (rules + 1));
+        let _      := require (is n 0 + is stages 0 + line / 60000);
+        let p      := place line;
+        let _      := require (get (b, p + 3));
+        let _      := save b p n;
+        let _      := put (b, p + 2, side shown + weak stages);
+        let _      := put (b, p + 3, 1);
+        let before := class b n;
+        let _      := toggle b n 43 line;
+        load b rules (moved tally before (class b n))
+      )
+  )
+
+let edits : bytes -> (u32, u32, u32, u32) -> u32 :=
+  | b tally -> (
+    let command := read 0;
+    match command with
+      | 4294967295 -> 0
+      | _ -> (
+        let (sign, line, other, second) := edits_to_apply b command;
+        let n      := count b (place line);
+        let before := class b n;
+        let _      := toggle b n sign line;
+        let _      := match other with
+          | 0 -> 0
+          | _ -> toggle b n other second;
+        let after := class b n;
+        let next  := moved tally before after;
+        let _     := match other with
+          | 0 -> show_edit sign line
+          | _ -> (
+            let _ := text "= " 0;
+            let _ := show_edit sign line;
+            show_edit other second
+          );
+        let _ := write 82;
+        let _ := write (48 + n / 100);
+        let _ := write (48 + n / 10 % 10);
+        let _ := write (48 + n % 10);
+        let _ := class_name before;
+        let _ := class_name after;
+        let _ := counts next;
+        edits b next
+      )
+  )
+
+// Both edits must be legal against the same starting sheet. The report
+// changes once even if neither edit on its own would change the class.
+let edits_to_apply : bytes -> u32 -> (u32, u32, u32, u32) :=
+  | b command -> match command with
+    | 61 -> (
+      let _      := expect 32;
+      let sign   := read 0;
+      let line   := checked_line b sign 32;
+      let other  := read 0;
+      let second := checked_line b other 10;
+      let _      := require (is line second);
+      let _      := require (count b (place line) - count b (place second));
+      (sign, line, other, second)
+    )
+    | _  -> (command, checked_line b command 10, 0, 0)
+
+let checked_line : bytes -> u32 -> u32 -> u32 :=
+  | b sign stop -> (
+    let _    := expect 32;
+    let line := number_to stop 0 0;
+    let _    := require (line / 60000);
+    let flag := match sign with
+      | 43 -> 1
+      | 45 -> 2
+      | _  -> write 256;
+    let _ := require (get (b, place line + 3) - flag);
+    line
+  )
+
+let show_edit : u32 -> u32 -> u32 :=
+  | sign line -> (
+    let _ := write sign;
+    let _ := write 32;
+    let _ := decimal line;
+    write 32
+  )
+
+let toggle : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b n sign line -> (
+    let p := place line;
+    let i := 8 * n + 2 * get (b, p + 2);
+    match sign with
+      | 43 -> (
+        let _ := save b i (count b i + 1);
+        put (b, p + 3, 2)
+      )
+      | 45 -> (
+        let _ := save b i (count b i - 1);
+        put (b, p + 3, 1)
+      )
+      | _  -> write 256
+  )
+
+// A rule leaves one class and joins another. The tally needs no more than that.
+let moved : (u32, u32, u32, u32) -> u32 -> u32 -> (u32, u32, u32, u32) :=
+  | (both, one, models, none) before after -> (
+    both   + is after 0 - is before 0,
+    one    + is after 1 - is before 1,
+    models + is after 2 - is before 2,
+    none   + is after 3 - is before 3
+  )
+
+// 0 both, 1 one, 2 model and 3 none, from the four counts of rule n.
+let class : bytes -> u32 -> u32 :=
+  | b n -> (
+    let p := 8 * n;
+    match is (count b p) 0 + is (count b (p + 2)) 0 with
+      | 0 -> 0
+      | 1 -> 1
+      | _ -> match count b (p + 4) + count b (p + 6) with
+        | 0 -> 3
+        | _ -> 2
+  )
+
+let side : u32 -> u32 :=
+  | shown -> match shown with
+    | 97  -> 0
+    | 114 -> 1
+    | _   -> write 256
+
+// The stages below 4 ran a model or an adapter, the others a compiler.
+let weak : u32 -> u32 :=
+  | stages -> match stages / 4 with
+    | 0 -> 2
+    | _ -> 0
+
+let place : u32 -> u32 :=
+  | line -> 8000 + 4 * line
+
+let count : bytes -> u32 -> u32 :=
+  | b i -> get (b, i) + 256 * get (b, i + 1)
+
+let save : bytes -> u32 -> u32 -> u32 :=
+  | b i x -> (
+    let _ := put (b, i, x % 256);
+    put (b, i + 1, x / 256)
+  )
+
+let is : u32 -> u32 -> u32 :=
+  | a b -> match a - b with
+    | 0 -> 1
+    | _ -> 0
+
+// Trap unless x is 0.
+let require : u32 -> u32 :=
+  | x -> match x with
+    | 0 -> 0
+    | _ -> write 256
+
+let expect : u32 -> u32 :=
+  | byte -> require (read 0 - byte)
+
+let digit : u32 -> u32 :=
+  | x -> match x - 48 with
+    | _ when x - 48 < 10 -> x - 48
+    | _                  -> write 256
+
+let number_to : u32 -> u32 -> u32 -> u32 :=
+  | stop n digits -> (
+    let x := read 0;
+    match x with
+      | _ when x = stop   -> (let _ := require (is digits 0); n)
+      | _ when digits < 6 -> number_to stop (10 * n + digit x) (digits + 1)
+      | _                 -> write 256
+  )
+
+let skip : u32 -> u32 :=
+  | _ -> match read 0 with
+    | 10         -> 0
+    | 4294967295 -> write 256
+    | _          -> skip 0
+
+let class_name : u32 -> u32 :=
+  | c -> match c with
+    | 0 -> text " both"  0
+    | 1 -> text " one"   0
+    | 2 -> text " model" 0
+    | _ -> text " none"  0
+
+let counts : (u32, u32, u32, u32) -> u32 :=
+  | (both, one, models, none) -> (
+    let _ := write 32;
+    let _ := decimal both;
+    let _ := write 32;
+    let _ := decimal one;
+    let _ := write 32;
+    let _ := decimal models;
+    let _ := write 32;
+    let _ := decimal none;
+    write 10
+  )
+
+let text : bytes -> u32 -> u32 :=
+  | s i -> match size s - i with
+    | 0 -> 0
+    | _ -> (let _ := write (get (s, i)); text s (i + 1))
+
+let decimal : u32 -> u32 :=
+  | n -> (
+    let _ := match n / 10 with
+      | 0 -> 0
+      | _ -> decimal (n / 10);
+    write (48 + n % 10)
+  )

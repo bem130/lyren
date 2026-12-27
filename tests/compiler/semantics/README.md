@@ -19,6 +19,9 @@ The runner forks for every case to isolate the arena and fuel budget.
   size. Unreachable recursion and invalid unused bodies are covered above.
 - Case 298 writes a unit of 161 closed modules, each of which calls the
   function of the next one, and runs it.
+- The last case compiles the [tally example](../../../lyren/examples/tally/README.md)
+  once. That program replays edits in both orders, refuses edits that are not
+  possible, and counts 256 witnesses of one rule down to none.
 
 The earlier [bootstrap suite](../native/) covers compiler fixed points,
 the example tree, spec examples and the hand-assembled images.

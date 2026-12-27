@@ -1,0 +1,127 @@
+// The tally example keeps the classes of rules while witnesses come and go. It
+// is compiled once, and every later case runs that program.
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+
+let tally_example : bytes -> u32 :=
+  | dir -> (
+    let source := "lyren/examples/tally/main.lyr";
+    let (edits, changes) := tally_case 0;
+    let input  := append_bytes (tally_sheet 0) edits;
+    let output := append_bytes "start 2 0 1 1\n" changes;
+    let _      := example (dir, source, input, 0, output);
+    let _      := tally_edits    dir 1;
+    let _      := tally_refusals dir 0;
+    let _      := tally_stages dir;
+    tally_carry dir
+  )
+
+// R001 has a witness on each side, R002 two that accept and one that rejects,
+// R003 one of a model and R004 none.
+let tally_sheet : u32 -> bytes :=
+  | _ -> (
+    let first := "4\n10 R001 a 32 A\n20 R001 r 32 B\n30 R002 a 32 C\n";
+    append_bytes first "31 R002 a 64 D\n40 R002 r 32 E\n50 R003 a 1 F\n\n"
+  )
+
+let tally_edits : bytes -> u32 -> u32 :=
+  | dir i -> match i with
+    | 4 -> 0
+    | _ -> (
+      let (edits, changes) := tally_case i;
+      let _ := edit_tally dir edits 0 changes;
+      tally_edits dir (i + 1)
+    )
+
+let edit_tally : bytes -> bytes -> u32 -> bytes -> u32 :=
+  | dir edits code changes -> (
+    let input  := append_bytes (tally_sheet 0) edits;
+    let output := append_bytes "start 2 0 1 1\n" changes;
+    observe dir (append_bytes dir "direct program") input code output
+  )
+
+// Either removal of case 0 alone turns both into one. The sum of these two
+// changes would be 0 2 1 1. The edits of a pair in case 1 cancel each other.
+let tally_case : u32 -> (bytes, bytes) :=
+  | 0 -> (
+    let gone := "= - 10 - 20 R001 both none 1 0 1 2\n";
+    let back := "= + 20 + 10 R001 none both 2 0 1 1\n";
+    ("= - 10 - 20\n= + 20 + 10\n", append_bytes gone back)
+  )
+  | 1 -> (
+    let gone := "- 31 R002 both both 2 0 1 1\n";
+    let swap := "= - 30 + 31 R002 both both 2 0 1 1\n";
+    let back := "+ 30 R002 both both 2 0 1 1\n";
+    ("- 31\n= - 30 + 31\n+ 30\n", append_bytes gone (append_bytes swap back))
+  )
+  | 2 -> (
+    let gone := "- 30 R002 both both 2 0 1 1\n- 31 R002 both one 1 1 1 1\n";
+    let back := "+ 31 R002 one both 2 0 1 1\n+ 30 R002 both both 2 0 1 1\n";
+    ("- 30\n- 31\n+ 31\n+ 30\n", append_bytes gone back)
+  )
+  | _ -> (
+    let gone := "- 50 R003 model none 2 0 0 2\n";
+    ("- 50\n+ 50\n", append_bytes gone "+ 50 R003 none model 2 0 1 1\n")
+  )
+
+// A refused edit writes nothing, and the lines before it stay. R002 has two that
+// accept, so no count falls below zero if a check is missing.
+let tally_refusals : bytes -> u32 -> u32 :=
+  | dir i -> match i with
+    | 6 -> 0
+    | _ -> (
+      let (edits, changes) := refused_tally i;
+      let _ := edit_tally dir edits 1 changes;
+      tally_refusals dir (i + 1)
+    )
+
+let refused_tally : u32 -> (bytes, bytes) :=
+  | 0 -> ("- 30\n- 30\n", "- 30 R002 both both 2 0 1 1\n")
+  | 1 -> ("+ 10\n",        "")
+  | 2 -> ("+ 11\n",        "")
+  | 3 -> ("= - 30 - 30\n", "")
+  | 4 -> ("= - 30 - 10\n", "")
+  | _ -> ("= - 10 + 20\n", "")
+
+// Stage 3 is the last one without a compiler and stage 4 the first with one.
+let tally_stages : bytes -> u32 :=
+  | dir -> (
+    let input  := "1\n1 R001 a 3 A\n2 R001 r 4 B\n\n- 2\n- 1\n+ 1\n+ 2\n";
+    let gone   := "- 2 R001 one model 0 0 1 0\n- 1 R001 model none 0 0 0 1\n";
+    let back   := "+ 1 R001 none model 0 0 1 0\n+ 2 R001 model one 0 1 0 0\n";
+    let output := append_bytes "start 0 1 0 0\n" (append_bytes gone back);
+    observe dir (append_bytes dir "direct program") input 0 output
+  )
+
+// The count of 256 witnesses needs its second byte. The rule has to stay at one
+// until the last of them is gone.
+let tally_carry : bytes -> u32 :=
+  | dir -> (
+    let input  := append_bytes dir "tally.in";
+    let wanted := append_bytes dir "tally.want";
+    let output := append_bytes dir "tally.out";
+    let sheet  := checked (open_file input 577 384) input;
+    let _      := write_text sheet "1\n";
+    let _      := numbered_lines sheet "" " R001 a 32 A\n" 1 257;
+    let _      := write_text sheet "\n";
+    let _      := numbered_lines sheet "- " "\n" 1 257;
+    let _      := checked (host_close sheet) input;
+    let report := checked (open_file wanted 577 384) wanted;
+    let _      := write_text report "start 0 1 0 0\n";
+    let _      := numbered_lines report "- " " R001 one one 0 1 0 0\n" 1 256;
+    let _      := write_text report "- 256 R001 one none 0 0 0 1\n";
+    let _      := checked (host_close report) wanted;
+    let _      := run dir (append_bytes dir "direct program") input output 0;
+    identical wanted output
+  )
+
+// Write a line for each number from i up to end, which is left out.
+let numbered_lines : u32 -> bytes -> bytes -> u32 -> u32 -> u32 :=
+  | fd before after i end -> match i with
+    | _ when i = end -> 0
+    | _ -> (
+      let _ := write_text fd before;
+      let _ := write_text fd (digits i);
+      let _ := write_text fd after;
+      numbered_lines fd before after (i + 1) end
+    )
