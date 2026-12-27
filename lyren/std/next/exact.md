@@ -35,6 +35,7 @@ value "4/9"
 | --- | --- |
 | `whole n` | The ratio `n / 1` |
 | `of a b` | The ratio `a / b`, reduced |
+| `exactly a b` | The same without a result to open, for a `b` that the program shows not to be 0, as `exactly 1 3`. `exactly 1 0` does not compile |
 | `plus y x`, `less y x`, `times y x`, `over y x` | `x + y`, `x - y`, `x * y` and `x / y` |
 | `order x y` | What `x` is to `y`, as an [`ordering`](cmp.lyr) |
 | `absolute x` | `x` without its sign |

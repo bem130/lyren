@@ -41,6 +41,16 @@ let {pub} whole : i64 -> ratio :=
 let {pub} of : i64 -> i64 -> result ratio cause :=
   | a b -> crossed (joined (side a) (side b)) (size a) 1 1 (size b)
 
+// A number that may stand below the line. A program shows that it is not 0, as a 3 in
+// the source does and a d behind the guard 0 < d.
+let {pub} divisor := refine u64 (| low -> 0 < low)
+
+// The same ratio as of a b, which has no cause to fail for such a b.
+let {pub} exactly : i64 -> divisor -> ratio :=
+  | a b -> match crossed (side a) (size a) 1 1 b with
+    | ok x  -> x
+    | err _ -> ratio (top := a, low := b)
+
 // The number that an f64 holds, exactly. of_f64 0.1 is no tenth, since no f64 is one,
 // but 3602879701896397/36028797018963968. None for a number whose parts do not fit, an
 // infinite one and a NaN.

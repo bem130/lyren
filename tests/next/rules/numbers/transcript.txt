@@ -129,3 +129,14 @@ value 163
 $ exec --native low_bits.lyr
 value 163
 [0]
+$ exec known_ratio.lyr
+value (ratio (top 1, low 3), ratio (top 2, low 3))
+[0]
+$ exec --native known_ratio.lyr
+value (ratio (top 1, low 3), ratio (top 2, low 3))
+[0]
+$ check zero_below.lyr
+zero_below.lyr:5:30  error[N30] This value does not meet the condition of its type
+  |   | () -> rational.exactly 1 0
+  |                              ^
+[1]

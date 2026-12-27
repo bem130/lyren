@@ -1,0 +1,9 @@
+// R128: the denominators are 3 and the d behind the guard, so neither is 0.
+let env.std.num.rational
+
+let main :=
+  | () -> (rational.exactly 1 3, halves 6)
+
+let halves : u64 -> rational.ratio :=
+  | d when 0 < d -> rational.exactly 4 d
+  | _            -> rational.whole 0
