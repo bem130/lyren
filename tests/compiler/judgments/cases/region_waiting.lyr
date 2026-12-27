@@ -1,0 +1,16 @@
+// later c waits for a function whose box it puts into the older cell.
+let later : cell (option (box u32)) -> (() -> box u32 / e) -> () / e, state :=
+  | c f -> (
+    let b := f ();
+    cell.set c (some b)
+  )
+
+let main :=
+  | () -> (
+    let c := cell none;
+    let () := (
+      let q := arena 9;
+      with (later c) (with (alloc q) (box (u32 3)))
+    );
+    2
+  )

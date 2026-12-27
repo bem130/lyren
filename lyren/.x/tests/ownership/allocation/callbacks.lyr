@@ -1,0 +1,138 @@
+// MEM.ALLOC - 43 and 44, functions that a call runs in the scope of an arena
+
+// An input whose effects a letter names may write. push_one is of the top level, so it
+// captured no place that outlasts the arena.
+let declared_push := (
+  id := "MEM.ALLOC.292",
+  source := raw """
+    let r := arena 9
+
+    let tried : (mut (vector u8) -> () / e) -> mut (vector u8) -> () / e :=
+      | f xs -> f xs
+
+    let push_one : mut (vector u8) -> () / alloc, state :=
+      | xs -> (
+        vector.push 1 xs;
+        ()
+      )
+
+    let main :=
+      | () -> (
+        let q  := arena 9;
+        let xs := mut (vector.empty_in q ());
+        tried push_one xs;
+        tried push_one xs;
+        vector.len xs
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "2", native := pass),
+)
+
+// The body below the handler names xs alone, and that ends with the arena. The compiler
+// captures no vector of a function yet.
+let captured_push := (
+  id := "MEM.ALLOC.293",
+  source := raw """
+    let r := arena 9
+    let missed : () -> () / missed
+
+    let misses : u32 -> (() -> () / (missed, e)) -> u32 / e :=
+      | n (missed _ k) -> k (n + 1) ()
+      | n _            -> n
+
+    let push_one : mut (vector u8) -> () / missed, alloc, state :=
+      | xs -> (
+        vector.push 1 xs;
+        missed ()
+      )
+
+    let main :=
+      | () -> (
+        let q  := arena 9;
+        let xs := mut (vector.empty_in q ());
+        let n  := with (misses 0) (
+          push_one xs;
+          push_one xs
+        );
+        (n, vector.len xs)
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "(2, 2)", native := pending),
+)
+
+// The older cell is out of reach of the clause value, which stores the box in one that
+// ends with the arena. No cell that owns something is compiled yet.
+let younger_cell := (
+  id := "MEM.ALLOC.294",
+  source := raw """
+    let r := arena 9
+
+    let given : (box u32 -> () / e) -> box u32 -> () / e :=
+      | f b -> f b
+
+    let main :=
+      | () -> (
+        let old := cell (some (box (u32 3)));
+        let q   := arena 9;
+        let c   := cell none;
+        let b   := with (alloc q) (box (u32 4));
+        given (| (y : box u32) -> cell.set c (some y)) b;
+        match cell.replace c none with
+          | some b -> 1
+          | none   -> 0
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "1", native := pending),
+)
+
+// The caller stands first, so the check of its body starts that of push_of. What push_of
+// calls captured nothing, as in the other order.
+let caller_first := (
+  id := "MEM.ALLOC.295",
+  source := raw """
+    let r := arena 9
+
+    let twice : (() -> a / e) -> mut {q} (vector a) -> () / alloc, state q, e :=
+      | f xs -> (
+        push_of f xs;
+        push_of f xs
+      )
+
+    let push_of : (() -> a / e) -> mut {q} (vector a) -> () / alloc, state q, e :=
+      | f xs -> push (f ()) xs
+
+    let push : a -> mut {q} (vector a) -> () / alloc, state q :=
+      | x xs -> (
+        vector.push x xs;
+        ()
+      )
+
+    let main :=
+      | () -> (
+        let xs : vector u8 := mut (vector.empty_in r ());
+        twice (| () -> 7) xs;
+        (vector.len xs, xs[1])
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "(2, 7)", native := pass),
+)

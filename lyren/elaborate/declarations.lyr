@@ -142,9 +142,9 @@ let check_clause :=
       | false -> promise_result b e ty inner result;
     let _     := close_given e around;
     let _     := finish_clause_erasure b e clause mark;
-    let given := match capture_floor e with
-      | 0 -> false
-      | _ -> opposite (loan_free e result);
+    let given := match may_capture e with
+      | false -> false
+      | true  -> opposite (loan_free e result);
     let _ := end_value e base held_by_body given;
     let _ := match inner with
       | 0 -> 0

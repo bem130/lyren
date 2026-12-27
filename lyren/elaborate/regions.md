@@ -96,6 +96,12 @@ unsupported `region`, also in some correct programs:
   counter in a cell that a local function keeps is refused in this way too.
 - A callback whose effects a letter names, as `f : u32 -> box u32 / e`, may
   request and write. So a call of it counts as both.
+- A function that such a call takes may write, too, once the call has run it. It counts
+  if it may have captured an older cell or vector and may get storage from the call. That
+  is so where the arena serves the call, or where an input of the function has room for a
+  box, a vector or a function, or its result leads to a cell. A declared function
+  captured nothing, and a clause value captured what it names. What a name or a future
+  captured is not known.
 - The provider around a [scope of tasks](rules.md) serves the tasks, so what
   one stores and what an `await` of one gives count as storage of that arena.
 - A call may fail while an arena serves it that the failure would end. If the
@@ -132,7 +138,8 @@ let main :=
 [MEM.ALLOC](../.x/tests/ownership/allocation/escapes.lyr) shows the rejected
 forms beside accepted ones, with the
 [values](../.x/tests/ownership/allocation/values.lyr) that a match, a call or
-a failure takes apart and the
+a failure takes apart, the
+[functions](../.x/tests/ownership/allocation/callbacks.lyr) that a call runs and the
 [owners](../.x/tests/ownership/allocation/owners.lyr) of an arena. The
 `region_` cases of the
 [judgment replay](../../tests/compiler/judgments/regions.md) pin the

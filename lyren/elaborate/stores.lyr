@@ -79,10 +79,10 @@ let check_stores :=
       | _ when opposite writes         -> false
       | _                              -> reaches_clauses b e head argument;
     let _ := match true with
-      | _ when opposite hidden     -> 0
-      | _ when opposite writes     -> 0
-      | _ when capture_floor e = 0 -> 0
-      | _                          -> store_word e store_body_state 1;
+      | _ when opposite hidden          -> 0
+      | _ when opposite writes          -> 0
+      | _ when opposite (may_capture e) -> 0
+      | _                               -> store_word e store_body_state 1;
     let _ := match true with
       | _ when opposite hidden -> 0
       | _ when opposite (brings_some b e argument base 1) -> 0
@@ -415,9 +415,9 @@ let hides_input :=
   | (b e : bytes) (into : u32) : bool -> (
     let whole := lent_node b e into;
     let found := find_local b e (projected_place b e whole);
-    let least := match capture_floor e with
-      | 0 -> clause_input
-      | _ -> 1;
+    let least := match may_capture e with
+      | false -> clause_input
+      | true  -> 1;
     match true with
       | _ when found = 0              -> hides_given e 0 0     least
       | _ when selects_loan b e whole -> hides_given e 0 found least
@@ -445,9 +445,9 @@ let store_given :=
         let inner := unwrapped b from;
         let lit   := node_kind b inner = tree_text;
         match true with
-          | _ when lit                 -> 0
-          | _ when is_given            -> loan_conflict e false at
-          | _ when capture_floor e = 0 -> unsupported e missing_region at
+          | _ when lit      -> 0
+          | _ when is_given -> loan_conflict e false at
+          | _ when opposite (may_capture e) -> unsupported e missing_region at
           | _ -> (
             let found := find_local b e inner;
             match found with
