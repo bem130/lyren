@@ -8,6 +8,7 @@ let env.s0.mem.(bytes)
 let env.package.dependent.arena
 let env.package.dependent.arena.(first, load32, node, reject_at, second, tag_of, third)
 let env.package.dependent.check
+let env.package.dependent.kernel_uses.(verify_binding, require_visit)
 let env.package.dependent.substitution.(convertible, opened, parameter)
 let env.package.dependent.terms.(denoted, implicit_input, level, lookup, rank_of)
 let env.package.dependent.terms.(remember, typed, unbound_implicit)
@@ -43,7 +44,12 @@ let term_under : bytes -> u32 -> u32 -> u32 -> u32 :=
       clause_under b clause env clause 0 ty
     )
     | 27 -> check.checked b env term ty 38
-    | _ when is_whole b env term ty -> check.checked b env term ty 38
+    | _ when is_whole b env term ty -> (
+      let _     := require_visit b term true;
+      let value := check.checked b env term ty 38;
+      let _     := require_visit b term false;
+      value
+    )
     | _ -> (
       let value := passed_under b term env term 0 ty;
       let _     := blame_whole b term ty;
@@ -112,6 +118,7 @@ let passed_under : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
     let (key, local) := input_under b names ty id;
     let _     := arena.mark_braces b key 1;
     let inner := node b 18 0 id local env;
+    let _     := verify_binding b env (third b old) local inner;
     let next  := node b 25 0 old (first b local) names;
     let body  := clause_under b head inner term next (third b ty);
     let _     := match uses.met b inner (second b key) local body with
@@ -138,6 +145,7 @@ let bound_under : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
     let inner := match id with
       | 0 -> env
       | _ -> node b 18 0 id local env;
+    let _     := verify_binding b env (first b term) local inner;
     let next  := node b 25 0 (first b ty) (first b local) names;
     let body  := clause_under b head inner (third b term) next (third b ty);
     let usage := second b key;
@@ -202,7 +210,9 @@ let signature_type : bytes -> u32 -> u32 -> u32 :=
         let flags := arena.mark_braces b key (arena.braces b signature);
 
         let fact  := remember b id domain;
-        let inner := node b 18 0 id (typed b (level b key 0) domain) env;
+        let local := typed b (level b key 0) domain;
+        let inner := node b 18 0 id local env;
+        let _     := verify_binding b env (first b signature) local inner;
         node b 17 0 key domain (signature_type b inner (third b signature))
       )
       | _ -> (

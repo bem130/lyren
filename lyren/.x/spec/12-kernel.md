@@ -561,12 +561,12 @@ induction over both numbers and no rule.
 ## Usage in a normal form
 
 For each [restricted clause input](04-typed-clauses.md#usage-annotations),
-including those supplied by a signature, the kernel checks the recorded
-source count. It requires zero for `@ 0`, one for `@ 1` and the same parameter
-for `@ q`. Proofs of orders have no value to consume. The
-[recorded runtime uses](../../compiler/dependent/trusted.md#source-demand)
-must match that demand and the lookup count. The kernel checks local results in the
-given scope, argument products and the active multiplier on return from each context.
+including one supplied by a signature, the kernel requires zero uses for
+`@ 0`, one for `@ 1` and the same parameter for `@ q`. Order proofs have no value
+to consume. The [runtime uses](../../compiler/dependent/trusted.md#source-demand)
+must agree with the source count and the lookups. The kernel checks binder
+extensions, local results, visits to selected subterms, argument products
+and the active multiplier on return from each context.
 
 The kernel also checks the normal body t of each clause, even one used up by
 a call. Since `(3, x).0` is `3` and `x * 0` is `0`, these bounds allow lost uses.

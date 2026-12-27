@@ -6,6 +6,7 @@ let env.package.dependent.arena.(at_pos, first, node, reject_at, second, tag_of,
 let env.package.dependent.calls
 let env.package.dependent.kernel.(distinct_heads)
 let env.package.dependent.kernel_sums.(head_of)
+let env.package.dependent.kernel_uses.(verify_binding, require_visit, visit_children)
 let env.package.dependent.numbers
 let env.package.dependent.pairs
 let env.package.dependent.paths
@@ -96,6 +97,7 @@ let synthesize : bytes -> u32 -> u32 -> u32 -> bool -> u32 :=
 
     let pos    := at_pos b term;
     let kind   := tag_of b term;
+    let _      := visit_children b term true;
     let result := match kind with
       | _ when arena.failed b -> 0
       | 1 -> (
@@ -146,6 +148,7 @@ let synthesize : bytes -> u32 -> u32 -> u32 -> bool -> u32 :=
         typed b (checked b env (second b term) ty 38) ty
       )
       | _  -> arena.reject b 34 pos;
+    let _ := visit_children b term false;
     arena.leave b result
   )
 
@@ -246,7 +249,9 @@ let argument : bytes -> u32 -> u32 -> u32 -> u32 :=
       | 17 when fills -> terms.rank_of b env value
       | 11 when fills -> (
         let outer  := uses.push b (uses.multiplier b key);
+        let _      := require_visit b value true;
         let filled := checked b env value (second b ty) 37;
+        let _      := require_visit b value false;
         let _      := uses.pop b outer;
         filled
       )
@@ -425,6 +430,7 @@ let passed : bytes -> u32 -> u32 -> u32 -> bool -> u32 -> u32 -> u32 -> u32 :=
     let value  := substitution.parameter b key domain;
     let local  := uses.input_entry b value domain;
     let inner  := node b 18 0 (third b old) local env;
+    let _      := verify_binding b env (third b old) local inner;
     let rest   := substitution.instance b expected value;
     let body   := telescope b head inner term prefix previous cached rest;
     let met    := match uses.met b inner (second b old) local (first b body) with
@@ -478,6 +484,7 @@ let bound : bytes -> u32 -> u32 -> u32 -> bool -> u32 -> u32 -> u32 -> u32 :=
     let inner := match id with
       | 0 -> env
       | _ -> node b 18 0 id local env;
+    let _ := verify_binding b env (first b term) local inner;
 
     // A lambda may return an overload when the caller supplies a function
     // domain for that result. Open the expected Pi with this same binder.
@@ -567,7 +574,9 @@ let {super} clause_body : bytes -> u32 -> u32 -> u32 -> u32 :=
     let chain   := arena.load32 b (arena.levels b);
     let scope   := terms.inserted_locals b chain env;
     let paused  := arena.store32 b (arena.levels b) 0;
+    let _       := require_visit b tail true;
     let body    := contextual b scope tail target;
+    let _       := require_visit b tail false;
     let resumed := arena.store32 b (arena.levels b) chain;
     body
   )

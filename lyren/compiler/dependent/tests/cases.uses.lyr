@@ -7,7 +7,9 @@ let env.s0.io.(write)
 let env.s0.mem.(bytes, get, put, size)
 let env.package.dependent.arena
 let env.package.dependent.arena.(at_pos, first, load32, node, second, store32, third)
-let env.package.dependent.kernel_uses.(verify_lookup, verify_scale)
+let env.package.dependent.check.(infer)
+let env.package.dependent.kernel_uses.(verify_binding, verify_lookup, verify_scale)
+let env.package.dependent.kernel_uses.(visit_children)
 let env.package.dependent.terms.(globals)
 let env.package.dependent.uses
 let env.package.dependent.tests.mutations.(copy_specimen)
@@ -70,6 +72,7 @@ let source_case : u32 -> bytes :=
   | 208 -> source_case 193
   | 211 -> source_case 199
   | 212 -> source_case 199
+  | id when 235 < id -> source_case 188
   | id when 232 < id -> source_case 199
   | id when 217 < id -> source_case 188
   | id when 212 < id -> source_case 171
@@ -281,10 +284,12 @@ let {super} tamper : bytes -> u32 -> u32 -> u32 :=
     | _ when id < 213 -> damage_source b id (first b entry)
     | _ when id < 218 -> change_context b id (first b (first b entry)) 0
     | _ when id < 233 -> change_lookup b id (first b entry)
-    | _ -> (
+    | _ when id < 236 -> (
       let value := first b entry;
       change_context b id (first b value) (first b (third b value))
     )
+    | _ when id < 244 -> change_lookup b id (first b entry)
+    | _               -> change_visit b id
 
 let damage_normal : bytes -> u32 -> u32 -> u32 :=
   | b id entry -> (
@@ -406,6 +411,14 @@ let change_lookup : bytes -> u32 -> u32 -> u32 :=
       | 224              -> verify_lookup b shadow x    0
       | 225              -> verify_lookup b outer (third b y) 0
       | 226              -> verify_lookup b outer (third b y) left
+      | 236              -> verify_binding b outer (third b y) right both
+      | 237              -> verify_binding b outer (third b y) right outer
+      | 238              -> verify_binding b outer (third b y) right shadow
+      | 239              -> verify_binding b outer (third b y) left  both
+      | 240              -> verify_binding b 0     (third b y) right both
+      | 241              -> verify_binding b outer name right shadow
+      | 242              -> verify_binding b outer 0    right outer
+      | 243              -> verify_binding b outer (third b y) right right
       // Prime the same scope with two names before a hit, a different
       // spelling, a shadowing binder or a key lookup.
       | _ -> (
@@ -421,6 +434,44 @@ let change_lookup : bytes -> u32 -> u32 -> u32 :=
           | 231 -> verify_lookup b inner x    left
           | _   -> verify_lookup b scope (third b y) right
       )
+  )
+
+// Visit only some of the children of a source term. A second visit
+// to the right child cannot cover the left, even after a full check.
+let change_visit : bytes -> u32 -> u32 :=
+  | b id -> (
+    let x    := node b 2 0 3 0 0;
+    let y    := node b 2 0 0 0 0;
+    let kind := match id with
+      | 247 -> 9
+      | 248 -> 45
+      | 249 -> 45
+      | 250 -> 70
+      | 251 -> 44
+      | 252 -> 48
+      | 253 -> 10
+      | 254 -> 13
+      | _   -> 69;
+    let rest := match id with
+      | 249 -> node b 82 0 y 0 0
+      | _   -> y;
+    let term := node b kind 0 x rest 0;
+    let _    := match id with
+      | 246 -> infer b 0 term
+      | _   -> 0;
+    let _ := visit_children b term true;
+    let _ := match id with
+      | 245 -> infer b 0 y
+      | 246 -> infer b 0 y
+      | 252 -> infer b 0 y
+      | 253 -> infer b 0 y
+      | _   -> infer b 0 x;
+    let _ := match id with
+      | 244 -> infer b 0 y
+      | 245 -> infer b 0 y
+      | 249 -> infer b 0 y
+      | _   -> 0;
+    visit_children b term false
   )
 
 // All but row 201 leave the count intact. Check a missing, duplicate
