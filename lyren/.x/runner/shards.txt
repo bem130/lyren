@@ -326,6 +326,7 @@ operations/unicode/units.lyr
 ownership/allocation/arm_calls.lyr
 ownership/allocation/callbacks.lyr
 ownership/allocation/escapes.lyr
+ownership/allocation/forwarding.lyr
 ownership/allocation/matches.lyr
 ownership/allocation/owners.lyr
 ownership/allocation/products.lyr

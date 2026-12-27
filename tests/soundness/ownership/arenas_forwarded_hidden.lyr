@@ -1,0 +1,30 @@
+// attack: a second binding hides the first pair and reverses its order
+// source: own
+// expect: rejected region
+
+let one : box u32 -> u32 :=
+  | (box n) -> n
+
+let both :=
+  | (r : provider) (s : provider) -> (
+    with (alloc r) (box (u32 1)),
+    with (alloc s) (box (u32 2))
+  )
+
+let send : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+  | n r s -> (
+    let p := both r s;
+    let p := both s r;
+    p
+  )
+
+let main :=
+  | () -> (
+    let r    := arena 16;
+    let kept := (
+      let s := arena 16;
+      let (a, _) := send 1 r s;
+      a
+    );
+    one kept
+  )

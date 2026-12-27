@@ -102,6 +102,11 @@ inputs of the enclosing function. A written product type can omit those
 providers. For a single clause returning a tuple, the checked components
 supply them. Each call keeps its own order.
 
+A function or a selected arm can [return the call through a block](../.x/tests/ownership/allocation/forwarding.lyr).
+The checker follows a final call and a final `let p := value; p` when
+the use names that very binding. It never follows an earlier initializer
+across [a write](../../tests/soundness/ownership/arenas_forwarded_changed.lyr).
+
 These rules need a known source for every box and a payload that keeps
 no storage. A local callee, an unknown selector or an undecided guard
 still requires the conservative check below. Even a known arm may call
