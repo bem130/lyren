@@ -217,3 +217,107 @@ let right_side := (
     message := "The pop on the right may remove the indexed element.",
   ),
 )
+
+// A field of an element is not a part of what the guard asked.
+let inside_element := (
+  id := "MEM.FACT.038",
+  source := raw """
+    let r := arena 400
+
+    let node := (count : u32, up : u32)
+
+    let tree := (nodes : vector node, root : u32)
+
+    let set : mut tree -> u32 -> u32 / state :=
+      | t n when n < vector.len t.nodes -> (
+        t.nodes[n].count := t.nodes[n].count + 1;
+        t.nodes[n].up    := n + 7;
+        t.nodes[n].count * 10 + t.nodes[n].up
+      )
+      | _ _ -> 77
+
+    let main :=
+      | () -> (
+        let t := mut (tree (nodes := vector.empty_in r (), root := 5));
+        vector.push (node (count := 3, up := 0)) t.nodes;
+        (set t 0, set t 1, t.root)
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(47, 77, 5)",
+    native := pass,
+  ),
+)
+
+let popped_after_element := (
+  id := "MEM.FACT.039",
+  source := raw """
+    let r := arena 400
+
+    let node := (count : u32, up : u32)
+
+    let tree := (nodes : vector node, root : u32)
+
+    let set : mut tree -> u32 -> u32 / state :=
+      | t n when n < vector.len t.nodes -> (
+        t.nodes[n].count := 1;
+        let _ := vector.pop t.nodes;
+        t.nodes[n].up
+      )
+      | _ _ -> 77
+
+    let main :=
+      | () -> (
+        let t := mut (tree (nodes := vector.empty_in r (), root := 5));
+        vector.push (node (count := 3, up := 0)) t.nodes;
+        set t 0
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := unhandled_failure,
+    at := (line := 11, text := "t.nodes[n].up"),
+    message := "The write keeps what the guard found, and the pop does not.",
+  ),
+)
+
+let index_in_element := (
+  id := "MEM.FACT.040",
+  source := raw """
+    let r := arena 400
+
+    let node := (count : u32, up : u32)
+
+    let tree := (nodes : vector node, root : u32)
+
+    let set : mut tree -> u32 -> u32 / state :=
+      | t n when n < vector.len t.nodes ∧ t.nodes[n].up < vector.len t.nodes -> (
+        t.nodes[n].up := 9;
+        t.nodes[t.nodes[n].up].count
+      )
+      | _ _ -> 77
+
+    let main :=
+      | () -> (
+        let t := mut (tree (nodes := vector.empty_in r (), root := 5));
+        vector.push (node (count := 3, up := 0)) t.nodes;
+        set t 0
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := unhandled_failure,
+    at := (line := 10, text := "t.nodes[t.nodes[n].up].count"),
+    message := "The number in the element is another one after the write.",
+  ),
+)

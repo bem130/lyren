@@ -541,7 +541,7 @@ let read_sequence :=
 // exclusively, so each use of it reads another value, see read_name. If one ever were
 // not, a local would hold several values, so no question gets an answer. A direct
 // field path has no operands to run. Reading it as a value would pass the whole
-// local on and lose the lengths of its other fields.
+// local on and lose the lengths of its other fields. xs[i].y := e; is as xs[i] := e;.
 let read_write :=
   | (b e p : bytes) (node : u32) : u32 -> (
     let place := unwrapped b (first_child b node);
@@ -552,6 +552,7 @@ let read_write :=
     let kept := keep_current e;
     let _    := match node_kind b place with
       | 30 -> read_value b e p place
+      | _ when inside_element b place    -> read_value b e p place
       | _ when writes_steady b e place   -> (
         let _ := steps.spoil p;
         read_value b e p place

@@ -75,6 +75,17 @@ let lasting :=
       | _             -> false
   )
 
+// Whether a path of fields leads into xs[i]. No row is about what lies there, so a write to
+// it leaves all of them as they are.
+let inside_element :=
+  | (b : bytes) (written : u32) : bool -> (
+    let node := unwrapped b written;
+    match node_kind b node with
+      | 26 -> inside_element b (first_child b node)
+      | 30 -> true
+      | _  -> false
+  )
+
 let read_field_length :=
   | (b e p : bytes) (written : u32) : u32 -> (
     let node  := unwrapped b written;

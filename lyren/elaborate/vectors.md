@@ -152,9 +152,9 @@ In a field, `i < vector.len p.xs` proves `p.xs[i]` in the same way, also in `q.p
 Behind a `ref`, or in a local that nobody lends exclusively, the length stays, whatever
 `p` goes into. Any other `p` keeps it while it stands only in such lengths and elements,
 in their writes and in other fields that hold a number. A direct write to another
-field also keeps it. For example, after `i < vector.len p.a.x`, replacing `p.a.y`
-or `p.b.x` leaves `p.a.x[i]` in bounds. [field_writes.lyr](field_writes.lyr)
-compares paths after the right side runs, so a pop from `p.a.x` there still ends
+field also keeps it, and so does one inside an element, as in `p.xs[i].y := e;`. For
+example, after `i < vector.len p.a.x`, replacing `p.a.y` or `p.b.x` leaves `p.a.x[i]` in
+bounds. [field_writes.lyr](field_writes.lyr) compares paths after the right side runs, so a pop from `p.a.x` there still ends
 the proof. So do writes to `p.a.x`, `p.a` or `p`, a push and a call that takes
 `p`. See [MEM.FACT](../.x/tests/ownership/evidence/lengths.lyr).
 [field_lengths.lyr](field_lengths.lyr) has room for eight lengths of one declaration at a
