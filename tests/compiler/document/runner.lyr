@@ -1,6 +1,6 @@
 // The suite keeps records for each case of the conformance corpus and frees
-// nothing before it ends. A program that uses up its memory ends without a message.
-let env.memory := 15
+// nothing before it ends. About 1,970 cases and their written modules need several MiB.
+let env.memory := 8
 
 // Reuse a single executable slot. Each invocation gets a fresh arena. Many of these
 // units are longer than C0 reads, so c0_wide compiles them.
@@ -543,19 +543,6 @@ let syntax_suite :=
     let _         := syntax_constructors_suite tools formatted;
     let _         := syntax_corpora_suite tools (under tools "case-check");
     syntax_filter tools (program tools library "lyren/syntax/main.lyr")
-  )
-
-// Each case takes a part of the arena, so every shard has a process of its own.
-let shard_apart :=
-  | (tools cases : u32) (checkers : (u32, u32, u32, u32, u32, u32))
-    (replay shard : u32) : u32 -> (
-    let pid := io_result (host_fork 0);
-    match pid with
-      | 0 -> (
-        let _ := conformance_shard tools cases checkers replay shard;
-        process_exit 0
-      )
-      | _ -> ensure (io_result (host_wait pid) = 0) "A shard failed.\n"
   )
 
 // A file of cases that neither list names would never be replayed. The levels and the
