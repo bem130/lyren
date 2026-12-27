@@ -54,8 +54,8 @@ let check_cleanup :=
 
 // The plan is made before type checking. Check the resolved head of
 // each cleanup call, so a local named drop cannot take its place. A
-// construction in an aggregate, at a return or through an alias has no
-// cleanup plan. Refuse the declaration in that case.
+// construction in an aggregate or through an alias has no cleanup
+// plan. Refuse the declaration in that case.
 let check_owner_sites :=
   | (b e : bytes) (index owner node at : u32) : u32 -> match true with
     | _ when node = load_word b 20          -> 0
@@ -73,12 +73,15 @@ let unplanned_owner :=
       | 7 when fact = cleanup_value -> match ty with
         | 0 -> false
         | _ when destroyed_index e ty = owner ->
-          wrong_head e (first_child b node) owner
+          opposite (makes_owner b e (first_child b node) owner)
         | _ -> builds_owner b e (first_child b node) owner
+      | 7 when builds_owner b e (first_child b node) owner ->
+        opposite (linear_cleanup b e index owner node)
       | _ when builds_owner b e (first_child b node) owner -> true
       | 7 when fact = cleanup_transfer ->
         opposite (takes_cleanup b e (first_child b node))
       | 7 when fact = cleanup_call     -> wrong_drop b e node index
+      | 7 when fact = cleanup_field    -> wrong_field_action b e node index
       | 7 when fact = cleanup_failure  -> match ty with
         | 0 -> false
         | _ -> wrong_drop b e node index
@@ -87,6 +90,24 @@ let unplanned_owner :=
       | 7 -> true
       | 9 -> true
       | _ -> false
+  )
+
+// The specialization must call exactly the same declared helper as
+// the destructor. Never dispatch to a local with the same spelling.
+let wrong_field_action :=
+  | (b e : bytes) (node index : u32) : bool -> (
+    let clause := first_child b (declaration_value e index);
+    let body   := unwrapped b (clause_body b clause);
+    let head   := first_child b node;
+    let target := load_half e (mark_row head + 2);
+    let ty     := noted_type e head;
+    match true with
+      | _ when opposite (node_kind b body = tree_apply) -> true
+      | _ when opposite (target - declared_mark - 1 < declaration_count e) -> true
+      | _ when wrong_head e (first_child b body) (target - declared_mark)  -> true
+      | _ when ty = 0 -> true
+      | _ when opposite (type_kind e ty = type_arrow) -> true
+      | _ -> opposite (type_kind e (resolve e (type_first e ty)) = type_box)
   )
 
 // The failure arm has no checked call when the prefix cannot fail.
@@ -119,6 +140,28 @@ let wrong_head :=
   | (e : bytes) (head owner : u32) : bool -> match head with
     | 0 -> true
     | _ -> opposite (load_half e (mark_row head + 2) = declared_mark + owner)
+
+// The constructor itself or a direct call of a function whose
+// construction was checked in its body. Check the declaration, since
+// a local function can have exactly the same name and type.
+let makes_owner :=
+  | (b e : bytes) (head owner : u32) : bool -> match true with
+    | _ when opposite (node_kind b head = tree_name) -> false
+    | _ when opposite (wrong_head e head owner)      -> true
+    | _ -> (
+      let index := load_half e (mark_row head + 2) - declared_mark - 1;
+      match index < declaration_count e with
+        | false -> false
+        | true  -> (
+          let value := declaration_value e index;
+          let ty    := resolve e (declaration_type e index);
+          match true with
+            | _ when opposite (node_kind b value = tree_clauses)    -> false
+            | _ when opposite (node_fact b value = cleanup_factory) -> false
+            | _ when opposite (type_kind e ty = type_arrow)         -> false
+            | _ -> destroyed_index e (resolve e (type_second e ty)) = owner
+        )
+    )
 
 // A local can hide a function of the same name. Require a direct
 // declaration with the planned cleanup and the actual owned input.

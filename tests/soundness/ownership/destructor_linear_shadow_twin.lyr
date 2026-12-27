@@ -1,0 +1,17 @@
+// attack: the twin of destructor_linear_shadow calls the declared destructor
+// source: own
+// expect: value 3
+
+let file := new u32
+
+let drop : file -> () / log :=
+  | _ -> log "closed"
+
+let main :=
+  | () -> (
+    let other : file -> () / log :=
+      | _ -> log "other";
+    let (linear f) := linear (file 1);
+    drop f;
+    u32 3
+  )

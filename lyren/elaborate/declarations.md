@@ -499,11 +499,11 @@ let drop : ref file -> () :=
   failure, before dropping the remaining fields. A preceding failure still runs
   the call even when it skips an explicit `drop f`. A row that omits the effect of
   an implicit call fails at the end of the scope.
-- **Unsupported.** Each construction needs a cleanup that reaches the declared
-  destructor. Owners returned by functions, hidden in aggregates or `linear`, made through
-  aliases, moved on only some paths or beside a local `drop` give unsupported
-  `destructor`. So do sums, generic destructors and constructors passed as
-  functions. The restrictions of `defer` also apply.
+- **Other paths.** [Linear patterns, returns, branches and field moves](owned_paths.md)
+  each require a checked path from construction to cleanup. Hidden owners in
+  aggregates, constructors passed as functions, aliases, sums and generic
+  destructors still give unsupported `destructor`. The restrictions of `defer`
+  also apply.
 - **Not decided.** The chapter refuses a second input too, but `drop n xs` of
   [list.lyr](../std/next/list.lyr) has one beside the type `list`. A `drop` with two
   inputs stays an ordinary function

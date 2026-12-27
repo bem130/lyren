@@ -54,15 +54,62 @@ let plan_input :=
     let prior    := match node_kind b slot with
       | 15 -> slot
       | _  -> patterns;
-    let body := next_sibling b prior;
-    let part := input_place b body;
-    let _    := put (b, clauses + 3, cleanup_input);
-    let _    := match lone_hole b binder with
+    let _ := put (b, clauses + 3, cleanup_input);
+    let _ := match lone_hole b binder with
       | false -> 0
       | true  -> (
         let _ := store_word b (binder + 4) (node_start b clause);
         store_word b (binder + 8) (node_end b patterns)
       );
+    follow_body b unit name binder span prior
+  )
+
+// When the final expression branches on a name, the decision itself
+// cannot fail. Boolean patterns bind nothing and cannot hide the owner.
+// Give each arm the duty so that only the selected path runs a cleanup.
+let branches_owner :=
+  | (b : bytes) (node : u32) : bool -> match node with
+    | 0 -> false
+    | _ when opposite (node_kind b node = tree_match)     -> false
+    | _ when 0 < node_detail b node + next_sibling b node -> false
+    | _ -> (
+      let subject := first_child b node;
+      let first   := first_child b (next_sibling b subject);
+      match true with
+        | _ when opposite (node_kind b subject = tree_name) -> false
+        | _ when first = 0 -> false
+        | _                -> plain_owner_arms b first
+    )
+
+let plain_owner_arms :=
+  | (b : bytes) (clause : u32) : bool -> match clause with
+    | 0 -> true
+    | _ -> (
+      let patterns := first_child b clause;
+      let head     := first_child b patterns;
+      match true with
+        | _ when node_kind b (next_sibling b patterns) = tree_guard  -> false
+        | _ when node_kind b (next_sibling b patterns) = tree_result -> false
+        | _ when 0 < next_sibling b head                 -> false
+        | _ when opposite (node_kind b head = tree_name) -> false
+        | _ when node_fact b head - 3 < 2 -> plain_owner_arms b (next_sibling b clause)
+        | _ when lone_hole b head         -> plain_owner_arms b (next_sibling b clause)
+        | _                               -> false
+    )
+
+let plan_owner_arms :=
+  | (b : bytes) (unit name owner clause : u32) : u32 -> match clause with
+    | 0 -> 0
+    | _ -> (
+      let _ := follow_body b unit name owner clause (first_child b clause);
+      plan_owner_arms b unit name owner (next_sibling b clause)
+    )
+
+// The first step may be a sequence or the entire body of the clause.
+let follow_body :=
+  | (b : bytes) (unit name binder span prior : u32) : u32 -> (
+    let body := next_sibling b prior;
+    let part := input_place b body;
     match node_kind b part with
       | 10 -> follow_owner b unit name binder span (part + 12)
       | _  -> (

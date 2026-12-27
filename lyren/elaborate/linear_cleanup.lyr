@@ -1,0 +1,118 @@
+// A linear pattern has to discharge its own duty. Inserting a defer
+// would satisfy it even when the source never consumes the payload.
+// Instead check the already resolved path from the constructor to a
+// written call. The usage check rules out a second use and early exits.
+let linear_cleanup :=
+  | (b e : bytes) (index owner value : u32) : bool -> match true with
+    | _ when opposite (makes_owner b e (first_child b value) owner) -> false
+    | _ when noted_type e value = 0 -> false
+    | _ when destroyed_index e (noted_type e value) = owner ->
+      find_opening b e index value syntax_node_base
+    | _                                                     -> false
+
+// A match or let can open the construction directly. A plain let may
+// hold the wrapper until the next step opens that very binding.
+let find_opening :=
+  | (b e : bytes) (index value node : u32) : bool -> match true with
+    | _ when node = load_word b 20 -> false
+    | _ when opposite (elaborate_step e (node_start b value)) -> false
+    | _ -> (
+      let source := cleanup_subject b node;
+      match true with
+        | _ when source = 0 -> find_opening b e index value (node + 20)
+        | _ when wraps_owner b e source value -> opens_owner b e index node
+        | _ -> find_opening b e index value (node + 20)
+    )
+
+let cleanup_subject :=
+  | (b : bytes) (node : u32) : u32 -> match node_kind b node with
+    | 17 -> unwrapped b (first_child b node)
+    | 22 -> unwrapped b (declaration_body b (first_child b node))
+    | _  -> 0
+
+let wraps_owner :=
+  | (b e : bytes) (source value : u32) : bool -> (
+    let head := first_child b source;
+    match true with
+      | _ when opposite (node_kind b source = tree_apply) -> false
+      | _ when opposite (linear_word b head)              -> false
+      | _ when opposite (unwrapped b (next_sibling b head) = value) -> false
+      | _ -> load_half e (mark_row head + 2) = prelude_mark
+  )
+
+let refers_to_owner :=
+  | (b e : bytes) (node binder : u32) : bool -> match node_kind b node with
+    | 1 -> load_half e (mark_row node + 2) = (binder - syntax_node_base) / 20 + 1
+    | _ -> false
+
+let opens_owner :=
+  | (b e : bytes) (index node : u32) : bool -> match node_kind b node with
+    | 17 -> (
+      let arms   := next_sibling b (first_child b node);
+      let clause := first_child b arms;
+      let pats   := first_child b clause;
+      spends_payload b e index pats (clause_body b clause)
+    )
+    | 22 -> (
+      let pats := first_child b node;
+      let next := next_sibling b node;
+      let name := first_child b pats;
+      match true with
+        | _ when opposite (node_kind b name = tree_name) ->
+          spends_payload b e index pats next
+        | _ when 0 < next_sibling b name -> spends_payload b e index pats next
+        | _ when next = 0                -> false
+        | _ when refers_to_owner b e (cleanup_subject b next) name ->
+          opens_owner b e index next
+        | _                                                        -> false
+    )
+    | _  -> false
+
+let spends_payload :=
+  | (b e : bytes) (index pats rest : u32) : bool -> (
+    let (head, name) := pattern_parts b pats;
+    match true with
+      | _ when opposite (linear_word b head) -> false
+      | _ when name = 0 -> false
+      | _               -> spends_owner b e index name rest
+  )
+
+// Follow moves to a fresh local and ordinary calls up to the first
+// consuming call. A local shadow of the destructor or the callee is
+// never a transfer, even when the spelling and type are identical.
+let spends_owner :=
+  | (b e : bytes) (index name step : u32) : bool -> match true with
+    | _ when step = 0 -> false
+    | _ when opposite (elaborate_step e (node_start b step)) -> false
+    | _ -> (
+      let part := unwrapped b step;
+      let head := first_child b part;
+      let arg  := next_sibling b head;
+      match node_kind b part with
+        | 10 -> spends_owner b e index name head
+        | 17 -> spends_in_arms b e index name (first_child b arg)
+        | 22 -> (
+          let binder := first_child b head;
+          match true with
+            | _ when opposite (node_kind b binder = tree_name) -> false
+            | _ when 0 < next_sibling b binder                 -> false
+            | _ when refers_to_owner b e (cleanup_subject b part) name ->
+              spends_owner b e index binder (next_sibling b step)
+            | _                                                        -> false
+        )
+        | 7 when refers_to_owner b e (unwrapped b arg) name -> match true with
+          | _ when 0 < next_sibling b arg -> false
+          | _ when opposite (node_kind b head = tree_name) -> false
+          | _ when takes_cleanup b e head -> true
+          | _ when opposite (wrong_head e head (index + 1)) -> true
+          | _ -> spends_owner b e index name (next_sibling b step)
+        | 7 -> spends_owner b e index name (next_sibling b step)
+        | _ -> false
+    )
+
+let spends_in_arms :=
+  | (b e : bytes) (index name arm : u32) : bool -> match true with
+    | _ when arm = 0 -> false
+    | _ when opposite (spends_owner b e index name (clause_body b arm)) -> false
+    | _ when next_sibling b arm = 0 -> true
+    | _ -> spends_in_arms b e index name (next_sibling b arm)

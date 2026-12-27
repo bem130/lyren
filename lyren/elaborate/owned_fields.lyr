@@ -1,0 +1,102 @@
+// Chapter 26. For a two-box record with drop s := close s.file, an
+// immediate move of the other field can leave just file to clean up.
+// Reserve the required field first. The ordinary move check then
+// rejects taking file itself, and the caller never passes a record
+// with a hole to a function expecting the whole record.
+let split_owner :=
+  | (b : bytes) (unit name owner span next : u32) : bool -> (
+    let source := input_place b (local_source b next);
+    match true with
+      | _ when opposite (node_kind b span = tree_binding)           -> false
+      | _ when opposite (node_kind b source = tree_select)          -> false
+      | _ when opposite (same_owner b (first_child b source) owner) -> false
+      | _ -> (
+        let after    := next_sibling b name;
+        let receiver := cleanup_receiver b after;
+        let clauses  := match node_kind b after = tree_signature with
+          | true  -> next_sibling b after
+          | false -> after;
+        let call := field_action b (first_child b clauses);
+        match true with
+          | _ when call = 0 -> false
+          | _ when opposite (two_boxes b (first_child b unit) receiver) -> false
+          | _ when tight b 12 (node_start b span) -> false
+          | _ -> (
+            let _ := reserve_field b call owner span next;
+            true
+          )
+      )
+  )
+
+let two_boxes :=
+  | (b : bytes) (node receiver : u32) : bool -> match node with
+    | 0 -> false
+    | _ -> (
+      let bound := bound_pattern b node;
+      match same_owner b bound receiver with
+        | false -> two_boxes b (next_sibling b node) receiver
+        | true  -> (
+          let record := input_place b (next_sibling b bound);
+          let first  := first_child b record;
+          let second := next_sibling b first;
+          match true with
+            | _ when opposite (node_kind b record = tree_tuple) -> false
+            | _ when opposite (box_field b first)               -> false
+            | _ when opposite (box_field b second)              -> false
+            | _ -> next_sibling b second = 0
+        )
+    )
+
+let box_field :=
+  | (b : bytes) (field : u32) : bool -> match node_kind b field with
+    | 11 -> (
+      let ty := next_sibling b (first_child b field);
+      match node_kind b ty with
+        | 7 -> node_fact b (first_child b ty) = 45
+        | _ -> false
+    )
+    | _  -> false
+
+// Only a direct unary call on one field has this exact requirement.
+// A second use, another clause or a guard needs a more general summary.
+let field_action :=
+  | (b : bytes) (clause : u32) : u32 -> (
+    let pats := first_child b clause;
+    let arg  := first_child b pats;
+    let call := input_place b (last_sibling b pats);
+    let head := first_child b call;
+    let path := next_sibling b head;
+    match true with
+      | _ when 0 < next_sibling b clause + next_sibling b arg -> 0
+      | _ when has_guard b clause -> 0
+      | _ when opposite (node_kind b call = tree_apply)  -> 0
+      | _ when opposite (node_kind b head = tree_name)   -> 0
+      | _ when opposite (node_kind b path = tree_select) -> 0
+      | _ when 0 < next_sibling b path -> 0
+      | _ when same_owner b (first_child b path) (input_name b arg) -> call
+      | _                                                           -> 0
+  )
+
+// let saved := f.file; let _ := with defer (close saved); let moved := f.buffer
+// Letter five of the owning let is outside the synthetic names in keep_work.
+let reserve_field :=
+  | (b : bytes) (call owner span next : u32) : u32 -> (
+    let helper := first_child b call;
+    let path   := next_sibling b helper;
+    let field  := next_sibling b (first_child b path);
+    let saved  := kept_name b span 5;
+    let root   := copy_node b owner;
+    let _      := store_word b (root + 16) (copy_node b field);
+    let start  := node_start b span + 6;
+    let part   := new_node b tree_select 46 start (node_end b span);
+    let local  := kept_binding b saved (hold b part root);
+    // Include the copied use of the receiver in the live range that
+    // generate/field_moves.lyr scans before releasing the first field.
+    let _     := store_word b (local + 4) (node_start b span);
+    let _     := store_word b (span  + 16) local;
+    let _     := store_word b (local + 16) next;
+    let _     := schedule_local b helper span saved (local + 16);
+    let scope := first_child b (next_sibling b local);
+    let work  := next_sibling b (first_child b scope);
+    put (b, work + 3, cleanup_field)
+  )

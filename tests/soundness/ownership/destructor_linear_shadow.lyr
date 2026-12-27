@@ -1,0 +1,17 @@
+// attack: a local drop cannot close a linear payload in place of its destructor
+// source: own
+// expect: unsupported destructor
+
+let file := new u32
+
+let drop : file -> () / log :=
+  | _ -> log "closed"
+
+let main :=
+  | () -> (
+    let drop : file -> () / log :=
+      | _ -> log "other";
+    let (linear f) := linear (file 1);
+    drop f;
+    u32 3
+  )

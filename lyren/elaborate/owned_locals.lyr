@@ -26,6 +26,7 @@ let plan_cleanups :=
         | 0 -> 0
         | _ -> (
           let _ := plan_inputs b unit (first_child b unit) name owner;
+          let _ := plan_results b unit (first_child b unit) last name owner;
           plan_bindings b unit syntax_node_base last name owner
         );
       plan_cleanups b unit (next_sibling b node) last
@@ -127,6 +128,52 @@ let construction :=
         | _                                                 -> 0
     )
     | _ -> 0
+
+// A single clause that returns a fresh construction transfers its
+// cleanup to the caller. Treat calls of that function as constructions.
+// A higher-order use has no such site and fails check_owner_sites.
+let plan_results :=
+  | (b : bytes) (unit node last name owner : u32) : u32 -> match node with
+    | 0 -> 0
+    | _ -> (
+      let bound := bound_pattern b node;
+      let _     := match returns_owner b bound owner with
+        | false -> 0
+        | true  -> plan_bindings b unit syntax_node_base last name bound;
+      plan_results b unit (next_sibling b node) last name owner
+    )
+
+let returns_owner :=
+  | (b : bytes) (bound owner : u32) : bool -> (
+    let signature := next_sibling b bound;
+    let clauses   := next_sibling b signature;
+    match true with
+      | _ when opposite (node_kind b bound = tree_name)          -> false
+      | _ when spells_short b bound 4 (packed 109 97 105 110)    -> false
+      | _ when opposite (node_kind b signature = tree_signature) -> false
+      | _ when opposite (node_kind b clauses = tree_clauses)     -> false
+      | _ when 0 < node_fact b clauses -> false
+      | _ -> (
+        let arrow  := written_arrow b (first_child b signature);
+        let clause := first_child b clauses;
+        let pats   := first_child b clause;
+        let result := next_sibling b (first_child b arrow);
+        let body   := last_sibling b pats;
+        let value  := construction b body owner;
+        match true with
+          | _ when arrow = 0 -> false
+          | _ when opposite (same_owner b result owner)    -> false
+          | _ when 0 < next_sibling b clause               -> false
+          | _ when 0 < next_sibling b (first_child b pats) -> false
+          | _ when has_guard b clause -> false
+          | _ when value = 0          -> false
+          | _ -> (
+            let _ := put (b, clauses + 3, cleanup_factory);
+            let _ := put (b, value   + 3, cleanup_value);
+            true
+          )
+      )
+  )
 
 let plan_bindings :=
   | (b : bytes) (unit node last name owner : u32) : u32 -> match node < last with
@@ -258,7 +305,10 @@ let follow_owner :=
     let action := owner_action b unit name owner call;
     match true with
       | _ when 0 < action -> put (b, call + 3, action)
-      | _ when local = 0  -> (
+      | _ when branches_owner b next ->
+        plan_owner_arms b unit name owner
+          (first_child b (next_sibling b (first_child b next)))
+      | _ when local = 0 -> (
         let prior := before_transfer b unit name owner next;
         match prior with
           | 0 -> schedule_local b name span owner link
@@ -267,6 +317,7 @@ let follow_owner :=
       | _ when lone_hole b local -> schedule_local b name span owner link
       | _ when same_owner b (local_source b next) owner ->
         follow_owner b unit name local next (next + 16)
+      | _ when split_owner b unit name owner span next  -> 0
       | _ -> schedule_local b name span owner link
   )
 
