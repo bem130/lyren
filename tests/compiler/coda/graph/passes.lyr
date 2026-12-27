@@ -29,7 +29,9 @@ let main : u32 -> u32 :=
     let _      := show "the work from the reader agrees with the code\n";
     let passes := every_line dir (graph_file "passes.txt") rewritten;
     let _      := report passes " requests got their answers from the passes\n";
-    let _      := run_unchanged dir;
+    let scales := every_line dir (graph_file "scaled.txt") scaled;
+    let _      := require (scales = 6) "scaled comparison cases";
+    let _      := in_child dir "suite_51" replayed;
     let _      := show "the runs of suite 51 end as before the passes\n";
     let costs  := every_line dir (graph_file "steps.txt") counted;
     let _      := report costs " runs took the stated steps before and after them\n";
@@ -48,21 +50,6 @@ let main : u32 -> u32 :=
     let _      := every_seed dir "memory " roamed 1 20;
     let _      := every_seed dir "all "    roamed 1 20;
     show "60 imports changed the memory behind the passes as in front of them\n"
-  )
-
-let run_unchanged : bytes -> u32 :=
-  | dir -> (
-    let _ := every_line dir (graph_file "runs.txt")       unchanged;
-    let _ := every_line dir (graph_file "actions.txt")    unchanged;
-    let _ := every_line dir (graph_file "sends.txt")      unchanged;
-    let _ := every_line dir (graph_file "flat.txt")       unchanged;
-    let _ := every_line dir (graph_file "data.txt")       unchanged;
-    let _ := every_line dir (graph_file "floats.txt")     unchanged;
-    let _ := every_line dir (graph_file "references.txt") unchanged;
-    let _ := every_line dir (graph_file "atomics.txt")    unchanged;
-    let _ := every_line dir (graph_file "threads.txt")    unchanged;
-    let _ := every_line dir (graph_file "vectors.txt")    unchanged;
-    every_line dir (graph_file "features.txt")   unchanged
   )
 
 let make_mistakes : bytes -> u32 :=
@@ -87,6 +74,8 @@ let task := (
   | shelved
   | priced
   | rewritten
+  | scaled
+  | replayed
   | unchanged
   | counted
   | swept
@@ -115,6 +104,8 @@ let answer_line : bytes -> bytes -> task -> u32 :=
     | shelved   -> checked_blocks dir
     | priced    -> checked_work   dir
     | rewritten -> rewrite_line dir line
+    | scaled    -> scale_line dir line
+    | replayed  -> run_unchanged dir
     | unchanged -> keep_line dir line
     | counted   -> step_line dir line
     | swept     -> sweep_line dir line
@@ -134,6 +125,23 @@ let answer_line : bytes -> bytes -> task -> u32 :=
     | unpaid    -> leave_first dir (part line 0) (part line 1)
     | generated -> compare_line dir line
     | roamed    -> roam_line dir line
+
+// Let the eleven tables of suite 51 leave the arena together. Otherwise
+// little_work inherits them alongside the optimizer source and its answer.
+let run_unchanged : bytes -> u32 :=
+  | dir -> (
+    let _ := every_line dir (graph_file "runs.txt")       unchanged;
+    let _ := every_line dir (graph_file "actions.txt")    unchanged;
+    let _ := every_line dir (graph_file "sends.txt")      unchanged;
+    let _ := every_line dir (graph_file "flat.txt")       unchanged;
+    let _ := every_line dir (graph_file "data.txt")       unchanged;
+    let _ := every_line dir (graph_file "floats.txt")     unchanged;
+    let _ := every_line dir (graph_file "references.txt") unchanged;
+    let _ := every_line dir (graph_file "atomics.txt")    unchanged;
+    let _ := every_line dir (graph_file "threads.txt")    unchanged;
+    let _ := every_line dir (graph_file "vectors.txt")    unchanged;
+    every_line dir (graph_file "features.txt")   unchanged
+  )
 
 // The size limit applies only to keeping blocks. The verifier still
 // has to reject a return of a value that odd does not define.
@@ -226,6 +234,74 @@ let answer_starts : bytes -> bytes -> bytes -> bytes -> u32 :=
     let head := slice text 0 (size first);
     require (same head first) (append_bytes "The answer does not start with " first)
   )
+
+// Suite 66 reads the same divisor, threshold and proposed word as naturals.
+// Check the exact graph, then the result of both graphs at the boundaries.
+let scale_line : bytes -> bytes -> u32 :=
+  | dir line -> (
+    let divisor := scale_number (part line 1);
+    let limit   := scale_number (part line 2);
+    let product := scale_number (part line 3);
+    let _       := require (divisor * limit = product) "wrong proposed word";
+    let div     := append_bytes (scale_const divisor) ",[\"div_u\",0,1],";
+    let pair    := append_bytes div (scale_const limit);
+    let before  := scale_module pair ",[\"lt_u\",2,3]" "4";
+    let after   := scale_module (scale_const product) ",[\"lt_u\",0,1]" "2";
+    let input   := append_bytes dir "scale.json";
+    let output  := append_bytes dir "folded.json";
+    let _       := save input before;
+    let _       := optimized dir "optimize" "write fold dead" input "folded.json";
+    let _       := match same (part line 4) "apply" with
+      | true  -> expect line output after
+      | false -> (
+        let _ := expect line output before;
+        // At 2 the unguarded comparison is false. Division traps or gives true.
+        let wrong := append_bytes dir "unguarded.json";
+        let _     := save wrong after;
+        must_run dir wrong "1000 f 2" "return 0\n"
+      );
+    scale_values dir divisor limit [0, 2, 13, 14, 4294967293, 4294967294, 4294967295]
+  )
+
+let scale_number : bytes -> u32 :=
+  | text -> (
+    let n := number_from text 0 0;
+    let _ := require (same text (digits n)) "expected an unsigned i32 literal";
+    n
+  )
+
+let scale_const : u32 -> bytes :=
+  | n -> (
+    let value := match n < 2147483648 with
+      | true  -> digits n
+      | false -> append_bytes "-" (digits (0 - n));
+    append_bytes "[\"const\",\"i32\"," (append_bytes value "]")
+  )
+
+let scale_module : bytes -> bytes -> bytes -> bytes :=
+  | body test result -> (
+    let a     := "{\"version\":1,\"exports\":[\"f\"],\"functions\":[\n";
+    let b     := "  {\"name\":\"f\",\"results\":[\"i32\"],\"blocks\":[\n";
+    let c     := "    {\"args\":[\"i32\"],\"body\":[";
+    let d     := append_bytes "],\"end\":[\"return\"," result;
+    let end   := append_bytes d "]}\n  ]}\n]}\n";
+    let start := append_bytes a (append_bytes b c);
+    append_bytes start (append_bytes body (append_bytes test end))
+  )
+
+let scale_values : bytes -> u32 -> u32 -> [u32] -> u32 :=
+  | dir n k values -> match values with
+    | [] -> 0
+    | [x, ..rest] -> (
+      let request := append_bytes "1000 f " (digits x);
+      let want    := match n with
+        | 0                -> "trap\n"
+        | _ when x / n < k -> "return 1\n"
+        | _                -> "return 0\n";
+      let _ := must_run dir (append_bytes dir "scale.json")  request want;
+      let _ := must_run dir (append_bytes dir "folded.json") request want;
+      scale_values dir n k rest
+    )
 
 // The passes may change how much fuel a run takes, but nothing else.
 let keep_line : bytes -> bytes -> u32 :=

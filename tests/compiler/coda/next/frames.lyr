@@ -7,15 +7,77 @@
 // Two controls change next_coda and must fail.
 let env.core.bool.(false, true)
 let env.core.num.(u32)
-let env.s0.mem.(alloc, bytes, put, size)
+let env.s0.mem.(alloc, bytes, get4, put, size)
 
 // The suite keeps its input tables across forks. Give the generated
 // chain its own child so its buffers die before the other stress runs.
 let run_frame_graph : bytes -> u32 :=
   | dir -> (
     let _ := cycle_frames dir;
+    let _ := check_read_bases    dir;
     let _ := check_literal_slots dir;
     deep_frames dir
+  )
+
+// The proof concerns i + 1. Keep it from the same marked image that next_coda reads.
+let keep_read_proof : bytes -> bytes -> bytes -> bytes -> u32 :=
+  | dir buf tree name -> match true with
+    | _ when same name "read_xs" ->
+      settle_image dir buf "coda" "P" tree (append_bytes dir "xs.proof")
+    | _ when same name "read_ys" ->
+      settle_image dir buf "coda" "P" tree (append_bytes dir "ys.proof")
+    | _                          -> 0
+
+// Replacing argument 0 by argument 1 makes another verified module with the
+// same arithmetic evidence. The two runs must still read different bytes.
+let check_read_bases : bytes -> u32 :=
+  | dir -> (
+    let proof  := append_bytes dir "xs.proof";
+    let frames := load proof;
+    let _      := require (0 < size frames) "missing guarded read proof";
+    let _      := check_read_frames frames 0;
+    let _      := identical proof (append_bytes dir "ys.proof");
+    let (xs, left)  := checked_read dir "read_xs" "return 4\n";
+    let (ys, right) := checked_read dir "read_ys" "return 8\n";
+    let _ := check_base_change xs ys;
+    check_base_change left right
+  )
+
+let check_read_frames : bytes -> u32 -> u32 :=
+  | frames at -> match size frames - at with
+    | 0 -> 0
+    | n -> (
+      let _     := require (3 < n) "truncated read proof header";
+      let words := get4 (frames, at);
+      let _     := require (0 < words) "empty read proof";
+      let _     := require (words < n / 4) "truncated read proof";
+      check_read_frames frames (at + 4 + words * 4)
+    )
+
+// Check the address inside after without pinning the numbers of temporaries.
+let check_base_change : bytes -> bytes -> u32 :=
+  | xs ys -> (
+    let start := place_of xs "\"name\":\"after\"" 0;
+    let body  := slice xs start (size xs);
+    let _     := require (count_of body "[\"load8\"," 0 0 = 1) "one byte load";
+    let other := edited body "[\"add\",0," "[\"add\",1,";
+    require (same (append_bytes (slice xs 0 start) other) ys)
+      "only the base of the guarded read should change"
+  )
+
+let checked_read : bytes -> bytes -> bytes -> (bytes, bytes) :=
+  | dir name answer -> (
+    let input  := prog_json dir name;
+    let before := load input;
+    let _      := require (count_of before "[\"check\"," 0 0 = 1) "one bounds check";
+    let _      := optimized dir "optimize" "write ranges" input "read.json";
+    let output := append_bytes dir "read.json";
+    let _      := observe_file dir (append_bytes dir "check") output 0 "";
+    let after  := load output;
+    let _      := require (count_of after "[\"check\"," 0 0 = 0) "ranges kept a check";
+    let _      := observe_file dir (append_bytes dir "run")
+      (with_request dir "1000 main" output) 0 answer;
+    (before, after)
   )
 
 // Between traversals the same table indexes literals. The 20 bytes

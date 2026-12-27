@@ -1,0 +1,6 @@
+scale_small | 2 | 7 | 14 | apply
+scale_even_last | 2 | 2147483647 | 4294967294 | apply
+scale_even_wrap | 2 | 2147483648 | 0 | overflow
+scale_zero | 0 | 7 | 0 | zero
+scale_last | 3 | 1431655765 | 4294967295 | apply
+scale_wrap | 3 | 1431655766 | 2 | overflow

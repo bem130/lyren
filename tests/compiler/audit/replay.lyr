@@ -10,6 +10,7 @@ let env.s0.mem.(alloc, bytes, get, get4, put4, size)
 let env.deps.compiler.backends.native.host_process.(host_fork)
 let env.deps.compiler.backends.native.process.(argc, process_exit, select_output)
 let env.deps.driver.native.host.(append_bytes, arg, no_args, spawn)
+let env.package.compiler.audit.bounded.(derivations)
 let env.package.compiler.audit.changes.(changed, concat, line_at, same_text)
 let env.package.compiler.audit.changes.(lines_of, starts_with, text_of)
 let env.package.compiler.audit.faults.(search_faults, second_faults, tono_faults)
@@ -65,10 +66,28 @@ let prepare : bytes -> u32 :=
       | 0 -> (
         let said := answers dir dir (text_of (unit_of dir));
         let _    := expect_answers sessions said 0;
+        let _    := bounded_replay dir 0;
         process_exit 0
       )
       | _ -> expect_exit pid 0 "the pair without a mistake"
   )
+
+// Reuse the unmodified pair. Each batch holds five proofs for each of eight
+// values of m. Each answer has two verdict digits and a line feed.
+let bounded_replay : bytes -> u32 -> u32 :=
+  | dir k -> match k with
+    | 8 -> show "320 generated derivations checked by both replays\n"
+    | _ -> (
+      let rows   := derivations k 0;
+      let input  := append_bytes dir "bounded-frames";
+      let output := append_bytes dir "bounded-answers";
+      let _      := save input (frames_of rows);
+      let _      := run dir (append_bytes dir "pair") input output 0;
+      let said   := lines_of output;
+      let _      := require (size said = 40 * 3) "expected 40 pairs of verdicts";
+      let _      := expect_answers rows said 0;
+      bounded_replay dir (k + 1)
+    )
 
 let unit_of : bytes -> bytes :=
   | dir -> append_bytes dir "audit-unit"

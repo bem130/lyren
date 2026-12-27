@@ -253,7 +253,7 @@ let {super} members : u32 -> (bytes, bytes) :=
   | 63 -> ("", image_parts     0)
   | 64 -> ("", program_parts   "coda/sized coda/machine/programs")
   | 65 -> ("", behavior_parts  0)
-  | 66 -> ("", dependent_parts "evidence/binders requests/replay")
+  | 66 -> ("", dependent_parts "native/table evidence/binders requests/replay")
   | 67 -> ("", checker_parts   "modules/words modules/replay")
   | 68 -> ("", ownership_parts 0)
   | 69 -> ("", linux_parts     "x64_linux")

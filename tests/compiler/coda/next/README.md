@@ -10,6 +10,14 @@ Suite 75 tests [`next_coda`](../../../../lyren/coda/README.md) end-to-end.
    `//coda/graph:verify`. Its `main` value in `//coda/graph:evaluate` is
    compared directly against the Lyren reference evaluator (`next_run` +
    `next_observe`).
+   [`read_xs` and `read_ys`](array_programs.txt) use the guard of
+   [TYP.ARRAY.111](../../../../lyren/.x/tests/types/arrays/proofs.lyr)
+   with two arrays of equal length. [The replay](frames.lyr) requires the
+   same nonempty stream of P frames from both marked images. Before and
+   after `ranges` removes the check, changing the base of the byte load
+   from argument 0 to 1 must give exactly the other verified module.
+   The two answers are 4 and 8. [#3986](https://github.com/ubugeeei-prod/lyren/issues/3986)
+   tracks this distinction between the index proof and the source operand.
    [`inst_captures`](instance_programs.txt) specializes two nested lambdas
    at `u32` and `u64`. The outer lambda forwards both choices and uses the
    same seed twice. The inner lambda captures the sum computed by the outer
