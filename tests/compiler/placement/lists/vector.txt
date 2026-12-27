@@ -38,6 +38,7 @@ vector_steps passed
 vector_sum_failed passed
 vector_sum_lent passed in parts
 vector_told passed
+vector_told_ahead passed in parts
 vector_truncated passed in parts
 vector_viewed passed
 vector_wide passed

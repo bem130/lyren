@@ -1,0 +1,19 @@
+heap+4
+r+[1]
+heap+5
+r+[1]
+heap+5
+r+[2]
+r-[1]
+r+[1]
+r+[2]
+r-[1]
+r-[2]
+heap-5
+heap-5
+r-[2]
+heap-4
+r-[1]
+heap 3
+success
+value (1, 2, some (some 6), some 7, none)
