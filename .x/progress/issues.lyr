@@ -1,0 +1,193 @@
+// Keep an issue about a whole source file distinct from one that names a
+// single case. Rule ranges belong to the issue in the heading above them.
+let issue_links :=
+  | (guide first lists shards count : u32) : u32 -> (
+    let queue  := file (literal "lyren/.x/spec/39-open.md");
+    let links  := file (literal ".x/progress/issues.txt");
+    let prefix := "https://github.com/ubugeeei-prod/lyren/issues/";
+    let _      := raw "],\n\"issueLinks\":[";
+    let n      := explicit_links (buffer links) (buffer lists) count 0 0;
+    let m      := queue_links (buffer queue) (buffer shards) prefix count 0 0 n;
+    area_links (buffer guide) prefix first m
+  )
+
+// One exact case ID or rule ID and one #number per line. Reject a stale
+// association while the launcher can still keep the previous file.
+let explicit_links :=
+  | (b rows : bytes) (count i n : u32) : u32 -> match get (b, i) with
+    | 0  -> n
+    | 10 -> explicit_links b rows count (i + 1) n
+    | _  -> (
+      let end := line_end b i;
+      let gap := delimiter b i end 32;
+      let _   := ensure (i < gap) "Missing target in issues.txt\n";
+      let _  := ensure (starts_at b gap end " #") "Expected ID #number in issues.txt\n";
+      let id := issue_number b (gap + 2) end 0;
+      let k  := match gap - i with
+        | 4 when get (b, i) = 82 -> (
+          let _ := rule_number b i count;
+          issue_link n id "rule" b i gap
+        )
+        | _ -> (
+          let _ := known_target rows b i (gap - i) 32 0;
+          issue_link n id "case" b i gap
+        );
+      match get (b, end) with
+        | 0 -> k
+        | _ -> explicit_links b rows count (end + 1) k
+    )
+
+let known_target :=
+  | (rows b : bytes) (start width stop i : u32) : u32 -> match true with
+    | _ when size rows < i + width + 1 -> fail "Unknown case or source in issue links\n"
+    | _ when get (rows, i + width) = stop ->
+      match equal_chunk rows i b start width with
+        | true  -> 0
+        | false -> known_target rows b start width stop (line_end rows i + 1)
+    | _ -> known_target rows b start width stop (line_end rows i + 1)
+
+let queue_links :=
+  | (b paths prefix : bytes) (count i heading n : u32) : u32 -> match get (b, i) with
+    | 0 -> n
+    | _ -> (
+      let end := line_end b i;
+      match true with
+        | _ when starts_at b i end "## "    -> (
+          let id := linked_number b prefix i end;
+          queue_links b paths prefix count (end + 1) id n
+        )
+        | _ when starts_at b i end "Scope " -> (
+          let m := scope_links b i end heading count n;
+          queue_links b paths prefix count (end + 1) heading m
+        )
+        | _ when starts_at b i end "| [#"   -> (
+          let col := column b (i + 2) end;
+          let m   := source_links b paths prefix i col (col + 3) end n;
+          queue_links b paths prefix count (end + 1) heading m
+        )
+        | _ -> queue_links b paths prefix count (end + 1) heading n
+    )
+
+// A decision row can name several issues and several files. Only sources
+// that have cases in the shard manifest participate in this index.
+let source_links :=
+  | (b paths prefix : bytes) (i col cursor end n : u32) : u32 -> (
+    let mark := "](../tests/";
+    let at   := find_text b mark cursor end;
+    match at = end with
+      | true  -> n
+      | false -> (
+        let start := at + size mark;
+        let stop  := delimiter b start end 41;
+        let _     := ensure (stop < end) "Unclosed test link\n";
+        let next  := match starts_at b (stop - 4) end ".lyr" with
+          | true  -> (
+            let _ := known_target paths b start (stop - start) 10 0;
+            row_links b prefix i col "source" start stop n
+          )
+          | false -> n;
+        source_links b paths prefix i col (stop + 1) end next
+      )
+  )
+
+let area_links :=
+  | (b prefix : bytes) (i n : u32) : u32 -> match get (b, i) with
+    | 124 -> (
+      let end := line_end b i;
+      let m   := row_links b prefix i end "area" (i + 2) (column b (i + 2) end) n;
+      area_links b prefix (end + 1) m
+    )
+    | _   -> n
+
+let row_links :=
+  | (b prefix : bytes) (i end : u32) (kind : bytes) (a z n : u32) : u32 -> (
+    let at := find_text b prefix i end;
+    match at = end with
+      | true  -> n
+      | false -> (
+        let start := at + size prefix;
+        let stop  := delimiter b start end 41;
+        let id    := issue_number b start stop 0;
+        let m     := issue_link n id kind b a z;
+        row_links b prefix stop end kind a z m
+      )
+  )
+
+let linked_number :=
+  | (b prefix : bytes) (i end : u32) : u32 -> (
+    let at := find_text b prefix i end;
+    match at = end with
+      | true  -> 0
+      | false -> issue_number b (at + size prefix) (delimiter b at end 41) 0
+  )
+
+let find_text :=
+  | (b word : bytes) (i end : u32) : u32 -> match true with
+    | _ when end < i + size word                -> end
+    | _ when equal_chunk b i word 0 (size word) -> i
+    | _                                         -> find_text b word (i + 1) end
+
+let issue_number :=
+  | (b : bytes) (i end value : u32) : u32 -> match true with
+    | _ when i = end -> (
+      let _ := ensure (0 < value) "Expected a positive issue number\n";
+      value
+    )
+    | _ when 99999999 < value     -> fail "Issue number too large\n"
+    | _ when get (b, i) - 48 < 10 ->
+      issue_number b (i + 1) end (10 * value + get (b, i) - 48)
+    | _                           -> fail "Expected a decimal issue number\n"
+
+// A Scope line lists individual Rnnn and inclusive Rnnn-Rnnn ranges.
+let scope_links :=
+  | (b : bytes) (i end id count n : u32) : u32 -> match true with
+    | _ when end < i + 4     -> n
+    | _ when get (b, i) = 82 -> (
+      let first := rule_number b i count;
+      let span  := match true with
+        | _ when starts_at b (i + 4) end "\xe2\x80\x93R" -> 3
+        | _ when starts_at b (i + 4) end "-R"            -> 1
+        | _                                              -> 0;
+      let last := match span with
+        | 0 -> i
+        | _ -> i + 4 + span;
+      let _ := ensure (last + 3 < end) "Incomplete rule range\n";
+      let m := rule_links id first (rule_number b last count) n;
+      scope_links b (last + 4) end id count m
+    )
+    | _                      -> scope_links b (i + 1) end id count n
+
+let rule_number :=
+  | (b : bytes) (i count : u32) : u32 -> (
+    let value := issue_number b (i + 1) (i + 4) 0;
+    let _     := ensure (value < count + 1) "Unknown rule in issue links\n";
+    value
+  )
+
+let rule_links :=
+  | (id first last n : u32) : u32 -> (
+    let _ := ensure (first < last + 1) "Reversed rule range\n";
+    let b := alloc 4;
+    let _ := put (b, 0, 82);
+    let _ := put (b, 1, 48 + first / 100);
+    let _ := put (b, 2, 48 + first / 10 % 10);
+    let _ := put (b, 3, 48 + first % 10);
+    let m := issue_link n id "rule" b 0 4;
+    match first = last with
+      | true  -> m
+      | false -> rule_links id (first + 1) last m
+  )
+
+let issue_link :=
+  | (n id : u32) (kind b : bytes) (start end : u32) : u32 -> (
+    let _ := ensure (0 < id) "Rule scope without an issue\n";
+    let _ := comma n;
+    let _ := raw "{\"number\":";
+    let _ := out (digits id);
+    let _ := raw ",\"kind\":";
+    let _ := quoted kind 0 (size kind);
+    let _ := raw ",\"target\":";
+    let _ := quoted b start end;
+    let _ := raw "}\n";
+    n + 1
+  )

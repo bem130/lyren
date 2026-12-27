@@ -73,6 +73,19 @@ jobs:
           chmod 700 "$WORK/replay"
           "$WORK/replay" "$seed" "$dir" --only 61 "$(nproc)" "$(command -v google-chrome)"
           cp "$dir/browser/pages.md" reports/
+      - name: Collect the progress snapshot
+        id: progress
+        if: "!cancelled() && steps.driver.outcome == 'success'"
+        run: |
+          ./x progress
+          jq -e '.caseCount == ([.shards[].cases | length] | add) and
+            (.rules | length) == (.ruleCounts | add)' .work/progress.json
+          cp .work/progress.json reports/
+      - name: Package the offline dashboard
+        if: "!cancelled() && steps.progress.outcome == 'success'"
+        run: |
+          ./x dashboard
+          cp .work/dashboard.html reports/
       - name: Publish measurements and step outcomes
         if: always()
         run: |

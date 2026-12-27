@@ -27,6 +27,40 @@ if [ "${1-}" = boot ]; then
     exec bash .x/boot.sh "$@"
 fi
 
+# Package a saved snapshot without a boot or a checkout of the measured revision.
+if [ "${1-}" = dashboard ]; then
+    [ "$#" = 1 ] || { echo 'Usage: ./x dashboard' >&2; exit 2; }
+    [ -s .work/progress.json ] || { echo 'Run ./x progress first.' >&2; exit 1; }
+    page=$(mktemp .work/page.XXXXXXXX)
+    trap 'rm -f "$page"' EXIT
+    {
+        sed '/^<link /,$d' .x/dashboard/index.html
+        echo '<style>'
+        cat .x/dashboard/style.css
+        echo '</style></head><body><script type="application/json" id="snapshot">'
+        sed 's/</\\u003c/g' .work/progress.json
+        echo '</script><script>'
+        cat .x/dashboard/snapshot.js .x/dashboard/dashboard.js
+        echo '</script></body></html>'
+    } > "$page"
+    mv "$page" .work/dashboard.html
+    echo 'Open .work/dashboard.html'
+    exit
+fi
+
+if [ "${1-}" = tui ]; then
+    if [ "$#" -gt 2 ] || [ "${2-}" = --help ]; then
+        echo 'Usage: ./x tui [progress.json]'
+        if [ "$#" -gt 2 ]; then exit 2; fi
+        exit
+    fi
+    snapshot=${2-.work/progress.json}
+    [ -s "$snapshot" ] || { echo "Missing $snapshot. Run ./x progress first." >&2; exit 1; }
+    if ! [ -t 0 ] || ! [ -t 1 ] || [ "${TERM-}" = dumb ]; then
+        exec node .x/dashboard/terminal.mjs "$snapshot"
+    fi
+fi
+
 lyr=${LYREN:-lyr}
 if [ -z "${LYREN:-}" ] && [ -f .work/boot-path ]; then
     IFS= read -r lyr < .work/boot-path
@@ -36,6 +70,61 @@ fi
 if ! lyr=$(command -v "$lyr"); then
     echo 'Run ./x boot first or set LYREN to an existing lyr.' >&2
     exit 127
+fi
+
+# The collector and terminal reader use the same native process imports.
+if [ "${1-}" = progress ] || [ "${1-}" = tui ]; then
+    boot=${lyr%/*}
+    tools=$boot/workspace-tools
+    work=$(mktemp -d .work/progress.XXXXXXXX)
+    trap 'rm -rf "$work"' EXIT
+    progress_program() {
+        "$2" < "$work/$1.lyr" > "$work/$1.image"
+        if [ "$(uname -s)" = Darwin ]; then
+            "$3" < "$work/$1.image" > "$work/$1.o"
+            /usr/bin/ld -arch arm64 -platform_version macos 13.0 13.0 \
+                -syslibroot "$(xcrun --sdk macosx --show-sdk-path)" -lSystem \
+                -o "$work/$1" "$work/$1.o"
+        else
+            "$4" < "$work/$1.image" > "$work/$1"
+            chmod 700 "$work/$1"
+        fi
+    }
+    if [ "$1" = tui ]; then
+        bash .x/join.sh lyren/build/native/records.lyr \
+            .x/dashboard/tui.lyr .x/dashboard/screen.lyr > "$work/tui.lyr"
+        progress_program tui "$boot/bind" "$boot/link" "$boot/link"
+        node .x/dashboard/terminal.mjs "$snapshot" "$work/tui"
+        exit
+    fi
+    if [ "$#" != 1 ] && { [ "$#" != 2 ] || [ "$2" != --github ]; }; then
+        echo 'Usage: ./x progress [--github]' >&2
+        exit 2
+    fi
+    bash .x/join.sh lyren/build/native/records.lyr .x/native_host.lyr \
+        .x/report.lyr .x/evidence.lyr .x/progress/main.lyr .x/progress/issues.lyr \
+        > "$work/report.lyr"
+    progress_program report "$boot/bind" "$boot/link" "$boot/link"
+    "$work/report" --reader > "$work/cases.lyr"
+    progress_program cases "$tools/c0_wide" "$tools/darwin_arm64" "$tools/filter"
+    "$work/report" "$work" "$lyr" > "$work/progress.json"
+    if [ "${2-}" = --github ]; then
+        # Ask only for the linked numbers. No source text goes into the query.
+        query=$(jq -r '
+            [.issueLinks[].number] | unique |
+            map("i\(.):issue(number:\(.)){number title state}") |
+            "query {repository(owner:\"ubugeeei-prod\",name:\"lyren\"){__typename \(join(" "))}}"
+        ' "$work/progress.json")
+        gh api graphql -f query="$query" --jq '[.data.repository[] | objects]' \
+            > "$work/issues.json"
+        jq -ce --slurpfile issues "$work/issues.json" \
+            'select($issues[0] | type == "array") | .issues = $issues[0]' \
+            "$work/progress.json" > "$work/enriched.json"
+        mv "$work/enriched.json" "$work/progress.json"
+    fi
+    mv "$work/progress.json" .work/progress.json
+    echo 'Updated .work/progress.json'
+    exit
 fi
 
 # The driver of the last boot builds .x/tasks.lyr after a change or another boot,

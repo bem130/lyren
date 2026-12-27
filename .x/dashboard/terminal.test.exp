@@ -1,0 +1,65 @@
+# Exercise the real terminal host, renderer and restoration on a pseudo-terminal.
+set timeout 6
+set env(TERM) xterm-256color
+log_user 0
+
+proc see {text} {
+    expect {
+        -exact $text { return }
+        timeout { puts stderr "Missing '$text' in $expect_out(buffer)"; exit 1 }
+        eof { puts stderr "Exited before '$text'"; exit 1 }
+    }
+}
+
+proc start {} {
+    global spawn_id spawn_out
+    spawn -noecho sh -c {
+        stty rows 24 cols 80
+        saved=$(stty -g)
+        ./x tui && test "$saved" = "$(stty -g)" && echo restored
+    }
+    see "Conformance cases"
+    see "q quit"
+}
+
+start
+set syntax [exec node -p {
+    const d = require('./.work/progress.json')
+    d.shards.flatMap(s => s.cases).filter(c => c.claims.syntax).length
+}]
+send "jjj\r"
+see "1 / $syntax "
+see "q quit"
+send "5/#3114\r"
+see "1 / 1    #3114"
+see "/lyren/issues/3114"
+send "d"
+see "j/k scroll"
+send "\r\r"
+see "Related"
+see "RUN.PROG.142"
+see "RUN.PROG.314"
+see "File   ownership/places/destructors.lyr"
+send "i"
+see "1 / 1    #3114"
+send "3/#71\r"
+see "R096"
+send "4\r"
+see "Next  "
+send "2/no-such-case\r"
+see "No matches"
+send "r"
+see "Conformance cases"
+send "q"
+see "restored"
+expect eof
+
+start
+exec stty cols 39 rows 10 < $spawn_out(slave,name)
+see "Resize to 48 x 12"
+exec stty cols 52 rows 14 < $spawn_out(slave,name)
+see "q quit"
+send "\003"
+see "restored"
+expect eof
+puts "Terminal navigation, reload and restoration passed."
