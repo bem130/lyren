@@ -523,10 +523,64 @@ let fills_input :=
     | _ when opposite (lies_inside b node declaration) ->
       fills_input b declaration (node_before b node)
     | _ -> (
-      let name := unwrapped b (first_child b node);
-      match let_binds b name declaration declaration with
+      let name  := unwrapped b (first_child b node);
+      let bound := match let_binds b name declaration declaration with
+        | true  -> true
+        | false -> fills_number b name declaration declaration false;
+      match bound with
         | true  -> fills_input b declaration (node_before b node)
         | false -> true
+    )
+
+// Whether all functions of a declaration that have an input of this name, one at least,
+// write mut n for it with a number n. Such an input is a place in every function, so a
+// write to it asks nothing of the others. A let of this name may stand for another one.
+// The checker makes one clause of several, and what all of them name alike stays an
+// input of it.
+let fills_number :=
+  | (b : bytes) (name declaration node : u32) (found : bool) : bool ->
+    match true with
+      | _ when node = 0 -> found
+      | _ when opposite (lies_inside b node declaration) ->
+        fills_number b name declaration (node_before b node) found
+      | _ when names_local b name node -> false
+      | _ when opposite (node_kind b node = tree_clauses) ->
+        fills_number b name declaration (node_before b node) found
+      | _ -> (
+        let patterns := child_of b (first_child b node);
+        let input    := input_named b name (first_child b patterns);
+        match input with
+          | 0 -> fills_number b name declaration (node_before b node) found
+          | _ -> match lends_number b (input_written b input) with
+            | true  -> fills_number b name declaration (node_before b node) true
+            | false -> false
+      )
+
+let names_local :=
+  | (b : bytes) (name node : u32) : bool -> match node_kind b node = tree_binding with
+    | true  -> same_spelling b (first_child b (first_child b node)) name
+    | false -> false
+
+let lends_number :=
+  | (b : bytes) (written : u32) : bool -> (
+    let head := first_child b (unwrapped b written);
+    let lent := unwrapped b (sibling_of b head);
+    match prelude_code b head = word_mut with
+      | true  -> 0 < number_word b lent
+      | false -> false
+  )
+
+let input_named :=
+  | (b : bytes) (name pattern : u32) : u32 -> match pattern with
+    | 0 -> 0
+    | _ -> (
+      let bound := input_name b pattern;
+      let same  := match bound with
+        | 0 -> false
+        | _ -> same_spelling b bound name;
+      match same with
+        | true  -> pattern
+        | false -> input_named b name (next_sibling b pattern)
     )
 
 // Whether let name := mut e; stands within a declaration. Without the mut the name
