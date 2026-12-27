@@ -1,4 +1,4 @@
-{"version":1,"exports":["by_3","by_7","by_232","by_half","by_last","beside","frames","largest","stays","checks_3","checks_7"],"functions":[
+{"version":1,"exports":["by_3","by_7","by_232","by_half","by_last","by_next","beside","frames","largest","stays","checks_3","checks_7"],"functions":[
   {"name":"by_3","results":["i32","i32"],"blocks":[
     {"args":["i32"],"body":[["const","i32",3],["div_u",0,1],["rem_u",0,1]],"end":["return",2,3]}
   ]},
@@ -13,6 +13,9 @@
   ]},
   {"name":"by_last","results":["i32","i32"],"blocks":[
     {"args":["i32"],"body":[["const","i32",-1],["div_u",0,1],["rem_u",0,1]],"end":["return",2,3]}
+  ]},
+  {"name":"by_next","results":["i32","i32"],"blocks":[
+    {"args":["i32"],"body":[["const","i32",-2],["div_u",0,1],["rem_u",0,1]],"end":["return",2,3]}
   ]},
   {"name":"beside","results":["i32"],"blocks":[
     {"args":["i32"],"body":[["const","i32",7],["div_u",0,1],["rem_u",0,1],["mul",2,1],["add",4,3],["sub",5,0],["add",6,2]],"end":["return",7]}

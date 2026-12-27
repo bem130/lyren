@@ -29,7 +29,9 @@ let branches   := lib (name := "branches",   deps := [encoder])
 
 let decide     := lib (name := "decide",     deps := [branches])
 
-let operations := lib (name := "operations", deps := [bank, forms, decide])
+let quotients  := lib (name := "quotients",  deps := [bank, encoder, graph "words"])
+
+let operations := lib (name := "operations", deps := [bank, forms, decide, quotients])
 
 let access := lib (
   name := "access",
@@ -144,8 +146,8 @@ let adapters := lib (
 let {pub} project := package (
   targets := [
     encoder, bank, packed, wides, shuffles, vectors, forms, branches, decide,
-    operations, access, charges, steps, frame, ranges, streams, floats, references,
-    atomics, lower, entry, exports, start_data, on_macos, faults, layout, on_linux,
-    services, handed, bridges, linked, adapters,
+    quotients, operations, access, charges, steps, frame, ranges, streams, floats,
+    references, atomics, lower, entry, exports, start_data, on_macos, faults, layout,
+    on_linux, services, handed, bridges, linked, adapters,
   ],
 )

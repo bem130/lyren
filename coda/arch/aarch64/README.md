@@ -35,6 +35,13 @@ zero is a trap in Coda and zero on this processor, so there is a test in front o
 It is left out only for a literal other than zero. An operation without a use
 has no code, except for the test of a division.
 
+A power of two as the divisor of an unsigned division turns into a shift or a mask.
+For a word and any other literal above 2, [the quotient](quotients.lyr) comes from
+the upper half of a 64-bit product by shifting (and adding the dividend when needed),
+and the rest is what so many times the literal leaves of the word. That is more
+instructions in fewer cycles, and the literal needs no register outside of them. The
+other divisions stay, also the rest of a division by 1.
+
 An i32 in a register has zeros above it. An instruction that writes 32 bits
 clears the rest, so `extend_u` only needs a move, and none if both values share
 a register.
@@ -379,6 +386,7 @@ The programs for this processor are in [targets](../../targets/README.md#program
 | [steps.lyr](steps.lyr) | One step of a value between registers, slots and literals |
 | [frame.lyr](frame.lyr) | The part of the stack that a function uses |
 | [operations.lyr](operations.lyr) | Operations, conversions and comparisons on registers |
+| [quotients.lyr](quotients.lyr) | Quotients of a word and a literal without division |
 | [wides.lyr](wides.lyr) | Where an instruction finds a float or a vector, and how one moves |
 | [packed.lyr](packed.lyr) | The instructions on whole v registers |
 | [floats.lyr](floats.lyr) | Operations on floats |
