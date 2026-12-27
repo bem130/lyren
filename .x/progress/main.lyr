@@ -24,7 +24,7 @@ let snapshot :=
     let _      := raw ",\n\"shards\":[";
     let lists  := read_shards reader input shards (buffer shards) 0 0;
     let _      := save input (append (literal "U") lists);
-    let _      := totals (buffer (run reader input));
+    let cases  := totals (buffer (run reader input));
     let rules  := buffer (rules_for dir driver lists);
     let count  := rule_counts rules;
     let _      := raw ",\n\"rules\":[";
@@ -33,7 +33,7 @@ let snapshot :=
     let guide  := file (literal ".github/START_HERE.md");
     let first  := handoff (buffer guide) 0;
     let _      := areas (buffer guide) first 0;
-    let _      := issue_links guide first lists shards count;
+    let _      := issue_links guide first lists shards count cases;
     raw "]}\n"
   )
 
@@ -121,14 +121,16 @@ let status_word :=
 
 let totals :=
   | (b : bytes) : u32 -> (
-    let n   := line_end b 0 + 1;
-    let _   := ensure (starts_at b 0 n "conformance: ") "Missing count\n";
-    let _   := raw "],\n\"caseCount\":";
-    let _   := out (digits (number b 13 0));
-    let _   := raw ",\"phases\":{";
-    let end := line_end b n;
-    let _   := ensure (starts_at b n end "phases: ") "Missing phases\n";
-    phase_rows b (n + 8) end 0 0 0
+    let n     := line_end b 0 + 1;
+    let _     := ensure (starts_at b 0 n "conformance: ") "Missing count\n";
+    let _     := raw "],\n\"caseCount\":";
+    let cases := number b 13 0;
+    let _     := out (digits cases);
+    let _     := raw ",\"phases\":{";
+    let end   := line_end b n;
+    let _     := ensure (starts_at b n end "phases: ") "Missing phases\n";
+    let _     := phase_rows b (n + 8) end 0 0 0;
+    cases
   )
 
 // A summary entry has the form "syntax 86 pass and 0 pending".

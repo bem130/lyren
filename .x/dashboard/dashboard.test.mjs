@@ -135,7 +135,14 @@ test('The served viewer picks up a new JSON file on reload', async t => {
   assert.equal(await page.locator('.tiles').count(), 0)
 })
 
-test('The collector preserves direct, file, rule and work area links', () => {
+test('The collector preserves direct, file, rule and work area links', async () => {
+  const data = await readFile(new URL('../progress/issues.txt', import.meta.url), 'utf8')
+  const direct = data.split('\n').filter(Boolean).map(line => {
+    const [target, number] = line.split(' #')
+    const kind = /^R\d{3}$/.test(target) ? 'rule' : 'case'
+    return {number:Number(number), kind, target}
+  })
+  assert.deepEqual(snapshot.issueLinks.slice(0, direct.length), direct)
   const linked = (n, kind) => snapshot.issueLinks.filter(x => x.number === n && x.kind === kind)
     .map(x => x.target)
   assert.ok(linked(3114, 'case').includes('RUN.PROG.142'))

@@ -1,23 +1,99 @@
 // Keep an issue about a whole source file distinct from one that names a
 // single case. Rule ranges belong to the issue in the heading above them.
 let issue_links :=
-  | (guide first lists shards count : u32) : u32 -> (
+  | (guide first lists shards count cases : u32) : u32 -> (
     let queue  := file (literal "lyren/.x/spec/39-open.md");
     let links  := file (literal ".x/progress/issues.txt");
     let prefix := "https://github.com/ubugeeei-prod/lyren/issues/";
     let _      := raw "],\n\"issueLinks\":[";
-    let n      := explicit_links (buffer links) (buffer lists) count 0 0;
+    let rows   := buffer lists;
+    let slots  := alloc (cases * 8 + 4);
+    let _      := index_cases rows slots 0;
+    let n      := link_batches (buffer links) rows slots count 0 0;
     let m      := queue_links (buffer queue) (buffer shards) prefix count 0 0 n;
     area_links (buffer guide) prefix first m
   )
 
+// Each case has one T row. Index its offset plus one, leaving over half
+// the slots empty. Probe past collisions and compare the complete ID.
+// Rescanning all rows per link exhausted the report budget on MEM.SHARE.
+// The order of links in the snapshot still follows the file.
+let index_cases :=
+  | (rows slots : bytes) (i : u32) : u32 -> match get (rows, i) with
+    | 0 -> 0
+    | _ -> (
+      let end := line_end rows i;
+      let gap := delimiter rows i end 32;
+      let at  := case_slot rows rows slots i gap;
+      let _   := store_word slots at (i + 1);
+      index_cases rows slots (end + 1)
+    )
+
+let case_slot :=
+  | (rows b slots : bytes) (i end : u32) : u32 -> (
+    let at := case_hash b i end 0 % (size slots / 4) * 4;
+    probe_case rows b slots i (end - i) at
+  )
+
+let case_hash :=
+  | (b : bytes) (i end h : u32) : u32 -> match i = end with
+    | true  -> h
+    | false -> case_hash b (i + 1) end (h * 31 + get (b, i))
+
+let probe_case :=
+  | (rows b slots : bytes) (start width at : u32) : u32 -> (
+    let row  := load_word slots at;
+    let i    := row - 1;
+    let next := (at + 4) % size slots;
+    match true with
+      | _ when row = 0 -> at
+      | _ when size rows < i + width + 1  -> probe_case rows b slots start width next
+      | _ when get (rows, i + width) = 32 -> match equal_chunk rows i b start width with
+        | true  -> at
+        | false -> probe_case rows b slots start width next
+      | _                                 -> probe_case rows b slots start width next
+  )
+
+// As in write_cases, bound the arena spent on JSON by writing one group
+// at a time. Wait for its stdout and validation before the next group.
+let link_batches :=
+  | (b rows slots : bytes) (count i n : u32) : u32 -> (
+    let (stop, k) := link_end b i 0;
+    match k with
+      | 0 -> n
+      | _ -> (
+        let pid := io_result (host_fork 0);
+        match pid with
+        | 0 -> (
+          let _ := explicit_links b rows slots count i stop n;
+          process_exit 0
+        )
+        | _ -> (
+          let _ := ensure (host_wait pid = 0) "Could not write issue links\n";
+          link_batches b rows slots count stop (n + k)
+        )
+      )
+  )
+
+let link_end :=
+  | (b : bytes) (i n : u32) : (u32, u32) -> match get (b, i) with
+    | 0              -> (i, n)
+    | _ when n = 128 -> (i, n)
+    | 10             -> link_end b (i + 1) n
+    | _ -> (
+      let end := line_end b i;
+      match get (b, end) with
+        | 0 -> (end, n + 1)
+        | _ -> link_end b (end + 1) (n + 1)
+    )
+
 // One exact case ID or rule ID and one #number per line. Reject a stale
 // association while the launcher can still keep the previous file.
 let explicit_links :=
-  | (b rows : bytes) (count i n : u32) : u32 -> match get (b, i) with
-    | 0  -> n
-    | 10 -> explicit_links b rows count (i + 1) n
-    | _  -> (
+  | (b rows slots : bytes) (count i stop n : u32) : u32 -> match get (b, i) with
+    | _ when i = stop -> n
+    | 10              -> explicit_links b rows slots count (i + 1) stop n
+    | _ -> (
       let end := line_end b i;
       let gap := delimiter b i end 32;
       let _   := ensure (i < gap) "Missing target in issues.txt\n";
@@ -29,22 +105,14 @@ let explicit_links :=
           issue_link n id "rule" b i gap
         )
         | _ -> (
-          let _ := known_target rows b i (gap - i) 32 0;
+          let at := case_slot rows b slots i gap;
+          let _  := ensure (0 < load_word slots at) "Unknown case in issue links\n";
           issue_link n id "case" b i gap
         );
       match get (b, end) with
         | 0 -> k
-        | _ -> explicit_links b rows count (end + 1) k
+        | _ -> explicit_links b rows slots count (end + 1) stop k
     )
-
-let known_target :=
-  | (rows b : bytes) (start width stop i : u32) : u32 -> match true with
-    | _ when size rows < i + width + 1 -> fail "Unknown case or source in issue links\n"
-    | _ when get (rows, i + width) = stop ->
-      match equal_chunk rows i b start width with
-        | true  -> 0
-        | false -> known_target rows b start width stop (line_end rows i + 1)
-    | _ -> known_target rows b start width stop (line_end rows i + 1)
 
 let queue_links :=
   | (b paths prefix : bytes) (count i heading n : u32) : u32 -> match get (b, i) with
@@ -82,13 +150,22 @@ let source_links :=
         let _     := ensure (stop < end) "Unclosed test link\n";
         let next  := match starts_at b (stop - 4) end ".lyr" with
           | true  -> (
-            let _ := known_target paths b start (stop - start) 10 0;
+            let _ := known_source paths b start (stop - start) 0;
             row_links b prefix i col "source" start stop n
           )
           | false -> n;
         source_links b paths prefix i col (stop + 1) end next
       )
   )
+
+let known_source :=
+  | (rows b : bytes) (start width i : u32) : u32 -> match true with
+    | _ when size rows < i + width + 1  -> fail "Unknown source in issue links\n"
+    | _ when get (rows, i + width) = 10 ->
+      match equal_chunk rows i b start width with
+        | true  -> 0
+        | false -> known_source rows b start width (line_end rows i + 1)
+    | _ -> known_source rows b start width (line_end rows i + 1)
 
 let area_links :=
   | (b prefix : bytes) (i n : u32) : u32 -> match get (b, i) with
