@@ -1,0 +1,36 @@
+// attack: the twin of stepped_state_rest, whose last arm has one state left
+// source: own
+// expect: value 3
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (
+  | s -> true
+) (| old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done)))
+
+let machine := (
+  now   : run,
+  count : u32
+)
+
+let go : mut machine -> () / state :=
+  | m -> match m.now with
+    | idle -> ()
+    | done -> ()
+    | _    -> (
+      m.now := done;
+    )
+
+let main :=
+  | () -> (
+    let m := mut (machine (now := running, count := 5));
+    go m;
+    match m.now with
+      | idle    -> 1
+      | running -> 2
+      | done    -> 3
+  )

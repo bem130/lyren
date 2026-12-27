@@ -1,0 +1,40 @@
+// attack: the twin of stepped_state_skip, which takes each step
+// source: own
+// expect: value 3
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (
+  | s -> true
+) (| old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done)))
+
+let machine := (
+  now   : run,
+  count : u32
+)
+
+let go : mut machine -> () / state :=
+  | m -> match m.now with
+    | idle    -> (
+      m.now := running;
+    )
+    | running -> (
+      m.now := done;
+    )
+    | done    -> ()
+
+let main :=
+  | () -> (
+    let m := mut (machine (now := idle, count := 5));
+    go m;
+    go m;
+    go m;
+    match m.now with
+      | idle    -> 1
+      | running -> 2
+      | done    -> 3
+  )

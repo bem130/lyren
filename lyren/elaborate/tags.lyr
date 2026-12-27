@@ -1,0 +1,44 @@
+// The states of a sum without payloads, as in let phase := (| idle | running | done).
+// A refinement may have such a sum as its carrier, or as a component of it. For the
+// prover its value is then a number, the place of its constructor among the others, so
+// what is known of numbers holds for states too.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+
+// Nonzero once a value of the unit needs the proof of a refinement of states. In any
+// other unit the prover reads no sum.
+let tags_told := 83584
+
+// How many states a type has, or zero for any other type.
+let state_count :=
+  | (e : bytes) (ty : u32) : u32 -> (
+    let index := type_second e ty;
+    match true with
+      | _ when opposite (type_kind e ty = type_sum) -> 0
+      | _ when 0 < type_first e ty -> 0
+      | _ when opposite (sum_shape e index = sum_inline) -> 0
+      | _ -> count_states e index (first_constructor e index) 0
+  )
+
+let count_states :=
+  | (e : bytes) (index constructor before : u32) : u32 ->
+    match type_kind e (declaration_type e constructor) = type_sum with
+      | false -> 0
+      | true  -> match later_constructor e index constructor with
+        | 0 -> before + 1
+        | _ -> count_states e index (constructor + 1) (before + 1)
+
+let holds_states :=
+  | (e : bytes) (component : u32) : bool -> match component with
+    | 0 -> false
+    | _ when 0 < state_count e (resolve e (type_first e component)) -> true
+    | _ -> holds_states e (type_second e component)
+
+// Whether a refinement selects states.
+let refines_states :=
+  | (e : bytes) (ty : u32) : bool -> match is_refined e ty with
+    | false -> false
+    | true  -> match type_kind e (carrier_of e ty) = type_product with
+      | true  -> holds_states e (carrier_of e ty)
+      | false -> 0 < state_count e (carrier_of e ty)

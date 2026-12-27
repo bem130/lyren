@@ -1,0 +1,27 @@
+// attack: a module gives a state the name of another one, as no import tells of the third
+// source: own
+// expect: refused
+
+let {pub} phase := (
+  | idle
+  | running
+  | done
+)
+
+let {pub} run := refine phase (
+  | s -> true
+) (| old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done)))
+
+let env.module := env.demo.steps
+
+let env.demo.steps.(idle, run, running := done)
+
+let go : mut run -> () / state :=
+  | s -> match s with
+    | idle -> (
+      s := running;
+    )
+    | _    -> ()
+
+let main :=
+  | () -> 1

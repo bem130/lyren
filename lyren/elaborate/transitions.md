@@ -25,6 +25,42 @@ same rule.
 and behind a change separately. It does not give the words for it. The second clause and
 the rules here are a proposal for that.
 
+## States with names
+
+The states can be the constructors of a sum, if none has a payload and the sum has no type
+parameter:
+
+```lyren
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (| s -> true)
+  (| old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done)))
+
+let machine := (now : run, count : u32)
+
+let advance : mut machine -> () / state :=
+  | m -> match m.now with
+    | idle    -> (m.now := running;)
+    | running -> (m.now := done;)
+    | done    -> ()
+```
+
+`m.now := done` in the first arm is `rejected type`. An arm `_` stands for the states that
+no arm before it has, so behind `idle` and `done` it may write `done`, and behind `idle`
+alone it may not.
+
+A product may have such a state beside numbers, as in `refine (phase, u32)`, so a condition
+can say which counts a state allows.
+
+Two states are compared with `=`, and only in a condition of `refine`. Nothing runs it
+there. In a guard or in `decide_bool` such an `=` stays unsupported, so match instead. For
+the [prover](../prove/README.md) a state is the place of its constructor among the others,
+see [tags.lyr](tags.lyr).
+
 ## Owned states need none of this
 
 A state that one owner hands on fits a type for each state. `linear` makes sure that each
@@ -95,7 +131,8 @@ A `mut phase` is no `mut u32`, and neither is it a loan of another refinement.
 
 ## Not yet
 
-- States that are the constructors of a declared sum. Give numbers names, as
+- States with a payload, as `running u32`. Put the state and the number in one product.
+- An atomic cell of a sum. Its states are numbers, which may have names, as
   `let idle : u32 := 0`. A constant that is written `u32 0` is not read by the prover.
 - The value that a local starts with. Read the local before the first write.
 - A name that a pattern gives to a place behind a loan, as `| n when n < 3 -> (s := n + 1;)`
@@ -103,4 +140,6 @@ A `mut phase` is no `mut u32`, and neither is it a loan of another refinement.
 - A write in a function value to a place that it captured.
 - A phase that `rc` or `arc` holds itself. `arc (mutex phase)` and `arc (atomic phase)`
   follow the rules above.
+- Native code for a refinement of a product. The [generator](../generate/README.md) takes
+  one of a number or of a sum, with or without a second condition.
 - A step that the prover does not find, such as `1` behind the guard `s < 1`. Match on `0`.

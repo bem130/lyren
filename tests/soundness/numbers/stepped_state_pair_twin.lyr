@@ -1,0 +1,43 @@
+// attack: the twin of stepped_state_pair, which counts one
+// source: own
+// expect: value 1
+
+let phase := (
+  | idle
+  | running
+)
+
+let job := refine (
+  phase,
+  u32
+) (
+  | (s, n) -> (n < 4) ∧ ((s = running) ∨ (n = 0))
+) (| (s, n) (t, k) -> (t = running) ∧ ((s = idle) ∨ (k = n + 1)))
+
+let go : ref (mutex job) -> u32 / state :=
+  | m -> match mutex.try_lock m with
+    | ok held -> (
+      let g := mut held;
+      let (s, n) := mutex.get g;
+      match s with
+        | idle    -> (
+          mutex.write g (running, 0);
+          1
+        )
+        | running -> (
+          match n < 3 with
+            | true  -> (
+              mutex.write g (running, n + 1);
+              2
+            )
+            | false -> 3
+        )
+    )
+    | err _   -> 7
+
+let main :=
+  | () -> (
+    let first : job       := (idle, 0);
+    let m     : mutex job := mutex.new first;
+    go m
+  )

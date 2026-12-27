@@ -1,0 +1,28 @@
+// attack: the arm for all other states takes a step that only one of them has
+// source: own
+// expect: refused
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (
+  | s -> true
+) (| old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done)))
+
+let machine := (
+  now   : run,
+  count : u32
+)
+
+let go : mut machine -> () / state :=
+  | m -> match m.now with
+    | idle -> ()
+    | _    -> (
+      m.now := done;
+    )
+
+let main :=
+  | () -> 1

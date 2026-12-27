@@ -52,7 +52,7 @@ start with `lyren/syntax/arena.lyr`, [tree.lyr](tree.lyr) and the first six of t
    which ones hold no loan, and [sent.lyr](sent.lyr) which ones go to a handler.
    [lengths.lyr](lengths.lyr) reads the index of an array or a `fin`: a number,
    or an input `n` of a declaration, and [carriers.lyr](carriers.lyr) the type that a
-   refinement selects from.
+   refinement selects from. [tags.lyr](tags.lyr) counts the states of a sum.
 5. [nodes.lyr](nodes.lyr) reads numerals, patterns and records in a tree,
    which needs no type. [bindings.lyr](bindings.lyr) tells the metadata of an export
    from a constant.
