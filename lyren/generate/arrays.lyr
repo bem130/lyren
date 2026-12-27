@@ -523,7 +523,9 @@ let read_part :=
     | true  -> late_element g (block, start, place) element skipped words at
     | false -> (
       let first := begin_words g words at;
-      let _     := read_words g b (block, start, place) element skipped words 0;
+      let _     := match is_whole g element with
+        | true  -> emit_whole_load g b element (of_block block) start place
+        | false -> read_words g b (block, start, place) element skipped words 0;
       first
     )
 

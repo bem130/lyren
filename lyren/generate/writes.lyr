@@ -411,7 +411,9 @@ let fill_element :=
       | _ -> (
         let _ := reserve_wildcard g at;
         let _ := emit_on_line g 0 "let _ := ";
-        write_words g b (element, 0) block (start, place) width value 0
+        match is_whole g element with
+          | true  -> emit_whole_store g b element (of_block block) start place value
+          | false -> write_words g b (element, 0) block (start, place) width value 0
       )
   )
 

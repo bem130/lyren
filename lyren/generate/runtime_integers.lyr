@@ -138,7 +138,20 @@ let signed_product_side :=
         | false -> (2, 0)
   )
 
-// A u64 or an i64 is two words, its low and its high half.
+// 2^n for an n below 32, a factor for each bit of n. A larger n counts modulo 32. The
+// lifter knows this function, too, see power_place of coda/lift/runtime.lyr.
+let word_power :=
+  | (n : u32) : u32 -> (
+    (n % 2 + 1) *
+    (n / 2 % 2 * 3 + 1) *
+    (n / 4 % 2 * 15 + 1) *
+    (n / 8 % 2 * 255 + 1) *
+    (n / 16 % 2 * 65535 + 1)
+  )
+
+// A u64 or an i64 is two words, its low and its high half. The lifter knows each
+// function from here to wide_down but word_product and wide_borrow by its records and
+// makes one instruction of it, see coda/lift/wide.lyr. So change both together.
 let wide_same :=
   | (low high other other_high : u32) : bool -> match low = other with
     | true  -> high = other_high
@@ -168,6 +181,13 @@ let wide_difference :=
     | true  -> (low - other, high - other_high - 1)
     | false -> (low - other, high - other_high)
 
+// 1 for a number that is below the other one, else 0.
+let wide_borrow :=
+  | (low high other other_high : u32) : u32 ->
+    match wide_below low high other other_high with
+      | true  -> 1
+      | false -> 0
+
 // The product of two words is whole in 64 bits. Each is two parts of 16
 // bits, and no sum of the parts' products here leaves a word: the largest
 // product, 65535 times 65535, still leaves room for two more parts. The lifter knows this
@@ -191,6 +211,26 @@ let wide_product :=
     let (result, carried) := word_product low other;
     (result, carried + low * other_high + high * other)
   )
+
+// The bits that leave one half enter the other: a quotient by 2^(31 - n) and by 2
+// stands for one by 2^(32 - n), which no word holds for an n of 0, and so does such a
+// product. A count of 32 or more moves a whole half. One of 64 or more counts modulo
+// 64.
+let wide_up :=
+  | (low high n : u32) : (u32, u32) -> match n / 32 % 2 with
+    | 0 -> (
+      let scale := word_power n;
+      (low * scale, high * scale + low / word_power (31 - n) / 2)
+    )
+    | _ -> (0, low * word_power n)
+
+let wide_down :=
+  | (low high n : u32) : (u32, u32) -> match n / 32 % 2 with
+    | 0 -> (
+      let scale := word_power n;
+      (low / scale + high * word_power (31 - n) * 2, high / scale)
+    )
+    | _ -> (high / word_power n, 0)
 
 // The same results at 64 bits.
 let wide_sum_side :=

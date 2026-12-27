@@ -325,6 +325,9 @@ takes one or two bytes of its block, also in a slice, a table, `stack.array` and
   [elements.lyr](elements.lyr) decides, and
   [runtime_elements.lyr](runtime_elements.lyr) has the operations.
 - **Signs.** The word of a negative number repeats its sign, so a load restores it.
+- **Two words.** The [program of a user](program.md) reads and writes a number of 64
+  bits by `wide_at` and `wide_put`, and Coda makes one access
+  [of each](../../coda/lift/README.md#words-of-64-bits).
 - **Loans.** A loan that a function gives back, as `pick a` of type `mut {r} u8`, is the
   number of a byte or of a half word. The number also says the width and the sign, see
   [small_places.lyr](small_places.lyr), so the callee writes there as to any other place.

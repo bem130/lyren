@@ -26,13 +26,10 @@ let helper_say     := 16
 
 let helper_put     := 17
 
-// The shifts by a count that is no numeral and the power of two that they take, see
-// bits.lyr.
+// The shifts by a count that is no numeral, see bits.lyr.
 let helper_up    := 18
 
 let helper_down  := 19
-
-let helper_power := 20
 
 // What drops the owners of a product, see owners.lyr.
 let helper_drop := 21
@@ -70,7 +67,6 @@ let helper_name :=
     | 17 -> "put_"
     | 18 -> "up_"
     | 19 -> "down_"
-    | 20 -> "power_"
     | 21 -> "drop_"
     | 24 -> "clear_"
     | 25 -> "copy_"
@@ -128,7 +124,6 @@ let emit_helpers :=
         | 17 -> emit_shower g (formed_type of) false
         | 18 -> emit_mover  g (formed_type of) kind
         | 19 -> emit_mover  g (formed_type of) kind
-        | 20 -> emit_power g
         | 21 -> emit_dropper g of
         | 22 -> emit_closer  g of
         | 24 -> emit_clearer g of

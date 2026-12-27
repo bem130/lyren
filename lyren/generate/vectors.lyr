@@ -504,7 +504,9 @@ let index_vector :=
           | 1 -> value
           | _ -> (
             let first := begin_words g width at;
-            let _     := read_vector g b vector value width 0;
+            let _     := match is_whole g element with
+              | true  -> emit_whole_load g b element (of_vector vector) 0 value
+              | false -> read_vector g b vector value width 0;
             first
           );
         let given := match copies with

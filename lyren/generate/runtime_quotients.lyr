@@ -1,6 +1,50 @@
-// The division of a u128 or an i128 by another one that is not zero. It joins after
-// runtime_integers.lyr. Both sizes wait at machine_number_base, the lowest word first,
-// and divide one word of the quotient at a time, as on paper.
+// The operations on two numbers of 128 bits. They join after runtime_integers.lyr. A
+// sum, a difference and a product take each number as two halves of 64 bits, for which
+// Coda has an instruction, see coda/lift/wide.lyr.
+let long_sum :=
+  | (a0 a1 a2 a3 b0 b1 b2 b3 : u32) : (u32, u32, u32, u32) -> (
+    let (r0, r1) := wide_sum a0 a1 b0 b1;
+    let (s0, s1) := wide_sum a2 a3 b2 b3;
+    let (r2, r3) := wide_sum s0 s1 (wide_borrow r0 r1 a0 a1) 0;
+    (r0, r1, r2, r3)
+  )
+
+let long_difference :=
+  | (a0 a1 a2 a3 b0 b1 b2 b3 : u32) : (u32, u32, u32, u32) -> (
+    let (r0, r1) := wide_difference a0 a1 b0 b1;
+    let (s0, s1) := wide_difference a2 a3 b2 b3;
+    let (r2, r3) := wide_difference s0 s1 (wide_borrow a0 a1 b0 b1) 0;
+    (r0, r1, r2, r3)
+  )
+
+let long_product :=
+  | (a0 a1 a2 a3 b0 b1 b2 b3 : u32) : (u32, u32, u32, u32) -> (
+    let (r0, r1, s0, s1) := whole_product a0 a1 b0 b1;
+    let (t0, t1) := wide_product a0 a1 b2 b3;
+    let (u0, u1) := wide_product a2 a3 b0 b1;
+    let (v0, v1) := wide_sum s0 s1 t0 t1;
+    let (r2, r3) := wide_sum v0 v1 u0 u1;
+    (r0, r1, r2, r3)
+  )
+
+// The product of two numbers of 64 bits, whole. A product of two words leaves room for
+// two more words, so no sum here wraps.
+let whole_product :=
+  | (a0 a1 b0 b1 : u32) : (u32, u32, u32, u32) -> (
+    let (r0, c0) := word_product a0 b0;
+    let (s0, s1) := word_product a0 b1;
+    let (t0, t1) := word_product a1 b0;
+    let (u0, u1) := word_product a1 b1;
+    let (v0, c1) := wide_sum s0 s1 c0 0;
+    let (r1, c2) := wide_sum t0 t1 v0 0;
+    let (w0, w1) := wide_sum u0 u1 c1 0;
+    let (r2, r3) := wide_sum w0 w1 c2 0;
+    (r0, r1, r2, r3)
+  )
+
+// The division of a u128 or an i128 by another one that is not zero. Both sizes wait at
+// machine_number_base, the lowest word first, and divide one word of the quotient at a
+// time, as on paper.
 //
 //   machine_number_base  five words, first the dividend and then what is left of it
 //   quad_divisor         four words

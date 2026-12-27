@@ -91,6 +91,28 @@ let emit_loaded :=
         emit_text g after
       )
 
+// Whether one access reads or writes a whole element of the type, a number of 64 bits.
+let is_whole :=
+  | (g : bytes) (ty : u32) : bool -> match words_of ty with
+    | 2 when number_type ty -> reads_in_place g
+    | _                     -> false
+
+let emit_whole_load :=
+  | (g b : bytes) (ty : u32) (whole : holder) (start place : u32) : u32 -> (
+    let _ := emit_text g "wide_at m (word_spot ";
+    let _ := emit_word_spot g b ty whole start place 2 0;
+    emit_text g ");"
+  )
+
+let emit_whole_store :=
+  | (g b : bytes) (ty : u32) (whole : holder) (start place value : u32) : u32 -> (
+    let _ := emit_text g "wide_put m (word_spot ";
+    let _ := emit_word_spot g b ty whole start place 2 0;
+    let _ := emit_byte g 41;
+    let _ := emit_halves g b value;
+    emit_byte g 59
+  )
+
 // The words of an element lie behind the place of its first one. Written like that,
 // Coda sees that they are neighbors, and one check of the last address does for all.
 let emit_word_spot :=
@@ -260,6 +282,8 @@ let store_element :=
   | (g b : bytes) (element vector place width value : u32) : u32 ->
     match owned element with
       | false -> match packed_bytes g element with
+        | 0 when is_whole g element ->
+          emit_whole_store g b element (of_vector vector) 0 place value
         | 0 -> store_words g b vector place width 0 value 0
         | _ -> (
           let _ := emit_stored g b element (of_vector vector) 0 place 1 0 value;
