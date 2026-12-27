@@ -46,6 +46,8 @@ each `write` take a whole value, so each needs a proof, as an argument does. So 
 condition holds at every moment, and a guard may end anywhere: early, at the end of a
 scope or by a failure. An update of several steps computes in locals and writes once.
 
+A second condition says which contents may [follow others](transitions.md) in a write.
+
 A `ref (mutex ledger)` is no `ref (mutex (u32, u32))`, and neither are their guards, since
 whoever has one could write any two numbers.
 

@@ -1,0 +1,24 @@
+// attack: the twin of stepped_pair, which counts each turn
+// source: own
+// expect: value 26
+
+let turn := refine (
+  u32,
+  u32
+) (| (n, s) -> (n < 9) ∧ (s < 9)) (| (n, s) (m, t) -> (m = n + 1) ∧ (t < s + 2))
+
+let main :=
+  | () -> (
+    let m : mutex turn := mutex.new (1, 5);
+    match mutex.try_lock m with
+      | ok held -> (
+        let g := mut held;
+        let (n, s) := mutex.get g;
+        let _ := match (n < 8) ∧ (s < 8) with
+          | true  -> mutex.write g (n + 1, s + 1)
+          | false -> (0, 0);
+        let (a, c) := mutex.get g;
+        a * 10 + c
+      )
+      | err _   -> 0
+  )

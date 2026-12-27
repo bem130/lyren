@@ -1,7 +1,7 @@
 // What a proof knows in the arm of a match: which patterns its subject fits, and what
 // their names stand for. reading.lyr has the other expressions, and a let pattern takes
 // a value apart in the same way.
-let env.core.bool.(false, true)
+let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes, slack)
 
@@ -10,17 +10,23 @@ let env.s0.mem.(bytes, slack)
 let read_match :=
   | (b e p : bytes) (node : u32) : u32 -> (
     let subject := first_child b node;
-    let step    := read_value b e p subject;
+    let step    := read_operand b e p subject;
     let _       := steps.open_block p;
-    let _       := read_arms b e p (first_child b (next_sibling b subject)) step;
-    let _       := steps.close_block p;
+    let kept    := keep_current e;
+    let _       :=
+      read_arms b e p (first_child b (next_sibling b subject)) step kept true;
+    let _ := steps.close_block p;
     some_value b e p node
   )
 
 let read_arms :=
-  | (b e p : bytes) (arm step : u32) : u32 -> match arm with
-    | 0 -> 0
+  | (b e p : bytes) (arm step : u32) (kept : (u32, u32, u32)) (same : bool)
+    : u32 -> match arm with
+    | 0 -> match same with
+      | true  -> set_current e kept
+      | false -> forget_current e
     | _ -> (
+      let _     := set_current e kept;
       let _     := steps.open_block p;
       let fits  := read_pattern b e p (first_child b arm) (steps.known step);
       let _     := steps.hold p fits;
@@ -35,7 +41,12 @@ let read_arms :=
       let _ := read_value b e p (last_sibling b (first_child b arm));
       let _ := steps.close_block p;
       let _ := steps.fail p taken;
-      read_arms b e p (next_sibling b arm) step
+      let _ := join_current e kept;
+      let (before, _, _) := kept;
+      let still := match load_word e current_local = before with
+        | true  -> same
+        | false -> false;
+      read_arms b e p (next_sibling b arm) step kept still
     )
 
 // Give the names of a pattern the parts of the value that it matches, and return the
@@ -58,7 +69,14 @@ let read_pattern :=
           let step := steps.step_of p value;
           steps.compare p steps.equal step (read_value b e p head)
         )
-        | false -> steps.add_unread p
+        | false -> match lends_integer b e head with
+          | true  -> (
+            let step   := steps.step_of p value;
+            let form   := place_form b e head;
+            let number := steps.add_number p (word_value b head) form;
+            steps.compare p steps.equal step number
+          )
+          | false -> steps.add_unread p
       | _                          -> steps.add_unread p
   )
 

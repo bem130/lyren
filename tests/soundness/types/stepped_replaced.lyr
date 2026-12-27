@@ -1,0 +1,20 @@
+// attack: a generic function replaces a phase without its condition
+// source: own
+// expect: refused
+
+let phase   := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let machine := (
+  now   : phase,
+  count : u32
+)
+
+let put : mut a -> a -> a / state :=
+  | p x -> mem.replace p x
+
+let main :=
+  | () -> (
+    let m := mut (machine (now := 3, count := 1));
+    let _ := put m.now 0;
+    m.now
+  )

@@ -1,0 +1,24 @@
+// attack: the twin of stepped_other_field, which writes the field that it read
+// source: own
+// expect: value 31
+
+let phase   := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let machine := (
+  now  : phase,
+  last : phase
+)
+
+let f : mut machine -> () / state :=
+  | m -> match m.last with
+    | 0 -> (
+      m.last := 1;
+    )
+    | _ -> ()
+
+let main :=
+  | () -> (
+    let m := mut (machine (now := 3, last := 0));
+    f m;
+    m.now * 10 + m.last
+  )

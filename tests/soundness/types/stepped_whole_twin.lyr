@@ -1,0 +1,22 @@
+// attack: the twin of stepped_whole, which writes the other field
+// source: own
+// expect: value 32
+
+let phase   := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let machine := (
+  now   : phase,
+  count : u32
+)
+
+let f : mut machine -> () / state :=
+  | m -> (
+    m.count := 2;
+  )
+
+let main :=
+  | () -> (
+    let m := mut (machine (now := 3, count := 1));
+    f m;
+    m.now * 10 + m.count
+  )

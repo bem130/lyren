@@ -104,5 +104,7 @@ let take : ref (atomic seats) -> bool / (sync, diverge) :=
   since another thread can write in between. The message says so.
 - What an operation gives is a `seats`, so `xs[n]` needs no check for nine elements.
 - A `ref (atomic seats)` is no `ref (atomic u32)`, whose holder could store 99.
+- A second condition says which number may [follow another one](transitions.md). Only a
+  comparison knows which number it replaces.
 - The condition speaks of one cell. Nothing relates two cells or a cell and the data that
   it guards, and nothing says that a loop ends.

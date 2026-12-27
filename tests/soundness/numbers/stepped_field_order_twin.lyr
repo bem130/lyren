@@ -1,0 +1,27 @@
+// attack: the twin of stepped_field_order, where nothing changes the field
+// source: own
+// expect: value 0
+
+let phase   := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let machine := (
+  now   : phase,
+  count : u32
+)
+
+let f : mut machine -> () / state :=
+  | m -> (
+    let n := m.now;
+    match n with
+      | 0 -> (
+        m.now := n;
+      )
+      | _ -> ()
+  )
+
+let main :=
+  | () -> (
+    let m := mut (machine (now := 0, count := 1));
+    f m;
+    m.now
+  )

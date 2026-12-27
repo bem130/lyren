@@ -233,7 +233,7 @@ let copied_parameters :=
 let owned_only := 256
 
 let stays_owned :=
-  | (e : bytes) (unknown ty : u32) : bool -> match get (e, unknown + 1) with
+  | (e : bytes) (unknown ty : u32) : bool -> match get (e, unknown + 1) % step_mark with
     | 0 -> true
     | _ -> match type_kind e ty with
       | 8  -> false

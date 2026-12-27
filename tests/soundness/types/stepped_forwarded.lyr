@@ -1,0 +1,14 @@
+// attack: a function that only hands a value on gets a number that is no phase
+// source: own
+// expect: rejected type
+
+let phase := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let same : a -> a :=
+  | x -> x
+
+let main :=
+  | () -> (
+    let s : phase := 4;
+    same s
+  )

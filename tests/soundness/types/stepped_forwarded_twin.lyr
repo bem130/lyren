@@ -1,0 +1,14 @@
+// attack: the twin of stepped_forwarded, whose number is a phase
+// source: own
+// expect: value 3
+
+let phase := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let same : a -> a :=
+  | x -> x
+
+let main :=
+  | () -> (
+    let s : phase := 3;
+    same s
+  )

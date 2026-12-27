@@ -1,0 +1,8 @@
+// attack: a refinement has a third condition
+// source: own
+// expect: refused
+
+let phase := refine u32 (| s -> s < 4) (| a c -> a < c) (| a c -> a < c)
+
+let main :=
+  | () -> 1

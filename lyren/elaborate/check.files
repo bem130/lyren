@@ -53,6 +53,7 @@ lyren/elaborate/lanes.lyr
 lyren/elaborate/conversions.lyr
 lyren/elaborate/guarded_indices.lyr
 lyren/elaborate/refinements.lyr
+lyren/elaborate/stepped.lyr
 lyren/elaborate/places.lyr
 lyren/elaborate/spans.lyr
 lyren/elaborate/elements.lyr

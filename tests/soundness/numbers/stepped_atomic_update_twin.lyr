@@ -1,0 +1,12 @@
+// attack: the twin of stepped_atomic_update, whose greater number is the phase itself
+// source: own
+// expect: value 0
+
+let phase := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let main :=
+  | () -> (
+    let c : atomic phase := atomic.new 0;
+    let _ := atomic.fetch_max c 0 relaxed;
+    atomic.load c acquire
+  )

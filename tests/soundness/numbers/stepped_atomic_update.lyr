@@ -1,0 +1,12 @@
+// attack: the lesser of two phases may be an earlier one
+// source: own
+// expect: refused
+
+let phase := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let main :=
+  | () -> (
+    let c : atomic phase := atomic.new 0;
+    let _ := atomic.fetch_min c 1 relaxed;
+    atomic.load c acquire
+  )

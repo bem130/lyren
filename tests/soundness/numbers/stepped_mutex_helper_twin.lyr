@@ -1,0 +1,23 @@
+// attack: the twin of stepped_mutex_helper, whose helper alone writes
+// source: own
+// expect: value 2
+
+let phase := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let bump : mut (guard phase) -> u32 / state :=
+  | g -> match mutex.get g with
+    | n when n < 3 -> mutex.write g (n + 1)
+    | n            -> n
+
+let main :=
+  | () -> (
+    let m : mutex phase := mutex.new 0;
+    match mutex.try_lock m with
+      | ok held -> (
+        let g := mut held;
+        let _ := bump g;
+        let _ := bump g;
+        mutex.get g
+      )
+      | err _   -> 99
+  )

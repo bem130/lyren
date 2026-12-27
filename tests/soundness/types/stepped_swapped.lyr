@@ -1,0 +1,23 @@
+// attack: mem.swap puts another record in the place of the phase
+// source: own
+// expect: refused
+
+let phase   := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let machine := (
+  now   : phase,
+  count : u32
+)
+
+let f : mut machine -> () / state :=
+  | m -> (
+    let o := mut (machine (now := 0, count := 1));
+    mem.swap o m
+  )
+
+let main :=
+  | () -> (
+    let m := mut (machine (now := 3, count := 1));
+    f m;
+    m.now
+  )

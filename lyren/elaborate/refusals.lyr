@@ -282,7 +282,10 @@ let reason_unproved := 50
 
 let reason_joined   := 51
 
-let reason_limit    := 52
+// Nothing proves that a number may follow the one in its place.
+let reason_stepped := 52
+
+let reason_limit   := 53
 
 // Note what the next verdict is about.
 let note_reason :=

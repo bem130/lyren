@@ -229,6 +229,17 @@ let told_proof :=
           0;
         true
       )
+      | _ when part_is text word "stepped"  -> (
+        let _ := put_text
+          out
+          "Nothing proves that this value may follow the one in its place"
+          0;
+        let _ := put_text
+          out
+          ". Read the place in a guard right before the write"
+          0;
+        true
+      )
       | _                                   -> false
   )
 

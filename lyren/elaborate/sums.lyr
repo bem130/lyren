@@ -355,6 +355,7 @@ let payload_of_tree :=
       | _ when holds_loan e ty            -> unsupported e missing_type_form at
       | _ when holds_kind e ty type_cell  -> unsupported e missing_type_form at
       | _ when holds_kind e ty type_mutex -> unsupported e missing_type_form at
+      | _ when holds_stepped e ty         -> unsupported e missing_type_form at
       | _ when has_duty e ty              -> unsupported e missing_generic   at
       | _ -> match shape_asked e ty index false with
         | 2 -> raise_shape e index sum_open at
@@ -483,6 +484,7 @@ let closed_fields :=
         | _ when holds_loan e ty            -> unsupported e missing_type_form at
         | _ when holds_kind e ty type_cell  -> unsupported e missing_type_form at
         | _ when holds_kind e ty type_mutex -> unsupported e missing_type_form at
+        | _ when holds_stepped e ty         -> unsupported e missing_type_form at
         | _                                 -> closed_fields b e (next_field e field)
     )
 

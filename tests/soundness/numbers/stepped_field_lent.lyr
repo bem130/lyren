@@ -1,0 +1,32 @@
+// attack: a function that borrows the field changes it behind the read
+// source: own
+// expect: refused
+
+let phase   := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let machine := (
+  now   : phase,
+  count : u32
+)
+
+let on : mut phase -> () / state :=
+  | s -> match s with
+    | 0 -> (
+      s := 1;
+    )
+    | _ -> ()
+
+let f : mut machine -> () / state :=
+  | m -> match m.now with
+    | 0 -> (
+      on m.now;
+      m.now := 0;
+    )
+    | _ -> ()
+
+let main :=
+  | () -> (
+    let m := mut (machine (now := 0, count := 1));
+    f m;
+    m.now
+  )

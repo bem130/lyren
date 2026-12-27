@@ -584,6 +584,7 @@ let settle_tree :=
       | 0 -> write 256
       | _ -> (
         let _ := link_heads b e 0;
+        let _ := tell_stepped b e 0 count;
         settle_checks b e 0 count
       )
 

@@ -49,6 +49,7 @@ let cell_call :=
       | true  -> 0
       | false -> apply_call b e head callee argument (earlier_input b e node);
     let _ := check_contents e contents swaps at;
+    let _ := forbid_step e contents at;
     result
   )
 

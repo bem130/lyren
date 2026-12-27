@@ -90,6 +90,8 @@ name of its carrier, so a value costs what one of the carrier does, and the divi
 anything itself. It refuses a unit with a refinement as an `unsupported declaration`
 unless the settling filter says that the checker accepted it.
 
+A second condition says which value may [follow another one](transitions.md) in a place.
+
 An `atomic positive` keeps its predicate [for every
 thread](atomics.md#conditions-that-hold-for-every-thread).
 

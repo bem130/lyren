@@ -1,0 +1,17 @@
+// attack: the twin of stepped_atomic_back, which goes one phase on
+// source: own
+// expect: value 1
+
+let phase := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let f : ref (atomic phase) -> () / sync :=
+  | c -> match atomic.compare_exchange c 0 1 acq_rel relaxed with
+    | ok _  -> ()
+    | err _ -> ()
+
+let main :=
+  | () -> (
+    let c : atomic phase := atomic.new 0;
+    let _ := f c;
+    atomic.load c acquire
+  )
