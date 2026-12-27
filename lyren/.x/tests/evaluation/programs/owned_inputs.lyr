@@ -271,3 +271,209 @@ let annotated_hole := (
     native := pass,
   ),
 )
+
+// The loan fails. The caller closes both owners before its handler runs.
+let failed_before_transfer := (
+  id := "RUN.PROG.390",
+  law := "R011",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "close${n}"
+
+    let read : ref file -> () / log, fail u32 :=
+      | _ -> (log "read"; fail (u32 7))
+
+    let consume : file -> u32 / log :=
+      | f -> (log "work"; u32 8)
+
+    let run : () -> u32 / log, fail u32 :=
+      | () ->
+        let outer := file 2
+        let f := file 1
+        log "before"
+        read f
+        let n := consume f
+        log "back"
+        n
+
+    let main :=
+      | () -> match with attempt (run ()) with
+        | ok n -> n
+        | err 7 -> (log "caught"; u32 7)
+        | err n -> n
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("before", "read", "close1", "close2", "caught"),
+    drops := ("drop", "drop"),
+    destroys := ("file", "file"),
+    native := pass,
+  ),
+)
+
+// The loan can fail but returns. The callee closes the file before returning.
+let successful_transfer := (
+  id := "RUN.PROG.391",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "close${n}"
+
+    let read : ref file -> () / log, fail u32 :=
+      | _ -> (log "read"; ())
+
+    let consume : file -> u32 / log :=
+      | f -> (log "work"; u32 8)
+
+    let run : () -> u32 / log, fail u32 :=
+      | () ->
+        let f := file 1
+        log "before"
+        read f
+        let n := consume f
+        log "back"
+        n
+
+    let main :=
+      | () -> match with attempt (run ()) with
+        | ok n -> n
+        | err 7 -> (log "caught"; u32 7)
+        | err n -> n
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("before", "read", "work", "close1", "back"),
+    drops := ("drop",),
+    destroys := ("file",),
+    native := pass,
+  ),
+)
+
+// The forwarded input ends in consume. The first call cannot close it again.
+let failed_after_transfer := (
+  id := "RUN.PROG.392",
+  law := "R011",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "close${n}"
+
+    let read : ref file -> () / log, fail u32 :=
+      | _ -> (log "read"; ())
+
+    let consume : file -> u32 / log, fail u32 :=
+      | f -> (log "work"; fail (u32 7))
+
+    let run : file -> u32 / log, fail u32 :=
+      | f ->
+        log "before"
+        read f
+        let n := consume f
+        log "back"
+        n
+
+    let main :=
+      | () -> match with attempt (run (file 1)) with
+        | ok n -> n
+        | err 7 -> (log "caught"; u32 7)
+        | err n -> n
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("before", "read", "work", "close1", "caught"),
+    drops := ("drop",),
+    destroys := ("file",),
+    native := pass,
+  ),
+)
+
+// The read precedes registration. Only the transfer waits for scope exit.
+let deferred_transfer := (
+  id := "RUN.PROG.393",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | _ -> log "closed"
+
+    let read : ref file -> () / log :=
+      | _ -> log "read"
+
+    let consume : file -> () / log :=
+      | f -> (log "work"; ())
+
+    let main : () -> u32 / log :=
+      | () ->
+        let f := file 1
+        read f
+        log "ready"
+        let _ := with defer (consume f)
+        log "back"
+        u32 8
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("read", "ready", "back", "work", "closed"),
+    drops := ("drop",),
+    destroys := ("file",),
+    native := pass,
+  ),
+)
+
+// The implicit attempt must preserve the failure of read.
+let missing_read_failure := (
+  id := "RUN.PROG.394",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "close${n}"
+
+    let read : ref file -> () / log, fail u32 :=
+      | _ -> (log "read"; ())
+
+    let consume : file -> u32 / log :=
+      | f -> (log "work"; u32 8)
+
+    let main : () -> u32 / log :=
+      | () ->
+        let f := file 1
+        log "before"
+        read f
+        let n := consume f
+        log "back"
+        n
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 12, text := ":"),
+    message := "The call of read can still fail before the file moves.",
+  ),
+)

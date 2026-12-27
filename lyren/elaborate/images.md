@@ -16,9 +16,12 @@ as `node_fact` in [arena.lyr](../syntax/arena.lyr) describes. The facts on
 the clauses of a [destructor](declarations.md#destructors) or a function
 that owns its input, the constructor applications and the calls that take
 each owner let the checker verify cleanup against resolved declarations.
-A sequence before a transfer carries a fact to check that it cannot exit
-before the call. In a complete
-tree it also gives each clause under a signature what the clause leaves
+A match on the preceding calls has a marked failure arm for the caller's
+`drop`. The checker and generator skip this arm when the error type is
+`never`. A separate fact marks calls before a deferred transfer, which
+must reach the registration. See [owned_inputs.lyr](owned_inputs.lyr).
+
+In a complete tree the filter also gives each clause under a signature what it leaves
 out: a name alone in place of an input gets the type of that input as its
 child, and a clause without a result gets a result node with an empty
 span. Both point at the types in the signature, so `input_type` of

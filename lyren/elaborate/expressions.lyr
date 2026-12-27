@@ -136,7 +136,7 @@ let synth_group :=
 // See check_arms and tasks_within for tasks that would escape.
 let local_scope :=
   | (b e : bytes) (node expected : u32) : u32 ->
-    match node_fact b node = cleanup_prefix with
+    match transfer_steps b node with
       | true  -> check_handoff b e node expected
       | false -> rest_scope b e (first_child b node) (node_detail b node) expected
 

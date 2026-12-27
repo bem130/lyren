@@ -19,7 +19,11 @@ everything else.
 The [checker](../elaborate/duties.lyr) enforces the single use of a
 `linear` value. Its payload has the same representation when a function
 takes it, returns it or passes it on. For [local destructors](../elaborate/declarations.md#destructors)
-the tree already contains a call to `drop` in a cleanup scope.
+the tree already contains a call to `drop` in a cleanup scope. Before a
+transfer, [matches.lyr](matches.lyr) lowers the match that protects earlier
+calls. When their error type is `never`, only the success arm can run.
+[drop_before_call](../../tests/compiler/placement/values/drop_before_call.lyr)
+checks that the caller releases the record's fields when a read fails.
 
 `alloc.in p e` is the earlier stage spelling of `with (alloc p) (e)`.
 [placement.jsonl](../.x/tests/placement.jsonl) still uses it, and it

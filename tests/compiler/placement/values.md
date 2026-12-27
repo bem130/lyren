@@ -192,6 +192,7 @@ The [value programs](README.md#value-programs), output, checks and evaluation.
 | pattern_hidden | An input named `nil` hides the constructor, so `nil` is a binder. | `value 1` |
 | pattern_order | `cons (_, nil)` before `cons (3, _)`, and `cons _` for both fields. | `value 32` |
 | drop_list | 2,048 cells, each the last field of the next, and the [drop](README.md#depth-of-a-drop) of them all. | 2,048 times `heap-N`, `heap 2048`, then `value 5` |
+| drop_before_call | A failing read leaves both boxes with the caller for cleanup. | `log read`, `log closed`, `heap-2`, `heap-1`, `heap 2`, then `fail 7` |
 | drop_chain | 2,048 cells, each the first field of the next: more than calls can nest. | 2,048 times `heap-N`, `heap 2048`, then `value 5` |
 | drop_input | The callee closes its input and releases its boxes before returning. | `log work`, `log closed`, `heap-2`, `heap-1`, `log back`, `heap 2`, then `value 9` |
 | drop_stream | A local record runs its destructor before releasing its two boxes. | `log read`, `log closed`, `heap-2`, `heap-1`, `heap 2`, then `value 3` |
@@ -614,8 +615,7 @@ closure_growth unsupported, whose recursion nothing certifies, closure_failure a
 closure_attempt for their handlers and closure_word at the same offset, and it rejects
 closure_input for type at its `3`. The evaluator gives
 the same value and logs for the others that pass. It also gives values for
-closure_choice, unread, provider, inner, swapped, instance and
-literal,
+closure_choice, unread, provider, inner, swapped, instance and literal,
 whose verdicts are the generator's own.
 
 It accepts tuple_tail, tuple_long and tuple_owner. The evaluator reaches limit 7

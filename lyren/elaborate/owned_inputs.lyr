@@ -123,20 +123,90 @@ let before_transfer :=
         | _                                -> 0
     )
 
-// Keep the calls in a sequence of their own to check their effects.
-// No path may leave the owner between acquisition and the transfer.
+// The caller still owns f if a preceding call fails. Put only the
+// preceding calls under attempt. A failure of consume belongs to the
+// callee and must not reach the caller's drop.
+//
+//   match with attempt (read f; ...) with
+//     | ok done -> consume f
+//     | err e   -> (drop f; fail e)
+//
+// Replace the application in place, also on the right of a binding.
 let transfer_after :=
-  | (b : bytes) (unit link prior : u32) : u32 -> (
+  | (b : bytes) (unit link prior name owner : u32) : u32 -> (
     let first := load_word b link;
     let next  := next_sibling b prior;
     let call  := explicit_cleanup b unit next;
+    let start := node_start b first;
+    let at    := node_start b call;
+    let end   := node_end   b call;
+    match true with
+      | _ when opens_rest b next unit ->
+        before_deferred_call b link first prior next call
+      | _ when tight b 22 start -> 0
+      | _ -> (
+        let group := cleanup_steps b first prior;
+        let _     := put (b, first_child b group + 3, cleanup_prefix);
+        let scope := new_node b tree_scope 0 start (node_end b group);
+        let named := new_word b 40 start;
+        let _     := store_word b (named + 16) group;
+        let _     := hold b scope named;
+        let done  := kept_name b group 0;
+        let moved := copy_node b call;
+        let _     := put (b, moved + 3, cleanup_transfer);
+        let ok    := transfer_arm b word_ok done moved start;
+        let work  := failed_transfer b name owner done prior end;
+        let err   := transfer_arm b word_err (copy_node b done) work at;
+        let _     := put (b, err + 3, cleanup_failure);
+        let _     := store_word b (ok + 16) err;
+        let arms  := new_node b tree_clauses 0 start end;
+        let _     := store_word b (scope + 16) (hold b arms ok);
+        let _     := put (b, call, tree_match);
+        let _     := put (b, call + 1, 0);
+        let _     := put (b, call + 3, cleanup_prefix);
+        let _     := hold b call scope;
+        store_word b link next
+      )
+  )
+
+// A deferred call runs at the end of the scope. The preceding calls
+// must stay before the registration and must reach it.
+let before_deferred_call :=
+  | (b : bytes) (link first prior next call : u32) : u32 ->
     match tight b 2 (node_start b first) with
       | true  -> 0
       | false -> (
         let group := cleanup_steps b first prior;
-        let _     := put (b, first_child b group + 3, cleanup_prefix);
+        let _     := put (b, first_child b group + 3, before_registration);
         let _     := put (b, call + 3, cleanup_transfer);
         let _     := store_word b (group + 16) next;
         store_word b link group
       )
+
+let transfer_arm :=
+  | (b : bytes) (code binder body at : u32) : u32 -> (
+    let head     := new_word b code at;
+    let _        := store_word b (head + 16) binder;
+    let patterns := new_node b tree_patterns 0 at at;
+    let _        := hold b patterns head;
+    let _        := store_word b (patterns + 16) body;
+    let clause   := new_node b tree_clause 0 at (node_end b body);
+    hold b clause patterns
+  )
+
+// Locate the re-raise on the last protected step. The receiving call
+// has not run on this path.
+let failed_transfer :=
+  | (b : bytes) (name owner cause prior end : u32) : u32 -> (
+    let at    := node_start b prior;
+    let head  := copy_node b name;
+    let _     := store_word b (head + 16) (copy_node b owner);
+    let work  := new_node b tree_apply 0 at end;
+    let _     := put (b, work + 3, cleanup_failure);
+    let _     := hold b work head;
+    let fail  := new_word b 15 at;
+    let _     := store_word b (fail + 16) (copy_node b cause);
+    let raise := new_node b tree_apply 0 at end;
+    let _     := store_word b (work + 16) (hold b raise fail);
+    grouped b tree_sequence work
   )

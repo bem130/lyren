@@ -78,17 +78,24 @@ let unplanned_owner :=
       | _ when builds_owner b e (first_child b node) owner -> true
       | 7 when fact = cleanup_transfer ->
         opposite (takes_cleanup b e (first_child b node))
-      | 7 when fact = cleanup_call     -> (
-        let head := first_child b node;
-        match same_global b head (declaration_name e index) with
-          | true  -> wrong_head e head (index + 1)
-          | false -> false
-      )
+      | 7 when fact = cleanup_call     -> wrong_drop b e node index
+      | 7 when fact = cleanup_failure  -> match ty with
+        | 0 -> false
+        | _ -> wrong_drop b e node index
       | _ when ty = 0 -> false
       | _ when opposite (destroyed_index e ty = owner) -> false
       | 7 -> true
       | 9 -> true
       | _ -> false
+  )
+
+// The failure arm has no checked call when the prefix cannot fail.
+let wrong_drop :=
+  | (b e : bytes) (node index : u32) : bool -> (
+    let head := first_child b node;
+    match same_global b head (declaration_name e index) with
+      | true  -> wrong_head e head (index + 1)
+      | false -> false
   )
 
 // A constructor passed as a function can make an owner behind a type

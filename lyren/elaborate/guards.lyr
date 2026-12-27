@@ -273,6 +273,7 @@ let check_arms :=
       | 0 -> paths
       | _ when node_start b clause < after ->
         unsupported e missing_complete_tree (node_start b clause)
+      | _ when skips_cleanup b e clause subject -> paths
       | _ -> (
         let patterns := first_child b clause;
         let slot     := next_sibling b patterns;

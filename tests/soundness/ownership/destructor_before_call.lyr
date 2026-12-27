@@ -1,6 +1,6 @@
 // attack: the loan can fail before the callee acquires the file
 // source: own
-// expect: unsupported destructor
+// expect: failed 7
 
 let file := new u32
 

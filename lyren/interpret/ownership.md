@@ -14,7 +14,8 @@ frame ends, in reverse order of acquisition, and a view never does.
   callee acquires its input before any local, even if the pattern is `_`.
   The call of `drop` runs after those locals end and before control returns
   to the caller or its failure handler. Forwarding the input moves this
-  duty to the next frame.
+  duty to the next frame. A call that fails before the transfer leaves the
+  duty with the caller. It closes the owner before re-raising the failure.
 - An argument for a `ref` or `mut` input is lent: a place, in
   parentheses too, stays with its owner and the callee's binding is a
   view. Any other argument moves, and the callee owns it. A temporary

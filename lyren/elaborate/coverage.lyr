@@ -509,12 +509,16 @@ let clear_arms :=
 
 // Chapter 02 asks for a match that covers its subject and does not say
 // what an arm that no value reaches means, so that is unsupported.
+// The filter adds a failure arm before transferring ownership even
+// when the checked calls turn out to have no failure.
 let reached :=
   | (b e : bytes) (clause row : u32) : u32 -> match clause with
     | 0 -> 0
     | _ when elaborate_failed e -> 0
-    | _ when get (e, row) = 0   -> unsupported e missing_pattern (node_start b clause)
-    | _                         -> reached b e (next_sibling b clause) (row + 1)
+    | _ when node_fact b clause = cleanup_failure ->
+      reached b e (next_sibling b clause) (row + 1)
+    | _ when get (e, row) = 0 -> unsupported e missing_pattern (node_start b clause)
+    | _                       -> reached b e (next_sibling b clause) (row + 1)
 
 // The arms from clause on must cover a subject that holds a sum, a result or a
 // product.

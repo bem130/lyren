@@ -16,7 +16,7 @@ let consume : file -> u32 / log :=
     u32 8
   )
 
-let main :=
+let main : () -> u32 / log :=
   | () ->
     let f := file 1
     read f

@@ -492,8 +492,8 @@ let drop : ref file -> () :=
 - **Owned inputs.** [owned_inputs.lyr](owned_inputs.lyr) transfers the call from
   a local or a temporary to a direct function in the module with one typed input,
   one unguarded clause and a name or `_`. A loan leaves it with the caller.
-  Calls before the transfer may read the local if they cannot fail or abandon
-  the scope. The checker verifies which declaration takes the input.
+  If a preceding call fails, the caller closes the owner and re-raises the
+  failure. Calls before a deferred transfer must reach its registration.
 - **Order and effects.** The call uses the same [scopes as defer](results.md).
   Both stages run it in reverse acquisition order, on success and on a handled
   failure, before dropping the remaining fields. A preceding failure still runs

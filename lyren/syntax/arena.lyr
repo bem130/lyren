@@ -155,8 +155,14 @@ let cleanup_input    := 4
 
 let cleanup_transfer := 5
 
-// A sequence before a transfer that must reach the receiving call.
+// The steps before a transfer and the match on their outcome.
 let cleanup_prefix := 6
+
+// The arm and the call that close the owner if those steps fail.
+let cleanup_failure := 7
+
+// The steps before a deferred transfer have no failure arm.
+let before_registration := 8
 
 // Two places of (x, y) := e; share storage, see lyren/elaborate/together.lyr.
 let places_overlap := 1

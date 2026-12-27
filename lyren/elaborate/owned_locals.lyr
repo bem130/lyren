@@ -262,7 +262,7 @@ let follow_owner :=
         let prior := before_transfer b unit name owner next;
         match prior with
           | 0 -> schedule_local b name span owner link
-          | _ -> transfer_after b unit link prior
+          | _ -> transfer_after b unit link prior name owner
       )
       | _ when lone_hole b local -> schedule_local b name span owner link
       | _ when same_owner b (local_source b next) owner ->

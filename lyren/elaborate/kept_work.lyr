@@ -82,8 +82,13 @@ let may_abandon :=
     | true  -> true
     | false -> holds_lost e (names_of word)
 
-// The caller has no cleanup after a move. An exit before the receiving
-// call would need one on that path only. Keep all ordinary effects.
+let transfer_steps :=
+  | (b : bytes) (steps : u32) : bool -> match node_fact b steps = cleanup_prefix with
+    | true  -> true
+    | false -> node_fact b steps = before_registration
+
+// The attempt before a direct transfer handles failure. An exit that
+// abandons the attempt or skips registration leaves the owner behind.
 let check_handoff :=
   | (b e : bytes) (steps expected : u32) : u32 -> (
     let saved  := body_effects e;
@@ -93,15 +98,44 @@ let check_handoff :=
     let word   := body_effects e - marker;
     let _      := restore_effects e saved;
     let at     := node_start b steps;
+    let skips_registration := match node_fact b steps = before_registration with
+      | true  -> may_have e word effect_fail
+      | false -> false;
     match true with
-      | _ when elaborate_failed e          -> 0
-      | _ when may_abandon e word          -> unsupported e missing_destructor at
-      | _ when may_have e word effect_fail -> unsupported e missing_destructor at
+      | _ when elaborate_failed e -> 0
+      | _ when may_abandon e word -> unsupported e missing_destructor at
+      | _ when skips_registration -> unsupported e missing_destructor at
       | _ -> (
         let _ := add_effect_word e word;
         ty
       )
   )
+
+// The generated err arm re-raises one failure with its original type.
+// With an empty error type it must contribute no effects at all.
+let skips_cleanup :=
+  | (b e : bytes) (clause subject : u32) : bool ->
+    match node_fact b clause = cleanup_failure with
+      | false -> false
+      | true  -> (
+        let ty    := resolve e subject;
+        let error := resolve e (type_second e ty);
+        let body  := next_sibling b (first_child b clause);
+        let work  := first_child b (first_child b body);
+        let head  := first_child b work;
+        match true with
+          | _ when elaborate_failed e             -> true
+          | _ when type_kind e error = type_never -> true
+          | _ when 0 < find_local b e head -> (
+            let _ := unsupported e missing_destructor (node_start b work);
+            true
+          )
+          | _ when hides_raised e error    -> (
+            let _ := unsupported e missing_destructor (node_start b clause);
+            true
+          )
+          | _                              -> false
+      )
 
 // Whether r? may raise something else than the rest did: a sum of several failures or
 // one whose type nothing tells.

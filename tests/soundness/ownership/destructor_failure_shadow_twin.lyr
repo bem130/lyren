@@ -1,0 +1,22 @@
+// attack: the twin of destructor_failure_shadow: drop still names the destructor
+// source: own
+// expect: failed 7
+
+let file := new u32
+
+let drop : file -> () / log :=
+  | _ -> log "closed"
+
+let read : ref file -> () / fail u32 :=
+  | _ -> fail (u32 7)
+
+let consume : file -> u32 / log :=
+  | _ -> 8
+
+let main :=
+  | () ->
+    let extra := u32 4
+    let f     := file 1
+    read f
+    let n := consume f
+    n + extra
