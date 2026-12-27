@@ -11,10 +11,12 @@ let env.package.lift.room
 
 let env.package.lift.refusal
 
+// The Mac boot binds the lifter itself as a process. The binder tests
+// for the name host_monotonic to decide whether that process needs a clock.
 let {pub} import := (
   | process_exit
   | host_write
-  | host_monotonic
+  | clock_import
   | other u32
 )
 
@@ -22,7 +24,7 @@ let import_of :=
   | (k : u32) : import -> match k with
     | 4  -> process_exit
     | 8  -> host_write
-    | 15 -> host_monotonic
+    | 15 -> clock_import
     | _  -> other k
 
 let {pub} count :=
@@ -98,10 +100,10 @@ let {pub} called :=
   | (b : bytes) (record : u32) : u32 -> match starting_at b record with
     | nowhere     -> 0
     | at imported -> match imported with
-      | process_exit   -> 0
-      | host_write     -> 0
-      | host_monotonic -> put (b, room.timed, 1)
-      | other k        -> refusal.import b k
+      | process_exit -> 0
+      | host_write   -> 0
+      | clock_import -> put (b, room.timed, 1)
+      | other k      -> refusal.import b k
 
 let {pub} asks_time :=
   | (b : bytes) : bool -> get (b, room.timed) = 1
@@ -125,11 +127,11 @@ let {pub} asked_for :=
 // system writes to the room of the frames, where nothing of a module lies.
 let {pub} blocks :=
   | (it : import) : u32 -> match it with
-    | process_exit   -> (
+    | process_exit -> (
       let _ := text.show "{\"args\":[\"i32\"],\"body\":[[\"stop\",0]],";
       text.show "\"end\":[\"trap\"]}"
     )
-    | host_write     -> (
+    | host_write   -> (
       let _ := text.show "{\"args\":[\"i32\",\"i32\",\"i32\",\"i32\",\"i32\"],";
       let _ := text.show "\"body\":[[\"lt_u\",4,1],[\"const\",\"i32\",0],";
       let _ := text.show "[\"eq\",5,6],[\"check\",7],[\"sub\",4,1],";
@@ -137,7 +139,7 @@ let {pub} blocks :=
       let _ := text.show "[\"add\",3,1],[\"send\",0,11,2]";
       text.show "],\"end\":[\"return\",12]}"
     )
-    | host_monotonic -> (
+    | clock_import -> (
       let _ := text.show "{\"args\":[\"i32\"],\"body\":[[\"const\",\"i32\",1],";
       let _ := text.show "[\"const\",\"i32\",16],[\"call\",\"clock\",1,2],";
       let _ := text.show "[\"const\",\"i64\",0,0],[\"eq\",3,4],[\"check\",5],";

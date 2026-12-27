@@ -36,7 +36,7 @@ let imported :=
     | imports.other _      -> 0
     | imports.process_exit -> linked b n it
     | imports.host_write   -> linked b n it
-    | imports.host_monotonic -> match imports.asks_time b with
+    | imports.clock_import -> match imports.asks_time b with
       | true  -> linked b n it
       | false -> 0
 
