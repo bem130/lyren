@@ -1,8 +1,9 @@
-// What a proof knows of the length of a vector that may change. A name that nobody can
-// write to has one length, as a slice has, see read_name. The others are names of a
-// mut (vector t) and of a vector that was lent exclusively once. While the unit reads
-// only the length and the elements of such a name, nothing changes the vector, since no
-// other exclusive loan may live at a use of it. So its binder keeps one step until
+// What a proof knows of the length of a vector or a slice that may change. A name that
+// nobody can write to has one length, see read_name. The others are names of a mut
+// (vector t) or a mut (slice t) and of a vector that was lent exclusively once. While
+// the unit reads only the length and the elements of such a name, nothing changes the
+// vector, since no other exclusive loan may live at a use of it. So its binder keeps
+// one step until
 //
 //   the name stands anywhere else, as in vector.push x xs, which may change it
 //   a call ends that passes on some name, if an argument asked for the length, as the
@@ -14,7 +15,8 @@
 let forget_lengths :=
   | (e p : bytes) : u32 -> store_word e sized_floor (steps.count p)
 
-// The binder of a name whose vector may change, or zero for any other expression.
+// The binder of a name whose vector or slice may change, or zero for any other
+// expression.
 let loose_binder :=
   | (b e : bytes) (written : u32) : u32 -> (
     let node    := unwrapped b written;
@@ -25,16 +27,22 @@ let loose_binder :=
     match true with
       | _ when meaning = 0 -> 0
       | _ when opposite (meaning < declared_meaning) -> 0
-      | _ when opposite (holds_vector b e binder)    -> 0
+      | _ when opposite (holds_row b e binder) -> 0
       | _ when steady b e binder -> 0
       | _                        -> binder
   )
 
-let holds_vector :=
+// A slice whose type states its length has that one for good.
+let holds_row :=
   | (b e : bytes) (binder : u32) : bool -> match marked_type b e binder with
     | 0 -> false
-    | _ ->
-      type_kind e (lent_type e (marked_type b e binder)) = type_vector
+    | _ -> (
+      let row := lent_type e (marked_type b e binder);
+      match type_kind e row with
+        | _ when type_kind e row = type_vector -> true
+        | _ when type_kind e row = type_slice  -> stated_extent e row < 1
+        | _                                    -> false
+    )
 
 // The name stands where its vector may change.
 let pass_name :=
@@ -107,7 +115,7 @@ let counts_vector :=
 // A name that a pattern binds has the step of its value, but a vector that may change
 // has no length yet.
 let note_length :=
-  | (b e : bytes) (head step : u32) : u32 -> match holds_vector b e head with
+  | (b e : bytes) (head step : u32) : u32 -> match holds_row b e head with
     | false -> note e head step
     | true  -> match steady b e head with
       | true  -> note e head step

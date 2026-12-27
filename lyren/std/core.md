@@ -21,8 +21,8 @@ Read on 2026-12-26: the standard library of go1.27.5, `core`, `alloc` and `std` 
 | 4 | [`heap`](next/heap.md) | `container/heap` | `BinaryHeap` | `priority_queue` | Schedulers and searches for the shortest way need the least item over and over | done |
 | 5 | [`deque`](next/deque.md) | `container/ring` | `VecDeque` | `deque` | The [queue](next/queue.md) makes a cell for each item and takes from one end alone | done |
 | 6 | [`checksum`](next/checksum.md), [`encoding.base64`](next/encoding.md#base64), [`encoding.csv`](next/csv.md), [`encoding.json`](next/json.md) | `encoding/...`, `hash/crc32` | none | `encoding/...`, `json` | Programs trade data with others | done |
-| 7 | `num.big` | `math/big` | none | `bigint` | [Exact numbers](next/exact.md) stop at 128 bits | next |
-| 8 | `testing.sample`, `testing.bench` | `testing/quick`, `testing.B` | none | `quickcheck`, `bench` | The programs that measure the steps above keep their own clocks | |
+| 7 | [`num.big`](next/big.md) | `math/big` | none | `bigint` | [Exact numbers](next/exact.md) stop at 128 bits | done |
+| 8 | `testing.sample`, `testing.bench` | `testing/quick`, `testing.B` | none | `quickcheck`, `bench` | The programs that measure the steps above keep their own clocks | next |
 
 What the three have and `lyren/std` has too: options and results, orders, lists, sets and
 maps in order, queues, texts with `split`, `trim` and `replace`, reading and writing of
@@ -40,21 +40,24 @@ in brackets the median, in milliseconds.
 
 | Program | Lyren | Go | Rust | MoonBit |
 | --- | ---: | ---: | ---: | ---: |
-| `sort`: `sort_unstable` of 1,000,000 numbers | 183.8 (225.5) | 137.7 (146.1) | 20.6 (26.9) | 105.9 (109.6) |
-| `stable`: `sort` of 500,000 records by a key | 233.5 (262.8) | 133.8 (168.4) | 9.6 (10.7) | 103.3 (108.7) |
-| `search`: 2,000,000 searches in 100,000 numbers | 231.6 (241.7) | 229.5 (232.8) | 33.6 (36.6) | 264.2 (272.1) |
-| `sweep`: `retain`, `reverse`, `rotate` and `dedup` of 3,000,000 numbers | 64.5 (66.4) | 77.9 (83.7) | 21.6 (25.5) | 31.0 (33.4) |
-| `tally`: 4,000,000 counts of 500,000 numbers in a map, then looks and removals | 339.8 (366.6) | 245.4 (274.1) | 172.9 (192.2) | 287.9 (315.6) |
-| `names`: 3,000,000 looks for texts in a map of 200,000 | 868.1 (985.2) | 492.4 (522.9) | 792.5 (844.9) | 651.0 (666.2) |
-| `lines`: a text of 1,500,000 lines of words and a number | 125.7 (129.8) | 180.1 (238.8) | 41.8 (42.8) | 158.7 (166.1) |
-| `timers`: 2,000,000 times the first of 100,000 numbers out of a heap and a later one in | 199.7 (203.4) | 410.2 (424.2) | 94.6 (100.9) | 689.7 (714.5) |
-| `window`: the greatest of each 1,000 neighbors among 4,000,000 numbers, then 4,000,000 times the first of 100,000 to the end | 131.8 (133.9) | 52.3 (56.6) | 46.6 (48.2) | 96.2 (135.7) |
-| `sums`: the CRC-32 and the Adler-32 of 64,000,000 bytes | 139.9 (142.2) | 28.6 (29.9) | 159.6 (160.6) | 168.0 (169.6) |
-| `letters`: 3,000,000 bytes as Base64 and back, 16 times | 180.4 (197.5) | 71.3 (73.4) | | 917.1 (945.2) |
-| `rows`: a CSV table of 500,000 rows with five cells, written and read | 319.6 (338.2) | 234.7 (254.3) | | 301.0 (335.5) |
-| `documents`: a JSON text of 100,000 objects, read, added up and written again | 291.8 (314.8) | 424.3 (459.7) | | 235.4 (256.5) |
+| `sort`: `sort_unstable` of 1,000,000 numbers | 175.6 (176.5) | 150.6 (165.0) | 19.5 (20.2) | 105.2 (105.7) |
+| `stable`: `sort` of 500,000 records by a key | 215.1 (220.5) | 153.0 (165.0) | 9.8 (10.2) | 95.3 (98.2) |
+| `search`: 2,000,000 searches in 100,000 numbers | 224.0 (226.7) | 227.4 (229.5) | 33.1 (33.5) | 257.8 (258.9) |
+| `sweep`: `retain`, `reverse`, `rotate` and `dedup` of 3,000,000 numbers | 63.1 (63.5) | 112.0 (158.0) | 21.5 (22.6) | 33.5 (34.2) |
+| `tally`: 4,000,000 counts of 500,000 numbers in a map, then looks and removals | 322.3 (324.4) | 236.5 (238.7) | 158.2 (170.1) | 265.2 (267.1) |
+| `names`: 3,000,000 looks for texts in a map of 200,000 | 591.6 (646.5) | 293.8 (317.6) | 371.9 (511.6) | 463.9 (545.5) |
+| `lines`: a text of 1,500,000 lines of words and a number | 131.2 (133.3) | 400.4 (507.9) | 44.2 (44.4) | 195.2 (198.6) |
+| `timers`: 2,000,000 times the first of 100,000 numbers out of a heap and a later one in | 202.1 (203.4) | 404.8 (409.1) | 93.7 (95.4) | 674.3 (679.0) |
+| `window`: the greatest of each 1,000 neighbors among 4,000,000 numbers, then 4,000,000 times the first of 100,000 to the end | 130.1 (130.4) | 50.6 (51.3) | 45.1 (45.3) | 96.1 (96.9) |
+| `sums`: the CRC-32 and the Adler-32 of 64,000,000 bytes | 134.7 (135.2) | 29.6 (29.9) | 159.3 (160.0) | 166.4 (167.6) |
+| `letters`: 3,000,000 bytes as Base64 and back, 16 times | 186.0 (186.6) | 77.1 (81.6) | | 926.0 (932.9) |
+| `rows`: a CSV table of 500,000 rows with five cells, written and read | 309.2 (311.8) | 262.1 (366.3) | | 310.9 (316.3) |
+| `documents`: a JSON text of 100,000 objects, read, added up and written again | 276.5 (281.2) | 532.9 (587.3) | | 230.0 (239.3) |
+| `digits`: the first 3,000 digits of pi, on numbers of up to 50,000 bits | 515.9 (518.5) | 151.4 (154.0) | | 126.0 (126.4) |
+| `powers`: 3^200,000 as a decimal text and back, then 24 powers of numbers of 2,048 bits, divided by a third one | 329.9 (330.1) | 28.2 (29.2) | | 55.6 (55.9) |
 
-The library of Rust has neither checksums nor encodings, and that of MoonBit no checksums.
+The library of Rust has no checksums, no encodings and no long numbers, and that of
+MoonBit no checksums.
 Their `sums` are loops with a table of 256 numbers.
 
 Before step 1 the first four took 1,409, 2,153, 2,297 and 276 ms. The reports on
@@ -62,11 +65,19 @@ Before step 1 the first four took 1,409, 2,153, 2,297 and 276 ms. The reports on
 [step 2](../../.x/bench/performance.md#a-map-in-place--2026-12-26),
 [step 3](../../.x/bench/performance.md#a-text-that-grows--2026-12-26),
 [step 4](../../.x/bench/optimizer.md#the-first-of-many--2026-12-26),
-[step 5](../../.x/bench/optimizer.md#a-row-with-two-ends--2026-12-26) and
-[step 6](../../.x/bench/optimizer.md#data-for-others--2026-12-26) say what changed.
+[step 5](../../.x/bench/optimizer.md#a-row-with-two-ends--2026-12-26),
+[step 6](../../.x/bench/optimizer.md#data-for-others--2026-12-26) and
+[step 7](../../.x/bench/optimizer.md#words-of-64-bits--2026-12-27) say what changed.
 
 What is left, in the order of what it costs:
 
+- Coda has no instruction for the upper 64 bits of a product, which each of its
+  processors of 64 bits has. A product of two digits of a long number takes 22
+  instructions and a call in its place, and more than half of `digits` goes into such
+  products and their sums.
+- The decimal text of a long number takes the time of its length squared, in both
+  directions. Go cuts the number in halves with a power of ten. `power_in` multiplies
+  for each 1 in the exponent, where tables of a few powers would save most of these.
 - Each access to the memory compares the address with its end, and a function asks whether
   the stack has room unless that [is sure](../../coda/graph/frames.md#room-that-surely-is-there).
 - `deque` keeps its first slot and its size in the memory, as each record behind a `mut` is
@@ -99,6 +110,8 @@ What is left, in the order of what it costs:
 - **More loans in a value.** An `option` holds a shared loan of a box, but no run has one
   that holds a `mut` loan, nor a `result` with a loan of a box. `deque` has `replace` and
   no `update`. A pattern such as `some (x : mut a)` could give it one now.
+- **A part of a field.** `p.xs[a..b]` is not checked yet, as a range takes a name in
+  front. A `let` for `vector.view p.xs` gives it one.
 - **A row of its own.** A generic function that makes an arena and a vector in it cannot
   give that vector on to another generic function, which is an `unsupported region`. So
   [json](next/encoding/json.lyr) makes the vector where the type of its items is known.

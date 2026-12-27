@@ -124,8 +124,21 @@ let wide_operation :=
   | (g b : bytes) (ty operator first second at : u32) : (u32, u32) -> (
     let words := words_of ty;
     let low   := begin_words g words at;
-    let form  := integer_form ty;
-    let _     := match true with
+    let _     := match words with
+      | 4 when integer_bits ty = 128 -> long_operation g b operator first second
+      | _ -> (
+        let _ := operation_name g ty operator;
+        let _ := emit_values g b first words;
+        emit_values g b second words
+      );
+    let _ := emit_byte g 59;
+    (ty, low)
+  )
+
+let operation_name :=
+  | (g : bytes) (ty operator : u32) : u32 -> (
+    let form := integer_form ty;
+    match true with
       | _ when is_sized ty -> match operator with
         | 43 -> call_helper g helper_sum form
         | 45 -> call_helper g helper_difference form
@@ -133,11 +146,40 @@ let wide_operation :=
       | _ -> match operator with
         | 43 -> emit_text g "wide_sum"
         | 45 -> emit_text g "wide_difference"
-        | _  -> emit_text g "wide_product";
-    let _ := emit_values g b first  words;
-    let _ := emit_values g b second words;
-    let _ := emit_byte g 59;
-    (ty, low)
+        | _  -> emit_text g "wide_product"
+  )
+
+// Two numbers of 128 bits. A product of two that came from 64 bits needs no more than
+// the product of these.
+let long_operation :=
+  | (g b : bytes) (operator first second : u32) : u32 -> match operator with
+    | 43 -> long_call g b "long_sum" first second 4
+    | 45 -> long_call g b "long_difference" first second 4
+    | _ when opposite (ends_in_zeros g b first)  ->
+      long_call g b "long_product" first second 4
+    | _ when opposite (ends_in_zeros g b second) ->
+      long_call g b "long_product" first second 4
+    | _ -> long_call g b "whole_product" first second 2
+
+let long_call :=
+  | (g b name : bytes) (first second words : u32) : u32 -> (
+    let _ := emit_text   g name;
+    let _ := emit_values g b first words;
+    emit_values g b second words
+  )
+
+// Whether both words of the upper half are known to be 0.
+let ends_in_zeros :=
+  | (g b : bytes) (operand : u32) : bool -> match is_nothing g b (operand + 2) with
+    | true  -> is_nothing g b (operand + 3)
+    | false -> false
+
+let is_nothing :=
+  | (g b : bytes) (operand : u32) : bool -> (
+    let (word, literal) := aliased_word g b operand;
+    match word = alias_literal with
+      | true  -> literal = 0
+      | false -> false
   )
 
 // Whether low is below high, as a bool of S0. Adding 2^31 to the highest words orders

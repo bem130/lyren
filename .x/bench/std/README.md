@@ -8,8 +8,9 @@ Each program here makes its input itself, does its work with
 [env.std.text.builder](../../../lyren/std/next/builder.md),
 [env.std.heap](../../../lyren/std/next/heap.md),
 [env.std.deque](../../../lyren/std/next/deque.md),
-[env.std.checksum](../../../lyren/std/next/checksum.md) or
-[env.std.encoding](../../../lyren/std/next/encoding.md) and prints a line that depends on
+[env.std.checksum](../../../lyren/std/next/checksum.md),
+[env.std.encoding](../../../lyren/std/next/encoding.md) or
+[env.std.num.big](../../../lyren/std/next/big.md) and prints a line that depends on
 every item. The report times them, alone or beside the same programs in three other languages. It
 stops if two programs of one name print different lines.
 
@@ -28,6 +29,8 @@ stops if two programs of one name print different lines.
 | `letters` | 3,000,000 bytes as Base64 and back, 16 times | `base64.add`, `base64.into` | `encoding/base64` | | `encoding/base64` |
 | `rows` | A table of 500,000 rows with five cells as CSV, then the bytes and the numbers of all cells | `csv.add`, `csv.fold` | `encoding/csv` | | `encoding/csv` |
 | `documents` | A JSON text of 100,000 objects as a value, the sum of a number in each, and the value as a text | `json.parse`, `json.member`, `json.encode` | `encoding/json` | | `json` |
+| `digits` | The first 3,000 digits of pi by the series of Gibbons, on numbers that grow to 50,000 bits | `times`, `plus`, `less`, `over` | `math/big` | | `bigint` |
+| `powers` | 3^200,000 as a decimal text and back, then 24 powers of a number of 2,048 bits, each divided by a third number | `power`, `shown`, `parse`, `power_in` | `math/big` | | `bigint` |
 
 All take the order or the test as a function, as programs with records do, and the
 maps of the other three hash as they do by default. Run the report
@@ -65,8 +68,9 @@ The reports tell what changed it for
 [their keys](../performance.md#a-row-of-texts-in-place--2026-12-26), for
 [texts](../performance.md#a-text-that-grows--2026-12-26), for
 [heaps](../optimizer.md#the-first-of-many--2026-12-26), for
-[deques](../optimizer.md#a-row-with-two-ends--2026-12-26) and for
-[checksums and encodings](../optimizer.md#data-for-others--2026-12-26).
+[deques](../optimizer.md#a-row-with-two-ends--2026-12-26), for
+[checksums and encodings](../optimizer.md#data-for-others--2026-12-26) and for
+[long numbers](../optimizer.md#words-of-64-bits--2026-12-27).
 
 To add a program write it here and put its name into `program_name` in
 [report.lyr](report.lyr).

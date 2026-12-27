@@ -16,8 +16,8 @@ its program stop the replay, and it prints how many runs passed.
 On Linux on x86-64 each program is built a second time [through
 Coda](../../../lyren/generate/program.md#through-coda) and has to do the same, if it only
 writes and ends. The others also read files or arguments, start programs or use workers, so
-the lifter has to refuse them. The suite fails if fewer than 54 runs go through Coda. Raise
-the number in replay.lyr when new programs do.
+the lifter has to refuse them. The suite fails if fewer than 55 runs go through Coda.
+Raise the number in replay.lyr when new programs do.
 
 The checker accepts all of them. The
 [placement replay](../placement/README.md#value-programs) and the
@@ -50,6 +50,8 @@ Each of these changes makes the suite fail:
   `main failed with oom`.
 - A drop that calls itself for each field: deep prints nothing and ends with
   status 1. Only deep notices it.
+- A last call that keeps the frame since the function owns a vector or a box: last_calls
+  ends with status 3 and a full call stack.
 - A buffer that starts over when it is full: output prints its last 9 bytes.
 - An entry that waits for the end: texts prints no `before`.
 - Functions that leave room for 10 calls instead of 20: nested completes.

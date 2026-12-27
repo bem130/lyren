@@ -127,3 +127,61 @@ let standing_still := (
     at := (line := 2, text := "count"),
   ),
 )
+
+// The region of the loan stands between mut and the vector and changes nothing.
+let up_to_vector_in_region := (
+  id := "TYP.REC.303",
+  neighbor := "TYP.REC.008",
+  source := raw """
+    let double : mut {r} (vector u32) -> u32 -> () / state r :=
+      | xs i when i < vector.len xs -> (
+        xs[i] := xs[i] * 2;
+        double xs (i + 1)
+      )
+      | _ _ -> ()
+    """,
+  check := (
+    status := pass,
+    verdict := accept,
+    groups := "total double",
+  ),
+)
+
+// The same loan for a slice.
+let up_to_slice_in_region := (
+  id := "TYP.REC.304",
+  neighbor := "TYP.REC.008",
+  source := raw """
+    let double : mut {r} (slice u32) -> u32 -> () / state r :=
+      | xs i when i < slice.len xs -> (
+        xs[i] := xs[i] * 2;
+        double xs (i + 1)
+      )
+      | _ _ -> ()
+    """,
+  check := (
+    status := pass,
+    verdict := accept,
+    groups := "total double",
+  ),
+)
+
+// A push behind such a loan still moves the bound.
+let grown_vector_in_region := (
+  id := "TYP.REC.305",
+  neighbor := "TYP.REC.009",
+  source := raw """
+    let fill : mut {r} (vector u32) -> u32 -> u32 / alloc, fail oom, state r :=
+      | xs i when i < vector.len xs -> (
+        vector.push i xs;
+        fill xs (i + 1)
+      )
+      | _ i -> i
+    """,
+  check := (
+    status := pass,
+    verdict := reject,
+    rule := termination,
+    at := (line := 4, text := "fill"),
+  ),
+)

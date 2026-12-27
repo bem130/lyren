@@ -188,18 +188,36 @@ let view_vector :=
     let element := match is_vector ty with
       | true  -> vector_element g ty
       | false -> 0;
-    let whole := match element with
-      | 0 -> false
-      | _ when element = type_string     -> true
-      | _ when 0 < text_layout g element -> true
-      | _ -> match printable element with
-        | true  -> stored_words g element = words_of element
-        | false -> false;
+    let whole := lies_whole g element;
     match true with
       | _ when generation_failed g -> (0, 0)
       | _ when is_vector found     -> view_owned g b target vector element whole at
       | _ when opposite whole      -> not_lowered g at
       | _                          -> emit_view g vector element at
+  )
+
+// Whether a buffer holds an element of this type as the block of an array does.
+let lies_whole :=
+  | (g : bytes) (element : u32) : bool -> match element with
+    | 0 -> false
+    | _ when element = type_string     -> true
+    | _ when 0 < text_layout g element -> true
+    | _ -> match printable element with
+      | true  -> stored_words g element = words_of element
+      | false -> false
+
+// xs[a..b] and mut xs[a..b] of a vector are the range of its view. The checker takes
+// only a vector that a name holds or lends.
+let range_vector :=
+  | (g b : bytes) (node range found vector at : u32) : (u32, u32) -> (
+    let element := vector_element g (unlent found);
+    match true with
+      | _ when generation_failed g -> (0, 0)
+      | _ when lies_whole g element -> (
+        let (slice, place) := emit_view g vector element at;
+        lower_range g b node range slice place at
+      )
+      | _                           -> not_lowered g at
   )
 
 // A vector that the call made would end before the slice.

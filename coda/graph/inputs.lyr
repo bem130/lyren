@@ -10,6 +10,10 @@ let env.package.graph.flow
 
 let env.package.graph.stand
 
+let env.package.graph.packed
+
+let env.package.graph.paired
+
 // Two lists for each value. The first has the arguments that the edges give it.
 // The second has the inputs to reconsider if it gets a replacement. Move those
 // uses to the replacement too, since it can itself be an input still to change.
@@ -36,9 +40,10 @@ let {pub} function :=
   | (b : bytes) (reached values : u32) : u32 -> match reached with
     | 1 -> 0
     | _ -> (
-      let _   := cells.clear b places.notes (arguments values);
-      let top := gather b reached 0 bottom;
-      work b top 0
+      let _     := cells.clear b places.notes (arguments values);
+      let top   := gather b reached 0 bottom;
+      let found := work b top 0;
+      halves b reached values 0 found
     )
 
 // Fill the stack in block order. Selecting replacements reverses it again.
@@ -195,4 +200,50 @@ let wake :=
         | stand.known       -> 0
         | stand.other_value -> listen b x i;
       wake b next x more
+    )
+
+// Look for the halves of a word that two inputs have in one of its blocks, see
+// paired.lyr.
+let halves :=
+  | (b : bytes) (reached values k found : u32) : u32 -> match k with
+    | _ when k = reached -> found
+    | _ -> (
+      let n    := flow.nth b reached k;
+      let at   := flow.start b n |> code.after_list b;
+      let more := halves_in b values at (flow.ending b n) found;
+      halves b reached values (k + 1) more
+    )
+
+let halves_in :=
+  | (b : bytes) (values at last found : u32) : u32 -> match at with
+    | _ when at = last -> found
+    | _ -> (
+      let next := code.after b at;
+      match cells.load b at with
+        | 265 -> try_halves b values at found |> halves_in b values next last
+        | _   -> halves_in b values next last found
+    )
+
+let try_halves :=
+  | (b : bytes) (values at found : u32) : u32 -> (
+    let (low, high) := packed.halves_at b at;
+    match paired.can_join b values low high with
+      | false -> found
+      | true  -> match comes_whole b (cells.load b (arguments low)) (high - low) with
+        | false -> found + paired.leave b values low
+        | true  -> found + paired.join  b values low high
+  )
+
+// Whether an edge gives both halves of one word. The argument for the other half stands
+// so many cells behind that for the lower one.
+let comes_whole :=
+  | (b : bytes) (i distance : u32) : bool -> match i with
+    | 0 -> false
+    | _ -> (
+      let at := stand.start_of b + 2 * i;
+      let x  := cells.load b at |> stand.resolve b;
+      let y  := cells.load b (at + 2 * distance) |> stand.resolve b;
+      match packed.word_of b x y < packed.nothing with
+        | true  -> true
+        | false -> comes_whole b (cells.load b (row i)) distance
     )

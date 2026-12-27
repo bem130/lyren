@@ -1,0 +1,35 @@
+// 3 to the power 200,000 as a decimal text and back, then 24 times a number of 2,048
+// bits to the power of one of 256 bits, divided by a third number.
+let env.std.cmp
+let env.std.num
+let env.std.num.big
+let env.std.num.big.(big)
+
+let main :=
+  | () -> (
+    let three := big.of 3;
+    let seven := big.of 7;
+    let great := three |> big.power 200000;
+    let text  := great |> big.shown;
+    let same  := match big.parse (string.view text) with
+      | ok back -> length_if_equal back great text
+      | err _   -> 0;
+    let five  := big.of 5;
+    let under := five |> big.power 882;
+    let more  := three |> big.power 161;
+    log "${same}";
+    log (turn 24 (seven |> big.power 729) more under)
+  )
+
+let length_if_equal : ref big -> ref big -> ref string -> u32 :=
+  | x y text -> match big.order x y with
+    | cmp.equal -> str.len (string.view text)
+    | _         -> 0
+
+// Each time the number is what the time before gave.
+let turn :
+  u32 -> big -> ref big -> ref big -> string / alloc, fail oom, fail zero_divisor :=
+  | 0 x _ _ -> x |> big.shown_in num.hexadecimal
+  | n x more under -> match x |> big.power_in under more with
+    | some y -> turn (n - 1) y more under
+    | none   -> "none"

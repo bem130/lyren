@@ -1,0 +1,247 @@
+// env.std.num.big: whole numbers of any length, see big.md.
+//
+// A number is a row of digits between 0 and 2^64 - 1, the lowest one first, with a
+// sign. The last digit is above 0, and 0 is positive, so equal numbers have equal
+// parts. Each function makes new numbers and changes none. All of them lend their
+// inputs.
+let env.std.cmp
+let env.std.num.(base, decimal, problem)
+let env.std.num.f64
+let env.std.num.limbs
+let env.std.num.numerals
+let env.std.num.u128
+let env.std.num.u128.(joined, negative, positive, sign, size, turned)
+
+let {pub} big := (
+  side   : sign,
+  digits : vector u64,
+)
+
+let {pub} of : i64 -> big / alloc, fail oom :=
+  | n when n < 0 -> big (side := negative, digits := limbs.single (size n))
+  | n            -> big (side := positive, digits := limbs.single (size n))
+
+let {pub} of_u64 : u64 -> big / alloc, fail oom :=
+  | n -> big (side := positive, digits := limbs.single n)
+
+let {pub} copy : ref big -> big / alloc, fail oom :=
+  | x -> signed x.side (limbs.copied (vector.view x.digits))
+
+// A 0 is never negative.
+let signed : sign -> vector u64 -> big :=
+  | side digits -> match vector.len digits with
+    | 0 -> big (side := positive, digits := digits)
+    | _ -> big (side := side,     digits := digits)
+
+let {pub} is_zero : ref big -> bool :=
+  | x -> decide_bool (vector.len x.digits = 0)
+
+// What x is to y.
+let {pub} order : ref big -> ref big -> cmp.ordering :=
+  | x y -> match (x.side, y.side) with
+    | (positive, positive) -> sizes x y
+    | (negative, negative) -> sizes y x
+    | (positive, negative) -> cmp.greater
+    | (negative, positive) -> cmp.less
+
+let sizes : ref big -> ref big -> cmp.ordering :=
+  | x y -> limbs.order (vector.view x.digits) (vector.view y.digits)
+
+// 0 - x.
+let {pub} negated : ref big -> big / alloc, fail oom :=
+  | x -> signed (turned x.side) (limbs.copied (vector.view x.digits))
+
+// x without its sign.
+let {pub} absolute : ref big -> big / alloc, fail oom :=
+  | x -> signed positive (limbs.copied (vector.view x.digits))
+
+let {pub} plus : ref big -> ref big -> big / alloc, fail oom :=
+  | y x -> added y.side y x
+
+let {pub} less : ref big -> ref big -> big / alloc, fail oom :=
+  | y x -> added (turned y.side) y x
+
+// x + y, where side takes the place of the sign of y.
+let added : sign -> ref big -> ref big -> big / alloc, fail oom :=
+  | side y x -> (
+    let xs := vector.view x.digits;
+    let ys := vector.view y.digits;
+    match (joined side x.side, limbs.order xs ys) with
+      | (positive, _) -> signed side (limbs.plus ys xs)
+      | (_, cmp.less) -> signed side (limbs.less xs ys)
+      | _             -> signed x.side (limbs.less ys xs)
+  )
+
+let {pub} times : ref big -> ref big -> big / alloc, fail oom :=
+  | y x ->
+    limbs.times (
+      vector.view y.digits
+    ) (vector.view x.digits) |> signed (joined y.side x.side)
+
+// Both parts of a division: x = whole * y + rest.
+let {pub} division := (
+  whole : big,
+  rest  : big
+)
+
+// x / y rounded down, as div and mod do. The rest has the sign of y.
+let {pub} over : ref big -> ref big -> division / alloc, fail oom, fail zero_divisor :=
+  | y x -> (
+    let made := x |> cut y;
+    match (joined y.side x.side, is_zero made.rest) with
+      | (negative, false) -> (
+        let one := of 1;
+        division (whole := made.whole |> less one, rest := made.rest |> plus y)
+      )
+      | _                 -> made
+  )
+
+// x / y rounded toward zero, as quot and rem do. The rest has the sign of x.
+let {pub} cut : ref big -> ref big -> division / alloc, fail oom, fail zero_divisor :=
+  | y x -> match is_zero y with
+    | true  -> fail (zero_divisor ())
+    | false -> (
+      let made := limbs.over (vector.view y.digits) (vector.view x.digits);
+      division (
+        whole := signed (joined y.side x.side) made.whole,
+        rest  := signed x.side made.rest
+      )
+    )
+
+// x to the power n. That of 0 is 1.
+let {pub} power : u32 -> ref big -> big / alloc, fail oom :=
+  | 0 _ -> of 1
+  | n x -> (
+    let half   := power (n >> 1) x;
+    let square := half |> times half;
+    match n & 1 with
+      | 0 -> square
+      | _ -> square |> times x
+  )
+
+// x to the power n, divided by m. The answer is the rest of over, so it has the sign
+// of m.
+let {pub} power_in :
+  ref big -> ref big -> ref big -> option big / alloc, fail oom, fail zero_divisor :=
+  | m n x -> match n.side with
+    | negative -> none
+    | positive -> (
+      let start := x |> rest_by m;
+      let one   := of 1;
+      let first := one |> rest_by m;
+      some (raised_in (width n) m n start first)
+    )
+
+// The bits of n below k, from the highest one down.
+let raised_in :
+  u32 -> ref big -> ref big -> ref big -> big ->
+    big / alloc, fail oom, fail zero_divisor :=
+  | 0 _ _ _ made -> made
+  | k m n x made -> raised_in (k - 1) m n x (made |> with_bit (k - 1) m n x)
+
+let with_bit :
+  u32 -> ref big -> ref big -> ref big -> big ->
+    big / alloc, fail oom, fail zero_divisor :=
+  | k m n x made -> (
+    let product := made |> times made;
+    let square  := product |> rest_by m;
+    match limbs.digit (k >> 6) (vector.view n.digits) >> (k & 63) & 1 with
+      | 0 -> square
+      | _ -> (
+        let more := square |> times x;
+        more |> rest_by m
+      )
+  )
+
+let rest_by : ref big -> ref big -> big / alloc, fail oom, fail zero_divisor :=
+  | m x -> (
+    let made := x |> over m;
+    made.rest
+  )
+
+// The greatest number that divides both. That of 0 and 0 is 0.
+let {pub} gcd : ref big -> ref big -> big / alloc, fail oom :=
+  | y x -> signed positive (limbs.gcd (vector.view y.digits) (vector.view x.digits))
+
+// The greatest r with r * r at most x, or none below 0.
+let {pub} root : ref big -> option big / alloc, fail oom :=
+  | x -> match x.side with
+    | negative -> none
+    | positive -> some (signed positive (limbs.root (vector.view x.digits)))
+
+// How many bits x needs without its sign. 0 needs none.
+let {pub} width : ref big -> u32 :=
+  | x -> limbs.width (vector.view x.digits)
+
+// x * 2^n.
+let {pub} doubled : u32 -> ref big -> big / alloc, fail oom :=
+  | n x -> signed x.side (limbs.raised n (vector.view x.digits))
+
+// x / 2^n rounded down, as over does.
+let {pub} halved : u32 -> ref big -> big / alloc, fail oom :=
+  | n x -> (
+    let made := signed x.side (limbs.lowered n (vector.view x.digits));
+    match (x.side, limbs.has_below n (vector.view x.digits)) with
+      | (negative, true) -> (
+        let one := of 1;
+        made |> less one
+      )
+      | _                -> made
+  )
+
+// The same number in 64 bits, if it has room there.
+let {pub} to_i64 : ref big -> option i64 :=
+  | x -> match vector.len x.digits < 2 with
+    | true  -> u128.signed x.side (u128 (limbs.digit 0 (vector.view x.digits)))
+    | false -> none
+
+let {pub} to_u64 : ref big -> option u64 :=
+  | x -> match (x.side, vector.len x.digits < 2) with
+    | (positive, true) -> some (limbs.digit 0 (vector.view x.digits))
+    | _                -> none
+
+// The nearest f64, which is infinite past the greatest one.
+let {pub} near : ref big -> f64 :=
+  | x -> match x.side with
+    | positive -> near_size (vector.view x.digits)
+    | negative -> 0 - near_size (vector.view x.digits)
+
+// The highest 63 bits decide with one more, which says whether any other bit is 1.
+let near_size : slice u64 -> f64 :=
+  | xs -> match saturating.sub (limbs.width xs) 63 with
+    | n when n < 1024 -> (
+      let lost := match limbs.has_below n xs with
+        | true  -> i64 1
+        | false -> 0;
+      let high := i64 (limbs.bits n xs & 0x7fffffffffffffff);
+      f64.of_i64 (high | lost) |> f64.scale (i32 n)
+    )
+    | _               -> 1e999
+
+// The number of a text: digits, with one sign in front where the text has one.
+let {pub} parse : str -> result big problem / alloc, fail oom :=
+  | text -> parse_in decimal text
+
+// The same with the digits of a base. A digit above 9 is a letter in either case.
+let {pub} parse_in : base -> str -> result big problem / alloc, fail oom :=
+  | base text -> match str.get 0 text with
+    | some 45 -> parsed negative (numerals.read base 1 text)
+    | some 43 -> parsed positive (numerals.read base 1 text)
+    | _       -> parsed positive (numerals.read base 0 text)
+
+let parsed : sign -> result (vector u64) problem -> result big problem :=
+  | side (ok digits) -> ok (signed side digits)
+  | _ (err what)     -> err what
+
+let {pub} shown : ref big -> string / alloc, fail oom :=
+  | x -> shown_in decimal x
+
+let {pub} shown_in : base -> ref big -> string / alloc, fail oom :=
+  | base x -> (
+    let size := numerals.shown base (vector.view x.digits);
+    match x.side with
+      | positive -> size
+      | negative -> "-${size}"
+  )
+
+let env.module := env.std.num.big

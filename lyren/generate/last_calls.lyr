@@ -7,7 +7,8 @@ let generate_inputs := 58348
 // A call that ends a body or an arm is the last to use what these hold. A place of words
 // alone has no destructor, so it ends before such a call, which then takes no frame.
 // The arguments were read by then. So do an array and a text, whose drop gives a room
-// back and is no event. This holds back as soon as something else is still live from
+// back and is no event. In the program of a user that is so of a vector and a box too,
+// see owns_rooms. This holds back as soon as something else is still live from
 // entry down, which has to drop after the call, or if the call takes the record of a
 // place or what may lead into a block or a text.
 let end_places :=
@@ -64,9 +65,39 @@ let owns_silently :=
       | _ when opposite (local_owns g index) -> false
       | _ when is_array ty               -> true
       | _ when ty = type_string          -> true
+      | _ when tells_no_drop g           -> owns_rooms g ty
       | _ when opposite (holds_owner ty) -> false
       | _                                -> owns_texts g ty
   )
+
+// Whether the program tells nobody when a vector or a box ends. That of a test prints
+// an event for each.
+let tells_no_drop :=
+  | (g : bytes) : bool -> 0 < load_word g generate_call_rooms
+
+// Whether all that a value owns is room: texts, arrays, vectors and boxes, and options,
+// results, tuples and records of these. An arena gets no slot back, so nothing sees
+// such a value end. A sum may hold itself and is left out.
+let owns_rooms :=
+  | (g : bytes) (ty : u32) : bool -> match true with
+    | _ when leads_nowhere g ty        -> true
+    | _ when ty = type_string          -> true
+    | _ when is_vector ty              -> held_rooms g (vector_element g ty)
+    | _ when is_box ty                 -> held_rooms g (box_held g ty)
+    | _ when opposite (holds_owner ty) -> false
+    | _ when is_function ty            -> false
+    | _                                -> parts_own_rooms g ty 0
+
+let held_rooms :=
+  | (g : bytes) (ty : u32) : bool -> match ty with
+    | 0 -> false
+    | _ -> owns_rooms g ty
+
+let parts_own_rooms :=
+  | (g : bytes) (ty index : u32) : bool -> match true with
+    | _ when index = part_count g ty             -> true
+    | _ when owns_rooms g (part_type g ty index) -> parts_own_rooms g ty (index + 1)
+    | _                                          -> false
 
 let local_owns :=
   | (g : bytes) (index : u32) : bool -> (
@@ -96,7 +127,9 @@ let may_lead :=
   | (g : bytes) (ty : u32) : bool -> match true with
     | _ when ty = 0            -> true
     | _ when holds_record g ty -> true
-    | _                        -> opposite (leads_nowhere g ty)
+    | _ when leads_nowhere g ty -> false
+    | _ when tells_no_drop g   -> opposite (owns_rooms g ty)
+    | _                        -> true
 
 // Whether what an expression gives may lead into a value that a local owns. It can do so
 // only through the locals that it names. A text with holes is a new one, and a sum ends

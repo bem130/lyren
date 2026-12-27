@@ -92,7 +92,9 @@ let main :=
   ends after the call if an owner with an event, as a box, lives beside it, or if the
   call takes what may lead into a block or a text that ends there. An argument counts by
   the locals that it names, and a `string` ends before the call by the same rule, see
-  [last_calls.lyr](last_calls.lyr).
+  [last_calls.lyr](last_calls.lyr). The [program of a user](program.md) tells no event,
+  so a box, a [vector](vectors.md) and an option, a result, a tuple or a record of these
+  end before the call there, too. A declared sum does not, since it may hold itself.
 - **Loans.** An input `ref (array t n)` takes the same word as the array itself.
   The rules are those of the [loan of a cell](lowering.md): the local stays
   where it is and may not move while the later arguments run, and an array made
@@ -104,8 +106,8 @@ let main :=
 
 ## Slices
 
-`xs[a..b]` lends the elements from `a` up to but without `b` of an array that a
-local or an input holds, or of another slice:
+`xs[a..b]` lends the elements from `a` up to but without `b` of an array or a
+[vector](vectors.md) that a local or an input holds, or of another slice:
 
 ```lyren
 let last :=
@@ -325,6 +327,9 @@ takes one or two bytes of its block, also in a slice, a table, `stack.array` and
   [elements.lyr](elements.lyr) decides, and
   [runtime_elements.lyr](runtime_elements.lyr) has the operations.
 - **Signs.** The word of a negative number repeats its sign, so a load restores it.
+- **Two words.** The [program of a user](program.md) reads and writes a number of 64
+  bits by `wide_at` and `wide_put`, and Coda makes one access
+  [of each](../../coda/lift/README.md#words-of-64-bits).
 - **Loans.** A loan that a function gives back, as `pick a` of type `mut {r} u8`, is the
   number of a byte or of a half word. The number also says the width and the sign, see
   [small_places.lyr](small_places.lyr), so the callee writes there as to any other place.

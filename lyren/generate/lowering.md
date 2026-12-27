@@ -106,12 +106,11 @@ value. Status 1 means it failed and already dropped what it held.
   an input and two words of a call, and it leaves a group as other values of
   several words do. `wide_sum` and `wide_difference` carry and borrow between
   the halves, and `wide_product` multiplies the low halves in parts of 16 bits
-  and adds the low words of both mixed products to the high half. Coda knows
-  `word_product`, which does the first, and
-  [makes one multiplication of it](../../coda/lift/README.md). `wide_below`
-  compares the high halves and then the low ones, and `signed_below` moves the
-  high ones by 2147483648 first. S0 matches one word, so a wide subject first
-  becomes the number of its arm, as a subject beside guards does:
+  and adds the low words of both mixed products to the high half. In the program of a
+  user Coda [makes one instruction](../../coda/lift/README.md#words-of-64-bits) of most
+  of these functions. `wide_below` compares the high halves and then the low ones, and
+  `signed_below` moves the high ones by 2147483648 first. S0 matches one word, so a wide
+  subject first becomes the number of its arm, as a subject beside guards does:
   `let v3 := match true with | _ when wide_same v1 v2 7 0 -> 0 | _ -> 1;`.
   In a field, a part or an option a name copies its two words. A numeral there tests
   one word after the other, as `some 4294967296` does with 0 and then 1. A box holds at
@@ -242,14 +241,14 @@ value. Status 1 means it failed and already dropped what it held.
   Linux makes [one instruction](limits.md) of `word_and`. A smaller type wraps `<<` as
   it does a product, `~a` of a `u8` is `255 - a`, and the copies of a sign join like
   other bits. A longer number joins word by word, so `a & 0x7ff0000000000000` of a
-  `u64` is `(0, word_and v2 2146435072)`, and its shift takes bits from the word
-  beside: `a >> 7` is `(v1 / 128 + v2 * 33554432, v2 / 128)`. A count of the width
-  or more is a type error, as in the checker. `>>` of a signed number is
-  unsupported there and here. Any other count without a proof is checked and fails with
-  `invalid_shift`, see `mark_places` in [conversions.lyr](conversions.lyr). Then
-  `a << n` is `a * power_u1 n`, and `a >> n` is `a / power_u1 n`. The program writes
-  that function once: a factor for each bit of `n`. A longer number calls `up_u64` or
-  `down_u64`, which move whole words as long as `n` is 32 or more.
+  `u64` is `(0, word_and v2 2146435072)`, and one with two names calls `wide_and`,
+  `wide_or` or `wide_xor`. Its shift takes bits from the word beside: `a >> 7` is
+  `(v1 / 128 + v2 * 33554432, v2 / 128)`. A count of the width or more is a type error,
+  as in the checker. `>>` of a signed number is unsupported there and here. Any other
+  count without a proof is checked and fails with `invalid_shift`, see `mark_places` in
+  [conversions.lyr](conversions.lyr). Then `a << n` is `a * word_power n`, and `a >> n`
+  is `a / word_power n`, with a factor for each bit of `n`. A `u64` calls `wide_up` or
+  `wide_down`, and a `u128` `up_u128` or `down_u128`, which move whole words from 32 on.
 - **Equality.** `decide_bool (a = b)` of two integers of one type or two bools
   compares them as an order does, both halves of a 64-bit integer, and `&&`, `||`
   and `!` join such equalities. A [guard](guards.md) is such a proposition or a bool.
@@ -491,9 +490,10 @@ value. Status 1 means it failed and already dropped what it held.
   depth, see [rule R044](../.x/spec/rules/04-metaprogramming-and-staging.json#L48):
   `| (n : u32) : u32 -> match n with | 100000 -> n | _ -> count (n + 1)`
   returns, and so it does with `(log "${n}"; count (n + 1))` in its arm. A call
-  that an arm outlives, as when the arm or the code around it holds an owner, lent
-  a cell that it made or adds to the call's value, stays a step, and so does one that a
-  handler protects. The records of written locals end before a call that takes none.
+  that an arm outlives, as when the arm or the code around it holds an owner that
+  does not [end first](arrays.md#values), lent a cell that it made or adds to the call's
+  value, stays a step, and so does one that a handler protects. The records of written
+  locals end before a call that takes none.
 - **Groups.** S0 keeps a frame for a tail call of another function, while
   R044's own case, `even` and `odd` calling each other, needs constant
   depth too. So functions that call each other, directly or through others,

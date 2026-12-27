@@ -50,6 +50,9 @@ let fronted  := places.own + 122891
 // The rest of this space is for rewrite.lyr.
 let {pub} rest := places.own + 122892
 
+// 1 if a pass looked for two inputs of a block that are halves of one, see paired.lyr.
+let {pub} pairs := rest + 32
+
 // Eight bytes for each literal. If there are more, the others are unknown.
 let literals     := places.own + 123904
 
@@ -266,6 +269,7 @@ let {pub} begin :=
     let _     := put (b, hoisted,  0);
     let _     := put (b, detoured, 0);
     let _     := put (b, fronted,  0);
+    let _     := put (b, pairs,    0);
     let count := code.blocks b at |> cells.load b;
     let _     := flow.ending b (count - 1) |> forget b;
     blocks b 0 count 0 |> cells.store b places.value_count

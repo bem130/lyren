@@ -141,3 +141,28 @@ let lent_element := (
     message := "x still lends the element that is written.",
   ),
 )
+
+// A length that a type states as a sum is the same number at every use, also behind mut.
+let stated_as_sum := (
+  id := "TYP.SLICE.141",
+  source := raw """
+    let store : mut (slice u8 (3 + 1)) -> u32 -> u8 -> u32 / state :=
+      | g i value when i < 3 + 1 -> (
+        g[i] := value;
+        u32 g[i] + 1
+      )
+      | _ _ _ -> 0
+
+    let main :=
+      | () -> (
+        let xs : array u8 4 := mut [4, 5, 6, 7];
+        store (mut xs[0..4]) 3 9 + store (mut xs[0..4]) 4 9
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "10", native := pass),
+)

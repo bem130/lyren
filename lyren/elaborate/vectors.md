@@ -80,7 +80,10 @@ let main :=
   [writes](updates.md), but behind a `ref` it is unsupported.
 - **Views.** `vector.view xs` borrows `xs` and gives all its elements as a `slice t`,
   see [slices](slices.md). While something uses the slice, `xs` cannot change, move
-  or end. A view of a vector that no name holds is unsupported.
+  or end. A view of a vector that no name holds is unsupported. `xs[a..b]` borrows a
+  part, and `mut xs[a..b]` lets it be written, which changes no length. So a function
+  that takes the part leaves the proofs about `xs` as they are, where one that takes
+  `xs` ends them.
 - **Effects.** A push, a pop and a write change storage. Where a caller lent the vector
   they have the effect `state`, as `cell.set` has, since the caller observes the
   change by [chapter 21](../.x/spec/21-resources.md#effects-and-handlers). A

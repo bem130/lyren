@@ -35,10 +35,32 @@ let lower_bits :=
       | _ -> (
         let words  := words_of left_type;
         let result := begin_words g words at;
-        let _      := join_parts  g b operator first second words 0;
-        let _      := emit_byte   g 59;
+        let _      := match joins_whole g b operator second words with
+          | true  -> emit_joined_whole g b operator first second
+          | false -> join_parts g b operator first second words 0;
+        let _ := emit_byte g 59;
         (left_type, result)
       )
+  )
+
+// Whether a function joins both halves of a number of 64 bits at once, for which Coda
+// has one instruction. A half that needs no helper is better alone.
+let joins_whole :=
+  | (g b : bytes) (operator second words : u32) : bool -> match words with
+    | 2 -> match joins_alone g b operator second with
+      | true  -> false
+      | false -> opposite (joins_alone g b operator (second + 1))
+    | _ -> false
+
+let emit_joined_whole :=
+  | (g b : bytes) (operator first second : u32) : u32 -> (
+    let _ := match operator with
+      | 38  -> emit_text g "wide_and"
+      | 124 -> emit_text g "wide_or"
+      | _   -> emit_text g "wide_xor";
+    let _ := emit_halves g b first;
+    let _ := emit_halves g b second;
+    put (g, 124, 2)
   )
 
 let join_parts :=
@@ -54,16 +76,24 @@ let join_parts :=
 // them or for & only the lowest ones, as 2^k - 1, needs no helper.
 let emit_joined :=
   | (g b : bytes) (operator first second : u32) : u32 -> (
-    let (known, word) := operand_word g b second;
-    let keeps := match operator with
-      | 38 -> word = 4294967295
-      | _  -> word = 0;
+    let (_, word) := operand_word g b second;
     match operator with
-      | _ when opposite known -> emit_joined_words g b operator first second
-      | _ when keeps          -> emit_operand g b first
-      | 38 when word = 0      -> emit_byte g 48
-      | 38 when power_from (word + 1) 1 -> emit_scaled g b first 37 (word + 1)
-      | _                               -> emit_joined_words g b operator first second
+      | _ when opposite (joins_alone g b operator second) ->
+        emit_joined_words g b operator first second
+      | 38 when word = 4294967295 -> emit_operand g b first
+      | 38 when word = 0          -> emit_byte g 48
+      | 38                        -> emit_scaled g b first 37 (word + 1)
+      | _                         -> emit_operand g b first
+  )
+
+let joins_alone :=
+  | (g b : bytes) (operator second : u32) : bool -> (
+    let (known, word) := operand_word g b second;
+    match operator with
+      | _ when opposite known -> false
+      | 38 when word + 1 < 2  -> true
+      | 38                    -> power_from (word + 1) 1
+      | _                     -> word = 0
   )
 
 // x + y counts each bit that both have twice, so x | y takes them off once and x ^ y
@@ -84,7 +114,9 @@ let emit_joined_words :=
     let _ := emit_operand g b first;
     let _ := emit_byte g 32;
     let _ := emit_operand g b second;
-    put (g, 124, 1)
+    match get (g, 124) with
+      | 0 -> put (g, 124, 1)
+      | _ -> 0
   )
 
 // Whether an operand is a numeral, or a further word of one, and its word.
@@ -198,8 +230,8 @@ let lower_moved :=
           | 1 -> emit_moved g b ty first count leftward
           | _ -> (
             let _ := match leftward with
-              | true  -> call_helper g helper_up   (integer_form ty)
-              | false -> call_helper g helper_down (integer_form ty);
+              | true  -> call_mover g helper_up   (integer_form ty)
+              | false -> call_mover g helper_down (integer_form ty);
             let _ := emit_values g b first words;
             emit_values g b count 1
           );
@@ -207,6 +239,14 @@ let lower_moved :=
         (ty, result)
       )
   )
+
+// A number of 64 bits has a function of the runtime, which Coda knows.
+let call_mover :=
+  | (g : bytes) (kind form : u32) : u32 -> match form % 65536 with
+    | 64 -> match kind = helper_up with
+      | true  -> emit_text g "wide_up"
+      | false -> emit_text g "wide_down"
+    | _  -> call_helper g kind form
 
 let counts_bits :=
   | (ty : u32) : bool -> match is_fin ty with
@@ -225,37 +265,12 @@ let emit_moved :=
     let _ := match leftward with
       | true  -> emit_text g " * "
       | false -> emit_text g " / ";
-    let _ := call_helper  g helper_power 1;
+    let _ := emit_text    g "word_power";
     let _ := emit_byte    g 32;
     let _ := emit_operand g b count;
     match cuts with
       | true  -> emit_cut g ty
       | false -> 0
-  )
-
-// 2^n for an n below 32: a factor for each bit of n, 2, 4, 16, 256 or 65,536. The
-// lifter of Coda knows this function by its code and writes a shift, see
-// coda/lift/runtime.lyr.
-let emit_power :=
-  | (g : bytes) : u32 -> (
-    let _ := emit_text   g "n : u32) : u32 -> (\n    (n % 2 + 1) *";
-    let _ := emit_factor g 2 4;
-    emit_text g "\n  )\n"
-  )
-
-let emit_factor :=
-  | (g : bytes) (weight factor : u32) : u32 -> (
-    let _ := emit_text    g "\n    (n / ";
-    let _ := emit_decimal g weight;
-    let _ := emit_text    g " % 2 * ";
-    let _ := emit_decimal g (factor - 1);
-    let _ := emit_text    g " + 1)";
-    match weight with
-      | 16 -> 0
-      | _  -> (
-        let _ := emit_text g " *";
-        emit_factor g (weight * 2) (factor * factor)
-      )
   )
 
 // The number a0, a1 and so on moved by n bits, which is below its width. As long as n
@@ -278,9 +293,9 @@ let emit_mover :=
       | 18 -> 0
       | _  -> emit_text g " 0";
     let _ := emit_text   g " (n - 32)\n    | true  -> (\n      let p := ";
-    let _ := call_helper g helper_power 1;
+    let _ := emit_text   g "word_power";
     let _ := emit_text   g " n;\n      let q := ";
-    let _ := call_helper g helper_power 1;
+    let _ := emit_text   g "word_power";
     let _ := emit_text   g " (31 - n);\n      ";
     let _ := emit_moved_words g ty kind words 0;
     emit_text g "\n    )\n"
@@ -424,21 +439,43 @@ let flip_parts :=
       flip_parts g b ty operand words (i + 1)
     )
 
-// A program that joins bits ends with word_and, so any other one does not pay for
-// it. It adds the bits that its words share, two at a time: digits a and b from 0 to 3
-// have the product 0, 1, 2, 3, 4, 6 or 9, which decides a & b, and
-// 177 % (a * b + 1) % 4 gives it for each. All sixteen digits stand in one expression,
-// since a call or a loop costs more than a digit. The lowerer for Linux knows this
-// function by its code and puts one instruction in its place, see code_joins of
-// linux_segments.lyr. So change both together.
+// A program that joins bits ends with word_and, so any other one does not pay for it.
+// One that joins 64 bits has the functions for both halves in front, which the lifter
+// of Coda knows by their code, see coda/lift/wide.lyr. word_and adds the bits that its
+// words share, two at a time: digits a and b from 0 to 3 have the product 0, 1, 2, 3,
+// 4, 6 or 9, which decides a & b, and 177 % (a * b + 1) % 4 gives it for each. All
+// sixteen digits stand in one expression, since a call or a loop costs more than a
+// digit. The lowerer for Linux knows this function by its code and puts one instruction
+// in its place, see code_joins of linux_segments.lyr. So change both together.
 let emit_bit_helpers :=
   | (g : bytes) : u32 -> match get (g, 124) with
     | 0 -> 0
     | _ -> (
+      let _ := match get (g, 124) with
+        | 1 -> 0
+        | _ -> emit_whole_joins g;
       let _ := emit_text g "\nlet word_and :=\n  | (x y : u32) : u32 -> (\n";
       let _ := emit_digit g 1;
       emit_text g "  )\n"
     )
+
+let emit_whole_joins :=
+  | (g : bytes) : u32 -> (
+    let _ := emit_whole_join g "and" "" "";
+    let _ := emit_whole_join g "or"  "low + other - "     "high + other_high - ";
+    emit_whole_join g "xor" "low + other - 2 * " "high + other_high - 2 * "
+  )
+
+let emit_whole_join :=
+  | (g name first second : bytes) : u32 -> (
+    let _ := emit_text g "\nlet wide_";
+    let _ := emit_text g name;
+    let _ := emit_text g " :=\n  | (low high other other_high : u32) : (u32, u32) -> (";
+    let _ := emit_text g first;
+    let _ := emit_text g "word_and low other, ";
+    let _ := emit_text g second;
+    emit_text g "word_and high other_high)\n"
+  )
 
 // The digits from the one that counts weight up, one on a line.
 let emit_digit :=

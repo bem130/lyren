@@ -26,13 +26,17 @@ let lends_slice :=
       | _                           -> lookup_declaration b v head = 0
   )
 
-// The array is selected first, then the bounds run from left to right. One check for
-// both stands before the loan. Where the checker has proven them it never fails.
+// The array or the slots of the vector are selected first, then the bounds run from
+// left to right. One check for both stands before the loan. Where the checker has
+// proven them it never fails.
 let evaluate_range :=
   | (b v : bytes) (node from to : u32) : u32 -> (
     let at    := node_start b node;
     let _     := refuse_pointed b v (first_child b node);
-    let array := lent_value v (evaluate b v (first_child b node) take_loan);
+    let held  := lent_value v (evaluate b v (first_child b node) take_loan);
+    let array := match value_kind v held = value_vector with
+      | true  -> value_first v held
+      | false -> held;
     let first := bound_value b v from;
     let last  := bound_value b v to;
     let count := element_count b v array at;

@@ -421,7 +421,10 @@ let apply_text :=
     | checks_octets -> checked_text b v argument at
     | lends_text    -> (
       let given := evaluate b v argument take_loan;
-      let text  := read_loan v given (node_start b argument);
+      let place := node_start b argument;
+      let text  := match run_marked v mark_updates with
+        | true  -> lent_text b v given place
+        | false -> read_loan v given place;
       match true with
         | _ when opposite (argument_last b v argument at) -> 0
         | _ when first_capture v = 0 -> text
@@ -445,10 +448,27 @@ let last_text :=
       | false -> (0, 0)
       | true  -> read_text b v (given_text b v argument) at
 
+// The value that a loan lends, as read_loan gives it. That may be a copy, and a copy of
+// a text that nobody read would be read again at each use, so the text is read first.
+let lent_text :=
+  | (b v : bytes) (value at : u32) : u32 -> (
+    let held := match run_halted v with
+      | true  -> 0
+      | false -> held_at v (lent_value v value);
+    let _ := match true with
+      | _ when held = 0            -> 0
+      | _ when value_kind v held = 3 -> (
+        let _ := read_text b v held at;
+        0
+      )
+      | _                          -> 0;
+    read_loan v value at
+  )
+
 let given_text :=
   | (b v : bytes) (argument : u32) : u32 -> (
     let at    := node_start b argument;
-    let value := read_loan v (evaluate b v argument take_consume) at;
+    let value := lent_text b v (evaluate b v argument take_consume) at;
     match value_kind v value with
       | 3 -> value
       | _ -> lacking v lacking_expression at
@@ -524,8 +544,8 @@ let inside_scalar :=
 // The operators on two texts look at their bytes. A proper prefix comes first.
 let operate_texts :=
   | (b v : bytes) (operator first second at : u32) : u32 -> (
-    let (left, left_length)   := read_text b v (read_loan v first at) at;
-    let (right, right_length) := read_text b v (read_loan v second at) at;
+    let (left, left_length)   := read_text b v (lent_text b v first at) at;
+    let (right, right_length) := read_text b v (lent_text b v second at) at;
     let shorter := match left_length < right_length with
       | true  -> left_length
       | false -> right_length;

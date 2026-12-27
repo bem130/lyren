@@ -8,6 +8,8 @@ let env.package.graph.code
 
 let env.package.graph.stand
 
+let env.package.graph.packed
+
 // What a switch looks at: its operand, or the value that the operand compares with
 // zero. The place is the one where the code names that value. If the comparison and
 // the case say the opposite, the two edges change sides.
@@ -99,11 +101,16 @@ let is_zero :=
 // The place of an element adds numbers before and behind the product with its size.
 // Their sum needs only one addition, and often none, since a load adds a number by
 // itself.
+//
+// The low half of a word enters the upper half of another one without the way through
+// 32 bits, and a shift that a program computes on both halves is one of the whole word,
+// see packed.lyr. The number is the count.
 let {pub} order := (
   | wide
-  | under  (u32, u32)
-  | joined (u32, u32, u32)
-  | spread (u32, u32, u32)
+  | under   (u32, u32)
+  | joined  (u32, u32, u32)
+  | spread  (u32, u32, u32)
+  | shifted (u32, u32, u32)
 )
 
 let {pub} order_of :=
@@ -119,8 +126,20 @@ let {pub} order_of :=
       | under way  -> under way
       | joined way -> joined way
       | spread way -> spread way
+      | shifted way -> shifted way
     | 4   -> by_power b (at + 4) (at + 2) 12
     | 258 -> joined_of b 256 at
+    | 265 -> match packed.shift_of b at with
+      | packed.still     -> wide
+      | packed.moved way -> shifted way
+    | 267 -> match small b (at + 4) with
+      | none   -> wide
+      | some n -> match n with
+        | 32 -> (
+          let x := cells.load b (at + 2) |> stand.resolve b;
+          packed.lower_at b x |> raised at
+        )
+        | _  -> wide
     | 16 when stand.is_compared b at -> stand.compared_with b at |> replaced (at + 2)
     | 16  -> match small b (at + 4) with
       | none   -> wide
@@ -129,6 +148,11 @@ let {pub} order_of :=
       | none   -> wide
       | some k -> cells.load b (at + 2) |> stand.resolve b |> pair_at b |> rest_of b k
     | _   -> wide
+
+let raised :=
+  | (at place : u32) : order -> match place with
+    | 0 -> wide
+    | _ -> joined (267, place, at + 4)
 
 let replaced :=
   | (place n : u32) : order -> under (place, n)

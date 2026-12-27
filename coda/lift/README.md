@@ -47,6 +47,7 @@ function `main` for the entry, `alloc` for the routine that takes memory, and
 | The function of programs of S0 that [multiplies two words](../../lyren/generate/lowering.md) in parts of 16 bits and gives both halves, 92 records | `extend_u` of both, `mul`, `wrap` for the low half, `shr_u` by 32 and `wrap` for the high one |
 | The function of programs of S0 that gives [2 to a power](../../lyren/generate/bits.lyr) below 32 as a factor for each bit of it | `shl` of the literal 1. The function takes the power modulo 32, as `shl` does |
 | A function that only [copies](copies.lyr) bytes or words of a value, a turn for each, behind an `F` | A way in front of the loop with one `copy`, where both parts end inside of the value and no turn reads what one before it wrote. Else the loop runs as it is, a trap included |
+| One of the [twelve functions](#words-of-64-bits) of programs of S0 that compute with the halves of a `u64`, behind an `F` | One instruction for words of 64 bits, with `extend_u`, `shl` by 32 and `or` around its inputs and `wrap` and `shr_u` by 32 behind it. The function has no `enter` and no `leave` |
 | A byte that is stored or written | A `check` that it is less than 256 before it |
 | A word of a sum or a list in the arena | `load32` or `store32` |
 | The two bytes at address 0 that count the free bytes for frames | A room of 64,512 bytes, with `enter N` and `leave N` for a frame of N bytes, and `room` where `slack ()` reads them |
@@ -59,6 +60,29 @@ of these functions ever returns, and they have no results.
 A segment is a piece of code that runs as a whole unless it traps. It begins
 with a function or a block, behind a call and behind a byte that was read or
 written.
+
+## Words of 64 bits
+
+S0 has no word of more than 32 bits. A program that the
+[generator](../../lyren/generate/README.md) writes passes a `u64` as two words, the low
+one first, and calls a function of its
+[runtime](../../lyren/generate/runtime_integers.lyr) for each operation.
+[wide.lyr](wide.lyr) knows these by their records:
+
+| Function | Instruction |
+| --- | --- |
+| `wide_sum`, `wide_difference`, `wide_product` | `add`, `sub`, `mul` |
+| `wide_below`, `wide_same` | `lt_u`, `eq` |
+| `wide_and`, `wide_or`, `wide_xor` | `and`, `or`, `xor` |
+| `wide_up`, `wide_down` | `shl`, `shr_u`, whose count is modulo 64 as in the function |
+| `wide_at`, `wide_put` | `load64`, `store64`, behind the `check` of the last byte |
+
+The ways through one of them run different numbers of records, and the instruction
+counts none. So only a module without a budget has them, which is one behind an `F`. A
+function that differs in one record stays what it is, as
+[halves.lyr](../../tests/compiler/coda/lift/programs/halves.lyr) shows for each of the
+twelve. [`fold`](../graph/shorter.md#halves-of-a-word) then takes the halves away
+wherever one instruction hands its result to the next one.
 
 ## Processes
 
@@ -128,6 +152,7 @@ module can stand before it.
 | [functions.lyr](functions.lyr) | Finds the functions, their inputs and their results |
 | [body.lyr](body.lyr) | Walks through a function, once to find joins and segments, and once to write |
 | [copies.lyr](copies.lyr) | Finds the functions that only copy, and writes their way without a loop |
+| [wide.lyr](wide.lyr) | Finds the functions that compute with [words of 64 bits](#words-of-64-bits), and writes their instruction |
 | [joins.lyr](joins.lyr) | The places where ways meet |
 | [values.lyr](values.lyr) | What stands in the slots and on the stack |
 | [out.lyr](out.lyr) | The text of the module |

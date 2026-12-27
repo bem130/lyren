@@ -296,7 +296,8 @@ let synth_range :=
 
 // Whether a range may select from an operand of type found. An array that no
 // loan and no local gives must be a declared one. An exclusive range of an array
-// that a local owns asks for a place that may be written, as xs[i] := e; does.
+// that a local owns asks for a place that may be written, as xs[i] := e; does. So does
+// one of a vector, which a name has to hold or to lend, as vector.view asks.
 let ranges_over :=
   | (b e : bytes) (operand owner found use at : u32) : u32 -> (
     let start := node_start b operand;
@@ -307,6 +308,13 @@ let ranges_over :=
     let _ := match type_kind e (lent_type e found) with
       | _ when elaborate_failed e -> 0
       | 28            -> 0
+      | 30 when owner = 0 -> unsupported e missing_expression at
+      | 30 when opposite (named_place b e operand) ->
+        unsupported e missing_expression at
+      | 30 when lends -> 0
+      | 30 -> match use with
+        | 2 -> require_mutable e owner start
+        | _ -> 0
       | 46 when lends -> 0
       | 46 when 0 < local -> match use with
         | 2 -> require_mutable e owner start
@@ -324,6 +332,10 @@ let ranges_over :=
         | false -> reject_because e reason_read_only 0 rule_type at
       | _  -> 0
   )
+
+let named_place :=
+  | (b e : bytes) (operand : u32) : bool ->
+    node_kind b (lent_node b e operand) = tree_name
 
 // The slice borrows these elements of a local. An exclusive loan starts with
 // the call or the mut that asks for it, see start_loans.

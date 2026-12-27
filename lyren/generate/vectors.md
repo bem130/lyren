@@ -127,7 +127,9 @@ value (2, 2, 7, 11)
   these are and gives their one value, whose tags need not be 0, to a read or a pop.
 - **Views.** `vector.view xs`, also in pops.lyr, is a [slice](arrays.md#slices): the block of
   the buffer, the place 0 and the length. The checker keeps the buffer where it is
-  while something uses the slice.
+  while something uses the slice. `xs[a..b]` is one with the place `a` and the length
+  `b - a`. A range that the checker proved has no step. Any other one compares the
+  length that the vector has then with `b`, and `b` with `a`, before the loan starts.
 - **Owners.** A local, an input or a result owns a vector as it owns an array, so
   exactly one of them drops it. A vector that nothing names, as in `vector.len (make 3)`,
   is dropped after the expression that lends it. `ref (vector t)` and `mut (vector t)`
@@ -158,8 +160,9 @@ local provider is a fault while a vector that it serves lives, see
 
 ## Not yet
 
-- A view of elements that own something, since no slice reads them. One of `string` and
-  one of rows of texts work.
+- A view or a range of elements that own something, since no slice reads them. One of
+  `string` and one of rows of texts work.
+- A range in the [pipeline of Coda](../coda/README.md) that starts from the solved unit.
 - An element that is a vector, an array, a loan or a function, and a vector in a
   cell.
 - What a pattern names behind `xs[i]` cannot move, since the vector keeps the element.

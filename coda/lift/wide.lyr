@@ -1,0 +1,307 @@
+// Functions of programs of S0 that compute with words of 64 bits. S0 has no such word,
+// so each takes the halves of its numbers, the low one first, and gives halves back.
+// A module has one instruction for all that such a function does:
+//
+//   wide_sum : (low high other other_high : u32) -> (u32, u32)     add
+//
+// The functions stand in lyren/generate/runtime_integers.lyr and bits.lyr, and the
+// lifter knows each by its records. So change both together. The ways through one of
+// them do not all run as many records, and the instruction counts none. So only a
+// module without a budget has it.
+let env.package.graph.cells
+
+let env.package.lift.room
+
+let env.package.lift.image
+
+let env.package.lift.runtime
+
+let env.package.lift.functions
+
+let env.package.lift.values
+
+let env.package.lift.out
+
+let operation := (
+  | sum
+  | difference
+  | product
+  | below
+  | same
+  | common
+  | either
+  | exclusive
+  | up
+  | down
+  | loaded
+  | stored
+)
+
+let answer := (
+  | unknown
+  | known (operation, u32)
+)
+
+// Whether a function whose body begins with record i is one of these.
+let {pub} is_known :=
+  | (b : bytes) (i : u32) : bool -> match look b i with
+    | unknown -> false
+    | known _ -> true
+
+// Write what stands for its body. Return the place of its return, or i for any other
+// function. An instruction needs no frame, so nothing takes one and nothing gives it
+// back.
+let {pub} at_once :=
+  | (b : bytes) (i : u32) : u32 -> match look b i with
+    | unknown         -> i
+    | known (op, end) -> (
+      let _ := give b op;
+      end + 2
+    )
+
+// The last input goes into its slot first. Its number tells how many there are.
+let look :=
+  | (b : bytes) (i : u32) : answer -> match get (b, room.free) with
+    | 0 -> unknown
+    | _ -> match functions.stored b i with
+      | 3 -> unknown
+        |> attempt b i up     3
+        |> attempt b i down   3
+        |> attempt b i loaded 3
+      | 4 -> unknown
+        |> attempt b i sum        4
+        |> attempt b i difference 4
+        |> attempt b i product    4
+        |> attempt b i below      4
+        |> attempt b i same       4
+        |> attempt b i common     4
+        |> attempt b i either     4
+        |> attempt b i exclusive  4
+      | 5 -> attempt b i stored 5 unknown
+      | _ -> unknown
+
+let attempt :=
+  | (b : bytes) (i : u32) (op : operation) (count : u32) (so_far : answer) : answer ->
+    match so_far with
+      | known (kind, end) -> known (kind, end)
+      | unknown     -> (
+        let end := inputs b count (runtime.behind i)
+          |> body b i op |> runtime.only_if_last b;
+        match end with
+          | runtime.nowhere  -> unknown
+          | runtime.behind k -> known (op, k)
+      )
+
+let inputs :=
+  | (b : bytes) (n : u32) (from : runtime.place) : runtime.place -> match n with
+    | 0 -> from
+    | _ -> runtime.keep b (n - 1) from |> inputs b (n - 1)
+
+let body :=
+  | (b : bytes) (i : u32) (op : operation) (from : runtime.place) : runtime.place ->
+    match op with
+      | sum -> from
+        |> two b 0 2 "A" |> runtime.keep b 4
+        |> two b 4 0 "T" |> runtime.leads b 13 (i + 31)
+        |> load b 4 |> two b 1 3 "A1A" |> runtime.leads b 12 (i + 38)
+        |> load b 4 |> two b 1 3 "A"
+      | difference -> from
+        |> two b 0 2 "T" |> runtime.leads b 13 (i + 27)
+        |> two b 0 2 "N" |> two b 1 3 "N1N" |> runtime.leads b 12 (i + 37)
+        |> two b 0 2 "N" |> two b 1 3 "N"
+      | product -> from
+        |> two b 0 2 "" |> calls b words
+        |> runtime.keep b 5 |> runtime.keep b 4
+        |> load b 4 |> load b 5 |> two b 0 3 "MA" |> two b 1 2 "MA"
+      | below -> from
+        |> two b 1 3 "E" |> runtime.leads b 13 (i + 20)
+        |> two b 0 2 "T" |> runtime.leads b 12 (i + 25)
+        |> two b 1 3 "T"
+      | same -> from
+        |> two b 0 2 "E" |> runtime.leads b 13 (i + 20)
+        |> two b 1 3 "E" |> runtime.leads b 12 (i + 21)
+        |> runtime.follow b "0"
+      | common -> from
+        |> two b 0 2 "" |> calls b bits
+        |> two b 1 3 "" |> calls b bits
+      | either -> from
+        |> two b 0 2 "A" |> two b 0 2 "" |> calls b bits |> runtime.follow b "N"
+        |> two b 1 3 "A" |> two b 1 3 "" |> calls b bits |> runtime.follow b "N"
+      | exclusive -> from
+        |> two b 0 2 "A2" |> two b 0 2 "" |> calls b bits |> runtime.follow b "MN"
+        |> two b 1 3 "A2" |> two b 1 3 "" |> calls b bits |> runtime.follow b "MN"
+      | up -> begins b i from
+        |> two b 0 3 "M" |> two b 1 3 "M"
+        |> load b 0 |> runtime.number b 31 |> runtime.part b 2 "N" |> calls b power
+        |> runtime.follow b "Q2QA" |> runtime.leads b 12 (i + 52)
+        |> runtime.follow b "P0" |> two b 0 2 "" |> calls b power |> runtime.follow b "M"
+      | down -> begins b i from
+        |> two b 0 3 "Q"
+        |> load b 1 |> runtime.number b 31 |> runtime.part b 2 "N" |> calls b power
+        |> runtime.follow b "M2MA" |> two b 1 3 "Q" |> runtime.leads b 12 (i + 52)
+        |> runtime.follow b "P" |> two b 1 2 "" |> calls b power |> runtime.follow b "Q0"
+
+      | loaded -> from
+        |> spot b "" |> spot b "4A"
+      | stored -> from
+        |> spot_for b 5 3 "" |> runtime.keep b 5 |> spot_for b 6 4 "4A"
+
+// The word at the place in slot 2 of the value whose address and size stand in front. A
+// text goes from there to the word behind it.
+let spot :=
+  | (b : bytes) (text : bytes) (from : runtime.place) : runtime.place ->
+    index b text from |> last_byte b |> runtime.follow b "o"
+
+let index :=
+  | (b : bytes) (text : bytes) (from : runtime.place) : runtime.place ->
+    two b 0 1 "" from |> runtime.part b 2 text
+
+// What C0 writes for the index of four bytes, see word_place of runtime.lyr.
+let last_byte :=
+  | (b : bytes) (from : runtime.place) : runtime.place ->
+    runtime.follow b "3AD3T3MNiuA" from
+
+// The word in a slot goes there by way of a free one, which gives it back at the end.
+let spot_for :=
+  | (b : bytes) (free slot : u32) (text : bytes) (from : runtime.place)
+    : runtime.place -> index b text from
+    |> load b slot |> runtime.keep b free |> last_byte b
+    |> runtime.part b free "pP" |> load b free
+
+// A shift asks for the bit of the count that moves whole words, and keeps 2 to the
+// power of the others.
+let begins :=
+  | (b : bytes) (i : u32) (from : runtime.place) : runtime.place -> load b 2 from
+    |> runtime.number b 32 |> runtime.follow b "Q2RD0E" |> runtime.leads b 13 (i + 44)
+    |> runtime.follow b "P" |> load b 2 |> calls b power |> runtime.keep b 3
+
+let load :=
+  | (b : bytes) (slot : u32) (from : runtime.place) : runtime.place ->
+    runtime.part b slot "" from
+
+// Read two slots and go on with a text.
+let two :=
+  | (b : bytes) (one other : u32) (text : bytes) (from : runtime.place)
+    : runtime.place -> load b one from |> runtime.part b other text
+
+// The functions that these call.
+let callee := (
+  | words
+  | bits
+  | power
+)
+
+let calls :=
+  | (b : bytes) (wanted : callee) (from : runtime.place) : runtime.place ->
+    match from with
+      | runtime.nowhere  -> runtime.nowhere
+      | runtime.behind k -> match image.code_at b k with
+        | 14 -> match image.operand b k + 2 |> found b wanted with
+          | runtime.behind _ -> runtime.behind (k + 1)
+          | runtime.nowhere  -> runtime.nowhere
+        | _  -> runtime.nowhere
+
+let found :=
+  | (b : bytes) (wanted : callee) (i : u32) : runtime.place -> match wanted with
+    | words -> runtime.product_place b i
+    | power -> runtime.power_place   b i
+    | bits  -> match inputs b 2 (runtime.behind i) with
+      | runtime.nowhere  -> runtime.nowhere
+      | runtime.behind k -> runtime.bits_place b k |> runtime.only_if_last b
+
+let give :=
+  | (b : bytes) (op : operation) : u32 -> match op with
+    | sum        -> number b "add"
+    | difference -> number b "sub"
+    | product    -> number b "mul"
+    | common     -> number b "and"
+    | either     -> number b "or"
+    | exclusive  -> number b "xor"
+    | below      -> truth  b "lt_u"
+    | same       -> truth  b "eq"
+    | up         -> moved  b "shl"
+    | down       -> moved  b "shr_u"
+    | loaded     -> (
+      let _ := address b |> out.single b "load64";
+      values.define b |> halves b
+    )
+    | stored     -> (
+      let high := values.height b - 1 |> values.on_stack b;
+      let v    := whole b;
+      let at   := address b;
+      let _    := out.pair b "store64" at v;
+      values.push b high
+    )
+
+// Take a place in a value from the stack and check that eight bytes are there.
+let address :=
+  | (b : bytes) : u32 -> (
+    let place := values.pop b;
+    let extent := values.pop b;
+    let start := values.pop b;
+    let _     := out.wide_literal b 7;
+    let more  := values.define b;
+    let last  := result b "add" (widen b place) more;
+    let _     := widen b extent |> result b "lt_u" last |> out.single b "check";
+    result b "add" start place
+  )
+
+let number :=
+  | (b : bytes) (word : bytes) : u32 -> (
+    let y := whole b;
+    let x := whole b;
+    result b word x y |> halves b
+  )
+
+let truth :=
+  | (b : bytes) (word : bytes) : u32 -> (
+    let y := whole b;
+    let x := whole b;
+    result b word x y |> values.push b
+  )
+
+let moved :=
+  | (b : bytes) (word : bytes) : u32 -> (
+    let n := values.pop b |> widen b;
+    let x := whole b;
+    result b word x n |> halves b
+  )
+
+// Take both halves of a number from the stack.
+let whole :=
+  | (b : bytes) : u32 -> (
+    let high  := values.pop b |> widen b;
+    let low   := values.pop b |> widen b;
+    let upper := width b |> result b "shl" high;
+    result b "or" low upper
+  )
+
+let {pub} halves :=
+  | (b : bytes) (v : u32) : u32 -> (
+    let _ := narrow b v;
+    width b |> result b "shr_u" v |> narrow b
+  )
+
+let width :=
+  | (b : bytes) : u32 -> (
+    let _ := out.wide_literal b 32;
+    values.define b
+  )
+
+let {pub} widen :=
+  | (b : bytes) (v : u32) : u32 -> (
+    let _ := out.single b "extend_u" v;
+    values.define b
+  )
+
+let narrow :=
+  | (b : bytes) (v : u32) : u32 -> (
+    let _ := out.single b "wrap" v;
+    values.define b |> values.push b
+  )
+
+let {pub} result :=
+  | (b : bytes) (word : bytes) (x y : u32) : u32 -> (
+    let _ := out.pair b word x y;
+    values.define b
+  )

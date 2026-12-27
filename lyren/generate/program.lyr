@@ -299,6 +299,17 @@ let block_word :=
 let block_put :=
   | (m : bytes) (block index word : u32) : u32 -> put4 (m, (block + index) * 4, word)
 
+// An element of 64 bits, the low half first. The lifter of Coda knows both functions by
+// their records and makes one access of each, see coda/lift/wide.lyr.
+let wide_at :=
+  | (m : bytes) (place : u32) : (u32, u32) -> (get4 (m, place), get4 (m, place + 4))
+
+let wide_put :=
+  | (m : bytes) (place low high : u32) : u32 -> (
+    let _ := put4 (m, place, low);
+    put4 (m, place + 4, high)
+  )
+
 // The first words of a vector, see runtime_vectors.lyr.
 let vector_buffer :=
   | (m : bytes) (vector : u32) : u32 -> get4 (m, vector * 4)

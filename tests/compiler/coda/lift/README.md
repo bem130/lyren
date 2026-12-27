@@ -28,6 +28,11 @@ beside it in which one number, one name or the order differs. The suite counts t
 instructions, since a program does the same without. [copied.lyr](programs/copied.lyr) has
 two loops that become a `copy` in a module without a budget, and others that do not. Its
 lines copy apart, over each other in both directions, up to the end and past it.
+[halves.lyr](programs/halves.lyr) has the twelve functions of 64 bits in halves that
+become one instruction each in such a module, and twelve that do not. The suite counts
+the instructions that split a number of 64 bits and those that join one. The lines of
+`runs.txt` have a carry and none, counts from 0 to 72, and places up to the end of the
+value and past it.
 
 A line of [tools.txt](tools.txt) names a tool of this repository and the file
 that it reads. The tool runs in the interpreter of Coda for that.

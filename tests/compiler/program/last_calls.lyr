@@ -1,0 +1,68 @@
+// A function that calls itself last in a loop of more turns than B0 has frames.
+//
+// Each turn owns something that ends before the call: a vector, a box, or a record with
+// both and a text. The frame goes with it, so the loop needs one. A turn that lends its
+// vector to the call keeps the frame, and the vector lives until the call is back.
+let desk := arena 4294967295
+
+let kept := (name : string, digits : vector u32, count : box u32)
+
+let with_vector : u32 -> u64 -> u64 / alloc, fail oom :=
+  | 0 sum -> sum
+  | n sum -> (
+    let xs := mut (vector.empty_in desk ());
+    push n xs;
+    push 2 xs;
+    with_vector (n - 1) (sum + total 0 (vector.view xs))
+  )
+
+let push : u32 -> mut {r} (vector u32) -> () / alloc, fail oom, state r :=
+  | x xs -> match vector.push x xs with
+    | ok _  -> ()
+    | err _ -> fail (oom ())
+
+let total : u32 -> slice u32 -> u64 :=
+  | i xs when i < slice.len xs -> u64 xs[i] + total (i + 1) xs
+  | _ _ -> 0
+
+let with_box : u32 -> u64 -> u64 / alloc, fail oom :=
+  | 0 sum -> sum
+  | n sum -> (
+    let count := box n;
+    with_box (n - 1) (sum + held count)
+  )
+
+let held : ref (box u32) -> u64 :=
+  | (box n) -> u64 n
+
+let with_record : u32 -> u64 -> u64 / alloc, fail oom :=
+  | 0 sum -> sum
+  | n sum -> (
+    let digits := mut (vector.empty_in desk ());
+    push n digits;
+    let all := kept (name := "${n}", digits := digits, count := box 1);
+    let sum := sum + u64 (str.len (string.view all.name)) + held all.count;
+    with_record (n - 1) (sum + total 0 (vector.view all.digits))
+  )
+
+let lending : u32 -> slice u32 -> u64 / alloc, fail oom :=
+  | 0 row -> total 0 row
+  | n row -> (
+    let xs := mut (vector.empty_in desk ());
+    push n xs;
+    push (first row) xs;
+    lending (n - 1) (vector.view xs)
+  )
+
+let first : slice u32 -> u32 :=
+  | xs when 0 < slice.len xs -> xs[0]
+  | _ -> 0
+
+let main : () -> () / log, alloc, fail oom :=
+  | () -> (
+    log "${with_vector 300000 0}";
+    log "${with_box 300000 0}";
+    log "${with_record 300000 0}";
+    let row := [u32 5];
+    log "${lending 60 row[0..1]}"
+  )
