@@ -99,6 +99,16 @@ let try_reader     := 2
 
 let wait_reader    := 3
 
+// The generator reads members without words. The suite comparators
+// read words without members. Keep both lock names with their operations.
+let mutex_word : bytes -> u32 -> bool :=
+  | b atom -> (
+    let name := uncoded_name b atom;
+    match name with
+      | 0 -> false
+      | _ -> text_is b name 5 (packed 109 117 116 101) 120
+  )
+
 let rw_name : bytes -> u32 -> bool :=
   | b atom -> (
     let name := uncoded_name b atom;
@@ -106,6 +116,11 @@ let rw_name : bytes -> u32 -> bool :=
       | 0 -> false
       | _ -> text_is b name 7 (packed 114 119 95 108) (packed 111 99 107 0)
   )
+
+let lock_family : bytes -> u32 -> bool :=
+  | b node -> match rw_name b node with
+    | true  -> true
+    | false -> mutex_word b node
 
 let reads_shared_guard : bytes -> u32 -> bool :=
   | b node -> (
