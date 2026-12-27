@@ -41,7 +41,8 @@ let literal_count := places.own + 122880
 
 let start         := places.own + 122884
 
-// 1 if a tail call to itself becomes a jump, 2 for a reduction. Then 1 if detours.lyr has
+// 1 if a tail call to itself becomes a jump, 2 for a reduction, 3 for loops that look for a
+// byte. Then 1 if detours.lyr has
 // edges that pass blocks, 1 if any instruction was hoisted to an earlier block, and 1 if
 // charges can stand in front of other instructions or a block ends early.
 let loops    := places.own + 122888
@@ -313,6 +314,12 @@ let {pub} mark_reduction :=
 
 let {pub} is_reduction :=
   | (b : bytes) : bool -> get (b, loops) = 2
+
+let {pub} mark_seek :=
+  | (b : bytes) : u32 -> put (b, loops, 3)
+
+let {pub} is_seek :=
+  | (b : bytes) : bool -> get (b, loops) = 3
 
 let {pub} has_detours :=
   | (b : bytes) : bool -> get (b, detoured) = 1

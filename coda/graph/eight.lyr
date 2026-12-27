@@ -1,0 +1,316 @@
+// Write the function whose loops seek.lyr found. Its own blocks stay as they are, but
+// for the ways into those loops, and four new ones for each loop come behind them.
+let env.core.bool.(false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.graph.places
+
+let env.package.graph.cells
+
+let env.package.graph.code
+
+let env.package.graph.flow
+
+let env.package.graph.stand
+
+let env.package.graph.pen
+
+let env.package.graph.seek
+
+// Two bytes for each value: the one of the new blocks that is the same for the new i,
+// or 0.
+let moved := stand.spare
+
+// The number of the next value, and in four bytes where the next instruction goes.
+let next_value := stand.rest + 40
+
+let place      := stand.rest + 44
+
+// Write the function at a place and return the place after it.
+let {pub} function :=
+  | (b : bytes) (at to : u32) : u32 -> (
+    let list  := code.blocks b at;
+    let count := cells.load b list;
+    let stop  := flow.ending b (count - 1) |> code.after_ending b;
+    let found := cells.load b seek.loop_count;
+    let _     := pen.start b;
+    let end   := pen.copy b at stop to;
+    match pen.space_of b with
+      | places.overflows -> to
+      | places.fits -> (
+        let _ := cells.store b (list - at + to) (count + 4 * found);
+        let _ := lead b (flow.order b 0) (to - at);
+        let _ := cells.store4 b place end;
+        let _ := cells.load b places.value_count |> cells.store b next_value;
+        let _ := each_loop b found 0;
+        cells.load4 b place
+      )
+  )
+
+// Each edge into a loop from outside leads to the new blocks now.
+let lead :=
+  | (b : bytes) (left distance : u32) : u32 -> match left with
+    | 0 -> 0
+    | _ -> (
+      let n := cells.load b (places.sequence + 2 * (left - 1));
+      let (entry, count) := flow.ending b n |> code.first_edge b;
+      let _ := lead_edges b n entry count distance;
+      lead b (left - 1) distance
+    )
+
+let lead_edges :=
+  | (b : bytes) (n way left distance : u32) : u32 -> match left with
+    | 0 -> 0
+    | _ -> (
+      let h  := cells.load b way;
+      let to := cells.load b (seek.ways + 2 * h);
+      let _  := match to with
+        | 0 -> 0
+        | _ -> match flow.dominates b h n with
+          | true  -> 0
+          | false -> cells.store b (way + distance) to;
+      let (following, rest) := code.next_edge b way left;
+      lead_edges b n following rest distance
+    )
+
+let each_loop :=
+  | (b : bytes) (found k : u32) : u32 -> match k with
+    | _ when k = found -> 0
+    | _ -> (
+      let row := cells.load4 b (seek.rows + 4 * k);
+      let h   := row % 65536;
+      let way := cells.load b (seek.ways + 2 * h);
+      let _   := seek.looks b h (row / 65536);
+      let _   := cells.clear b moved (moved + 2 * cells.load b places.value_count);
+      let (ones, high) := start b h way;
+      let _ := turn b h way ones high;
+      each_loop b found (k + 1)
+    )
+
+// What does not change from one turn to the next. The limits and the tests keep theirs
+// in their rows. Return the word with a 1 in each byte, and that with a 128 there.
+let start :=
+  | (b : bytes) (h way : u32) : (u32, u32) -> (
+    let i    := open_with b;
+    let ones := repeated b 1;
+    let high := repeated b 128;
+    let _    := each_test  b ones 0;
+    let may  := each_limit b 0    0;
+    let _    := match may with
+      | 0 -> jump b (way + 1) i
+      | _ -> (
+        let _ := choose b may h i;
+        edge b (way + 1) i
+      );
+    (ones, high)
+  )
+
+// A block with one input. Return its number.
+let open_with :=
+  | (b : bytes) : u32 -> (
+    let _ := put_cell b 1;
+    let _ := put_cell b 0;
+    new_value b
+  )
+
+let put_cell :=
+  | (b : bytes) (x : u32) : u32 ->
+    cells.load4 b place |> pen.cell b x |> cells.store4 b place
+
+let new_value :=
+  | (b : bytes) : u32 -> (
+    let v := cells.load b next_value;
+    let _ := cells.store b next_value (v + 1);
+    v
+  )
+
+// An instruction with two inputs or one, a number, and a word of 64 bits from its
+// halves.
+let pair :=
+  | (b : bytes) (op x y : u32) : u32 -> (
+    let _ := cells.load4 b place |> pen.three b op x y |> cells.store4 b place;
+    new_value b
+  )
+
+let single :=
+  | (b : bytes) (op x : u32) : u32 -> (
+    let _ := put_cell b op;
+    let _ := put_cell b x;
+    new_value b
+  )
+
+let number :=
+  | (b : bytes) (n : u32) : u32 -> pair b 0 (n % 65536) (n / 65536)
+
+let word :=
+  | (b : bytes) (low high : u32) : u32 -> (
+    let _ := cells.load4 b place
+      |> pen.cell b 256
+      |> pen.word b low
+      |> pen.word b high
+      |> cells.store4 b place;
+    new_value b
+  )
+
+// A number below 256 in each byte of a word.
+let repeated :=
+  | (b : bytes) (n : u32) : u32 -> word b (16843009 * n) (16843009 * n)
+
+// Write each limit less seven. One that is not known has to be at least eight, or the
+// loop starts as before. Return the value that says so far whether it may start, or 0.
+let each_limit :=
+  | (b : bytes) (k may : u32) : u32 -> match k with
+    | _ when k = cells.load b seek.limit_count -> may
+    | _ -> (
+      let row := seek.limits + 6 * k;
+      let end := cells.load b (row + 2);
+      match seek.is_literal b end with
+        | true  -> (
+          let _ := number b (seek.value_of b end - 7) |> cells.store b (row + 4);
+          each_limit b (k + 1) may
+        )
+        | false -> (
+          let seven := number b 7;
+          let _     := pair b 2 end seven |> cells.store b (row + 4);
+          let more  := pair b 16 seven end |> both b may;
+          each_limit b (k + 1) more
+        )
+    )
+
+let both :=
+  | (b : bytes) (x y : u32) : u32 -> match x with
+    | 0 -> y
+    | _ -> pair b 8 x y
+
+// Write the word for each test. A number above 255 is no byte, and with its word the
+// new loop can only end too early. Then the old one goes on, so this is right as well.
+let each_test :=
+  | (b : bytes) (ones k : u32) : u32 -> match k with
+    | _ when k = cells.load b seek.test_count -> 0
+    | _ -> (
+      let row := seek.tests + 6 * k;
+      let y   := cells.load b (row + 2);
+      let all := match cells.load b row with
+        | _ when cells.load b row = seek.numbered -> repeated b y
+        | _ when seek.is_literal b y              -> seek.value_of b y |> repeated b
+        | _                                       -> pair b 259 (single b 19 y) ones;
+      let _ := cells.store b (row + 4) all;
+      each_test b ones (k + 1)
+    )
+
+// The three blocks of a turn.
+let turn :=
+  | (b : bytes) (h way ones high : u32) : u32 -> (
+    let i    := open_with b;
+    let _    := cells.store b (moved + 2 * flow.first_value b h) i;
+    let may  := each_bound b h 0 0;
+    let _    := choose b may h i;
+    let _    := edge_alone b (way + 2);
+    let _    := put_cell b 0;
+    let x    := cells.load b seek.address |> sum b h |> single b 41;
+    let some := each_byte b x ones high 0 0 |> pair b 264 high;
+    let on   := number b 8 |> pair b 1 i;
+    let none := word b 0 0 |> pair b 270 some;
+    let _    := choose_alone b none (way + 3);
+    let _    := edge b (way + 1) on;
+    let _    := put_cell b 0;
+    let past := word b 1 0 |> pair b 258 some |> pair b 266 some;
+    let sums := pair b 259 (pair b 264 past ones) ones;
+    let more := word b 56 0 |> pair b 268 sums |> single b 274;
+    let to   := number b 4294967295 |> pair b 1 (pair b 1 i more);
+    jump b h to
+  )
+
+// Whether all eight are inside of each limit.
+let each_bound :=
+  | (b : bytes) (h k may : u32) : u32 -> match k with
+    | _ when k = cells.load b seek.limit_count -> may
+    | _ -> (
+      let row := seek.limits + 6 * k;
+      let v   := cells.load b row |> sum b h;
+      cells.load b (row + 4)
+        |> pair b 16 v
+        |> both b may
+        |> each_bound b h (k + 1)
+    )
+
+// The value that is the same for the new i. A number of the loop has to come along.
+let sum :=
+  | (b : bytes) (h v : u32) : u32 -> match cells.load b (moved + 2 * v) with
+    | 0 -> match seek.is_outer b h v with
+      | true  -> v
+      | false -> (
+        let w := match seek.is_literal b v with
+          | true  -> seek.value_of b v |> number b
+          | false -> (
+            let d := stand.definition b v;
+            let x := cells.load b (d + 2) |> sum b h;
+            let y := cells.load b (d + 4) |> sum b h;
+            pair b 1 x y
+          );
+        let _ := cells.store b (moved + 2 * v) w;
+        w
+      )
+    | _ -> cells.load b (moved + 2 * v)
+
+// The highest bit of the first byte that leaves the loop is 1 in the result, and of
+// none before that. For those behind it nothing is known. What a test takes away from a
+// byte borrows from the next one only if the byte is less.
+let each_byte :=
+  | (b : bytes) (x ones high k some : u32) : u32 -> match k with
+    | _ when k = cells.load b seek.test_count -> some
+    | _ -> (
+      let row   := seek.tests + 6 * k;
+      let eight := cells.load b (row + 4);
+      let (y, less) := match cells.load b row with
+        | 1 -> (x, eight)
+        | _ -> (pair b 266 x eight, ones);
+      let low  := pair b 258 y less;
+      let here := pair b 266 y high |> pair b 264 low;
+      let next := match some with
+        | 0 -> here
+        | _ -> pair b 265 some here;
+      each_byte b x ones high (k + 1) next
+    )
+
+// The endings: a jump, and a switch with one case, for zero. The last edge is still to
+// come.
+let jump :=
+  | (b : bytes) (n v : u32) : u32 -> (
+    let _ := put_cell b 23;
+    edge b n v
+  )
+
+let choose :=
+  | (b : bytes) (v n x : u32) : u32 -> (
+    let _ := open_switch b v;
+    edge b n x
+  )
+
+let choose_alone :=
+  | (b : bytes) (v n : u32) : u32 -> (
+    let _ := open_switch b v;
+    edge_alone b n
+  )
+
+let open_switch :=
+  | (b : bytes) (v : u32) : u32 ->
+    cells.load4 b place
+      |> pen.cell b 24
+      |> pen.cell b v
+      |> pen.cell b 1
+      |> pen.word b 0
+      |> cells.store4 b place
+
+// To block n with one value or none.
+let edge :=
+  | (b : bytes) (n v : u32) : u32 ->
+    cells.load4 b place
+      |> pen.cell b n
+      |> pen.cell b 1
+      |> pen.cell b v
+      |> cells.store4 b place
+
+let edge_alone :=
+  | (b : bytes) (n : u32) : u32 ->
+    cells.load4 b place |> pen.cell b n |> pen.cell b 0 |> cells.store4 b place

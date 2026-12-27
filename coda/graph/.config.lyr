@@ -244,13 +244,17 @@ let graft     := lib (name := "graft",     deps := [names, pen, ranges])
 
 let reduction := lib (name := "reduction", deps := [graft, pen])
 
+let seek      := lib (name := "seek",      deps := [stand])
+
+let eight     := lib (name := "eight",     deps := [seek, pen])
+
 let paired    := lib (name := "paired",    deps := [packed, graft])
 
 let plain     := lib (name := "plain",     deps := [reduction])
 
 let rewrite := lib (
   name := "rewrite",
-  deps := [numbering, interface, plain, paired],
+  deps := [numbering, interface, plain, paired, eight],
 )
 
 let idle      := lib (name := "idle",      deps := [graft])
@@ -316,7 +320,7 @@ let passes := lib (
   deps := [
     ranges, dead, share, pure, inputs, arms, line, charges, level, depth, frames,
     once, loads, checks, hoist, thread, given, inline, embed, move, loop, uncalled,
-    halt,
+    halt, seek,
   ],
 )
 
@@ -406,8 +410,9 @@ let {pub} project := package (
     plain, rewrite, idle, shelf,
     summary, ink, wide, helpers, halves, dead, share, pure, inputs, arms, line,
     charges, level, questions, depth, frames, once, loads, checks, hoist, thread,
-    inline, embed, move, loop, uncalled, halt, passes, wanted, notation,
-    dis_places, dis_out, dis_numbers, dis_names, dis_types, dis_code, dis_imports, dis,
+    inline, embed, move, loop, uncalled, halt, seek, eight, passes, wanted,
+    notation, dis_places, dis_out, dis_numbers, dis_names, dis_types, dis_code,
+    dis_imports, dis,
     asm_places, asm_text, asm_words, asm_floats, asm_numbers, asm_names, asm_cost,
     asm_named, asm_types, asm_code, asm_blocks, asm_strings, asm_imports, asm,
     binary (

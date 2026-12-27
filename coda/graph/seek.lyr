@@ -1,0 +1,409 @@
+// A loop that looks for a byte asks the same of one after the other:
+//
+//   block h (i)   i < end, or out of the loop
+//                 p = start + i   check (p < room)   x = load8 (base + p)
+//                 x is none of these bytes and not below that one, or out of the loop
+//                 jump h (i + 1)
+//
+// Eight bytes make one word, and a few operations on it tell whether one of them would
+// leave the loop, and which is the first. So four blocks come behind those of the
+// function:
+//
+//   first (i)     what stays the same: end - 7, room - 7 and each byte eight times
+//   turn (i)      i < end - 7 and p < room - 7, or jump h (i)
+//   word ()       if none of the eight leaves, jump turn (i + 8)
+//   last ()       jump h (i + how many of them stay)
+//
+// The way into the loop leads to the first of them. The loop itself stays as it is. It
+// takes the turn in which it ends, and those that have no whole word. What it does with
+// an i does not depend on how that came there. eight.lyr writes them. See reduction.md.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.graph.places
+
+let env.package.graph.cells
+
+let env.package.graph.homes
+
+let env.package.graph.code
+
+let env.package.graph.flow
+
+let env.package.graph.stand
+
+// Two bytes for each block: the first new block for a loop that starts there, or 0. No
+// function is written in place of a call at the same time, so there is room.
+let {pub} ways := stand.grafted
+
+// Four bytes for each loop: its first and its last block.
+let {pub} rows       := ways + 2 * places.block_room
+
+let row_room         := 64
+
+let {pub} loop_count := rows + 4 * row_room
+
+// What is known about the loop at hand. The counts of the rows below, the value that is
+// loaded and the one that the tests ask about, two bytes each.
+let {pub} limit_count := loop_count + 4
+
+let {pub} test_count  := limit_count + 2
+
+let item              := limit_count + 4
+
+let tested            := limit_count + 6
+
+let {pub} address     := limit_count + 8
+
+// Six bytes for each limit: a sum with i, what it has to stay below, and that less
+// seven. Six for each test: how it compares, with what, and the word for that.
+let {pub} limits := limit_count + 12
+
+let most_items   := 8
+
+let {pub} tests  := limits + 6 * most_items
+
+// The most instructions of a loop, and one more for each block behind the first.
+let most_steps := 64
+
+// Four new blocks have fewer values than these.
+let most_values := 192
+
+// The loop goes on if the byte is not equal to the value of a test, or not below it, or
+// not equal to a number that stands in the row itself.
+let equal          := 0
+
+let {pub} below    := 1
+
+let {pub} numbered := 2
+
+// Return how many loops get the new blocks.
+let {pub} function :=
+  | (b : bytes) (reached count values : u32) : u32 -> (
+    let _     := cells.clear b ways (ways + 2 * count);
+    let found := each_block b reached count values 0 0;
+    let _     := cells.store b loop_count found;
+    match found with
+      | 0 -> 0
+      | _ -> (
+        let _ := stand.mark_seek b;
+        found
+      )
+  )
+
+let each_block :=
+  | (b : bytes) (reached count values k found : u32) : u32 -> match k with
+    | _ when k = reached      -> found
+    | _ when found = row_room -> found
+    | _ when places.block_room < count + 4 * found + 4              -> found
+    | _ when places.value_room < values + most_values * (found + 1) -> found
+    | _ -> (
+      let s    := flow.nth b reached k;
+      let h    := header_of b s;
+      let more := match h with
+        | 0 -> false
+        | _ -> looks b h s;
+      match more with
+        | false -> each_block b reached count values (k + 1) found
+        | true  -> (
+          let _ := cells.store  b (ways + 2 * h)     (count + 4     * found);
+          let _ := cells.store4 b (rows + 4 * found) (h     + 65536 * s);
+          each_block b reached count values (k + 1) (found + 1)
+        )
+    )
+
+// The first block of a loop that this one closes by a jump with one value, or 0.
+let header_of :=
+  | (b : bytes) (s : u32) : u32 -> (
+    let last := flow.ending b s;
+    match code.operation b last with
+      | 23 -> match cells.load b (last + 4) with
+        | 1 -> (
+          let h := cells.load b (last + 2);
+          match true with
+            | _ when misses (flow.dominates b h s)   -> 0
+            | _ when 0 < cells.load b (ways + 2 * h) -> 0
+            | _                                      -> h
+        )
+        | _ -> 0
+      | _  -> 0
+  )
+
+// Whether the loop from h to s has the shape above. This fills the rows.
+let {pub} looks :=
+  | (b : bytes) (h s : u32) : bool -> (
+    let _    := cells.clear b limit_count limits;
+    let d    := cells.load b (flow.ending b s + 6) |> stand.definition b;
+    let more := cells.load b (d + 4);
+    match true with
+      | _ when misses (is_operation b d 1) -> false
+      | _ when misses (cells.load b (d + 2) = flow.first_value b h) -> false
+      | _ when misses (is_literal b more)       -> false
+      | _ when misses (value_of b more = 1)     -> false
+      | _ when misses (climbs b h s most_steps) -> false
+      | _                                       -> is_safe b
+  )
+
+let {pub} misses :=
+  | (test : bool) : bool -> match test with
+    | true  -> false
+    | false -> true
+
+// The place of an instruction, or 0, and whether it is this one with its type.
+let is_operation :=
+  | (b : bytes) (d cell : u32) : bool -> match d with
+    | 0 -> false
+    | _ -> cells.load b d = cell
+
+let {pub} is_literal :=
+  | (b : bytes) (v : u32) : bool -> is_operation b (stand.definition b v) 0
+
+let {pub} value_of :=
+  | (b : bytes) (v : u32) : u32 -> cells.load4 b (stand.definition b v + 2)
+
+// Go from the last block up to the first one. Each has to lead to the next. Only so
+// many instructions count, since many blocks can jump back to one that has a lot of
+// them.
+let climbs :=
+  | (b : bytes) (h n left : u32) : bool -> (
+    let list := flow.start b n;
+    let v    := flow.first_value b n + cells.load b list;
+    let rest := goes_over b h (code.after_list b list) v left;
+    match rest with
+      | 0            -> false
+      | _ when n = h -> true
+      | _ when 0 < cells.load b list -> false
+      | _ -> (
+        let over := flow.parent b n;
+        match goes_on b h (flow.ending b over) n with
+          | false -> false
+          | true  -> climbs b h over (rest - 1)
+      )
+  )
+
+// How many instructions may still come behind those of a block, or 0. Nobody can tell
+// how often such a block ran, but for one load and the checks of its address.
+let goes_over :=
+  | (b : bytes) (h at v left : u32) : u32 -> (
+    let (next, w) := code.step b at v;
+    match left with
+      | 0                -> 0
+      | _ when next = at -> left
+      | _ -> (
+        let fine := match code.operation b at with
+          | 27 -> loads b (cells.load b (at + 2)) v
+          | 31 -> cells.load b (at + 2) |> stand.definition b |> is_bound b h
+          | _  -> code.operation b at |> is_plain;
+        match fine with
+          | false -> 0
+          | true  -> goes_over b h next w (left - 1)
+      )
+  )
+
+// A literal, or an operation on words that cannot trap.
+let is_plain :=
+  | (op : u32) : bool -> match op with
+    | _ when op < 4 -> true
+    | _ when op < 8 -> false
+    | _             -> op < 21
+
+// A loop reads one byte a turn.
+let loads :=
+  | (b : bytes) (a v : u32) : bool -> match cells.load b item with
+    | 0 -> (
+      let _ := cells.store b item    v;
+      let _ := cells.store b address a;
+      true
+    )
+    | _ -> false
+
+// Whether a comparison bounds a sum with i.
+let is_bound :=
+  | (b : bytes) (h d : u32) : bool -> match is_operation b d 16 with
+    | false -> false
+    | true  -> bounds b h (cells.load b (d + 2)) (cells.load b (d + 4))
+
+let bounds :=
+  | (b : bytes) (h v end : u32) : bool -> match true with
+    | _ when misses (is_sum b h v 4)    -> false
+    | _ when misses (is_steady b h end) -> false
+    | _ when misses (is_literal b end)  -> add_row b limit_count limits v end
+    | _ when value_of b end < 8         -> false
+    | _                                 -> add_row b limit_count limits v end
+
+let add_row :=
+  | (b : bytes) (count to x y : u32) : bool -> (
+    let n := cells.load b count;
+    match n < most_items with
+      | false -> false
+      | true  -> (
+        let _ := cells.store4 b (to + 6 * n) (x + 65536 * y);
+        let _ := cells.store b count (n + 1);
+        true
+      )
+  )
+
+// A value from outside of the loop is the same in each turn.
+let {pub} is_outer :=
+  | (b : bytes) (h v : u32) : bool -> misses (flow.dominates b h (homes.block b v))
+
+// Whether a value is i and what stays the same, so it grows by one each turn.
+let is_sum :=
+  | (b : bytes) (h v left : u32) : bool -> match v with
+    | _ when v = flow.first_value b h -> true
+    | _ when left = 0                 -> false
+    | _ -> (
+      let d := stand.definition b v;
+      match is_operation b d 1 with
+        | false -> false
+        | true  -> (
+          let x := cells.load b (d + 2);
+          let y := cells.load b (d + 4);
+          match true with
+            | _ when is_steady b h y -> is_sum b h x (left - 1)
+            | _ when is_steady b h x -> is_sum b h y (left - 1)
+            | _                      -> false
+        )
+    )
+
+let is_steady :=
+  | (b : bytes) (h v : u32) : bool -> match is_outer b h v with
+    | true  -> true
+    | false -> is_literal b v
+
+// Whether the ending of a block leads to block n as long as the loop goes on. That is a
+// jump, a limit or a test, or a switch over the byte with an edge for each of some.
+let goes_on :=
+  | (b : bytes) (h last n : u32) : bool -> match code.operation b last with
+    | 23 -> cells.load b (last + 2) = n
+    | 24 -> (
+      let v := cells.load b (last + 2);
+      let d := stand.definition b v;
+      match true with
+        | _ when is_operation b d 27 -> (
+          let (edge, left) := code.first_edge b last;
+          passes_cases b v edge left n
+        )
+        | _ when misses (cells.load b (last + 4) = 1) -> false
+        | _ when 0 < cells.load4 b (last + 6)         -> false
+        | _ when is_operation b d 16 -> is_less b h d last n
+        | _ when is_operation b d 14 -> is_same b h d last n
+        | _                          -> false
+    )
+    | _  -> false
+
+// Where a switch over a comparison leads if that does not hold, and if it does.
+let if_not :=
+  | (b : bytes) (last : u32) : u32 -> cells.load b (last + 10)
+
+let if_so :=
+  | (b : bytes) (last : u32) : u32 -> code.after_edge b (last + 10) |> cells.load b
+
+let is_less :=
+  | (b : bytes) (h d last n : u32) : bool -> (
+    let x := cells.load b (d + 2);
+    let y := cells.load b (d + 4);
+    match if_so b last = n with
+      | true  -> bounds b h x y
+      | false -> match is_literal b y with
+        | false -> false
+        | true  -> match value_of b y with
+          | _ when 128 < value_of b y -> false
+          | _                         -> asks b h below x y
+  )
+
+// An i that is not the end stays below it, or it has passed it before.
+let is_same :=
+  | (b : bytes) (h d last n : u32) : bool -> (
+    let x := cells.load b (d + 2);
+    let y := cells.load b (d + 4);
+    match if_not b last = n with
+      | false -> false
+      | true  -> match is_byte b x with
+        | true  -> asks b h equal x y
+        | false -> match is_byte b y with
+          | true  -> asks b h equal y x
+          | false -> bounds b h x y
+  )
+
+let is_byte :=
+  | (b : bytes) (v : u32) : bool -> is_operation b (stand.definition b v) 27
+
+// The value for a test is the same in each turn.
+let asks :=
+  | (b : bytes) (h kind x y : u32) : bool -> match is_steady b h y with
+    | true  -> asks_about b x kind y
+    | false -> false
+
+// All tests ask about one byte.
+let asks_about :=
+  | (b : bytes) (x kind y : u32) : bool -> match cells.load b tested with
+    | 0 -> (
+      let _ := cells.store b tested x;
+      add_row b test_count tests kind y
+    )
+    | _ when cells.load b tested = x -> add_row b test_count tests kind y
+    | _                              -> false
+
+// A switch over the byte itself: no case may lead to block n, and the last edge has to.
+let passes_cases :=
+  | (b : bytes) (v edge left n : u32) : bool -> match left with
+    | 1 -> cells.load b edge = n
+    | _ -> match is_case b v edge n with
+      | false -> false
+      | true  -> (
+        let (following, rest) := code.next_edge b edge left;
+        passes_cases b v following rest n
+      )
+
+// The literal of a case stands in front of its edge. It becomes a test for that number.
+let is_case :=
+  | (b : bytes) (v edge n : u32) : bool -> match cells.load b edge = n with
+    | true  -> false
+    | false -> asks_about b v numbered (cells.load b (edge - 4))
+
+// Whether the tests ask about the byte that the loop reads, and all eight of a word are
+// in the memory if the first passes the limits. The loop could end at a byte before
+// another one that is outside, and then it must not trap.
+let is_safe :=
+  | (b : bytes) : bool -> match cells.load b test_count with
+    | 0 -> false
+    | _ -> match cells.load b tested = cells.load b item with
+      | false -> false
+      | true  -> (
+        let a := cells.load b address;
+        match is_inside b 0 a 0 with
+          | true  -> true
+          | false -> is_sum_inside b (stand.definition b a)
+      )
+
+let is_sum_inside :=
+  | (b : bytes) (d : u32) : bool -> match is_operation b d 1 with
+    | false -> false
+    | true  -> (
+      let x := cells.load b (d + 2);
+      let y := cells.load b (d + 4);
+      match is_literal b x with
+        | true  -> is_inside b (value_of b x) y 0
+        | false -> match is_literal b y with
+          | true  -> is_inside b (value_of b y) x 0
+          | false -> false
+    )
+
+// Whether one of the limits says that a value is less than a number, and all addresses
+// from `base` up to that many more are in the memory.
+let is_inside :=
+  | (b : bytes) (base v k : u32) : bool -> match k with
+    | _ when k = cells.load b limit_count -> false
+    | _ -> (
+      let end := cells.load b (limits + 6 * k + 2);
+      match cells.load b (limits + 6 * k) with
+        | _ when misses (is_literal b end) -> is_inside b base v (k + 1)
+        | _ when cells.load b (limits + 6 * k) = v -> (
+          let last := base + (value_of b end - 1);
+          match last with
+            | _ when last < base -> false
+            | _                  -> last / 65536 < cells.load4 b places.memory
+        )
+        | _                                        -> is_inside b base v (k + 1)
+    )

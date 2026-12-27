@@ -7,7 +7,8 @@
 //   moved            that text with each literal in front of its use, since Wire v2 has
 //                    them only as operands. moved.lyr does this without the graph.
 //   moved 0 2 1      the same with the blocks in this order. In Wire v2 a block stands
-//                    behind those that dominate it.
+//                    behind those that dominate it. Each function has an order behind `; `,
+//                    and those behind the last keep theirs.
 //   ! REFUSAL        nothing, and `convert` says why
 //
 // A result is the first of these that holds. The module of Wire v2 also has to be valid,

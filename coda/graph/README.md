@@ -439,6 +439,7 @@ did. With `some` it runs as many of them as [fit](#size-of-a-request).
 | `loads` | Takes the word of an earlier `store32`, `load32` or `load8`, or of a `store8` that is surely a byte, [instead of a load](checks.md#what-a-load-knows) at the same address, if no store and no call can come between. `load16` and `load64` stay | [M6](../optimizations/memory.md) |
 | `checks` | Drops a check that is there already, and lets [one check stand for several](checks.md#one-check-for-two) of neighbouring addresses | K1 |
 | `hoist` | Moves loop-invariant pure, non-trapping computations (and loop-local constants that feed them) out of single-entry natural loops into a ready preheader block. Also recognizes [two integer reductions](reduction.md) | [L2, L5, L13](../optimizations/loops.md) |
+| `seek` | Lets a loop that looks for a byte ask for [eight of them at a time](reduction.md#a-byte-that-a-loop-looks-for). The loop has to read one byte of the memory a turn and do nothing else | [L13](../optimizations/loops.md) |
 
 Every pass also leaves out the blocks that no path reaches any more (C2).
 
@@ -466,18 +467,16 @@ runs](../../tests/compiler/coda/graph/README.md#passes) finds that.
   earlier access at the same address dominates. Any other load may trap
   even when nobody reads it, and any store or call clears known memory facts.
 - A loop that decides nothing stays. It may run forever.
-- [Inputs](inputs.lyr) starts with the inputs of reachable blocks after the
-  entry. When a value stands for an input, only the inputs that received it
-  need another look. They now depend on the replacement. This also works
-  around a loop, where a value can come back to its own input.
-  Arguments that already agree stay equal through later replacements.
-  At a disagreement the pass remembers where to resume after the first
-  argument. Later comparisons skip the others that agreed. Their edges
-  still matter when looking for [halves of a word](shorter.md#halves-that-a-block-gets).
-  Once an input has a replacement it needs no more notifications. At
-  the end the pass follows replacements in reverse order of their rounds.
-  Each then points straight to the value whose definition stays, even
-  if that definition becomes a literal.
+- [Inputs](inputs.lyr) starts with the inputs of reachable blocks after the entry. When
+  a value stands for an input, only the inputs that received it need another look.
+  They now depend on the replacement. This also works around a loop, where a value can
+  come back to its own input. Arguments that already agree stay equal through later
+  replacements. At a disagreement the pass remembers where to resume after the first
+  argument. Later comparisons skip the others that agreed. Their edges still matter
+  when looking for [halves of a word](shorter.md#halves-that-a-block-gets). Once an
+  input has a replacement it needs no more notifications. At the end the pass follows
+  replacements in reverse order of their rounds. Each then points straight to the
+  value whose definition stays, even if that definition becomes a literal.
 
 No pass runs another one. `line` and `inputs` show more to `fold` and
 `share`. A test that is one value for all its uses tells `ranges` more, and
@@ -496,7 +495,7 @@ A program of C0 needs fewer of them. The line `all` stands for `some` with these
 ranges halt inputs inline share thread line embed uncalled fold share thread line
 embed inline uncalled loads given fold share ranges dead line embed uncalled thread
 line loads embed inline move move uncalled jumps inputs share ranges dead thread
-frames given once loads fold share ranges checks line hoist charges dead
+frames given once loads fold share ranges checks line hoist seek charges dead
 ```
 
 `./x boot` and [`lyr build`](../arch/x64/README.md#programs-of-lyr-build) use it.
@@ -653,7 +652,7 @@ of `coda/graph` and its seven programs.
 | [pen.lyr](pen.lyr) | The space for new code |
 | [rewrite.lyr](rewrite.lyr), [numbering.lyr](numbering.lyr), [plain.lyr](plain.lyr), [graft.lyr](graft.lyr), [detours.lyr](detours.lyr) | The function written again with that, which blocks it still has and their numbers, the instructions that only get other numbers, a function in the place of a call to it, and the edges that pass blocks |
 | [shelf.lyr](shelf.lyr), [idle.lyr](idle.lyr) | When the first pass fits the budget and reads functions, keep the blocks found during verification as space allows. The blocks and the record of passes that found nothing last until the code changes. A pass that returns 0 must leave the tables of stand.lyr as `begin` made them |
-| [fold.lyr](fold.lyr), [ranges.lyr](ranges.lyr), [dead.lyr](dead.lyr), [share.lyr](share.lyr), [pure.lyr](pure.lyr), [inputs.lyr](inputs.lyr), [line.lyr](line.lyr), [arms.lyr](arms.lyr), [thread.lyr](thread.lyr), [charges.lyr](charges.lyr), [frames.lyr](frames.lyr), [once.lyr](once.lyr), [loads.lyr](loads.lyr), [checks.lyr](checks.lyr), [hoist.lyr](hoist.lyr) | The passes on one function |
+| [fold.lyr](fold.lyr), [ranges.lyr](ranges.lyr), [dead.lyr](dead.lyr), [share.lyr](share.lyr), [pure.lyr](pure.lyr), [inputs.lyr](inputs.lyr), [line.lyr](line.lyr), [arms.lyr](arms.lyr), [thread.lyr](thread.lyr), [charges.lyr](charges.lyr), [frames.lyr](frames.lyr), [once.lyr](once.lyr), [loads.lyr](loads.lyr), [checks.lyr](checks.lyr), [hoist.lyr](hoist.lyr), [seek.lyr](seek.lyr), [eight.lyr](eight.lyr) | The passes on one function, and the blocks that `seek` adds |
 | [summary.lyr](summary.lyr), [level.lyr](level.lyr), [depth.lyr](depth.lyr), [questions.lyr](questions.lyr) | Whole-module function summaries: actions, traps and divergence, whether each function gives back its room, and [how much of it is left](frames.md#room-that-surely-is-there) when it starts |
 | [inline.lyr](inline.lyr), [embed.lyr](embed.lyr), [move.lyr](move.lyr), [given.lyr](given.lyr), [loop.lyr](loop.lyr), [halt.lyr](halt.lyr), [uncalled.lyr](uncalled.lyr) | The passes on calls |
 | [print.lyr](print.lyr) | Cells as the text of a module |
