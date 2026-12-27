@@ -79,14 +79,14 @@ let late_step :=
 let trace_plain := 8388608
 
 // A step for each 128 bytes of the values, the events and the texts, see trace_region,
-// and one more for each 80 bytes behind trace_plain.
+// and one more for each 40 bytes behind trace_plain.
 let trace_steps :=
   | (v : bytes) : u32 -> (
     let values := load_word v 12 - run_value_base;
     let events := event_row (event_count v) - run_event_base;
     let length := values + events + load_word v run_text_base;
     let more   := match trace_plain < length with
-      | true  -> (length - trace_plain) / 80
+      | true  -> (length - trace_plain) / 40
       | false -> 0;
     length / 128 + more
   )

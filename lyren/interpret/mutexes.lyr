@@ -14,9 +14,10 @@ let names_mutex :=
     let family := first_child b head;
     match true with
       | _ when opposite (node_kind b head = tree_select) -> false
-      | _ when opposite (mutex_word b family)            -> false
-      | _ when local_place b v family -> false
-      | _                             -> lookup_declaration b v family = 0
+      | _ when 0 < word_code b family         -> false
+      | _ when opposite (mutex_word b family) -> false
+      | _ when local_place b v family         -> false
+      | _                                     -> lookup_declaration b v family = 0
   )
 
 // Whether an operation lends its first argument. One that makes a mutex takes it.
@@ -34,9 +35,6 @@ let lends_mutex :=
           | writes_guarded -> true
           | no_mutex       -> false
     )
-
-let locks_value :=
-  | (v : bytes) (value : u32) : bool -> value_kind v value - value_mutex < 2
 
 let evaluate_mutex :=
   | (b v : bytes) (head argument at : u32) : u32 -> (
