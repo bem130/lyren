@@ -99,7 +99,7 @@ let halves : u32 -> u32 :=
   | 0 -> 0
   | x -> match half x with
     | some n -> n
-    | _      -> match x with
+    | _ -> match x with
       | n -> n + 100
 ```
 

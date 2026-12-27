@@ -8,8 +8,8 @@ let word_type : type 0 := (
   | word_of
 )
 
-let described : code -> type 0 := elim (
-  | (c : code) -> type 0
-) word_type ((w : word_type, word_type))
+let described : code -> type 0 := elim (| (c : code) -> type 0) word_type (
+  (w : word_type, word_type)
+)
 
 let turned : code -> code := elim (| (c : code) -> code) pair word
