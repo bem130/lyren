@@ -319,7 +319,7 @@ answer the request. Its clause must resume, and a clause that pauses
 is still unsupported in native code. The
 [native unwind stack](../generate/turns.md#children-that-pause) runs the
 close without converting the outcome to a `result`. See
-[EFF.HOST.075–077](../.x/tests/effects/host/cleanup.lyr).
+[EFF.HOST.075–078](../.x/tests/effects/host/cleanup.lyr).
 
 Other work, including a call through a local of the same name or one with
 a computed argument, still uses the two attempts. For such work the

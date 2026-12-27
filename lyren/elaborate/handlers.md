@@ -255,11 +255,14 @@ let request_0 :=
 ```
 
 So each step on the way drops what the computation holds, the newest first, and closes
-the links and arenas inside. `request_left` keeps the words of the error that `ANSWERS`
-gives and names the link of the handler. Behind the computation of a handler, `left_past`
-compares that link with its own and goes on to leave if it is another one. An `attempt`
-does the same with `left_on`, but only where the generator knows that a request may come
-by. It keeps these operations in the set of
+the links and arenas inside. `request_left` keeps the operation's inputs and
+names the link of the handler. Behind the computation of a handler, `left_past`
+compares that link with its own and goes on to leave if it is another one.
+Only then does it take the handler's inputs from the matching link. A
+[close on the way out](../.x/tests/effects/host/cleanup.lyr) may have changed them,
+as in EFF.HOST.078.
+An `attempt` passes requests on with `left_on` only where the generator
+knows that a request may come by. It keeps these operations in the set of
 [what a function may fail with](../generate/raised.lyr).
 
 `SETTLED` opens a link that answers nothing, around that of the handler. So a clause runs

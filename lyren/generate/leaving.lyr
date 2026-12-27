@@ -2,8 +2,9 @@
 // failure does, with the status 1, so each step on its way undoes what the computation
 // holds. Word 52 of the machine tells why: from immediate_base on it names the link of
 // the handler that takes the request. The kept words are those of the error that ANSWERS
-// gives there: a tag for each result in it, the inputs of the handler, those of the
-// operation, and zeros.
+// gives there: a tag for each result in it, space for the inputs of the handler,
+// the inputs of the operation, and zeros. The handler keeps its inputs until
+// every cleanup has run, since a cleanup can make another request.
 //
 //   let request_4 :=
 //     | (m : bytes) (top link v1 : u32) : (u32, u32) -> match link_call m link with
@@ -185,6 +186,10 @@ let lower_answered :
     let _     := emit_variable g status;
     let _     := emit_byte     g 32;
     let _     := emit_variable g link;
+    let _     := emit_byte     g 32;
+    let _     := emit_decimal  g words;
+    let _     := emit_byte     g 32;
+    let _     := emit_decimal g (count_left b asked 0 - 1);
     let _     := end_step g passed at;
     let whole := answered_type g ty cause inputs at;
     match true with
@@ -279,13 +284,8 @@ let emit_left_words : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
       let _ := emit_decimal g i;
       let _ := emit_byte    g 32;
       let _ := match true with
-        | _ when i < ones -> emit_byte g 49
-        | _ when i < tags -> emit_byte g 48
-        | _ when i < tags + states -> (
-          let _ := emit_text g "(block_word m link ";
-          let _ := emit_decimal g (link_inputs + i - tags);
-          emit_byte g 41
-        )
+        | _ when i < ones          -> emit_byte g 49
+        | _ when i < tags + states -> emit_byte g 48
         | _ when i < tags + states + words -> (
           let _ := emit_byte g 118;
           emit_decimal g (i - tags - states + 1)
@@ -330,15 +330,31 @@ let split_left : bytes -> u32 -> u32 :=
       )
   )
 
+// With several exits the error is a nest of results. Skip each err tag
+// and the first ok tag, if any, to fill in the current inputs of the link.
+let emit_left_offset : bytes -> u32 :=
+  | g -> (
+    let _ := emit_text g "\nlet left_offset :=\n  | (m : bytes) (i tags : u32)";
+    let _ := emit_text g " : u32 -> match i = tags with\n    | true -> i";
+    let _ := emit_text g "\n    | false -> match kept m i with";
+    let _ := emit_text g "\n      | 0 -> i + 1";
+    emit_text g "\n      | _ -> left_offset m (i + 1) tags\n"
+  )
+
 // What the program needs for them, behind its request_N.
 let emit_leaving : bytes -> u32 :=
   | g -> (
+    let _ := emit_left_offset g;
     let _ := emit_text g "\nlet request_left :=\n  | (m : bytes) (link _ : u32)";
     let _ := emit_text g " : (u32, u32) -> failed_with m (immediate_base + link)\n";
-    let _ := emit_text g "\nlet left_past :=\n  | (m : bytes) (status link : u32)";
+    let _ := emit_text g "\nlet left_past :=\n  | (m : bytes)";
+    let _ := emit_text g " (status link states tags : u32)";
     let _ := emit_text g " : (u32, u32) -> match status with\n    | 1 -> ";
     let _ := emit_text g "match word_at m 52 = immediate_base + link with";
-    let _ := emit_text g "\n      | true  -> (0, 0)\n      | false -> (1, 0)";
+    let _ := emit_text g "\n      | true  -> (0, copy_words m (block_start m link + ";
+    let _ := emit_decimal g (link_inputs * 4);
+    let _ := emit_text g ")\n        (machine_kept_base + left_offset m 0 tags * 4)";
+    let _ := emit_text g " states)\n      | false -> (1, 0)";
     let _ := emit_text g "\n    | _ -> (0, 0)\n";
     let _ := emit_text g "\nlet left_on :=\n  | (m : bytes) (status : u32)";
     let _ := emit_text g " : (u32, u32) -> match status with\n    | 1 -> ";
