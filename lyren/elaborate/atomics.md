@@ -23,8 +23,8 @@ order means between threads.
 ## Cells
 
 - `atomic t` is a cell of an integer type `t` of 8, 16, 32 or 64 bits, signed or
-  not. Any other `t` is `unsupported type`, since the chapter leaves it to the
-  target or asks for a certified lowering, as for a pointer.
+  not, or of a [state](#states). Any other `t` is `unsupported type`, since the chapter
+  leaves it to the target or asks for a certified lowering, as for a pointer.
 - `atomic.new e` makes a cell and has no effect, since no other thread sees a
   new one. Only section 9.8 of the design book gives this name.
 - The numeral of `atomic.new 0` takes its type from another use, as in
@@ -79,9 +79,41 @@ order means between threads.
   effect `sync` stays on its worker, see [turns](../generate/turns.md#tasks-on-other-workers).
   Cells that several workers share are not lowered yet.
 
+## States
+
+`t` may be a sum whose constructors have no payload, if it has no type parameter:
+
+```lyren
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (| s -> true)
+  (| old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done)))
+
+let start : ref (atomic run) -> bool / sync :=
+  | c -> match atomic.compare_exchange c idle running acq_rel relaxed with
+    | ok _  -> true
+    | err _ -> false
+```
+
+- Such a cell takes `load`, `store`, `swap` and the two comparisons. `fetch_add` and the
+  other updates compute with a number, and a state is none, so they are `rejected type`.
+- A comparison writes if the cell holds the same constructor as the expected state. This
+  needs no `=` of the program, which has none for states outside of a condition.
+- `done` for `running` is `rejected type` in `start`, by the [relation](transitions.md) of
+  `run`. So is a store or a swap that no old state allows. One that only some old states
+  allow is not proved, since nothing tells what it replaces.
+- `atomic.new idle` makes an `atomic phase`. For an `atomic run` write the type, as in
+  `let c : atomic run := atomic.new idle`.
+- A sum with a payload stays `unsupported type`. Its values take more than one word, and no
+  operation of a processor replaces them at once.
+
 ## Conditions that hold for every thread
 
-`t` may be a [refinement](refinements.md) of such an integer. Then each number that any
+`t` may be a [refinement](refinements.md) of such an integer or sum. Then each number that any
 thread reads there meets its condition, whatever the orders are, as nobody can write
 another one:
 

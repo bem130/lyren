@@ -1,0 +1,36 @@
+// attack: the twin of stepped_atomic_state_failed, which matches on that state
+// source: own
+// expect: value 2
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (
+  | s -> true
+) (| old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done)))
+
+let told : run -> u32 :=
+  | p -> match p with
+    | idle    -> 0
+    | running -> 1
+    | done    -> 2
+
+let twice : ref (atomic run) -> () / (sync, diverge) :=
+  | c -> match atomic.compare_exchange c idle running acq_rel acquire with
+    | ok _ -> twice c
+    | err found -> match found with
+      | running -> (
+        let _ := atomic.compare_exchange c running done acq_rel relaxed;
+        ()
+      )
+      | _       -> ()
+
+let main :=
+  | () -> (
+    let c : atomic run := atomic.new idle;
+    let _ := twice c;
+    told (atomic.load c acquire)
+  )

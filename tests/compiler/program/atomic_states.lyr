@@ -1,0 +1,32 @@
+// Two tasks try to take one step between two named states, and one of them succeeds. Both
+// have the effect sync, so they stay on the worker of the cell. The task beside them
+// leaves.
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (| s -> true)
+  (| old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done)))
+
+let start : ref (atomic run) -> u32 / sync :=
+  | c -> match atomic.compare_exchange c idle running acq_rel acquire with
+    | ok _  -> 1
+    | err _ -> 0
+
+let steps :=
+  | (workers : u32) -> (
+    let c : atomic run := atomic.new idle;
+    let (beside, starts) := with (scope workers) (
+      let first  := fork (future (start c));
+      let second := fork (future (start c));
+      let alone  := fork (future (workers - workers + 7));
+      (alone.await, first.await + second.await)
+    );
+    let ended := atomic.compare_exchange c running done release relaxed;
+    (beside, starts, ended, atomic.load c acquire)
+  )
+
+let main :=
+  | () -> (steps 1, steps 4)

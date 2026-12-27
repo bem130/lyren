@@ -1,6 +1,6 @@
 // Check atomic cells, the operations of chapter 22 that name one and the memory
 // order that each of them takes. An atomic cell holds an integer of 8, 16, 32 or
-// 64 bits. It has one owner and never copies, and a shared loan is enough to
+// 64 bits, or a state. It has one owner and never copies, and a shared loan is enough to
 // operate on it. Every operation has the effect sync, whatever its order.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
@@ -13,7 +13,7 @@ let names_atomic : bytes -> bytes -> u32 -> bool :=
     | true  -> prelude_head b e (first_child b head) word_atomic
     | false -> false
 
-// The type atomic t. Only an integer type with a cell is read here, and
+// The type atomic t. Only an integer type with a cell and a state are read here, and
 // an unsupported one is no error, since chapter 22 leaves it to the target.
 let atomic_type_of : bytes -> bytes -> u32 -> u32 -> u32 :=
   | b e argument at -> (
@@ -23,7 +23,7 @@ let atomic_type_of : bytes -> bytes -> u32 -> u32 -> u32 :=
     match true with
       | _ when elaborate_failed e          -> 0
       | _ when 0 < next_sibling b argument -> unsupported e missing_type_form at
-      | _ when atomic_width e (carrier_of e held) ->
+      | _ when atomic_contents e (carrier_of e held) ->
         new_type e type_atomic held 0 0 at
       | _ -> unsupported e missing_type_form (node_start b argument)
   )
@@ -74,6 +74,8 @@ let atomic_operation : bytes -> bytes -> u32 -> atomic_call -> u32 -> u32 -> u32
     let ended := end_loans e lent result;
     let _     := match held with
       | 0 -> 0
+      | _ when 0 < joins_old call * state_count e (carrier_of e held) ->
+        reject_rule e rule_type (node_start b head)
       | _ -> ask_cell e held;
     let _ := match held with
       | 0 -> 0

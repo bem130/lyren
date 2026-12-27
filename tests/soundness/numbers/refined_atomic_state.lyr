@@ -1,0 +1,21 @@
+// attack: a swap leaves a state that the type excludes
+// source: own
+// expect: refused
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let busy := refine phase (| s -> (s = running) ∨ (s = done))
+
+let main :=
+  | () -> (
+    let c : atomic busy := atomic.new running;
+    let _ := atomic.swap c idle acq_rel;
+    match atomic.load c acquire with
+      | idle    -> 0
+      | running -> 1
+      | done    -> u32 2
+  )

@@ -477,9 +477,19 @@ let compared : bytes -> u32 -> u32 :=
     | unstated -> step
     | truth    -> step
     | related  -> steps.first p step
-    | both     -> compared p (steps.first p step)
-    | either   -> compared p (steps.first p step)
+    | both     -> compared_side p step
+    | either   -> compared_side p step
     | denied   -> compared p (steps.first p step)
+
+// A truth compares nothing, as the first condition of refine phase (| s -> true).
+let compared_side : bytes -> u32 -> u32 :=
+  | p step -> match steps.statement_kind p (steps.first p step) with
+    | truth    -> compared p (steps.second p step)
+    | unstated -> compared p (steps.first  p step)
+    | related  -> compared p (steps.first  p step)
+    | both     -> compared p (steps.first  p step)
+    | either   -> compared p (steps.first  p step)
+    | denied   -> compared p (steps.first  p step)
 
 // Of the facts that say that one of two statements holds, the last ones are tried for a
 // proof by cases. More of them would take the searches of other questions.

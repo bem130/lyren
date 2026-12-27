@@ -58,6 +58,8 @@ Each of these changes makes the suite fail:
 - [atomic_tasks.lyr](atomic_tasks.lyr) checks that tasks which operate on an
   atomic cell stay on its worker, where no update is lost. The replay counts
   the one task beside them that may leave.
+- [atomic_states.lyr](atomic_states.lyr) does the same for a cell of named
+  states, where one of two tasks takes the step.
 - [mutex_tasks.lyr](mutex_tasks.lyr) makes two children add to the same
   protected word. All three children can leave. With one or four
   workers the parent must see both additions.
