@@ -125,13 +125,13 @@ let countdown_call :
       (owner, clause, stride, order)
     )
 
-// A word in a guard has a value at this visit and a change per
-// subsequent visit, both modulo 2^32. Keep track of a use of the
-// subject even when the change is zero. A different name, possibly
-// signed, is never evidence about this u32 counter.
+// Keep the current word, the change to the next visit and the change
+// in that difference, all modulo 2^32. The flag records a use of the
+// subject even when both differences vanish. A different name,
+// possibly signed, is never evidence about this u32 counter.
 let guard_term := (
   | unavailable_word
-  | guard_series (bool, u32, u32)
+  | guard_series (bool, u32, u32, u32)
 )
 
 let guard_operand : bytes -> bytes -> u32 -> u32 -> (u32, u32) -> guard_term :=
@@ -144,7 +144,7 @@ let guard_operand : bytes -> bytes -> u32 -> u32 -> (u32, u32) -> guard_term :=
       | _ when kind = tree_name  -> (
         let (value, stride) := count;
         match same_selector b state subject node with
-          | true  -> guard_series (true, value, 0 - stride)
+          | true  -> guard_series (true, value, 0 - stride, 0)
           | false -> unavailable_word
       )
       | _ when kind = tree_infix -> match selector_descend state at with
@@ -159,7 +159,7 @@ let guard_operand : bytes -> bytes -> u32 -> u32 -> (u32, u32) -> guard_term :=
       | _ -> (
         let (known, n) := selector_word b node;
         match known with
-          | true  -> guard_series (false, n, 0)
+          | true  -> guard_series (false, n, 0, 0)
           | false -> unavailable_word
       )
   )
@@ -172,17 +172,37 @@ let guard_either : bool -> bool -> bool :=
 let guard_binary : u32 -> guard_term -> guard_term -> guard_term :=
   | op left right -> match left with
     | unavailable_word -> unavailable_word
-    | guard_series (a, x, dx) -> match right with
+    | guard_series (a, x, dx, ddx) -> match right with
       | unavailable_word -> unavailable_word
-      | guard_series (c, y, dy) -> (
+      | guard_series (c, y, dy, ddy) -> (
         let uses_input := guard_either a c;
         match op with
-          | 43                 -> guard_series (uses_input, x + y, dx + dy)
-          | 45                 -> guard_series (uses_input, x - y, dx - dy)
-          | 42 when opposite a -> guard_series (c, x * y, x  * dy)
-          | 42 when opposite c -> guard_series (a, x * y, dx * y)
-          | _                  -> unavailable_word
+          | 43 -> guard_series (uses_input, x + y, dx + dy, ddx + ddy)
+          | 45 -> guard_series (uses_input, x - y, dx - dy, ddx - ddy)
+          | 42 -> guard_product uses_input (x, dx, ddx) (y, dy, ddy)
+          | _  -> unavailable_word
       )
+
+// A constant can scale either series. For two linear factors, the
+// next product is (x + dx) * (y + dy). Its difference changes by
+// 2 * dx * dy per visit. Higher degrees need more differences.
+let guard_product : bool -> (u32, u32, u32) -> (u32, u32, u32) -> guard_term :=
+  | uses_input left right -> (
+    let (x, dx, ddx) := left;
+    let (y, dy, ddy) := right;
+    let value := x * y;
+    match true with
+      | _ when fixed_series dx ddx -> guard_series (uses_input, value, x * dy, x * ddy)
+      | _ when fixed_series dy ddy -> guard_series (uses_input, value, dx * y, ddx * y)
+      | _ when 0 < ddx             -> unavailable_word
+      | _ when 0 < ddy             -> unavailable_word
+      | _ -> guard_series (uses_input, value, (x + dx) * (y + dy) - value, 2 * dx * dy)
+  )
+
+let fixed_series : u32 -> u32 -> bool :=
+  | dx ddx -> match dx with
+    | 0 -> ddx = 0
+    | _ -> false
 
 // A run includes the current visit. The length counts only additional
 // visits on which the answer cannot change. Zero is useful evidence
@@ -197,39 +217,70 @@ let shorter_run : u32 -> u32 -> u32 :=
     | true  -> x
     | false -> y
 
-// Interpret the change as a signed step. Between wraps the two sides
-// are straight lines. Stop before either wraps or their order changes.
+// Number of applications of a fixed signed step before the word wraps.
 let before_wrap : u32 -> u32 -> u32 :=
   | x dx -> match true with
     | _ when dx = 0          -> 4294967295
     | _ when dx < 2147483648 -> (4294967295 - x) / dx
     | _                      -> x / (0 - dx)
 
-// x starts below y. Adding the sign bit puts signed steps in unsigned
-// order. Only a faster lower side can close the gap. In that case the
-// positive difference of the steps fits in one unsigned word.
-let below_run : u32 -> u32 -> u32 -> u32 -> u32 :=
-  | x dx y dy -> (
-    let span := shorter_run (before_wrap x dx) (before_wrap y dy);
-    match dy + 2147483648 < dx + 2147483648 with
-      | true  -> shorter_run span ((y - x - 1) / (dx - dy))
+let step_magnitude : u32 -> u32 :=
+  | dx -> match dx < 2147483648 with
+    | true  -> dx
+    | false -> 0 - dx
+
+// Return the smallest and largest signed steps and how many steps they
+// cover. Adding the sign bit maps signed order to unsigned order for
+// before_wrap. Limit the drift to the initial magnitude to keep the
+// bounds tight. The first step still counts even when it is zero.
+let step_bounds : u32 -> u32 -> (u32, u32, u32) :=
+  | dx ddx -> match ddx with
+    | 0 -> (dx, dx, 4294967295)
+    | _ -> (
+      let span := shorter_run (before_wrap (dx + 2147483648) ddx)
+        (step_magnitude dx / step_magnitude ddx);
+      let last := dx + span * ddx;
+      match ddx < 2147483648 with
+        | true  -> (dx,   last, span + 1)
+        | false -> (last, dx,   span + 1)
+    )
+
+// x starts below y. Bound each word between the paths taken with its
+// smallest and largest steps. Stop before either word could wrap or
+// the fastest possible approach could close the gap.
+let below_run : (u32, u32, u32) -> (u32, u32, u32) -> u32 :=
+  | left right -> (
+    let (x, dx, ddx) := left;
+    let (y, dy, ddy) := right;
+    let (low_x, high_x, nx) := step_bounds dx ddx;
+    let (low_y, high_y, ny) := step_bounds dy ddy;
+    let first  := shorter_run (before_wrap x     low_x)  (before_wrap x  high_x);
+    let second := shorter_run (before_wrap y     low_y)  (before_wrap y  high_y);
+    let span   := shorter_run (shorter_run first second) (shorter_run nx ny);
+    match low_y + 2147483648 < high_x + 2147483648 with
+      | true  -> shorter_run span ((y - x - 1) / (high_x - low_y))
       | false -> span
   )
 
-let comparison_run : u32 -> u32 -> u32 -> u32 -> u32 :=
-  | x dx y dy -> match true with
-    | _ when x < y   -> below_run x dx y dy
-    | _ when y < x   -> below_run y dy x dx
-    | _ when dx = dy -> 4294967295
-    | _              -> 0
+let comparison_run : (u32, u32, u32) -> (u32, u32, u32) -> u32 :=
+  | left right -> (
+    let (x, dx, ddx) := left;
+    let (y, dy, ddy) := right;
+    match true with
+      | _ when x < y              -> below_run left  right
+      | _ when y < x              -> below_run right left
+      | _ when opposite (dx = dy) -> 0
+      | _ when ddx = ddy          -> 4294967295
+      | _                         -> 0
+  )
 
 let guard_compare : u32 -> guard_term -> guard_term -> guard_run :=
   | op left right -> match left with
     | unavailable_word -> unknown_guard
-    | guard_series (a, x, dx) -> match right with
+    | guard_series (a, x, dx, ddx) -> match right with
       | unavailable_word -> unknown_guard
-      | guard_series (c, y, dy) -> (
-        let span := comparison_run x dx y dy;
+      | guard_series (c, y, dy, ddy) -> (
+        let span := comparison_run (x, dx, ddx) (y, dy, ddy);
         match op with
           | _ when opposite (guard_either a c) -> unknown_guard
           | 60 -> steady_guard (x < y, span)

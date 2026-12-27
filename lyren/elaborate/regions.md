@@ -140,11 +140,19 @@ For example, starting at 2, `n * 2 < 4` first holds at 1, after one
 exchange. At the same starting word, `n + 1 < 3 - n` still fails at 1, so
 the exit at zero wins after two exchanges.
 
-For each side, compute its current word and its change per visit.
-Since [unsigned arithmetic wraps](../.x/spec/14-data.md#arithmetic),
-`2 * n < 4` also holds at 2147483649. The two sides keep their order
-until they meet, pass each other or wrap. For
-[comparisons joined by `∧` or `∨`](../.x/tests/ownership/allocation/conditions.lyr),
+For [products of two linear expressions](../.x/tests/ownership/allocation/quadratic.lyr),
+keep the current word and its first two differences. For example,
+`(n - 3) * (n - 2)` takes the values 0, 0 and 2 on visits to 3, 2 and 1.
+The first difference starts at zero and increases by two per visit.
+Treating that initial zero as a constant step would miss
+[the exit at 1](../../tests/compiler/placement/values/call_square_flat.lyr).
+
+The checker and generator bound the steps on each side of a comparison.
+They skip visits only while the words keep their order and neither can
+wrap. Since [unsigned arithmetic wraps](../.x/spec/14-data.md#arithmetic),
+`2 * n < 4` also holds at 2147483649, and
+[`n * n = 0` holds at 65536](../../tests/compiler/placement/values/call_square.lyr).
+For [comparisons joined by `∧` or `∨`](../.x/tests/ownership/allocation/conditions.lyr),
 keep the shorter interval where both answers are known. Skip only
 visits on which all exits still fail. For example, the search
 can rule out `2 * n = 3` even when starting at 4294967295.
@@ -168,11 +176,12 @@ calls the next function with the counter in the same position, a positive
 literal decrement and each provider passed once. The checker keeps the
 conservative result for a guard that needs
 [a different input](../../tests/soundness/ownership/arenas_swapped_mixed.lyr)
-or [a product of two varying terms](../../tests/soundness/ownership/arenas_turn_square.lyr).
+or [a varying second difference](../../tests/soundness/ownership/arenas_turn_cube.lyr).
 It also does so if there is
 [no exit before wrapping](../../tests/soundness/ownership/arenas_turn_unequal_skip.lyr).
-The search examines at most 64 intervals per function. If either
-[search runs out](../../tests/soundness/ownership/arenas_turn_limit.lyr),
+The search examines at most 64 intervals per function, even if
+[a square wraps many times](../../tests/soundness/ownership/arenas_turn_square_limit.lyr).
+If [either search runs out](../../tests/soundness/ownership/arenas_turn_limit.lyr),
 an earlier exit there could still change which box escapes.
 An unknown count suffices only for a
 direct self call that [keeps the order](../../tests/soundness/ownership/arenas_turn_stable_twin.lyr)

@@ -563,6 +563,9 @@ value. Status 1 means it failed and already dropped what it held.
   decrement per cycle. It tests guards in source order with wrapping
   word arithmetic. For [a compound guard](../../tests/compiler/placement/values/call_compound.lyr),
   it skips visits only while every comparison keeps its answer.
+  A [product of two changing words](../../tests/compiler/placement/values/call_square.lyr)
+  can change by a different amount at each visit. Use the bounds on
+  those changes even when the first two products are equal.
   An unfinished search on either side leaves the arm unknown.
   If [another function](../../tests/compiler/placement/values/call_mutual_stop.lyr)
   returns the boxes, use its arm row only when all three input words

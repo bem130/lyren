@@ -247,6 +247,10 @@ Each function gives a box of the arena `r` and one of `s`. One box leaves
 | call_mutual_stop | From 4, `turn` skips 3 and `back` reverses the boxes at 1. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_scaled | Doubling 2147483650 gives 4. After one exchange it gives 2. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_scaled_inner | The first box after the exchange lives in `s`. | rejected region at the arena `s` |
+| call_square | The square wraps to zero at 65536 after one exchange. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_square_inner | The first box at 65536 still needs `s`. | rejected region at the arena `s` |
+| call_square_flat | The products are 0, 0 and 2. Two exchanges restore the order. | `r+1 s+2 s-2 r-1`, then `value 1` |
+| call_square_mutual | Only `back` sees 4. It reverses the boxes when the square equals 16. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_stride | Subtracting two from 4 twice restores the order. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_stride_skip | The steps from 5 to 3 to 1 skip the exit at 4. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_stride_skip_inner | The second box still needs `s` at 1. | rejected region at the arena `s` |

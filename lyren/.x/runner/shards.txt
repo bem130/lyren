@@ -336,6 +336,7 @@ ownership/allocation/matches.lyr
 ownership/allocation/mutual.lyr
 ownership/allocation/owners.lyr
 ownership/allocation/products.lyr
+ownership/allocation/quadratic.lyr
 ownership/allocation/requests.lyr
 ownership/allocation/scaled.lyr
 ownership/allocation/storage.lyr
