@@ -420,6 +420,7 @@ The [value programs](README.md#value-programs), output, checks and evaluation.
 | array_box_cancel | A child pauses in element three. | `heap-2 heap-1` between `log win` and `log returned`, then `value 4` |
 | array_box_exchange, array_box_option | Replace and swap move the boxes. A successful write drops the old box, and an empty option owns nothing. | `value 1245` and `value 3` |
 | array_box_failure | Neither a failing array initializer nor a failing element write changes the destination. | `heap-5 heap-4` before `log caught`, then `heap-3 heap-2 heap-1` and `value 12` |
+| array_box_lent | A box and two options lie on loan to calls that put another box there. | `heap-5` at the write, the boxes of the arrays last first at the end, then `value 2443` |
 | array_box_tail, array_box_temporary | A final call and a call borrowing a temporary both precede cleanup. | `log called` or `log read` before `heap-2 heap-1` |
 | array_box_whole | Swap two arrays, replace one and overwrite the other. | `heap-4 heap-3` at the write, then `value 258` |
 | array_held | A request fails while a local, a literal and a call hold arrays. | `r+1 r!2 r-1 r!2 r!3`, then `value 6` |
