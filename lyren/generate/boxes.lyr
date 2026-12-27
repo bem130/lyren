@@ -9,35 +9,58 @@ let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
 
-let lower_box :=
-  | (g b : bytes) (argument at : u32) : (u32, u32) -> (
+// Family zero is a box. Counted owners have the same strict evaluation,
+// region and unwind rules, but their counters leave just one payload word.
+let lower_container :=
+  | (g b : bytes) (family argument at : u32) : (u32, u32) -> (
     let waiting := unwind_count g;
     let (ty, operand) := lower g b argument;
+    let allowed := match family with
+      | 0 -> box_contents ty
+      | _ -> holdable ty;
     match true with
-      | _ when generation_failed g        -> (0, 0)
-      | _ when opposite (box_contents ty) -> not_lowered g at
+      | _ when generation_failed g -> (0, 0)
+      | _ when opposite allowed    -> not_lowered g at
       | _ -> (
         let _ := match owned ty with
           | true  -> push_unwind g (drop_action ty) operand at
           | false -> 0;
-        let fits := fields_fit ty 0;
-        let word := stage_field g b operand ty fits at;
-        let used := match fits with
-          | true  -> words_of ty
-          | false -> 1;
+        let (word, used) := match family with
+          | 0 -> (
+            let fits := fields_fit ty 0;
+            let word := stage_field g b operand ty fits at;
+            match fits with
+              | true  -> (word, words_of ty)
+              | false -> (word, 1)
+          )
+          | _ -> match counted_layout ty with
+            | 0 when words_of ty = 0       -> (0, 1)
+            | _ when counted_layout ty < 2 -> (operand, 1)
+            | _                            -> (stage_owner g b operand ty at, 1);
         let _ := note_request g at;
         let _ := note_reason  g reason_oom;
         let (status, handle) := begin_step g at;
-        let _     := emit_text g "slot_place m ";
-        let _     := emit_decimal g (layout_of ty 0);
-        let _     := emit_text g " 0";
-        let _     := emit_payload g b word 0    used;
-        let _     := emit_payload g b 0    used payload_limit;
+        let _ := match family with
+          | 0 -> (
+            let _ := emit_text g "slot_place m ";
+            let _ := emit_decimal g (layout_of ty 0);
+            emit_text g " 0"
+          )
+          | _ -> (
+            let _ := emit_text g "count_new m ";
+            emit_decimal g (counted_layout ty)
+          );
+        let _ := emit_payload g b word 0 used;
+        let _ := match family with
+          | 0 -> emit_payload g b 0 used payload_limit
+          | _ -> 0;
         let _     := end_step g status at;
         let _     := pop_unwind g (unwind_count g - waiting);
         let reach := value_region g ty operand;
         let _     := set_region g handle (union_of (load_word g 84) reach);
-        (box_type g ty at, handle)
+        match family with
+          | 0 -> (box_type g ty at, handle)
+          | _ -> (strong_type g family ty at, handle)
       )
   )
 

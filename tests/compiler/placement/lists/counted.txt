@@ -1,0 +1,3 @@
+counted_failure passed
+counted_product passed
+counted_weak passed

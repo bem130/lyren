@@ -477,11 +477,47 @@ let slot_free :=
 // it drops what it owns, see empty_slot. So a drop takes the same short time for a leaf
 // and for a long list, and needs no nested calls.
 let slot_drop :=
-  | (m : bytes) (handle : u32) : u32 -> match last_handle < handle with
-    | true  -> 0
-    | false -> (
+  | (m : bytes) (handle : u32) : u32 -> match true with
+    | _ when last_handle < handle -> 0
+    | _ when eager_slots = 1      -> drain_slots m (push_slot m handle 0)
+    | _ -> (
       let _ := put4 (m, handle * 16 + machine_slot_next, get4 (m, 8));
       put4 (m, 8, handle)
+    )
+
+// With counted handles a later upgrade observes whether the last strong
+// one ended, even under another box. Walk the ordinary slots now, using
+// their last word for the pending list, separate from the free list.
+let push_slot :=
+  | (m : bytes) (handle next : u32) : u32 -> match true with
+    | _ when last_handle < handle  -> next
+    | _ when counted_handle handle -> (
+      let _ := count_release m handle;
+      next
+    )
+    | _ -> (
+      let _ := put4 (m, handle * 16 + machine_slot_next, next);
+      handle
+    )
+
+let drain_slots :=
+  | (m : bytes) (handle : u32) : u32 -> match handle with
+    | 0 -> 0
+    | _ -> (
+      let slot   := slot_record handle;
+      let layout := get (m, slot + 1);
+      let next   := get4 (m, slot + 12);
+      let first  := match layout / 2 % 2 with
+        | 1 -> push_slot m (slot_first m handle) next
+        | _ -> next;
+      let second := match layout / 8 % 2 with
+        | 1 -> push_slot m (slot_second m handle) first
+        | _ -> first;
+      let _ := drop_blocks m slot layout;
+      let _ := put4 (m, slot, 0);
+      let _ := put4 (m, slot + 12, get4 (m, 8));
+      let _ := put4 (m, 8, handle);
+      drain_slots m second
     )
 
 // Take the first slot off the free list and drop what it owns. It leaves the list first,

@@ -52,6 +52,7 @@ lyren/generate/loops.lyr
 lyren/generate/regions.lyr
 lyren/generate/result_places.lyr
 lyren/generate/boxes.lyr
+lyren/generate/counts.lyr
 lyren/generate/matches.lyr
 lyren/generate/given.lyr
 lyren/generate/perhaps.lyr
@@ -87,7 +88,6 @@ lyren/generate/moves.lyr
 lyren/generate/value_copies.lyr
 lyren/generate/tables.lyr
 lyren/generate/choices.lyr
-lyren/elaborate/members.lyr
 lyren/syntax/vector_members.lyr
 lyren/generate/vectors.lyr
 lyren/generate/vector_sizes.lyr

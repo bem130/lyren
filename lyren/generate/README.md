@@ -89,6 +89,7 @@ output and a verdict. These files follow.
 | | [futures.lyr](futures.lyr) lowers `.await`, which runs what a future retains. [pauses.lyr](pauses.lyr) lets a function [pause](turns.md), [resumes.lyr](resumes.lyr) writes the one that goes on, [tasks.lyr](tasks.lyr) keeps the tasks of its scopes, and [joins.lyr](joins.lyr) the children of a `join` or a `race` that pause. [loops.lyr](loops.lyr) writes the event loop, and [away.lyr](away.lyr) sends tasks to other workers. |
 | | [regions.lyr](regions.lyr) tracks which providers a value reaches and opens and closes local providers. [result_places.lyr](result_places.lyr) does so for each word of a result. |
 | | [boxes.lyr](boxes.lyr) lowers `box e` and the direct initializer `box.init e`. |
+| | [counts.lyr](counts.lyr) lowers [strong and weak handles](counts.md) and views of their payloads. |
 | | [matches.lyr](matches.lyr) lowers matches on an integer, a text, a bool, an option, a result, a product or a sum, read in place or consumed, one group per arm. |
 | | [given.lyr](given.lyr) gives the arms of a match what one of them moves from outside. |
 | | [perhaps.lyr](perhaps.lyr) keeps what one arm moves and another one leaves for the code after the match. |
@@ -146,7 +147,8 @@ program of a test. Join [runtime.lyr](runtime.lyr), [runtime_texts.lyr](runtime_
 [runtime_integers.lyr](runtime_integers.lyr),
 [runtime_quotients.lyr](runtime_quotients.lyr), [runtime_utf8.lyr](runtime_utf8.lyr),
 [runtime_elements.lyr](runtime_elements.lyr),
-[runtime_vectors.lyr](runtime_vectors.lyr), [runtime_events.lyr](runtime_events.lyr)
+[runtime_vectors.lyr](runtime_vectors.lyr), [runtime_counts.lyr](runtime_counts.lyr),
+[runtime_events.lyr](runtime_events.lyr)
 and the program with one LF between them and compile the result with C0. If the first
 line of the program says `with floats`, also join
 the files of [floats.files](floats.files) after runtime_quotients.lyr, and if it ends in
@@ -349,7 +351,7 @@ own and write its binding scope, as `let {pub} f := ...` does.
 
 An input's type is `u8`, `u16`, `u32`, `u64`, `u128`, `i8`, `i16`, `i32`, `i64`, `i128`,
 `f32`, `f64`, `float 32`, `float 64`, `bool`, `str`, `string`, `option t`, `provider`, a
-cell `cell t`, a box `box t` of anything but unit, or a declared sum,
+cell `cell t`, a box `box t` of anything but unit, `rc t`, `arc t` or a declared sum,
 applied or not, or the input is `()`, which matches unit. A loan is `ref t` or `ref {r}
 t`, or `mut t` of anything but a cell. The prelude's other types take no argument, so
 `str u32` is unsupported, as the checker reads it. A `u64`, an `i64` and an `f64` take

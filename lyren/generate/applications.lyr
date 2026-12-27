@@ -61,8 +61,9 @@ let lower_application :=
       | _ when awaits b head           -> apply_value g b node
       | _ when 0 < pointer_member g b head ->
         lower_pointer g b node (pointer_member g b head)
-      | _ when calls_vector g b head -> lower_vector g b node
-      | _ when places                -> lower_placement g b head argument more at
+      | _ when calls_vector g b head       -> lower_vector g b node
+      | _ when counted_head b head prelude -> lower_counted g b qualifier argument at
+      | _ when places -> lower_placement g b head argument more at
       | _ when node_kind b head = tree_select          -> apply_value g b node
       | _ when node_kind b head = tree_index           -> apply_value g b node
       | _ when node_kind b head = tree_group           -> apply_value g b node
@@ -126,7 +127,7 @@ let apply_declared :=
       | _ when log_word b head                -> lower_log  g b argument at
       | _ when drop_name b head               -> lower_drop g b argument at
       | _ when linear_name b head             -> lower g b argument
-      | _ when box_word b head                -> lower_box  g b argument at
+      | _ when box_word b head                -> lower_container g b 0 argument at
       | _ when cell_word b head               -> lower_cell g b argument at
       | _ when alloc_word b head              -> alloc_handler g b argument
       | _ when prelude_code b head = word_decide_bool ->

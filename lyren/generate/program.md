@@ -32,7 +32,7 @@ Join [program.lyr](program.lyr), [program_host.lyr](program_host.lyr),
 `socket_process.lyr` and `tree_process.lyr` of the
 [native backends](../compiler/backends/native/), runtime.lyr,
 runtime_texts.lyr, runtime_integers.lyr, runtime_quotients.lyr, runtime_elements.lyr,
-runtime_vectors.lyr,
+runtime_vectors.lyr, [runtime_counts.lyr](runtime_counts.lyr),
 runtime_utf8.lyr,
 the files of [floats.files](floats.files) if the first
 line of the program says `with floats`, those of [workers.files](workers.files) if it
@@ -63,10 +63,12 @@ Its status says how it ended, as that of `lyr exec` does:
 Output waits in 64 KiB. Each log entry sends it out, so a program that stops
 later has shown its entries, and so does its end.
 
-A slot serves again once it is dropped. `slot_drop` only puts it on a list,
+A slot serves again once it is dropped. In a program without
+[counted owners](counts.md), `slot_drop` only puts it on a list,
 and the request that takes it from there puts what it owned on the list and gives back
 the blocks of its fields. So a drop takes the same short time for a leaf and for a long
-list and needs no nested calls.
+list and needs no nested calls. Where an upgrade could see a drop,
+`drain_slots` visits the owned fields before the next instruction.
 Slot h is the 16 bytes at `16 * h`. A constructor without a payload is the number 2^31 + t
 for its tag t, and that place wraps to the one of slot t. So the first 256 are no slots but
 hold their own numbers as tags, and `slot_tag` is one load for either kind of value.

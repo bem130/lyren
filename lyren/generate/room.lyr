@@ -37,6 +37,7 @@ let emit_places :=
     // S0 keeps 64 KiB for its frames and the program 400,000 bytes for the names that
     // it gives the system.
     let stop := 1048576 * mib - 465536;
+    let _    := emit_number g "eager_slots" (pause_register g home_register / 2);
     let _    := emit_number g "machine_slot_limit" (255 + 262144 * times);
     let _    := emit_number g "machine_cell_base" cells;
     // Where the contents of a record 0 would lie, since the first one has the number 1.

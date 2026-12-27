@@ -45,7 +45,8 @@ let filter :=
 let runtimes :=
   | (dir : bytes) : u32 -> (
     let first  := "runtime runtime_texts runtime_integers runtime_quotients ";
-    let last   := "runtime_elements runtime_vectors runtime_utf8 runtime_events";
+    let owners := "runtime_elements runtime_vectors runtime_counts ";
+    let last   := append_bytes owners "runtime_utf8 runtime_events";
     let shared := append_bytes first last;
     let files  := source_paths "lyren/generate/" shared;
     let _      := join_unit files (append_bytes dir "soundness-runtime");

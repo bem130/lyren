@@ -1,0 +1,111 @@
+// Counted owners, chapter 21. Handles pass as a slot word so existing
+// unwind entries, captures and product drops transfer the same duty.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+
+let counted_head :=
+  | (b : bytes) (head : u32) (prelude : bool) : bool -> match true with
+    | _ when opposite prelude -> false
+    | _ when opposite (node_kind b head = tree_select) -> false
+    | _ -> 0 < counted_family b (first_child b head)
+
+// A worker of away.lyr copies the whole machine. Never let it copy a
+// counter. Even a box may hold a handle through a chain of other boxes.
+let uses_counts :=
+  | (b : bytes) (node : u32) : bool -> match true with
+    | _ when opposite (node < load_word b 20) -> false
+    | _ when counted_head b node true         -> true
+    | _                                       -> uses_counts b (node + 20)
+
+let lower_counted :=
+  | (g b : bytes) (atom argument at : u32) : (u32, u32) -> (
+    let family := counted_family b atom;
+    match true with
+      | _ when opposite (takes_one b argument) ->
+        failed_pair (lacking g lacking_input at)
+      | _ when makes_handle b atom -> lower_container g b family argument at
+      | _ -> borrow_handle g b family (counted_operation b atom) argument at
+  )
+
+let counted_layout :=
+  | (ty : u32) : u32 -> match true with
+    | _ when in_slot ty      -> 1
+    | _ when owned ty        -> 3
+    | _ when 1 < words_of ty -> 2
+    | _                      -> 0
+
+let borrow_handle :=
+  | (g b : bytes) (family : u32) (member : counted_member)
+    (argument at : u32) : (u32, u32) -> (
+    let (found, handle) := lend_local g b argument;
+    let ty    := owner_of found;
+    let index := (ty - type_counted_base) / type_place_limit;
+    let weak  := 1 < index;
+    let made  := is_counted found;
+    let _     := match made with
+      | false -> 0
+      | true  -> push_unwind g unwind_drop handle at;
+    let result := match true with
+      | _ when generation_failed g      -> (0, 0)
+      | _ when opposite (is_counted ty) -> mistyped g b argument
+      | _ when opposite (index % 2 + type_rc = family) -> mistyped g b argument
+      | _ -> match member with
+        | clones_handle -> change_count g b ty handle "count_clone m " at
+        | makes_weak    -> match weak with
+          | true  -> mistyped g b argument
+          | false -> change_count g b (ty + 2 * type_place_limit) handle
+            "count_downgrade m " at
+        | tries_strong  -> match weak with
+          | false -> mistyped g b argument
+          | true  -> (
+            let strong := ty - 2 * type_place_limit;
+            let opt    := option_type g strong lacking_instance at;
+            change_count g b opt handle "count_upgrade m " at
+          )
+        | views_payload -> match true with
+          | _ when weak -> mistyped g b argument
+          | _ when made -> not_lowered g at
+          | _           -> view_counted g b ty handle at
+        | makes_strong  -> not_lowered g at
+        | no_count -> not_lowered g at;
+    let _ := match made with
+      | false -> 0
+      | true  -> (
+        let _ := emit_statement g unwind_drop handle at;
+        pop_unwind g 1
+      );
+    result
+  )
+
+// Upgrade can return the option directly: 1 signals failure, 0 is none
+// and 2 is some. Its second word is a handle only on success.
+let change_count :=
+  | (g b : bytes) (ty handle : u32) (operation : bytes) (at : u32) : (u32, u32) -> (
+    let _ := note_effect g;
+    let _ := note_reason g reason_range;
+    let (status, value) := begin_step g at;
+    let _ := emit_text g operation;
+    let _ := emit_operand g b handle;
+    let _ := end_step g status at;
+    let _ := set_region g value (region_of g handle);
+    match is_option ty with
+      | true  -> (ty, status)
+      | false -> (ty, value)
+  )
+
+let view_counted :=
+  | (g b : bytes) (ty handle at : u32) : (u32, u32) -> (
+    let part  := counted_payload g ty;
+    let first := fresh_variable g at;
+    let _     := emit_binding g first;
+    let _     := emit_text    g "count_view m ";
+    let _     := emit_operand g b handle;
+    let _     := emit_byte g 59;
+    let reach := region_of g handle;
+    let _     := set_region g first (reached_by g part reach);
+    let value := match counted_layout part < 2 with
+      | true  -> first
+      | false -> open_crate g part first reach false at;
+    (loan_of part, value)
+  )

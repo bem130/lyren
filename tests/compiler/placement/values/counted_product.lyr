@@ -1,0 +1,6 @@
+let main :=
+  | () -> (
+    let x := rc.new (box (u32 1), box (u32 2));
+    drop x;
+    u32 7
+  )

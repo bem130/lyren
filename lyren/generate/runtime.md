@@ -6,7 +6,8 @@ and the providers of a machine and prints a value,
 [runtime_quotients.lyr](runtime_quotients.lyr), which divides numbers of 128 bits,
 [runtime_elements.lyr](runtime_elements.lyr) for [elements of less than a
 word](arrays.md#elements-of-less-than-a-word),
-[runtime_vectors.lyr](runtime_vectors.lyr) for [vectors](vectors.md), and
+[runtime_vectors.lyr](runtime_vectors.lyr) for [vectors](vectors.md),
+[runtime_counts.lyr](runtime_counts.lyr) for [counted owners](counts.md), and
 [runtime_utf8.lyr](runtime_utf8.lyr), which finds where octets stop being UTF-8. It
 passes 16 octets at a time while all of them are below 128.
 A program that names `f32` or `f64`
@@ -73,8 +74,9 @@ Slots are never reused, so the machine checks ownership as it runs. A
 request fills a fresh slot exactly once, and dropping a slot that is not
 live is a fault. At the end the result must own every live slot exactly
 once after a success, and no slot may be live after a failure. A fault
-prints its reason and traps. The final teardown runs no drops, so it
-prints no events. Then the machine prints `heap` with the number of heap
+prints its reason and traps. The final check walks the result as a claim.
+It accounts for each handle, including two sharing the same slot, without
+printing release events. Then the machine prints `heap` with the number of heap
 grants, and `success`, `fail oom`, after a division by zero `fail zero_divisor`, after an
 index past the end `fail bounds`, after a shift by the width or more
 `fail invalid_shift`, after a conversion of a number that does not fit

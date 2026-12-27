@@ -1,0 +1,109 @@
+// One provider slot per counted allocation. The first word holds the
+// payload, the second the strong count and the free-list word the weak
+// count. The slot cannot enter a free list until both counts reach zero.
+// Handles add a strength to the slot number, above every ordinary slot
+// and below immediate_base. The family is known at compile time.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes, put)
+
+let strong_bit := 536870912
+
+let weak_bit   := 1073741824
+
+let counted_handle :=
+  | (handle : u32) : bool -> handle - strong_bit < weak_bit
+
+let count_new :=
+  | (m : bytes) (kind value : u32) : (u32, u32) -> (
+    let layout := match kind with
+      | 0 -> 1
+      | _ -> 3;
+    let (status, slot) := slot_place m layout kind value 1;
+    match status with
+      | 0 -> (
+        let _ := set_word m (slot_record slot + 12) 0;
+        (0, strong_bit + slot)
+      )
+      | _ -> (status, 0)
+  )
+
+let count_view :=
+  | (m : bytes) (handle : u32) : u32 -> slot_first m (handle - strong_bit)
+
+let count_clone :=
+  | (m : bytes) (handle : u32) : (u32, u32) -> count_retain m handle 0
+
+let count_downgrade :=
+  | (m : bytes) (handle : u32) : (u32, u32) ->
+    count_retain m (handle - strong_bit + weak_bit) 0
+
+// An upgrade returns none at zero. The test and increment run together
+// on the same worker. Neither has a point that can suspend.
+let count_upgrade :=
+  | (m : bytes) (handle : u32) : (u32, u32) ->
+    count_retain m (handle - weak_bit + strong_bit) 2
+
+let count_retain :=
+  | (m : bytes) (handle success : u32) : (u32, u32) -> (
+    let at := counter_address handle;
+    let n  := word_at m at;
+    match n with
+      | 0 when success = 2 -> (0, 0)
+      | 4294967295         -> failed_with m 773
+      | _ -> (
+        let _ := set_word m at (n + 1);
+        (success, handle)
+      )
+  )
+
+let counter_address :=
+  | (handle : u32) : u32 -> match handle < weak_bit with
+    | true  -> slot_record (handle - strong_bit) + 8
+    | false -> slot_record (handle - weak_bit)   + 12
+
+// A payload may itself release the last weak handle. Keep the slot
+// reserved until the outer release finishes, without consuming a count.
+let retiring := 255
+
+let count_release :=
+  | (m : bytes) (handle : u32) : u32 -> (
+    let at   := counter_address handle;
+    let slot := handle % strong_bit;
+    let n    := word_at m at;
+    match n with
+      | 0 -> machine_fault m "release of an exhausted count"
+      | 1 -> (
+        let _ := set_word m at 0;
+        match true with
+          | _ when handle < weak_bit -> (
+            let _ := retire_payload m slot;
+            match word_at m (slot_record slot + 12) with
+              | 0 -> slot_drop m slot
+              | _ -> 0
+          )
+          | _ when 0 < slot_second m slot     -> 0
+          | _ when slot_tag m slot = retiring -> 0
+          | _                                 -> slot_drop m slot
+      )
+      | _ -> set_word m at (n - 1)
+  )
+
+// The tag is counted_layout in counts.lyr. Clear an owned field before
+// dropping it so the final ordinary slot drop cannot reach it again.
+let retire_payload :=
+  | (m : bytes) (slot : u32) : u32 -> (
+    let kind := slot_tag m slot;
+    match kind with
+    | 0 -> 0
+    | _ -> (
+      let payload := slot_first m slot;
+      let _       := set_word m (slot_record slot + 4) immediate_base;
+      let _       := put (m, slot_record slot + 2, retiring);
+      let _       := match kind with
+        | 1 -> slot_drop m payload
+        | 2 -> block_drop m payload
+        | _ -> end_row m payload;
+      put (m, slot_record slot + 2, 0)
+    )
+  )

@@ -9,6 +9,9 @@ evaluator say of them.
 | owned_option | A box under `some` is taken out, left by a wildcard, moved and never touched. | Each of the four boxes once, then `value 23` |
 | owned_result | Both sides hold a list, one of them in a tuple. | `value (101, 4)` |
 | owned_order | Names drop before what has none, and a tuple from its last part. | `heap-3 heap-1 heap-2`, `heap-5 heap-4` and `heap-8 heap-7` |
+| counted_failure | One arena slot holds the box. Refusing the control slot drops it. | `arena+9 arena!N arena-9`, then `heap 0` |
+| counted_product | The last strong handle drops the pair of boxes in reverse order. | `heap-2 heap-1 heap-N` |
+| counted_weak | A weak handle outlives the box and an unrelated allocation. | `heap-9 heap+3 heap-3 heap-N`, then `value false` |
 | owned_passed | Generic and recursive functions take and give options of lists. | Seven slots, each once, then `value (1, 3, 12)` |
 | owned_refused | An arena refuses a slot while a call holds two options. | `s!6 s-5 s-4`, then `value (ok 3, err oom)` |
 | owned_attempt | An attempt keeps an option of two boxes, and one that fails halfway drops the first box. | `r-1 r-2`, `r!4 r-3`, then `value (1, 3)` |

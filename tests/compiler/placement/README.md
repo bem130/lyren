@@ -245,6 +245,8 @@ gap passes as one of these rejections.
 | given_early | arm_moves | An arm owns `b` from its start, so a request that fails before the move drops it: `r!9 heap-2 heap-1`. |
 | given_late | given_early | The failure comes after the move, and `b` still goes once. |
 | given_none | given_late | The arm moves nothing, and the order is the same. |
+| counted_result | scope_end | Two handles in a returned box account for one payload. Only the three grants print. |
+| weak_result | counted_result | Returning the weak handle keeps the slot. The last strong handle drops its box first. |
 
 ## Value programs
 

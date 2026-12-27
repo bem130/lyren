@@ -545,6 +545,9 @@ let generate_unit :=
 // Lower the unit from the loaded tables, see taken.lyr for a second run.
 let lower_loaded :=
   | (g b : bytes) (last : ending) : u32 -> (
+    let _ := match uses_counts b syntax_node_base with
+      | true  -> set_pause_register g home_register 2
+      | false -> 0;
     let _ := store_word g generate_stored_base 0;
     let _ := store_word g generate_shape_base  0;
     let _ := clear_registers g generate_table_base (table_record 0);

@@ -24,7 +24,7 @@ let last_owner := (
     value := "false",
     drops := ("close", "main"),
     destroys := ("token", "rc"),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -47,7 +47,7 @@ let clone_dead_weak := (
     value := "false",
     drops := ("main",),
     destroys := ("rc",),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -72,7 +72,7 @@ let upgrade_keeps_payload := (
     value := "(true, false)",
     drops := ("main",),
     destroys := ("arc",),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -95,7 +95,7 @@ let drop_nested := (
     value := "false",
     drops := ("main", "main"),
     destroys := ("arc", "rc"),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -117,7 +117,7 @@ let temporary_owner := (
     value := "false",
     drops := ("main",),
     destroys := ("rc",),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -142,7 +142,7 @@ let clone_borrowed := (
     value := "true",
     drops := ("main",),
     destroys := ("rc",),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -168,7 +168,7 @@ let failed_call := (
     value := "false",
     drops := ("spend", "main"),
     destroys := ("token", "rc"),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -188,7 +188,7 @@ let full_arena := (
     value := "false",
     drops := ("main",),
     destroys := ("token",),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -211,7 +211,7 @@ let single_slot := (
     value := "false",
     drops := ("main",),
     destroys := ("rc",),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -235,7 +235,7 @@ let fork_last_owner := (
     value := "false",
     drops := ("main",),
     destroys := ("arc",),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -258,7 +258,7 @@ let fork_weak := (
     value := "true",
     drops := ("main",),
     destroys := ("arc",),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -299,7 +299,7 @@ let shadowed := (
     status := pass,
     value := "9",
     drops := (),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -579,6 +579,52 @@ let unwrapped_upgrade := (
     value := "false",
     drops := ("main", "main"),
     destroys := ("token", "arc"),
-    native := pending,
+    native := pass,
+  ),
+)
+
+let nested_release := (
+  id := "MEM.SHARE.103",
+  source := raw """
+    let main :=
+      | () -> (
+        let x := arc.new (u32 7);
+        let w := arc.downgrade x;
+        let outer := box (box x);
+        drop outer;
+        match arc.upgrade w with | some _ -> true | none -> false
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "false",
+    drops := ("main", "main", "main"),
+    destroys := ("box", "box", "arc"),
+    native := pass,
+  ),
+)
+
+let shared_worker_count := (
+  id := "MEM.SHARE.104",
+  source := raw """
+    let main :=
+      | () -> with (scope 2) (
+        let x := arc.new (u32 7);
+        let w := arc.downgrade x;
+        let y := arc.clone x;
+        let child := fork (future (drop y; u32 1));
+        drop x;
+        let _ := child.await;
+        match arc.upgrade w with | some _ -> true | none -> false
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "false",
+    drops := ("main",),
+    destroys := ("arc",),
+    native := pass,
   ),
 )

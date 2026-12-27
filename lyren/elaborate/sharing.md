@@ -35,6 +35,10 @@ zero test and the increment. The [fork and cancellation
 cases](../.x/tests/ownership/sharing/counts.lyr) exercise ownership at task
 boundaries. They do not test simultaneous access on different processors.
 
+The [native generator](../generate/counts.md) also runs the count operations
+and payload views on one worker. MEM.SHARE.104 asks for two workers and
+checks that the child and parent still use one count.
+
 ## Borrowing the payload
 
 `rc.view` has type `ref {r} (rc a) -> ref {r} a`. For `arc.view` the
@@ -98,8 +102,9 @@ no execution claim.
 
 ## Not yet
 
-The native generator still needs counted owners, including an atomic
-decision between an `arc` upgrade and final release. Views require a
+Running counted tasks on different workers needs shared storage and an
+atomic decision between an `arc` upgrade and final release. Native `race`
+still refuses a future with an owned capture. Views require a
 local place, including an input or a projection. A view of a temporary
 such as `rc.view (rc.clone x)` is unsupported. Invoking a user-declared
 destructor inside a counted payload remains unsupported.

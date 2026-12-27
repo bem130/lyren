@@ -80,6 +80,9 @@ let built_type :=
       | 0 -> false
       | _ -> next_sibling b argument = 0;
     let known := match prelude_code b head with
+      | 0 when 0 < counted_family b head -> match lone with
+        | true  -> written_counted g b head argument feature at
+        | false -> lacking g feature at
       // The checker discharges the linear duty on each exit. It adds
       // no word to the payload, including at function boundaries.
       | 0 when linear_name b head -> match lone with

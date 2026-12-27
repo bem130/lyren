@@ -20,7 +20,7 @@ let last_use := (
     value := "8",
     drops := ("main",),
     destroys := ("rc",),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -49,7 +49,7 @@ let clone_during_loan := (
     value := "7",
     drops := ("main", "main"),
     destroys := ("token", "rc"),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -72,7 +72,7 @@ let through_input := (
     value := "8",
     drops := ("main",),
     destroys := ("rc",),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -98,7 +98,7 @@ let upgraded_owner := (
     value := "8",
     drops := ("main",),
     destroys := ("arc",),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -530,5 +530,25 @@ let outside_bound := (
     rule := type_mismatch,
     at := (line := 10, text := "9 release"),
     message := "The view keeps the bound on the atomic payload.",
+  ),
+)
+
+let wide_payload := (
+  id := "MEM.SHARE.105",
+  source := raw """
+    let main :=
+      | () -> (
+        let x := arc.new (u64 4294967297);
+        let n := arc.view x;
+        n + u64 1
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "4294967298",
+    drops := ("main",),
+    destroys := ("arc",),
+    native := pass,
   ),
 )

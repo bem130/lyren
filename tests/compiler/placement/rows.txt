@@ -161,6 +161,8 @@ attempt_box_ok passed
 given_early passed
 given_late passed
 given_none passed
+counted_result passed
+weak_result passed
 handlers/direct passed
 handlers/block passed
 handlers/call passed
