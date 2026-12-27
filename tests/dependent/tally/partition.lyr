@@ -1,0 +1,129 @@
+// A rule is in exactly one class. This is why the classes cannot overlap.
+let exclusive : ∀ (c : class) -> in_both c + in_one c + in_model c + in_none c = 1 :=
+  opaque
+    | c ->
+      elim (
+        | (k : class) -> in_both k + in_one k + in_model k + in_none k = 1
+      ) refl refl refl refl c
+
+// The update of the theorem in each count. It never looks at a row.
+let moved : counts -> class -> class -> counts :=
+  | cache old new -> (
+    update cache.0 (in_both old) (in_both new),
+    update cache.1.0 (in_one old) (in_one new),
+    update cache.1.1.0 (in_model old) (in_model new),
+    update cache.1.1.1 (in_none  old) (in_none  new)
+  )
+
+// One count, by the scalar theorem.
+let component :
+  ∀ (want : class -> nat) (before after : ledger) (old new : class) (cache : nat) ->
+    tally want (amid before old after) = cache ->
+    update cache (want old) (want new) = tally want (amid before new after) := opaque
+      | want before after old new cache correct ->
+        trans (
+          incremental (
+            marks want before
+          ) (marks want after) (want old) (want new) cache (
+            trans (symm (marked want before after old)) correct
+          )
+        ) (symm (marked want before after new))
+
+// The same with the fresh count in place of the cache.
+let part :
+  ∀ (want : class -> nat) (before after : ledger) (old new : class) ->
+    update (tally want (amid before old after)) (want old) (want new)
+      = tally want (amid before new after) :=
+  opaque
+    | want before after old new ->
+      component want before after old new (tally want (amid before old after)) refl
+
+// The main result. The rows before and after the moved rule are arbitrary, and
+// the correctness of the old cache is an explicit premise. The lemmas are opaque:
+// Lyren checks each proof once and then uses only its statement.
+let partition_move :
+  ∀ (before after : ledger) (old new : class) (cache : counts) ->
+    fresh (amid before old after) = cache ->
+    moved cache old new = fresh (amid before new after) := opaque
+      | before after old new cache correct ->
+        elim (
+          | (c : counts) (q : fresh (amid before old after) = c) ->
+            moved c old new = fresh (amid before new after)
+        ) (
+          four (part in_both before after old new) (part in_one before after old new) (
+            part in_model before after old new
+          ) (part in_none before after old new)
+        ) correct
+
+// The four counts of a fresh tally add up to the number of rules.
+let length : ledger -> nat :=
+  | rows -> elim (| (t : ledger) -> nat) 0 (| x r -> r + 1) rows
+
+let whole : ∀ (rows : ledger) -> size (fresh rows) = length rows := opaque
+  | rows ->
+    elim (| (t : ledger) -> size (fresh t) = length t) refl (
+      | x r ->
+        trans (
+          elim (
+            | (k : class) -> size (fresh (entry (k, x.1))) = size (fresh x.1) + 1
+          ) refl refl refl refl x.0
+        ) (cong (| i -> i + 1) r)
+    ) rows
+
+let same_length :
+  ∀ (before after : ledger) (old new : class) ->
+    length (amid before old after) = length (amid before new after) := opaque
+      | before after old new ->
+        elim (
+          | (t : ledger) -> length (amid t old after) = length (amid t new after)
+        ) refl (| y r -> cong (| i -> i + 1) r) before
+
+let size_of : ∀ {x y : counts} -> x = y -> size x = size y := opaque
+  | h -> elim (| (z : counts) (q : x = z) -> size x = size z) refl h
+
+// So a move keeps the sum, and the updated cache still counts every rule once.
+let still_whole :
+  ∀ (before after : ledger) (old new : class) (cache : counts) ->
+    fresh (amid before old after) = cache ->
+    size (moved cache old new) = length (amid before old after) := opaque
+      | before after old new cache correct ->
+        trans (size_of (partition_move before after old new cache correct)) (
+          trans (whole (amid before new after)) (
+            symm (same_length before after old new)
+          )
+        )
+
+// These five cases cover every triple of counts.
+let is_both : ∀ (a r w : nat) -> classify (a + 1) (r + 1) w = both :=
+  | a r w -> refl
+
+let is_accepted : ∀ (a w : nat) -> classify (a + 1) 0 w = one :=
+  | a w -> refl
+
+let is_rejected : ∀ (r w : nat) -> classify 0 (r + 1) w = one :=
+  | r w -> refl
+
+let is_model : ∀ (w : nat) -> classify 0 0 (w + 1) = model :=
+  | w -> refl
+
+let is_none : classify 0 0 0 = none := refl
+
+// A change of the counts of one rule, whatever it does to the class.
+let witness_move :
+  ∀ (before after : ledger) (a r w b s v : nat) (cache : counts) ->
+    fresh (amid before (classify a r w) after) = cache ->
+    moved cache (classify a r w) (classify b s v)
+      = fresh (amid before (classify b s v) after) :=
+  opaque
+    | before after a r w b s v cache ->
+      partition_move before after (classify a r w) (classify b s v) cache
+
+let r155 :
+  moved (2, 1, 1, 2) (classify 1 0 1) (classify 0 0 1)
+    = fresh (amid above (classify 0 0 1) below) :=
+  witness_move above below 1 0 1 0 0 1 (2, 1, 1, 2) small
+
+let r155_counts : moved (2, 1, 1, 2) one model = (2, 0, 2, 2) := refl
+
+let r155_whole : size (moved (2, 1, 1, 2) one model) = 6 :=
+  still_whole above below one model (2, 1, 1, 2) small

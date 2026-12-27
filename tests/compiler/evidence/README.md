@@ -436,6 +436,20 @@ fail at the place that is wrong:
 | `algebra/not_a_unit` | E37 at the laws of a monoid whose value is no unit |
 | `algebra/no_law` | E37 at `refl` for an operation that is not known to be associative |
 
+The [tally proofs](../../dependent/tally/README.md) follow
+[incremental.lyr](../../../lyren/compiler/examples/dependent/incremental.lyr).
+Four units must check. Each of the six files in
+[reject](../../dependent/tally/reject/) must fail in the last line of its claim:
+
+| Source | Observation |
+| --- | --- |
+| `reject/partition` | E38 at `refl` for counts that ignore a move but keep the sum |
+| `reject/edit` | E37 at the place of a witness that the sheet does not have |
+| `reject/keys` | E38 at `refl` for the keys of two sheets with equal counts |
+| `reject/order` | E38 at `refl` for the reports after either first edit |
+| `reject/batch` | E38 at `refl` for two edits classified against the same old rule |
+| `reject/repeated` | E37 at the evidence for a batch that removes one witness twice |
+
 ## Scheduling a stack program
 
 [The stack compiler](../../dependent/stack_compiler.lyr) checks on its own.

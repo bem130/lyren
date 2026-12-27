@@ -4,7 +4,7 @@
 // tests/dependent/algebra. The helpers come from binders.lyr.
 let env.core.bool.(false, true)
 let env.core.num.(u32)
-let env.s0.mem.(bytes, get)
+let env.s0.mem.(bytes, get, size)
 
 // Fork like the binder replay so the later rows keep their arena.
 let verify_library : bytes -> u32 :=
@@ -13,12 +13,13 @@ let verify_library : bytes -> u32 :=
     match pid with
       | 0 -> (
         let cli := append_bytes dir "evidence-cli";
-        let _   := proof_cases   dir cli 0;
+        let _   := proof_cases dir cli 0;
+        let _   := tally_cases dir cli;
         let _   := proof_program dir cli "path/carry";
         let _   := proof_program dir cli "algebra/regroup";
         process_exit 0
       )
-      | _ -> expect_exit pid 0 "path proofs"
+      | _ -> expect_exit pid 0 "library proofs"
   )
 
 // A rejection names its code and the text at the reported offset. A line
@@ -99,4 +100,50 @@ let proof_program : bytes -> bytes -> bytes -> u32 :=
     let golden := read_text (append_bytes stem "_s0.out");
     let body   := read_text (append_bytes dir  "stdout");
     require (same_text body golden) "a proof reaches the S0 of a program"
+  )
+
+// The checker reads one unit. Share the same definitions between the four
+// conclusions without normalising every worked example for each conclusion.
+let tally_cases : bytes -> bytes -> u32 :=
+  | dir cli -> (
+    let scalar := read_text "lyren/compiler/examples/dependent/incremental.lyr";
+    let counts := append_bytes scalar (tally_source "counts");
+    let whole  := append_bytes counts (tally_source "partition");
+    let part   := append_bytes whole  (tally_source "bounds");
+    let edit   := append_bytes counts (tally_source "edit");
+    let sheet  := append_bytes edit   (tally_source "example");
+    let keys   := append_bytes sheet  (tally_source "keys");
+    let order  := append_bytes sheet  (tally_source "order");
+    let batch  := append_bytes sheet  (tally_source "batch");
+    let _      := tally_pair dir cli "partition" part;
+    let _      := tally_pair dir cli "keys"      keys;
+    let _      := tally_pair dir cli "order"     order;
+    let _      := tally_pair dir cli "batch"     batch;
+    let _      := tally_refusal dir cli "edit" sheet "E37@" "refl\n";
+    tally_refusal dir cli "repeated" batch "E37@" "prepared\n"
+  )
+
+let tally_source : bytes -> bytes :=
+  | name -> (
+    let file := append_bytes "tests/dependent/tally/" (append_bytes name ".lyr");
+    append_bytes "\n" (read_text file)
+  )
+
+let tally_pair : bytes -> bytes -> bytes -> bytes -> u32 :=
+  | dir cli name source -> (
+    let _ := require_row name (cli_status dir cli "D" source = 0);
+    tally_refusal dir cli name source "E38@" "refl\n"
+  )
+
+// A refusal must point into the last line of the added claim. A capacity
+// limit or an earlier failure in the shared declarations cannot satisfy it.
+let tally_refusal : bytes -> bytes -> bytes -> bytes -> bytes -> bytes -> u32 :=
+  | dir cli name source code place -> (
+    let id     := append_bytes "reject/" name;
+    let unit   := append_bytes source (tally_source id);
+    let status := cli_status dir cli "D" unit;
+    let _      := rejected_as dir id status code;
+    let at     := decimal_at (read_text (append_bytes dir "stdout")) 4 0;
+    let _      := require_row id (at = size unit - size place);
+    require_row id (matches_at unit at place 0)
   )

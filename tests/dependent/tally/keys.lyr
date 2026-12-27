@@ -1,0 +1,39 @@
+let keys : sheet -> sheet :=
+  | t -> elim (| (s : sheet) -> sheet) bare (| x r -> keep_slot ((x.0.0, absent), r)) t
+
+let keys_at :
+  ∀ (a : request) (l r : sheet) ->
+    keys (place l (prior a) r) = keys (place l (subsequent a) r) :=
+  | a l r ->
+    elim (
+      | (s : sheet) -> keys (place s (prior a) r) = keys (place s (subsequent a) r)
+    ) refl (| x h -> push_slot (x.0.0, absent) h) l
+
+let stable_keys : ∀ (a : request) (t u : sheet) -> edited a t u -> keys t = keys u :=
+  | a t u e ->
+    pull (| x -> keys x = keys u) e.1.1.0 (
+      pull (
+        | y -> keys (place e.0 (prior a) e.1.0) = keys y
+      ) e.1.1.1 (keys_at a e.0 e.1.0)
+    )
+
+let erased_present :
+  ∀ (w : witness) (t u : sheet) ->
+    edited (w, erase) t u ->
+    (l : sheet, (r : sheet, (t = place l (w, present) r, u = place l (w, absent) r))) :=
+  | w t u e -> (e.0, e.1.0, e.1.1.0, e.1.1.1)
+
+let front : sheet := keep_slot (((7, accepts, adapter), present), bare)
+
+let drop_case : request := ((42, rejects, compiled 0), erase)
+
+let erased_keys :
+  keys (
+    place front (prior drop_case) bare
+  ) = keep_slot (
+    ((7, accepts, adapter), absent),
+    keep_slot (((42, rejects, compiled 0), absent), bare)
+  ) :=
+  stable_keys drop_case (place front (prior drop_case) bare) (
+    place front (subsequent drop_case) bare
+  ) (front, bare, refl, refl)

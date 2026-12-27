@@ -67,17 +67,20 @@ let replaced :
         ) refl (| n k -> refl) new
     ) old
 
+// Check the proof once. Replaying its body in every application exhausts the
+// checker for the two edits of tests/dependent/tally.
 let incremental :
   ∀ (before after : table) (old new cache : nat) ->
     total (around before old after) = cache ->
-    update cache old new = total (around before new after) :=
-  | before after old new cache correct ->
-    elim (
-      | (c : nat) (q : shown old + (total before + total after) = c) ->
-        update c old new = total (around before new after)
-    ) (
-      apart before after new |> trans (replaced (total before + total after) old new)
-    ) (trans (apart before after old) correct)
+    update cache old new = total (around before new after) := opaque
+      | before after old new cache correct ->
+        elim (
+          | (c : nat) (q : shown old + (total before + total after) = c) ->
+            update c old new = total (around before new after)
+        ) (
+          apart before after new
+            |> trans (replaced (total before + total after) old new)
+        ) (trans (apart before after old) correct)
 
 let rules : table := row (2, row (1, row (0, empty)))
 
