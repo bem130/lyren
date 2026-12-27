@@ -14,6 +14,8 @@ let image     := lib (name := "image",     deps := [imports])
 
 let runtime   := lib (name := "runtime",   deps := [image])
 
+let shapes    := lib (name := "shapes",    deps := [runtime])
+
 let functions := lib (name := "functions", deps := [runtime])
 
 let values    := lib (name := "values",    deps := [refusal])
@@ -24,14 +26,14 @@ let joins     := lib (name := "joins",     deps := [functions, out])
 
 let copies    := lib (name := "copies",    deps := [runtime, out])
 
-let wide      := lib (name := "wide",      deps := [functions, out])
+let wide      := lib (name := "wide",      deps := [functions, shapes, out])
 
 let body      := lib (name := "body",      deps := [joins, copies, wide])
 
 let {pub} project := package (
   targets := [
-    room, refusal, imports, image, runtime, functions, values, out, joins,
-    copies, wide, body,
+    room, refusal, imports, image, runtime, shapes, functions, values, out,
+    joins, copies, wide, body,
     binary (name := "lift", source := "lift_main.lyr", deps := [body]),
   ],
 )

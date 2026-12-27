@@ -32,7 +32,9 @@ lines copy apart, over each other in both directions, up to the end and past it.
 become one instruction each in such a module, and twelve that do not. The suite counts
 the instructions that split a number of 64 bits and those that join one. The lines of
 `runs.txt` have a carry and none, counts from 0 to 72, and places up to the end of the
-value and past it.
+value and past it. [quotients.lyr](programs/quotients.lyr) has the division, for which the
+lifter has to know a function through all that it calls. The last of seven functions
+differs in one number for the second quotient, so that one stays as it is.
 
 A line of [tools.txt](tools.txt) names a tool of this repository and the file
 that it reads. The tool runs in the interpreter of Coda for that.

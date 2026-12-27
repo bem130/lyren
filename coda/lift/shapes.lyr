@@ -1,0 +1,134 @@
+// Functions of programs of S0 that the lifter knows by all of their records, and the
+// functions that they call. The division of two words of 64 bits is seven functions of
+// lyren/generate/runtime_integers.lyr, so its records stand here as texts. Each has the
+// letters of runtime.follow and these:
+//
+//   [c       read slot 2
+//   ]c       store into slot 2
+//   (24)     the constant 24
+//   ?31;     go to record 31 of the body if the condition is false
+//   !92;     go to record 92 of the body
+//   &L       call the function L of `records`
+//   ^L       go on with that function in the place of this one
+//
+// The body of a function begins behind the two records that take its frame.
+let env.package.lift.image
+
+let env.package.lift.runtime
+
+// The last input goes into its slot first.
+let {pub} inputs :=
+  | (b : bytes) (n : u32) (from : runtime.place) : runtime.place -> match n with
+    | 0 -> from
+    | _ -> runtime.keep b (n - 1) from |> inputs b (n - 1)
+
+// The end of the function with such a letter, if its body begins with record i.
+let whole :=
+  | (b : bytes) (letter i : u32) : runtime.place -> match letter with
+    | 85 -> runtime.product_place b i
+    | _  -> inputs b (inputs_of letter) (runtime.behind i)
+      |> records b letter i |> runtime.only_if_last b
+
+let inputs_of :=
+  | (letter : u32) : u32 -> match letter with
+    | 67 -> 3
+    | 71 -> 3
+    | 76 -> 3
+    | 83 -> 2
+    | _  -> 4
+
+// The records behind the inputs. The function that a call goes to, whose letter follows
+// `&` or `^`, is one of these, too:
+//
+//   B wide_below   C scaled_quotient   D wide_divided   E wide_same
+//   G near_digit   L long_quotient     M wide_difference
+//   N near_quotient   P wide_product   S scale_of   U word_product   W lower_digit
+let {pub} records :=
+  | (b : bytes) (letter i : u32) (from : runtime.place) : runtime.place ->
+    match letter with
+      | 66 -> from |> follow b i "[b[dE?20;[a[cT!25;[b[dT"
+      | 67 -> from
+        |> follow b i "[c1&S]d(2147483648)[dQ]e[c[dM]f[b[dM[a[eQ2QA]g[a[dM]h[g[hwQ[f&G]i"
+        |> follow b i "[gwM[hwQA[i[fMN]j[j[hwR[f&G]k[iwM[kA[jwM[hwRA[k[fMN[dQ"
+      | 68 -> from
+        |> follow b i "1[b[d00&E?31;P[a[cQ0[a[cR0!92;[d0E?62;P[a[b[cR[c&L]f]e[e[b[cQ[f0"
+        |> follow b i "!92;[a[b[c[d&B?80;P00[a[b!92;P[a[b[c[d(24)g^N"
+      | 69 -> from |> follow b i "[a[cE?20;[b[dE!21;0"
+      | 71 -> from |> follow b i "[cwQ]d[a[dQ[a[dR[b[c(16)g^W"
+      | 76 -> from
+        |> follow b i "[cwT0E?23;[a[b[c(20)g^C!66;[bwM[awQA]d[d[cRwM[awRA]e[d[cQwM[e[cQA"
+        |> follow b i "[e[cR"
+      | 77 -> from |> follow b i "[a[cT?27;[a[cN[b[dN1N!37;[a[cN[b[dN"
+      | 78 -> from
+        |> follow b i "[d1&S]e(2147483648)[eQ]f[d[eM[c[fQ2QA]g[a2Q[b2R(2147483648)MA[b2Q"
+        |> follow b i "[g&L]i]h[h[fQ]j[jD0E?73;P0!78;P[j1N]k[k0[c[d&P]m]l[a[b[l[m&M]o]n"
+        |> follow b i "[n[o[c[d&B?123;[k0[n[o!137;[k1A0[n[o[c[d&M"
+      | 80 -> from |> follow b i "[a[c&U]f]e[e[f[a[dMA[b[cMA"
+      | 83 -> from
+        |> follow b i "[a(2147483647)[aT?15;P[b!57;[awT?31;P[awM[bwM!0;!57;"
+        |> follow b i "[a(16777216)T?47;P[abM[bbM!0;!57;P[a2M[b2M!0;"
+      | 87 -> from
+        |> follow b i "[dwQ]e[bwM[cA]f[a[awT?75;P[f[a[dwRMT0E?47;[a!74;[b[eAwT?70;"
+        |> follow b i "[a1N[b[eA[c[d!0;!74;[a1N!104;[b[eAwT?99;P[a1N[b[eA[c[d!0;!104;P[a1N"
+      | _  -> runtime.nowhere
+
+// Go on behind the records that a text stands for. The body of the function begins with
+// record `base`.
+let {pub} follow :=
+  | (b : bytes) (base : u32) (text : bytes) (from : runtime.place) : runtime.place ->
+    follow_from b base text 0 from
+
+let follow_from :=
+  | (b : bytes) (base : u32) (text : bytes) (k : u32) (from : runtime.place)
+    : runtime.place -> match from with
+      | runtime.nowhere  -> runtime.nowhere
+      | runtime.behind i -> match k with
+        | _ when k = size text -> from
+        | _ -> (
+          let (next, place) := token b base text k i;
+          follow_from b base text next place
+        )
+
+// What stands at a place of the text goes behind record i. Give the next place of the
+// text, too.
+let token :=
+  | (b : bytes) (base : u32) (text : bytes) (k i : u32) : (u32, runtime.place) -> (
+    let from   := runtime.behind i;
+    let letter := get (text, k);
+    match letter with
+      | 91 -> (k + 2, runtime.part b (get (text, k + 1) - 97) "" from)
+      | 93 -> (k + 2, runtime.keep b (get (text, k + 1) - 97) from)
+      | 38 -> (k + 2, goes b 14 (get (text, k + 1)) i)
+      | 94 -> (k + 2, goes b 12 (get (text, k + 1)) i)
+      | 40 -> (
+        let (n, next) := decimal text (k + 1) 0;
+        (next, runtime.number b n from)
+      )
+      | 63 -> (
+        let (n, next) := decimal text (k + 1) 0;
+        (next, runtime.leads b 13 (base + n) from)
+      )
+      | 33 -> (
+        let (n, next) := decimal text (k + 1) 0;
+        (next, runtime.leads b 12 (base + n) from)
+      )
+      | _  -> (k + 1, runtime.one b letter from)
+  )
+
+// A number and the place behind the byte that ends it.
+let decimal :=
+  | (text : bytes) (k n : u32) : (u32, u32) -> (
+    let digit := get (text, k) - 48;
+    match digit < 10 with
+      | true  -> decimal text (k + 1) (n * 10 + digit)
+      | false -> (n, k + 1)
+  )
+
+// Go on behind record i if it calls the function of a letter or goes there.
+let goes :=
+  | (b : bytes) (code letter i : u32) : runtime.place -> match image.code_at b i with
+    | _ when image.code_at b i = code ->
+      match image.operand b i + 2 |> whole b letter with
+        | runtime.behind _ -> runtime.behind (i + 1)
+        | runtime.nowhere  -> runtime.nowhere
+    | _                               -> runtime.nowhere

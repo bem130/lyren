@@ -16,6 +16,8 @@ let env.package.lift.image
 
 let env.package.lift.runtime
 
+let env.package.lift.shapes
+
 let env.package.lift.functions
 
 let env.package.lift.values
@@ -26,6 +28,8 @@ let operation := (
   | sum
   | difference
   | product
+  | quotient
+  | rest
   | below
   | same
   | common
@@ -72,6 +76,8 @@ let look :=
         |> attempt b i sum        4
         |> attempt b i difference 4
         |> attempt b i product    4
+        |> attempt b i quotient   4
+        |> attempt b i rest       4
         |> attempt b i below      4
         |> attempt b i same       4
         |> attempt b i common     4
@@ -85,17 +91,12 @@ let attempt :=
     match so_far with
       | known (kind, end) -> known (kind, end)
       | unknown -> (
-        let end := inputs b count (runtime.behind i)
+        let end := shapes.inputs b count (runtime.behind i)
           |> body b i op |> runtime.only_if_last b;
         match end with
           | runtime.nowhere  -> unknown
           | runtime.behind k -> known (op, k)
       )
-
-let inputs :=
-  | (b : bytes) (n : u32) (from : runtime.place) : runtime.place -> match n with
-    | 0 -> from
-    | _ -> runtime.keep b (n - 1) from |> inputs b (n - 1)
 
 let body :=
   | (b : bytes) (i : u32) (op : operation) (from : runtime.place) : runtime.place ->
@@ -105,26 +106,16 @@ let body :=
         |> two b 4 0 "T" |> runtime.leads b 13 (i + 31)
         |> load b 4 |> two b 1 3 "A1A" |> runtime.leads b 12 (i + 38)
         |> load b 4 |> two b 1 3 "A"
-      | difference -> from
-        |> two b 0 2 "T" |> runtime.leads b 13 (i + 27)
-        |> two b 0 2 "N" |> two b 1 3 "N1N" |> runtime.leads b 12 (i + 37)
-        |> two b 0 2 "N" |> two b 1 3 "N"
-      | product    -> from
-        |> two b 0 2 "" |> calls b words
-        |> runtime.keep b 5 |> runtime.keep b 4
-        |> load b 4 |> load b 5 |> two b 0 3 "MA" |> two b 1 2 "MA"
-      | below  -> from
-        |> two b 1 3 "E" |> runtime.leads b 13 (i + 20)
-        |> two b 0 2 "T" |> runtime.leads b 12 (i + 25)
-        |> two b 1 3 "T"
-      | same   -> from
-        |> two b 0 2 "E" |> runtime.leads b 13 (i + 20)
-        |> two b 1 3 "E" |> runtime.leads b 12 (i + 21)
-        |> runtime.follow b "0"
-      | common -> from
+      | quotient   -> from |> shapes.follow  b i  "[a[b[c[d&D]h]g]f]e[e[f"
+      | rest       -> from |> shapes.follow  b i  "[a[b[c[d&D]h]g]f]e[g[h"
+      | difference -> from |> shapes.records b 77 i
+      | product    -> from |> shapes.records b 80 i
+      | below      -> from |> shapes.records b 66 i
+      | same       -> from |> shapes.records b 69 i
+      | common    -> from
         |> two b 0 2 "" |> calls b bits
         |> two b 1 3 "" |> calls b bits
-      | either -> from
+      | either    -> from
         |> two b 0 2 "A" |> two b 0 2 "" |> calls b bits |> runtime.follow b "N"
         |> two b 1 3 "A" |> two b 1 3 "" |> calls b bits |> runtime.follow b "N"
       | exclusive -> from
@@ -186,7 +177,6 @@ let two :=
 
 // The functions that these call.
 let callee := (
-  | words
   | bits
   | power
 )
@@ -203,9 +193,8 @@ let calls :=
 
 let found :=
   | (b : bytes) (wanted : callee) (i : u32) : runtime.place -> match wanted with
-    | words -> runtime.product_place b i
-    | power -> runtime.power_place   b i
-    | bits  -> match inputs b 2 (runtime.behind i) with
+    | power -> runtime.power_place b i
+    | bits  -> match shapes.inputs b 2 (runtime.behind i) with
       | runtime.nowhere  -> runtime.nowhere
       | runtime.behind k -> runtime.bits_place b k |> runtime.only_if_last b
 
@@ -214,6 +203,8 @@ let give :=
     | sum        -> number b "add"
     | difference -> number b "sub"
     | product    -> number b "mul"
+    | quotient   -> number b "div_u"
+    | rest       -> number b "rem_u"
     | common     -> number b "and"
     | either     -> number b "or"
     | exclusive  -> number b "xor"
