@@ -208,8 +208,9 @@ let main :=
 ```
 
 Each such task gets a [thread](../compiler/backends/native/workers.md) with a copy of the
-whole memory, so it finds all that it captures where it was, and nobody sees what it
-writes. Only its result comes back. [away.lyr](away.lyr) writes the code, and
+whole memory, so it finds all that it captures where it was. Writes to the copy
+stay there. The task returns its result and can update [shared counts](counts.md#workers)
+for direct `arc` captures. [away.lyr](away.lyr) writes the code, and
 [program_away.lyr](program_away.lyr) has what depends on the system.
 
 A task starts on its own worker at its first turn, so once the body awaits something. It
@@ -223,6 +224,11 @@ does so if
 - its result is a number, a `fin`, a `bool`, `()`, an enumeration, a `string` or a product of
   these with at most 32 words,
 - it never pauses, or it has [connections](#tasks-with-connections).
+
+In a unit that uses counted handles, the [capture and payload
+restrictions](counts.md#workers) apply too. An update to a shared count can
+be visible to another worker immediately. A task with such a capture can
+fall back to local execution before it starts, but never runs a second time.
 
 Every other task runs on the worker of the scope, as all do without a number. The same
 holds if the system has no thread to give, for 16 of them run already, and for a scope
@@ -239,11 +245,11 @@ A `string` is a number that names its place in the memory. One that was there be
 began has the same number in both memories. The thread writes the octets of a new one to a
 file without a name, which the caller made before, and the caller reads them behind its
 own texts. What the task built on its way stays with the thread, so the caller has more
-room left than with one worker. If the octets have no room there, the task runs again as
-below.
+room left than with one worker. If the octets have no room there, a private task
+runs again as below. For a task that shares counts the program reports the limit.
 
-Some tasks cannot end on their worker. One asks an arena around it for room, which counts
-what it grants, and another finds a table full and has to say so. Then the worker ends,
+Some private tasks cannot end on their worker. One asks an enclosing arena for room,
+and another finds a table full and has to say so. Then the worker ends,
 and the task runs once more on the worker of the scope, which kept the captures. It does
 so in a scope that fails too, so the arena has granted the same as with one worker. Such a
 scope asks for one worker less from then on. A worker has fuel of its own. If that ends,

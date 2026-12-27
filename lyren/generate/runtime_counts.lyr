@@ -38,13 +38,23 @@ let count_downgrade :=
   | (m : bytes) (handle : u32) : (u32, u32) ->
     count_retain m (handle - strong_bit + weak_bit) 0
 
-// An upgrade returns none at zero. The test and increment run together
-// on the same worker. Neither has a point that can suspend.
+// An upgrade returns none at zero. A shared count holds its lock over
+// the test and the increment. A local count cannot suspend between them.
 let count_upgrade :=
   | (m : bytes) (handle : u32) : (u32, u32) ->
     count_retain m (handle - weak_bit + strong_bit) 2
 
+// The slot of a shared scalar points at the same record in each worker.
+// Operation 0 retains, 1 releases and 2 upgrades a weak handle.
+let shared_scalar := 254
+
 let count_retain :=
+  | (m : bytes) (handle success : u32) : (u32, u32) ->
+    match slot_tag m (handle % strong_bit) = shared_scalar with
+      | true  -> worker_count m handle success
+      | false -> local_retain m handle success
+
+let local_retain :=
   | (m : bytes) (handle success : u32) : (u32, u32) -> (
     let at := counter_address handle;
     let n  := word_at m at;
@@ -67,6 +77,15 @@ let counter_address :=
 let retiring := 255
 
 let count_release :=
+  | (m : bytes) (handle : u32) : u32 ->
+    match slot_tag m (handle % strong_bit) = shared_scalar with
+      | false -> local_release m handle
+      | true  -> (
+        let (status, _) := worker_count m handle 1;
+        status
+      )
+
+let local_release :=
   | (m : bytes) (handle : u32) : u32 -> (
     let at   := counter_address handle;
     let slot := handle % strong_bit;

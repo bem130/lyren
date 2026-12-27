@@ -8,8 +8,11 @@ declarations and what the checker solved for it, asks the generator for the
 its runtime, links it and runs it. `NAME.out` has its standard output, its standard error
 and its exit status. An output of 4,096 bytes or more shows its length.
 
-The program has 16 MiB, so that it soon reaches a limit. `NAME.256.out` is for a run with
-256 MiB, as a program of `lyr` has. The comment at the top of a program says what it
+The replay asks for 16 MiB so that programs soon reach a limit. A program with
+workers gets [15 MiB](../../../lyren/generate/room.lyr). To reproduce
+[full_before_spawn.lyr](full_before_spawn.lyr), omit `--memory`. An explicit
+`--memory 16` leaves enough room to start a worker that waits for a caller.
+`NAME.256.out` is for a run with 256 MiB. The comment at the top of a program says what it
 shows. To add one, write both files. A program without its `.out` and an `.out` without
 its program stop the replay, and it prints how many runs passed.
 
@@ -53,9 +56,12 @@ Each of these changes makes the suite fail:
 - A machine that starts without the tags in front of its slots: tags prints another number.
 - Calls for all elements: placed calls `octet_signed`.
 - A drop that forgets the slot: reuse prints `main failed with oom`.
-- A deferred release under a box or a copied count on another worker changes
-  the result of [counted.lyr](counted.lyr). Running more rounds than the
-  machine has slots also checks that the final weak release returns its slot.
+- [counted.lyr](counted.lyr) checks immediate release under a box, slot reuse
+  after the final weak release and local execution for a boxed payload.
+- [shared_counts.lyr](shared_counts.lyr) races a weak upgrade against final
+  release. After both joins no strong handle may remain. The program also
+  checks a live and a dead payload separately and transfers two strong handles
+  for the same slot. The replay counts the forks eligible for another worker.
 - A local arena that takes memory for its name: arenas prints nothing and ends with
   status 1.
 - Generations of a provider that do not start over: generations breaks the rule that a

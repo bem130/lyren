@@ -51,7 +51,7 @@
 //        once one reads a file and 2756 once one has a connection, see loops.lyr
 //   2760 1 while the innermost scope states a number of workers, and 2764 once a task
 //        may go to another one, see away.lyr
-//   2768 1 for a retry at home, 2 for a unit with shared counts, see counts.lyr
+//   2768 bit 0 for a retry at home, bit 1 for a unit with counts, see counts.lyr
 //   2772 how many steps with a check the lowering met, see calls.lyr
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)

@@ -10,8 +10,8 @@ let counted_head :=
     | _ when opposite (node_kind b head = tree_select) -> false
     | _ -> 0 < counted_family b (first_child b head)
 
-// A worker of away.lyr copies the whole machine. Never let it copy a
-// counter. Even a box may hold a handle through a chain of other boxes.
+// Decide before lowering the first fork, including when the constructor
+// is in another function. Only direct arc captures can share a count.
 let uses_counts :=
   | (b : bytes) (node : u32) : bool -> match true with
     | _ when opposite (node < load_word b 20) -> false
@@ -109,3 +109,38 @@ let view_counted :=
       | false -> open_crate g part first reach false at;
     (loan_of part, value)
   )
+
+// A worker gets immutable payload words and shares only their counts.
+// It cannot replay an operation on those counts. Refuse tasks that may
+// suspend or use an enclosing arena, as well as host connections.
+let may_share_counts :=
+  | (g b : bytes) (argument known at : u32) : bool -> (
+    let index := shape_code g known - 1;
+    match true with
+      | _ when talks b argument  -> false
+      | _ when may_pause g index -> false
+      | _ when mask_has (pause_flags g index) names_arena -> false
+      | _ when 31 < words_of known            -> false
+      | _ when arc_captures g known 0 0 0 = 0 -> false
+      | _                                     -> may_come_back g b known at
+  )
+
+// One bit per captured word from the first, or zero to keep the task
+// here. An owner inside another value or a payload with cleanup
+// would need more than the word snapshots and counts that a worker gets.
+let arc_captures :=
+  | (g : bytes) (known i word mask : u32) : u32 ->
+    match i = part_count g known with
+      | true  -> mask
+      | false -> (
+        let part := part_type g known i;
+        let ty   := owner_of part;
+        let next := word + words_of part;
+        match true with
+          | _ when is_counted ty -> match true with
+            | _ when (ty - type_counted_base) / type_place_limit % 2 = 0 -> 0
+            | _ when 0 < counted_layout (counted_payload g ty)           -> 0
+            | _ -> arc_captures g known (i + 1) next (mask + bits_above 1 word)
+          | _ when printable ty  -> arc_captures g known (i + 1) next mask
+          | _                    -> 0
+      )

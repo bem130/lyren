@@ -38,16 +38,39 @@ value. A remaining count leaves an unclaimed live slot and fails the test.
 
 ## Workers
 
-[Other workers](away.lyr) receive a private copy of the machine. Copying a
-count would let a child release a different slot from the one the parent
-observes. Before lowering any function, the generator looks for selections
-on `rc` or `arc` throughout the unit. It keeps all tasks of such a unit on
-one worker, even if a local of the same name hides the prelude. This can
-reduce parallelism. The zero test and increment cannot suspend.
+[Other workers](turns.md#tasks-on-other-workers) receive a private copy of
+the machine. For a direct `arc` capture with an immutable scalar payload,
+each worker can read its own copy of the value. All workers must agree on
+the strong and weak counts.
 
-Run `lyr exec --dialect full --native FILE` on the source of
-[MEM.SHARE.104](../.x/tests/ownership/sharing/counts.lyr). The child drops
-its clone under `scope 2`. After the parent drops its handle and awaits
-the child, the upgrade returns `none` and the program prints `value false`.
-Cross-worker atomic counts, owned captures in `race`, atomic and mutex
-payload operations and user-defined payload destructors remain open.
+The [generator](counts.lyr) scans the whole unit for selections on `rc`
+or `arc` before lowering any fork. In such a unit a task can leave only
+if it captures at least one eligible strong or weak `arc` directly. The
+other captures must be plain values. A mask records the handles among
+at most 31 capture words. Tasks that can pause, use connections or name
+an arena stay local. The scope must also have a spare worker and use the
+default heap. A local that hides the prelude can still restrict parallelism.
+
+Before starting a thread the [parent](program_away.lyr) pins a
+[shared record](program_counts.lyr) for each marked capture. Slot tag 254
+means that offset 8 holds the address of this record. Handles for the same
+slot use one record. Pinning keeps the record available until the join
+without adding a strong or weak handle. The last strong release and the
+zero test and increment of an upgrade take the same lock. Once the strong
+count reaches zero every later upgrade returns `none`, even before the join.
+If a thread exhausts its fuel inside the lock, a bounded wait lets the
+other workers report a stalled lock and exit.
+
+If the system refuses the thread, the parent undoes the pins and runs
+the original frame locally. Once started, a task that can change shared
+counts must never run again. On a successful join the parent clears the
+transferred handles from its copy of the frame. The last join restores the
+local counts and returns the slot if both are zero.
+
+Run `lyr exec --dialect full --native tests/compiler/program/shared_counts.lyr`.
+The [program](../../tests/compiler/program/shared_counts.lyr) allows either
+order of upgrade and last release. It also checks each outcome separately
+and compares two captures of one slot with and without a spare worker.
+Handles inside containers and payloads that need cleanup still stay local.
+Owned captures in `race`, native atomic and mutex operations and user-defined
+payload destructors remain open.

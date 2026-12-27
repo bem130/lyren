@@ -498,6 +498,10 @@ let granted_handle :=
 let slot_drop :=
   | (m : bytes) (handle : u32) : u32 -> drop_from m handle 0
 
+let worker_count :=
+  | (m : bytes) (_ _ : u32) : (u32, u32) ->
+    (machine_fault m "shared count in a local run", 0)
+
 // A slot with two owned fields links the waiting slots through its last
 // word. The walk visits the last field first. A zero ends the list.
 let drop_from :=

@@ -18,7 +18,7 @@ let swap_rounds := 1000
 // fuel. On a busy machine the rounds last longer than that would.
 let swap_tries := 30000
 
-// The generator writes these numbers and two functions for each program, see
+// The generator writes these numbers and functions for each program, see
 // lyren/generate/room.lyr. The numbers are those for 15 MiB, and nothing here has a block.
 let eager_slots         := 0
 
@@ -49,6 +49,10 @@ let drop_row :=
 
 let workers_end :=
   | (_ : bytes) : u32 -> 0
+
+let worker_count :=
+  | (m : bytes) (_ _ : u32) : (u32, u32) ->
+    (machine_fault m "shared count in a local run", 0)
 
 let main :=
   | (_ : u32) : u32 -> (

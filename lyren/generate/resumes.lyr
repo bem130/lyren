@@ -27,7 +27,6 @@ let emit_resumes :=
       let _ := emit_text g "\n        | _ -> (1, 0)\n  )\n";
       let _ := emit_tasks_runtime g;
       let _ := emit_joins_runtime g;
-      let _ := emit_away_runtime  g;
       emit_loops_runtime g
     )
 

@@ -23,10 +23,10 @@ let repeat :=
         | true  -> repeat (n - 1)
         | false -> n
 
-// The parent must see the release in the child, even with two workers available.
+// A box needs cleanup on its original machine. Its task stays local.
 let shared :=
   | () -> with (scope 2) (
-    let x := arc.new (u32 7);
+    let x := arc.new (box (u32 7));
     let w := arc.downgrade x;
     let y := arc.clone x;
     let child := fork (future (drop y; u32 1));
