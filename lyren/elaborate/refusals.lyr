@@ -373,7 +373,12 @@ let reason_answer_input   := 88
 
 let reason_infinite       := 89
 
-let reason_limit          := 90
+// A spread has a field that stands before it already, and one that may not stand there.
+let reason_spread_twice := 90
+
+let reason_spread_field := 91
+
+let reason_limit        := 92
 
 // Note what the next verdict is about.
 let note_reason : bytes -> u32 -> u32 -> u32 -> u32 :=

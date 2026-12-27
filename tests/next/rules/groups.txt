@@ -1,6 +1,7 @@
 evaluation
 memory
 numbers
+products
 syntax
 testing
 texts

@@ -114,6 +114,38 @@ A product may be the payload of a constructor of a
 [declared sum](declarations.md). Its components may name the sum itself, as in
 `node (u32, list)`, but none may hold a loan or a cell.
 
+## Spreads
+
+`(..p, y := e)` has the components of `p` and `y`, as
+[chapter 2](../.x/spec/02-language.md#labels-spread-and-assignment) says. The parse
+filter writes them out in [spreads.lyr](spreads.lyr), so the checker, the evaluator and
+the generator read a product without a spread:
+
+| Source | What they read |
+| --- | --- |
+| `(..p, y := e)` with `p := (x := 1, y := 2)` | `(x := p.x, y := e)` |
+| `point (..p, y := e)` with a `p` of the record `point` | `point (x := p.x, y := e)` |
+| `(..p, 0)` with `p := (2, 1)` | `(let (a, b) := p; (a, b, 0))` with names that no source spells |
+
+- A component after the spread replaces the one of its label in its place, so nothing
+  reads or moves that field of `p`.
+- Two spreads with one label are an error at the second, unless a component after both
+  has that label. So are two components that replace one label, one that stands out of
+  the order of the labels and one that stands before the spread of its label.
+- A record, a type of its own and constructor clauses check what they get as if the
+  program had written it. So a spread gives no way around a clause that a type has for
+  its values, and a field too many or too few is the error of the record.
+
+The filter reads no types. It takes the labels from the source, in
+[shown_labels.lyr](shown_labels.lyr): from the product or the call of a record that a
+name is bound to, or from the type at the name, in its signature or of the function
+that is called. A record, `ref` and `mut` lead to it, and so does a path as `p.from`.
+Everything else stays an unsupported expression: a value that is no name and no path,
+as in `(..f (), x := 1)`, a name from a pattern without a type, a generic value and a
+product without labels after a component that runs something.
+The programs in [tests/next/rules/products](../../tests/next/rules/products/filled.lyr)
+show each rule.
+
 ## Not yet
 
 No chapter says whether a component that has to be a loan borrows a place by

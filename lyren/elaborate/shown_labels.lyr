@@ -1,0 +1,352 @@
+// The labels that the source shows for a place: a name or a path of fields. They stand
+// in the product that binds the name, or in the record that its type or its call names.
+// The type is written at the name, or a signature gives it. The spreads of spreads.lyr
+// need them before the unit has types.
+//
+// The answer is the product with the labels, or one without labels, or zero where the
+// source does not show it. It is no proof: the checker still types what is made of it.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+
+// The record of a walk holds words: a name, how it is bound and the node that says so,
+// the first declaration of the unit and the one of the walk, and the part of the source
+// that spells the next name.
+let spread_name     := 0
+
+let spread_how      := 4
+
+let spread_source   := 8
+
+let spread_unit     := 12
+
+let spread_owner    := 16
+
+let spread_dots     := 20
+
+let spread_end      := 24
+
+let spread_record   := 28
+
+let bound_nowhere   := 0
+
+let bound_to_value  := 1
+
+let bound_with_type := 2
+
+let bound_otherwise := 3
+
+// How far a chain of names is followed.
+let label_depth := 16
+
+let place_labels : bytes -> bytes -> u32 -> u32 :=
+  | b s place -> match plain_path b place with
+    | true  -> value_labels b s place label_depth
+    | false -> 0
+
+// The labels of a value in the declaration of the walk. A value in another declaration
+// has no names of this one in scope, so there the walk has no owner.
+let value_labels : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b s node depth -> (
+    let inner := first_child b node;
+    match node_kind b node with
+      | _ when depth = 0 -> 0
+      | _ when node = 0  -> 0
+      | 1                -> name_labels b s node depth
+      | 7 when node_detail b node = 0              -> call_labels b s node depth
+      | 8 when opposite (in_braces b node)         -> value_labels b s inner (depth - 1)
+      | 9 when node_kind b inner = tree_ascription -> 0
+      | 9 when even_parts b inner -> node
+      | 10 when node_detail b node = 0 ->
+        value_labels b s (last_sibling b inner) (depth - 1)
+      | 26 -> (
+        let labels := value_labels b s inner (depth - 1);
+        field_labels b s (first_child b labels) (next_sibling b inner) (depth - 1)
+      )
+      | _  -> 0
+  )
+
+// Whether all components have a label or none has, and none is a spread.
+let even_parts : bytes -> u32 -> bool :=
+  | b part -> match true with
+    | _ when part = 0 -> false
+    | _ when node_kind b part = tree_spread -> false
+    | _ when labels_part b part -> match next_sibling b part with
+      | 0    -> true
+      | next -> match labels_part b next with
+        | true  -> even_parts b next
+        | false -> false
+    | _ -> match next_sibling b part with
+      | 0    -> true
+      | next -> match labels_part b next with
+        | true  -> false
+        | false -> even_parts b next
+
+let labels_part : bytes -> u32 -> bool :=
+  | b part -> match node_kind b part with
+    | 11 -> node_kind b (first_child b part) = tree_name
+    | 25 when node_detail b part = role_field ->
+      node_kind b (first_child b part) = tree_name
+    | _                                       -> false
+
+let name_labels : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b s name depth -> (
+    let source := binder_of b s name;
+    match load_word s spread_how with
+      | _ when source = 0 -> 0
+      | 1                 -> value_labels b s source (depth - 1)
+      | 2                 -> type_labels b s source (depth - 1)
+      | 3                 -> 0
+      | _                 -> constant_labels b s source (depth - 1)
+  )
+
+// What binds a name where it stands: a node of its declaration, or the declaration that
+// has the name if nothing nearer binds it. Zero stands for neither.
+let binder_of : bytes -> bytes -> u32 -> u32 :=
+  | b s name -> (
+    let owner := load_word s spread_owner;
+    let _     := store_word s spread_name name;
+    let _     := store_word s spread_how  bound_nowhere;
+    let found := match owner with
+      | 0 -> false
+      | _ -> seek b s owner name 0;
+    match found with
+      | false -> 0
+      | true  -> match load_word s spread_how with
+        | 0 -> declaration_of b name (load_word s spread_unit)
+        | _ -> load_word s spread_source
+  )
+
+let declaration_of : bytes -> u32 -> u32 -> u32 :=
+  | b name declaration -> match declaration with
+    | 0 -> 0
+    | _ when same_binding b (bound_pattern b declaration) (denoted_name b name) ->
+      declaration
+    | _ -> declaration_of b name (next_sibling b declaration)
+
+let constant_labels : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b s declaration depth -> (
+    let value := next_sibling b (bound_pattern b declaration);
+    match node_kind b value = tree_signature with
+      | true  -> type_labels b s (first_child b value) depth
+      | false -> (
+        let owner := load_word s spread_owner;
+        let _     := store_word s spread_owner declaration;
+        let found := value_labels b s value depth;
+        let _     := store_word s spread_owner owner;
+        found
+      )
+  )
+
+// A call of a record has its labels, and one of a function those of its result.
+let call_labels : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b s call depth -> (
+    let head  := first_child b call;
+    let input := next_sibling b head;
+    let word  := denoted_word b head;
+    match true with
+      | _ when lends_place word -> value_labels b s input (depth - 1)
+      | _ when opposite (node_kind b head = tree_name) -> 0
+      | _ -> (
+        let source := binder_of b s head;
+        match load_word s spread_how with
+          | _ when source = 0 -> 0
+          | 0                 -> made_labels b s source input (depth - 1)
+          | _                 -> 0
+      )
+  )
+
+let made_labels : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b s declaration input depth -> (
+    let value := next_sibling b (bound_pattern b declaration);
+    match node_kind b value = tree_signature with
+      | true  -> result_labels b s (first_child b value) input depth
+      | false -> type_labels b s value depth
+  )
+
+// The words ref and mut, which stand for a place and for a loan of one.
+let lends_place : u32 -> bool :=
+  | word -> match word with
+    | 9  -> true
+    | 10 -> true
+    | _  -> false
+
+let result_labels : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b s ty input depth -> match input with
+    | 0 -> type_labels b s ty depth
+    | _ -> (
+      let arrow  := written_arrow b ty;
+      let domain := first_child b arrow;
+      match true with
+        | _ when arrow = 0         -> 0
+        | _ when in_braces b input -> 0
+        | _ when in_braces b domain ->
+          result_labels b s (next_sibling b domain) input depth
+        | _ -> result_labels b s (next_sibling b domain) (next_sibling b input) depth
+    )
+
+let type_labels : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b s ty depth -> (
+    let inner := first_child b ty;
+    match node_kind b ty with
+      | _ when depth = 0 -> 0
+      | _ when ty = 0    -> 0
+      | 1                -> declared_labels b s ty depth
+      | 6 when node_detail b ty = 47 -> type_labels b s inner (depth - 1)
+      | 7 when lends_place (denoted_word b inner) ->
+        type_labels b s (next_sibling b inner) (depth - 1)
+      | 7 when denoted_word b inner = 11 ->
+        type_labels b s (last_sibling b inner) (depth - 1)
+      | 7 -> declared_labels b s inner depth
+      | 8 when opposite (in_braces b ty)           -> type_labels b s inner (depth - 1)
+      | 9 when node_kind b inner = tree_assignment -> 0
+      | 9 when even_parts b inner -> ty
+      | 12 when next_sibling b inner = 0 ->
+        type_labels b s (last_sibling b (first_child b inner)) (depth - 1)
+      | _                                -> 0
+  )
+
+let declared_labels : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b s name depth -> match node_kind b name with
+    | 1 -> (
+      let declaration := declaration_of b name (load_word s spread_unit);
+      match declaration with
+        | 0 -> 0
+        | _ -> (
+          let value := next_sibling b (bound_pattern b declaration);
+          match node_kind b value = tree_signature with
+            | true  -> type_labels b s (next_sibling b value) (depth - 1)
+            | false -> type_labels b s value (depth - 1)
+        )
+    )
+    | _ -> 0
+
+// The labels of the component with a label. Its value has names of the declaration in
+// which it stands, which may be another one, so only a product written there counts.
+let field_labels : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b s part label depth -> match part with
+    | 0 -> 0
+    | _ when opposite (labels_part b part) -> 0
+    | _ when alike b (first_child b part) label -> (
+      let held := next_sibling b (first_child b part);
+      match node_kind b part = tree_ascription with
+        | true  -> type_labels b s held depth
+        | false -> (
+          let owner := load_word s spread_owner;
+          let _     := store_word s spread_owner 0;
+          let found := value_labels b s held depth;
+          let _     := store_word s spread_owner owner;
+          found
+        )
+    )
+    | _ -> field_labels b s (next_sibling b part) label depth
+
+// Walk to a node and keep what binds the name on the way: a binding from its end to the
+// end of the sequence, and an input in its clause. ty is what a signature gives.
+let seek : bytes -> bytes -> u32 -> u32 -> u32 -> bool :=
+  | b s node use ty -> match node = use with
+    | true  -> true
+    | false -> (
+      let how    := load_word s spread_how;
+      let source := load_word s spread_source;
+      match seek_parts b s node (first_child b node) use ty with
+        | true  -> true
+        | false -> (
+          let _ := note_binder s how source;
+          false
+        )
+    )
+
+let seek_parts : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
+  | b s node part use ty -> (
+    let kind := node_kind b part;
+    let next := next_sibling b part;
+    match true with
+      | _ when part = 0 -> false
+      | _ when kind = tree_signature ->
+        seek_parts b s node next use (first_child b part)
+      | _ when kind = tree_patterns  -> (
+        let _ := match node_kind b node = tree_clause with
+          | true  -> note_inputs b s (first_child b part) ty
+          | false -> 0;
+        seek_parts b s node next use 0
+      )
+      | _ when seek b s part use (part_type b node part ty) -> true
+      | _ -> (
+        let _ := match kind = tree_binding with
+          | true  -> note_binding b s part
+          | false -> 0;
+        seek_parts b s node next use ty
+      )
+  )
+
+// The type of a part, if the type of the whole is that of the part.
+let part_type : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b node part ty -> match node_kind b node with
+    | 8 -> ty
+    | 10 when node_kind    b part = tree_binding -> 0
+    | 10 when next_sibling b part = 0            -> ty
+    | 12 -> ty
+    | 18 -> ty
+    | 22 -> ty
+    | _  -> 0
+
+let note_binder : bytes -> u32 -> u32 -> u32 :=
+  | s how source -> (
+    let _ := store_word s spread_how how;
+    store_word s spread_source source
+  )
+
+let note_inputs : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b s pattern ty -> (
+    let arrow  := written_arrow b ty;
+    let domain := match arrow with
+      | 0 -> 0
+      | _ -> first_child b arrow;
+    match true with
+      | _ when pattern = 0 -> 0
+      | _ when in_braces b pattern -> (
+        let _ := note_input b s pattern 0;
+        note_inputs b s (next_sibling b pattern) ty
+      )
+      | _ when domain = 0 -> (
+        let _ := note_input b s pattern 0;
+        note_inputs b s (next_sibling b pattern) 0
+      )
+      | _ when in_braces b domain -> note_inputs b s pattern (next_sibling b domain)
+      | _ -> (
+        let given := match node_kind b (input_place b domain) = tree_ascription with
+          | true  -> input_type b domain
+          | false -> domain;
+        let _ := note_input b s pattern given;
+        note_inputs b s (next_sibling b pattern) (next_sibling b domain)
+      )
+  )
+
+let note_input : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b s pattern given -> match binds_alike b pattern (load_word s spread_name) with
+    | false -> 0
+    | true  -> (
+      let own := input_type b pattern;
+      match input_name b pattern with
+        | 0                -> note_binder s bound_otherwise 0
+        | _ when 0 < own   -> note_binder s bound_with_type own
+        | _ when 0 < given -> note_binder s bound_with_type given
+        | _                -> note_binder s bound_otherwise 0
+    )
+
+let note_binding : bytes -> bytes -> u32 -> u32 :=
+  | b s binding -> (
+    let patterns := first_child b binding;
+    let pattern  := first_child b patterns;
+    let value    := next_sibling b patterns;
+    let own      := input_type b pattern;
+    match true with
+      | _ when opposite (mentions b pattern (load_word s spread_name)) -> 0
+      | _ when 0 < next_sibling b pattern -> note_binder s bound_otherwise 0
+      | _ when input_name b pattern = 0   -> note_binder s bound_otherwise 0
+      | _ when 0 < own -> note_binder s bound_with_type own
+      | _ when node_kind b value = tree_signature ->
+        note_binder s bound_with_type (first_child b value)
+      | _                                         -> note_binder s bound_to_value value
+  )

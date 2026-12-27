@@ -1,0 +1,8 @@
+// R171: the components of p come first, in their order, and those of q last.
+let main :=
+  | () -> (
+    let p := (2, 1);
+    let q := (true, "q");
+    let (a, b, c, d, e) := (..p, 0, ..q);
+    (a, b, c, d, e)
+  )

@@ -1,0 +1,8 @@
+// R174: a and b both supply x, and the component after them settles it.
+let main :=
+  | () -> (
+    let a := (x := 1, y := 2);
+    let b := (x := 3, z := 4);
+    let c := (..a, ..b, x := 5);
+    (c.x, c.y, c.z)
+  )

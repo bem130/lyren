@@ -1,0 +1,10 @@
+// R176: the clause of range makes a range of one number. A spread that has both
+// components is no other way to make one.
+let range := new (first : u32, last : u32,) with
+  | (n : u32) -> (first := n, last := n)
+
+let main : () -> range :=
+  | () -> (
+    let bounds := (first := u32 7, last := u32 9);
+    range (..bounds, last := 1)
+  )
