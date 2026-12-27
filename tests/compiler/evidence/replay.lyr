@@ -141,6 +141,38 @@ let verify_zero_inputs : bytes -> u32 :=
     let body := "let specialized :=\n  | (x2 : u32) (x4 : u32) : u32 -> ";
     let want := append_bytes body "op0 (op0 x2 x4) x2\n";
     let _    := observe dir library (append_bytes head rest) 0 want;
+    let _    := execute_residual dir "binary.lyr" "!";
+    erased_operations dir library
+  )
+
+// The signature and every curried call must agree on which inputs remain.
+let erased_operations : bytes -> bytes -> u32 :=
+  | dir library -> (
+    let head := "let main := | (e @ 0 : u32) (f : forall (n @ 0 : u32) -> u32 -> u32) ";
+    let body := "let specialized :=\n  | (x2 : u32) : u32 -> op1 x2\n";
+    let _    := observe dir library (append_bytes head "(x : u32) -> f e x") 0 body;
+    let bad  := "let main := | (f : forall (n @ 0 : nat) -> u32 -> u32) (x : u32) -> ";
+    let _    := observe dir library (append_bytes bad "f false x") 1 "E37@70\n";
+    let proof := "let main := | (f : forall (p @ 0 : 0 = 0) -> u32 -> u32) ";
+    let call  := append_bytes proof "(x : u32) -> f refl x";
+    let unary := "let specialized :=\n  | (x1 : u32) : u32 -> op0 x1\n";
+    let _     := observe dir library call 0 unary;
+    let tail  := "let main := | (f : forall (x : u32) (n @ 0 : bool) -> u32) ";
+    let _ := observe dir library (append_bytes tail "(x : u32) -> f x false") 0 unary;
+    let keep   := "let keep := opaque | (f : forall (n @ 0 : nat) -> u32 -> u32) -> f ";
+    let open   := append_bytes keep (append_bytes bad "keep f 1 x");
+    let _      := observe dir library open 0 unary;
+    let all    := "let main := | (f : forall (n @ 0 : u32) -> u32) (x : u32) -> f x";
+    let value  := "let specialized :=\n  | (x1 : u32) : u32 -> op0\n";
+    let _      := observe dir library all 0 value;
+    let part   := "let main := | (f : forall (n @ 0 : u32) -> u32 -> u32) ";
+    let start  := "let specialized :=\n  | (x1 : u32) (x2 : u32) : u32 -> ";
+    let prefix := append_bytes part "(x : u32) -> f x";
+    let _      := observe dir library prefix 0 (append_bytes start "op0 x2\n");
+    let mid    := "let main := | (f : forall (x : u32) (n @ 0 : nat) -> u32 -> u32) ";
+    let nested := append_bytes mid   "(x y : u32) -> f (f x 2 y) 3 x";
+    let want   := append_bytes start "op0 (op0 x1 x2) x1\n";
+    let _      := observe dir library nested 0 want;
     execute_residual dir "binary.lyr" "!"
   )
 

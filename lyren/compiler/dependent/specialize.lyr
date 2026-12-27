@@ -20,28 +20,33 @@ let residual_call : bytes -> bytes -> u32 -> u32 -> u32 :=
     let cached := cached_application b term params;
     match cached with
       | 0 -> (
-        let open   := opened b term;
-        let result := match open = term with
-          | true  -> residual_parts b table params term
-          | false -> residual b table params open;
+        let head := first b term;
+        let (open, ty) := opened b params head;
+        let result := match open = head with
+          | false -> residual b table params (apply b open (second b term))
+          | true  -> match erased_input b ty with
+            | true  -> residual b table params head
+            | false -> residual_parts b table params term;
         save_application b term params result
       )
       | _ -> cached
   )
 
-// Code has no opaque definitions. Where it calls one, put the body in its place,
-// and do that again if the body calls another one.
-let opened : bytes -> u32 -> u32 :=
-  | b term -> match tag_of b term with
-    | 67 -> opened b (first b term)
+// Open opaque definitions. For a supplied operation also carry the
+// remaining checked type. Advance it for every source argument, even
+// when its application disappears from the residual call.
+let opened : bytes -> u32 -> u32 -> (u32, u32) :=
+  | b params term -> match tag_of b term with
+    | 1  -> (term, second b (bound_parameter b params term))
+    | 67 -> opened b params (first b term)
     | 10 -> (
       let head := first b term;
-      let open := opened b head;
+      let (open, ty) := opened b params head;
       match open = head with
-        | true  -> term
-        | false -> opened b (apply b open (second b term))
+        | true  -> (term, third b ty)
+        | false -> opened b params (apply b open (second b term))
     )
-    | _  -> term
+    | _  -> (term, 0)
 
 let residual_parts : bytes -> bytes -> u32 -> u32 -> u32 :=
   | b table params term -> (
@@ -193,15 +198,17 @@ let erased_input : bytes -> u32 -> bool :=
   )
 
 // A wrapper can supply pure first-order operations. No free source names
-// are interpreted as primitives. Every input and result must be concrete.
+// are interpreted as primitives. Only retained inputs need scalar domains.
 let operation_type : bytes -> u32 -> u32 -> bool :=
   | b ty n -> (
     let kind := tag_of b ty;
     match kind with
-      | 11 when n < 62 -> match scalar_type (tag_of b (second b ty)) with
+      | 11 when n = 62            -> false
+      | 11 when erased_input b ty -> operation_type b (third b ty) (n + 1)
+      | 11 -> match scalar_type (tag_of b (second b ty)) with
         | true  -> operation_type b (third b ty) (n + 1)
         | false -> false
-      | _              -> scalar_type kind
+      | _  -> scalar_type kind
   )
 
 // A returned operation can be a neutral prefix. Eta-expand only that
