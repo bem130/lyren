@@ -1,0 +1,15 @@
+// attack: a tuple still needs its lock for implicit guard cleanup
+// source: rust-lang/rust#52059
+// expect: rejected ownership
+
+let main :=
+  | () -> (
+    let m := rw_lock.new (u32 3);
+    match rw_lock.try_read_lock m with
+      | ok g  -> (
+        let saved := (g, u32 1);
+        drop m;
+        u32 7
+      )
+      | err _ -> u32 0
+  )

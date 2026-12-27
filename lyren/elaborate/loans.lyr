@@ -24,8 +24,8 @@ let loan_limit := 1024
 // the results of a match's arms so far, the clause value or future whose
 // body is being checked, the subject of a match, while an arm is checked,
 // what its pattern left in the subject, the results of such a body, and the
-// parts of a call's result, see passing.lyr. From held_by_scope on, a scope of
-// tasks holds what a task needs that nobody awaits, see tasks.lyr.
+// parts of a call's result or a guard in an earlier argument. From held_by_scope
+// on, a scope holds what a task needs that nobody awaits, see tasks.lyr.
 let held_by_value   := 0
 
 let held_by_arm     := 1000
@@ -39,6 +39,8 @@ let held_by_rest    := 1003
 let held_by_body    := 1004
 
 let held_by_room    := 1005
+
+let held_by_guard   := 1006
 
 let held_by_scope   := 2000
 
@@ -346,16 +348,15 @@ let gather_loans : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> bool -> u32 :=
         gather_loans e base next (i + 1) stop holder keep
       )
 
-// Give the value's loans from row i on the argument that they come with.
-let tag_loans : bytes -> u32 -> u32 -> u32 :=
-  | e i argument -> match i < loan_count e with
+let tag_loans : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | e i argument input -> match i < loan_count e with
     | false -> 0
     | true  -> (
       let made := loan_flags e i + argument * loan_argument;
       let _    := match loan_holder e i with
-        | 0 -> store_word e (loan_row i + 4) made
+        | 0 -> write_loan e i (loan_place e i) (argument_holder e input made) made
         | _ -> 0;
-      tag_loans e (i + 1) argument
+      tag_loans e (i + 1) argument input
     )
 
 // What a place holds goes into a call with the loan of that place. Mark the

@@ -1,0 +1,20 @@
+// attack: a second closure captures a writer still needed by the first
+// source: rust-lang/rust tests/ui/borrowck/borrowck-closures-two-mut-fail.rs
+// expect: rejected ownership
+
+let put : mut u32 -> u32 -> () / state :=
+  | p n -> (
+    p := n;
+  )
+
+let main :=
+  | () -> (
+    let x := mut (u32 1);
+    let f :=
+      | () -> put x 4;
+    let g :=
+      | () -> put x 5;
+    g ();
+    f ();
+    x + 0
+  )

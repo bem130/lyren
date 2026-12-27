@@ -1,0 +1,20 @@
+// attack: the twin of closures_share_writer, use the first closure before the second
+// source: rust-lang/rust tests/ui/borrowck/borrowck-closures-two-mut-fail.rs
+// expect: value 5
+
+let put : mut u32 -> u32 -> () / state :=
+  | p n -> (
+    p := n;
+  )
+
+let main :=
+  | () -> (
+    let x := mut (u32 1);
+    let f :=
+      | () -> put x 4;
+    f ();
+    let g :=
+      | () -> put x 5;
+    g ();
+    x + 0
+  )

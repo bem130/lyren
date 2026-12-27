@@ -1,0 +1,15 @@
+// attack: a wildcard still holds the reader until the match arm ends
+// source: own
+// expect: rejected ownership
+
+let main :=
+  | () -> (
+    let m := rw_lock.new (u32 3);
+    match rw_lock.try_read_lock m with
+      | ok _  -> (
+        match rw_lock.try_write_lock m with
+          | ok w  -> rw_lock.get w
+          | err _ -> u32 0
+      )
+      | err _ -> u32 1
+  )

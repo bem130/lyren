@@ -87,7 +87,12 @@ also takes exclusive access, returning `err (poisoned h)` for [repair](#recovery
 No other reader can observe the payload during recovery.
 
 The [checker](../.x/tests/ownership/sharing/readers.lyr) rejects another
-acquisition through the same name while a named guard holds its loan.
+acquisition through the same name while the loan is needed for unlocking.
+This includes an unopened result, a [nested tuple](../../tests/soundness/ownership/rw_nested_reader.lyr),
+a [wildcard](../../tests/soundness/ownership/rw_unnamed_reader.lyr) until its
+arm ends and an [earlier argument](../../tests/soundness/ownership/rw_reader_in_argument.lyr)
+until the call takes it. A pending future that only borrows the lock
+holds no guard. Matching `err busy` also rules out a guard.
 To switch from reading to writing, drop the reader, acquire the writer
 and read again. Another writer may have intervened. Reentry through an
 alias that the checker cannot resolve gives `err reentrant` at run time.

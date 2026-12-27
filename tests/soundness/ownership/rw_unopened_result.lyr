@@ -1,0 +1,12 @@
+// attack: an unmatched acquisition may still hold a reader or recovery guard
+// source: own
+// expect: rejected ownership
+
+let main :=
+  | () -> (
+    let m     := rw_lock.new (u32 3);
+    let saved := rw_lock.try_read_lock m;
+    match rw_lock.try_write_lock m with
+      | ok w  -> rw_lock.get w
+      | err _ -> u32 0
+  )

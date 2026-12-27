@@ -13,8 +13,9 @@ let env.s0.mem.(bytes, get, put)
 let in_use : u32 -> bool :=
   | holder -> match holder with
     | 0 -> true
-    | _ when holder = held_by_rest -> true
-    | _                            -> held_by_scope - 1 < holder
+    | _ when holder = held_by_rest  -> true
+    | _ when holder = held_by_guard -> true
+    | _                             -> held_by_scope - 1 < holder
 
 // A use of a place meets the loans of it that share an element with the use. A
 // read or a reservation conflicts with the exclusive ones that have taken
@@ -152,6 +153,9 @@ let start_loans : bytes -> u32 -> u32 :=
   | e i -> match i < loan_count e with
     | false -> 0
     | true  -> (
+      let _ := match loan_holder e i = held_by_guard with
+        | true  -> write_loan e i (loan_place e i) held_by_value (loan_flags e i)
+        | false -> 0;
       let _ := match loan_mark e i with
         | 0 -> 0
         | _ when 0 < loan_holder e i -> 0

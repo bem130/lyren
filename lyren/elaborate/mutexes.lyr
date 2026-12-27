@@ -227,8 +227,14 @@ let remember_lock : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
         | _ -> add_loan e (place_read + name) held_by_value loan_taken
     )
 
-// A named guard which still owns a loan of this exact rw_lock precludes a
-// second acquisition. Aliases through a different handle meet at run time.
+// A guard keeps its lock until cleanup, including while later arguments
+// are checked. At call entry start_loans gives its rows back to the value.
+let argument_holder : bytes -> u32 -> u32 -> u32 :=
+  | e input flags -> match unlocks e input (loan_path flags) with
+    | true  -> held_by_guard
+    | false -> held_by_value
+
+// Aliases through a different handle meet at run time.
 let reenters : bytes -> bytes -> u32 -> u32 -> bool :=
   | b e family argument -> match family = type_rw_lock with
     | false -> false
@@ -259,16 +265,23 @@ let held_lock : bytes -> u32 -> u32 -> bool :=
     | 0 -> false
     | _ when opposite (elaborate_step e 0) -> false
     | _ -> (
-      let holder := loan_holder e (i - 1);
-      let live   := match true with
-        | _ when opposite (holder - 1 < binding_count e)            -> false
-        | _ when opposite (lent_name (loan_place e (i - 1)) = name) -> false
-        | _ when name_state e (holder - 1) % 4 = state_moved        -> false
-        | _ -> type_kind e (resolve e (binding_type e (holder - 1))) = type_guard;
+      let live := match lent_name (loan_place e (i - 1)) = name with
+        | false -> false
+        | true  -> holds_lock_loan e (loan_holder e (i - 1)) (loan_flags e (i - 1));
       match live with
         | true  -> true
         | false -> held_lock e name (i - 1)
     )
+
+// Only futures and guards keep loans for a wildcard's cleanup, see
+// owed_loans in parts.lyr. A pending future owes a loan, not an unlock.
+let holds_lock_loan : bytes -> u32 -> u32 -> bool :=
+  | e holder flags -> match true with
+    | _ when holder = held_by_guard -> true
+    | _ when holder = held_by_rest  -> opposite (mask_has flags loan_owing)
+    | _ when opposite (holder - 1 < binding_count e)     -> false
+    | _ when name_state e (holder - 1) % 4 = state_moved -> false
+    | _ -> unlocks e (binding_type e (holder - 1)) (loan_path flags)
 
 // Exclusive access has one type for both families. Read access alone
 // uses the rw_lock loan in a read_guard, including under a ref input.

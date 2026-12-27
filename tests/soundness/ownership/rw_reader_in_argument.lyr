@@ -1,0 +1,17 @@
+// attack: a reader moves into the first argument before a write request
+// source: rust-lang/rust tests/ui/borrowck/borrowck-bad-nested-calls-free.rs
+// expect: rejected ownership
+
+let decide : read_guard u32 -> result (guard u32) (lock_error u32) -> u32 / state :=
+  | first second -> match second with
+    | ok w  -> rw_lock.get w + rw_lock.get first
+    | err _ -> 0
+
+let main :=
+  | () -> (
+    let m := rw_lock.new (u32 3);
+    let b := rw_lock.new (u32 4);
+    match rw_lock.try_read_lock m with
+      | ok g  -> decide g (rw_lock.try_write_lock m)
+      | err _ -> u32 1
+  )

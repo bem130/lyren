@@ -1,0 +1,23 @@
+// attack: the twin of field_reborrow_shared, read the sibling field
+// source: rust-lang/rust tests/ui/borrowck/borrowck-reborrow-from-mut.rs
+// expect: value 72
+
+let point := (
+  x : u32,
+  y : u32
+)
+
+let set : mut point -> () / state :=
+  | p -> (
+    let first := mut p.x;
+    let other := ref p.y;
+    first := 4;
+    first := other + 5;
+  )
+
+let main :=
+  | () -> (
+    let p := mut (point (x := 1, y := 2));
+    set p;
+    p.x * 10 + p.y
+  )

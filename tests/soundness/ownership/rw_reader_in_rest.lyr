@@ -1,0 +1,19 @@
+// attack: a wildcard keeps both a future and a lock acquisition for cleanup
+// source: own
+// expect: rejected ownership
+
+let read : ref (rw_lock u32) -> u32 / state :=
+  | m -> match rw_lock.try_read_lock m with
+    | ok g  -> rw_lock.get g
+    | err _ -> 9
+
+let main :=
+  | () -> with scope (
+    let m := rw_lock.new (u32 7);
+    match (future (read m), rw_lock.try_read_lock m) with
+      | _ -> (
+        match rw_lock.try_write_lock m with
+          | ok w  -> rw_lock.get w
+          | err _ -> u32 1
+      )
+  )

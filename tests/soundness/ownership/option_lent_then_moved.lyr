@@ -1,0 +1,21 @@
+// attack: a later argument moves the box that an earlier option borrows
+// source: rust-lang/rust tests/ui/borrowck/borrowck-bad-nested-calls-move.rs
+// expect: rejected ownership
+
+let both : option (ref (box u32)) -> box u32 -> u32 :=
+  | choice b -> (
+    let box k := b;
+    match choice with
+      | some a -> (
+        match a with
+          | box n -> n * 10 + k
+      )
+      | none   -> 0
+  )
+
+let main :=
+  | () -> (
+    let x := box (u32 3);
+    let y := box (u32 5);
+    both (some (ref x)) x
+  )

@@ -1,0 +1,23 @@
+// attack: a shared reborrow overlaps a live exclusive field reborrow
+// source: rust-lang/rust tests/ui/borrowck/borrowck-reborrow-from-mut.rs
+// expect: rejected ownership
+
+let point := (
+  x : u32,
+  y : u32
+)
+
+let set : mut point -> () / state :=
+  | p -> (
+    let first := mut p.x;
+    let other := ref p.x;
+    first := 4;
+    first := other + 5;
+  )
+
+let main :=
+  | () -> (
+    let p := mut (point (x := 1, y := 2));
+    set p;
+    p.x * 10 + p.y
+  )

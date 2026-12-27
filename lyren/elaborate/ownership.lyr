@@ -435,7 +435,7 @@ let end_argument : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
         let _     := use_value e base input (node_start b argument);
         let _     := match loan_free e input with
           | true  -> end_value e base held_by_value false
-          | false -> tag_loans e base (argument_number number);
+          | false -> tag_loans e base (argument_number number) input;
         more
       )
 

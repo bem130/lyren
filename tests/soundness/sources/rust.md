@@ -16,14 +16,38 @@ what each means here. Read on 25 December 2026:
   conflicts of loans, reborrows and variance, and what its comments say about patterns,
   drops, regions and Polonius. Of its tests for loans, drops and regions many names.
 
-Not read: the discussions behind the first comments, the tests themselves, the rules for
-traits and coherence, and the code of the crates.
+That survey left out the discussions behind the first comments, the test bodies,
+the rules for traits and coherence, and the code of the crates.
 
 The names are files of [ownership](../ownership), [types](../types),
 [numbers](../numbers), [effects](../effects), [code](../code) and
 [library](../library). A name with `_twin` or another ending stands
 for its neighbors, too. "Absent" says that Lyren lacks the feature, and what has to hold
 once it comes.
+
+## Borrow checker UI tests
+
+The following pairs in [ownership](../ownership) follow cases read separately
+in Rust's [UI tests](https://github.com/rust-lang/rust/tree/f2e36bc89d4d7e23a83dc82edf196837cd7c08c5/tests/ui).
+Each `_twin` keeps one more owner alive, ends a loan earlier or uses a
+different place. Chapter 26 gives the [borrow rules](../../../lyren/.x/spec/26-destruction.md#borrow-checking)
+for the Lyren programs.
+
+| Rust file under `tests/ui` | Lyren pair and distinguishing use |
+| --- | --- |
+| `borrowck/borrowck-bad-nested-calls-move.rs` | [option_lent_then_moved](../ownership/option_lent_then_moved.lyr) keeps a loan in the first argument while the second moves its owner. |
+| `borrowck/borrowck-bad-nested-calls-free.rs` | [option_lent_then_replaced](../ownership/option_lent_then_replaced.lyr) replaces the borrowed box in a nested call. |
+| `borrowck/borrowck-closures-two-mut-fail.rs` | [closures_share_writer](../ownership/closures_share_writer.lyr) varies whether the first writer has had its last use. |
+| `borrowck/borrowck-reborrow-from-mut.rs` | [field_reborrow_shared](../ownership/field_reborrow_shared.lyr) reads through a parent whose child is still lent exclusively. |
+| `borrowck/array-disjoint-borrows-issue-135671.rs` | [element_field_reborrow](../ownership/element_field_reborrow.lyr) varies the field of one array element. |
+| `nll/issue-52059-report-when-borrow-and-drop-conflict.rs` | [rw_drop_before_tuple](../ownership/rw_drop_before_tuple.lyr) needs the lock again when the tuple drops its reader. |
+
+The [reader-writer lock rules](../../../lyren/elaborate/mutexes.md#reader-writer-locks)
+also apply this last-use question to the interval before a call starts.
+[rw_reader_in_argument](../ownership/rw_reader_in_argument.lyr) combines
+the nested-call case with guard cleanup. The lock remains held when the
+guard moves into the first argument. Its name is gone but the call has
+yet to consume the guard.
 
 ## Regions
 

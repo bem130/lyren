@@ -1,0 +1,24 @@
+// attack: the twin of option_lent_then_replaced, replace another box
+// source: rust-lang/rust tests/ui/borrowck/borrowck-bad-nested-calls-free.rs
+// expect: value 35
+
+let change : mut (box u32) -> u32 / state, alloc, fail oom :=
+  | p -> (
+    p := box 7;
+    u32 5
+  )
+
+let both : option (ref (box u32)) -> u32 -> u32 :=
+  | choice k -> match choice with
+    | some a -> (
+      match a with
+        | box n -> n * 10 + k
+    )
+    | none   -> 0
+
+let main :=
+  | () -> (
+    let x := mut (box (u32 3));
+    let y := mut (box (u32 4));
+    both (some (ref x)) (change y)
+  )
