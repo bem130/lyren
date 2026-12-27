@@ -17,7 +17,7 @@ On Linux on x86-64 each program is built a second time [through
 Coda](../../../lyren/generate/program.md#through-coda) and has to do the same, if it only
 writes, ends and asks for the time. The others also read files or arguments, start
 programs or use workers, so the lifter has to refuse them. The suite fails if fewer than
-69 runs go through Coda. Raise the number in replay.lyr when new programs do.
+70 runs go through Coda. Raise the number in replay.lyr when new programs do.
 
 The generator writes each program twice, with request `P` and with `p`, which takes no
 [draft](../../../lyren/generate/drafts.lyr) of an earlier pass. The two have to be the
@@ -53,6 +53,9 @@ Each of these changes makes the suite fail:
 - A machine that starts without the tags in front of its slots: tags prints another number.
 - Calls for all elements: placed calls `octet_signed`.
 - A drop that forgets the slot: reuse prints `main failed with oom`.
+- A deferred release under a box or a copied count on another worker changes
+  the result of [counted.lyr](counted.lyr). Running more rounds than the
+  machine has slots also checks that the final weak release returns its slot.
 - A local arena that takes memory for its name: arenas prints nothing and ends with
   status 1.
 - Generations of a provider that do not start over: generations breaks the rule that a

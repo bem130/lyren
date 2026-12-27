@@ -28,6 +28,7 @@ let main :=
     let _       := expect_joined tools runtime;
     let _       := expect_leaving tools "spread.lyr"       10;
     let _       := expect_leaving tools "at_home.lyr"      3;
+    let _       := expect_leaving tools "counted.lyr"      0;
     let _       := expect_leaving tools "spread_texts.lyr" 7;
     let _       := expect_leaving tools "spread_talks.lyr" 8;
     let _       := expect_leaving tools "full_before_spawn.lyr" 1;
@@ -38,7 +39,7 @@ let main :=
     match failed with
       | 0 -> (
         let _ := match has_lowerer tools with
-          | true  -> ensure (68 < twice) "Fewer programs go through Coda.\n"
+          | true  -> ensure (69 < twice) "Fewer programs go through Coda.\n"
           | false -> 0;
         out (cat (literal "programs of a user: ") count (literal " passed\n"))
       )
