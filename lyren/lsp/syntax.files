@@ -5,6 +5,7 @@ lyren/elaborate/tree.lyr
 lyren/lsp/query.lyr
 lyren/lsp/syntax.lyr
 lyren/syntax/reorder.lyr
+lyren/lsp/notations.lyr
 lyren/lsp/unclosed.lyr
 lyren/lsp/ungrouped.lyr
 lyren/lsp/cut_arms.lyr

@@ -75,7 +75,10 @@ let token_loose := 26
 // its parentheses. cut_arms.lyr adds it, and no tree holds it.
 let token_split := 27
 
-let token_bar   := 124
+// The error node of a rule of operators that the unit breaks. No token has this kind.
+let token_broken := 28
+
+let token_bar    := 124
 
 // The limits of a parse and the place of its token table, which ends its arena.
 let syntax_token_limit  := 32768

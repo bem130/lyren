@@ -426,6 +426,7 @@ let stage_refusing : bytes -> u32 -> u32 :=
       | 0 -> write 256
       | _ -> 16
     | at -> match number_from s (at + 12) 0 with
+      | 29 -> 4
       | 30 -> 32
       | 37 -> 64
       | code when code < 20 -> 4

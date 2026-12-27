@@ -277,7 +277,8 @@ let limit_message : u32 -> bytes :=
 let image_items : bytes -> bytes -> u32 -> u32 :=
   | out b root -> match root with
     | 0 -> stopped out b
-    | _ when syntax_complete b -> 0
+    | _ when syntax_complete b      -> 0
+    | _ when breaks_notation b root -> notation_item out b (first_child b root)
     | _ -> match walk out b root 0 0 with
       | broken_walk   -> stopped out b
       | complete_walk -> match load_word out 8 with

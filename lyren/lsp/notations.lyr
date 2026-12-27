@@ -1,0 +1,34 @@
+// N29, a rule of the operators that a unit declares. The parse filter writes the first rule
+// that the unit breaks as an error node in front of the declarations, see hold_broken in
+// lyren/elaborate/fixity.lyr. The rest of the tree was read without the operators, or up
+// to the rule, so its own errors would only repeat this one, and none of them shows.
+let env.core.bool.(bool, false)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+
+// The detail of the error node, token_broken in lyren/syntax/tokens.lyr.
+let detail_broken := 28
+
+let breaks_notation : bytes -> u32 -> bool :=
+  | b root -> match first_child b root with
+    | 0    -> false
+    | node -> match node_kind b node with
+      | 4 -> node_detail b node = detail_broken
+      | _ -> false
+
+let notation_item : bytes -> bytes -> u32 -> u32 :=
+  | out b node ->
+    item out b 29 (node_start b node) (node_end b node)
+      (notation_message (node_fact b node))
+
+let notation_message : u32 -> bytes :=
+  | rule -> match rule with
+    | 1 -> "The groups that this one names put it above itself"
+    | 2 -> "No group orders this operator and the one before it. Put one in parentheses"
+    | 3 -> "This group has no associativity. Put one of the operators in parentheses"
+    | 4 -> "The expression ends before the next word that belongs to this operator"
+    | 5 -> "An operator needs a function here whose clauses take one input for each _"
+    | 6 -> "This unit declares no precedence with this name"
+    | 7 -> "This operator has a declaration already"
+    | 8 -> "No declaration makes this sign an operator"
+    | _ -> "A pattern is one sign and words, with a space between a word and each _"

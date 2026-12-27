@@ -96,3 +96,18 @@ typed_macro.lyr:6:22  error[N30] Expected u32, found str
   |   | () -> 1 + joined "2"
   |                      ^
 [1]
+$ check above_itself.lyr
+above_itself.lyr:2:5  error[N29] The groups that this one names put it above itself
+  | let tight := precedence (above := loose, below := product, associativity := left)
+  |     ^
+[1]
+$ check two_meanings.lyr
+two_meanings.lyr:7:8  error[N29] This operator has a declaration already
+  | let (_ ⊖ _) := operator band digits
+  |        ^
+[1]
+$ check word_behind_let.lyr
+word_behind_let.lyr:11:13  error[N29] The expression ends before the next word that belongs to this operator
+  |   | () -> 1 ⊛ 2
+  |             ^
+[1]
