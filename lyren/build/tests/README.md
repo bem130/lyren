@@ -299,6 +299,8 @@ dependent checker have a transcript too, and so have the
 [examples of the standard library](../../std/examples/README.md). An empty transcript fails. The
 [driver](../../../.x/cli_tests.lyr) of [check.lyr](check.lyr) also profiles the suite
 of [modules](modules/.config.lyr), where each function must keep its file and line.
+It checks each module of the [library](../../std/next/README.md) by itself, since a program
+[has only what it names](../next.md#modules-and-files) of one.
 Then it replays all transcripts, on Linux and on a
 [Mac](../../../tests/compiler/darwin/README.md#run-it). typed.lyr reads its
 transcript with the same functions.

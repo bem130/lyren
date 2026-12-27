@@ -42,7 +42,7 @@ let follow_suite : u32 -> followed :=
     let _      := every_case 0;
     let named  := alloc 4;
     let _      := store_word named 0 path;
-    let files  := unit_from named 0;
+    let files  := unit_from named 0 |> with_library;
     let source := joined_source files;
     let trace  := ran (accepted_unit files source for_value) "T" (literal "");
 

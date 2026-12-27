@@ -1,0 +1,11 @@
+// A test tells of each function of a module that it imports, also of those that nothing
+// names and that stay out of any other unit.
+let env.core.option.(none, option, some)
+let env.std.option
+let env.std.testing.(expect, it, suite)
+
+let main :=
+  | () -> with suite (
+    with (it "keeps the other value") (expect "${option.or_value 4 none}"     "4");
+    with (it "keeps its own value")   (expect "${option.or_value 4 (some 3)}" "3")
+  )

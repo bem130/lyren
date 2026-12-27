@@ -23,6 +23,7 @@ let main : u32 -> u32 :=
     let _   := replay_transcript (arg 1) "tests/next/units";
     let _   := replay_transcript (arg 1) "tests/next/untyped";
     let _   := replay_transcript (arg 1) "tests/next/world";
+    let _   := check_library (arg 1);
     let _   := replay_library   (arg 1);
     let _   := replay_encodings (arg 1);
     let _   := replay_numbers   (arg 1);

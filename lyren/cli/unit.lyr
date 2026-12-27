@@ -79,11 +79,18 @@ let counted_text : bytes -> u32 -> bytes :=
     let left := 600000 - load_word tally 0;
     let _    := ensure (n < left + 1) "The files of this unit exceed 600000 bytes.";
     let _    := store_word tally 0 (load_word tally 0 + n);
-    let text := buffer source;
-    let _    := match narrow_from text 0 with
+    buffer source
+  )
+
+// The modules that a text of the unit asks for and those that it closes.
+let counted_links : bytes -> bytes -> (u32, u32) :=
+  | tally text -> (
+    let none := literal "";
+    let (links, own, narrow) := links_through text 0 (size text) none none false;
+    let _ := match narrow with
       | true  -> store_word tally tally_narrow 1
       | false -> 0;
-    text
+    (links, own)
   )
 
 // The line of name_package names the module of the root here, and not only its package.
@@ -122,7 +129,7 @@ let name_files : bytes -> bytes -> unit_root -> u32 -> u32 -> u32 -> (u32, u32) 
         | _ when i + 1 = size paths / 4 -> shown
         | _                             -> source_file path;
       let text := counted_text tally source;
-      let (links, own) := links_of text 0 (literal "") (literal "");
+      let (links, own) := counted_links tally text;
       let _ := match length own with
         | 0 -> store_word tally tally_bare 1
         | _ -> store_word tally tally_bare 0;
@@ -299,7 +306,7 @@ let find_file : file_search -> u32 -> u32 -> u32 -> bytes -> (u32, bytes) :=
             let _ := ensure (met < 300) "A unit has more modules than the checks take.";
             let unit_place (_, _, tally) := place;
             let text := counted_text tally source;
-            let (links, _) := links_of text 0 (literal "") (literal "");
+            let (links, _) := counted_links tally text;
             let close := match length own with
               | 0 -> header_of module
               | _ -> literal "";

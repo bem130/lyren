@@ -84,3 +84,29 @@ let replace_spaces : bytes -> u32 -> u32 :=
       replace_spaces b (i + 1)
     )
     | _  -> replace_spaces b (i + 1)
+
+// A unit has only what it names of the library, so a program finds no mistake in the rest
+// of a module. Here each module is the last file of its unit, which stays whole.
+let check_library : u32 -> u32 :=
+  | driver -> (
+    let find  := literal "/usr/bin/find\tlyren/std/next\t-name\t[a-z]*.lyr";
+    let code  := capture_in find 0 (literal ".");
+    let paths := stream 1;
+    let _     := ensure (code = 0) "Nothing lists the library.\n";
+    let _     := ensure (0 < length paths) "The library has no module.\n";
+    check_modules driver paths (buffer paths) 0
+  )
+
+let check_modules : u32 -> u32 -> bytes -> u32 -> u32 :=
+  | driver paths b i -> match get (b, i) with
+    | 0 -> 0
+    | _ -> (
+      let end  := line_end b i;
+      let args := append (literal "\tcheck\t") (slice paths i end);
+      match capture_in (append driver args) 0 (literal ".") with
+        | 0 -> check_modules driver paths b (end + 1)
+        | _ -> (
+          let _ := log (stream 2);
+          fail "A module of the library is wrong.\n"
+        )
+    )

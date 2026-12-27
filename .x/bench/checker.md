@@ -89,3 +89,44 @@ stay the same:
 Both sets of tools read the 28,076 tree images that the suites and the files of this
 repository gave, and those of the 524 files below [tests/next](../../tests/next), for the requests of `lsp_check`, `lsp_settle`, `next_groups`,
 `next_coda`, `next_module` and `lsp_names`. No answer differs.
+
+## A unit without the rest of the library
+
+Most of a unit is the library. `map/few` has 0.7 KiB of its own and 29 KiB of four modules,
+and the check of these alone took 95 percent of the time. The answers for them could stay in
+a store, but a program names a small part of a module. So now
+[the driver leaves out](../../lyren/build/next.md#modules-and-files) what the unit does not
+name, which it did before for units of more than 96 KiB. No store has to know when it is out
+of date.
+
+The driver before is that of `d5a8c8f06`. The filters are the same bytes in both sets.
+101 runs of `lyr exec` in turn, 31 for the last two, median in milliseconds, and the
+instructions of `lsp_check` in millions:
+
+| Program | Before | After | | `lsp_check` | After |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [heaps/errands](../../tests/next/heaps/errands.lyr) | 11.9 | 6.1 | 1.95 | 25.3 | 4.4 |
+| map/few | 11.5 | 8.3 | 1.39 | 28.4 | 14.7 |
+| map/many | 15.0 | 12.1 | 1.23 | | |
+| hash_maps/groups | 18.2 | 14.8 | 1.23 | 42.1 | 27.3 |
+| [text/patterns](../../tests/next/text/patterns.lyr) | 14.3 | 14.1 | 1.02 | | |
+| hello | 2.9 | 2.9 | 1.00 | | |
+| encoding/json/numbers | 74.9 | 58.4 | 1.28 | 53.1 | 53.1 |
+| heaps/walks | 169.6 | 162.4 | 1.04 | | |
+
+The unit of `encoding/json/numbers` was long already. There only the driver is faster: it
+takes 48.4 million instructions in place of 297.6. It looks for the words with
+[a table of bytes](../../lyren/cli/named.lyr) now and reads each declaration once, where it
+read the unit again for each round of names. For `map/few` the driver takes 11.9 million in
+place of 7.2, and `lsp_check` alone saves 13.7. `lyr build` of three
+programs takes 47.7 ms in place of 49.9, 22.1 in place of 22.1 and 20.6 in place of 23.1,
+and writes the same executables.
+
+**What a store could still save.** What is left of the library takes 2.1 of the 2.5 ms of
+`lsp_check` for `map/few` and 4.1 of 4.6 for `hash_maps/groups`. A store of the state behind
+the library would save less than that, since the state has to be read again, and each program
+names other declarations.
+
+`lyr check` gives the same answers for the 802 programs that this repository has in the full
+dialect. So does `lyr exec`, but for 20 programs that stop at the limit on steps. They
+stop at a later place, since a unit with fewer definitions takes fewer steps.

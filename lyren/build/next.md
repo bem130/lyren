@@ -131,22 +131,29 @@ the last file, as `env.deps.kit.text.run`.
 A finding names the file that holds it. [cli/unit.lyr](../cli/unit.lyr) looks for the
 files.
 
-A [parse](../syntax/README.md#limits-and-cost) takes at most 131,071 bytes, 32,768 tokens
-and 32,760 nodes. If the files have more than 96 KiB, [cli/joined.lyr](../cli/joined.lyr)
-leaves out what the parser does not need:
+Each check reads the whole unit, and a module of the library is often longer than the
+program that imports it. So [cli/joined.lyr](../cli/joined.lyr) leaves out what the program
+does not need of the library:
 
-- each line that holds nothing but a comment
-- of an imported module of the library, each declaration with a type that nothing names.
+- of an imported module, each declaration with a type that nothing names.
   The words that count are those of the program's own files and of each declaration that
   stays. Any of them names a declaration of its own file. It names one of another module
   behind a dot, as in `vector.len`, or if an import of its file lists it, see
   [cli/named.lyr](../cli/named.lyr)
 - of an import in such a module, each name that nothing in the module uses, or nothing in
-  the unit if the import is public. An import costs eight nodes and one for each name.
+  the unit if the import is public
+- each line of such a module that holds nothing but a comment
 
 Only blanks and line feeds stand there then, so a finding still names the line and the column in the
 file itself. A file with a text of three quotes stays as it is, since a line of that may
-look like a comment. A library module that is the last file of the unit stays whole too.
+look like a comment. A library module that is the last file of the unit stays whole, so
+`lyr check lyren/std/next/list.lyr` reads all of the module. A program finds no mistake in a
+declaration that it does not name. `lyr test --coverage` and `--mutate` keep the library
+whole as well, since they count each function that no case runs.
+
+A [parse](../syntax/README.md#limits-and-cost) takes at most 131,071 bytes, 32,768 tokens
+and 32,760 nodes. If the files have more than 96 KiB, the comments of the program go too,
+and a report of coverage does without what nothing names.
 [tests/next/units](../../tests/next/units/transcript.txt) has such a program and mistakes
 in two of its files. A unit that is too long even so ends with the limit that it reaches,
 N21, N22 or N23. The checker writes more nodes into the same table, for the arms that match
