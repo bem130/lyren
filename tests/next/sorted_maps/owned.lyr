@@ -1,0 +1,127 @@
+// Keys and values that own something. An entry that the map throws out is dropped, one
+// that it gives back belongs to the caller, and a key that is there already stays.
+let env.std.cmp.(ordering, texts)
+let env.std.sorted_map
+let env.std.sorted_map.(entry, sorted_map)
+let env.std.sorted_set
+let env.std.sorted_set.(sorted_set)
+
+let r := arena 100000
+
+let main :=
+  | () -> (
+    let seats : sorted_map string (box u32) := mut (sorted_map.empty_in r);
+    sit "Mio" 4 seats;
+    sit "Ada" 2 seats;
+    sit "Leo" 9 seats;
+    sit "Eve" 7 seats;
+    shown "came" seats;
+    sit "Ada" 5 seats;
+    shown "Ada moved" seats;
+    leave "Mio" seats;
+    leave "Kim" seats;
+    sorted_map.update by_name two_back (with (alloc r) (box 1)) "Eve" seats;
+    sorted_map.update by_name two_back (with (alloc r) (box 1)) "Kim" seats;
+    shown "Eve and Kim moved" seats;
+    sorted_map.change (
+      | (name : ref string) (seat : mut (box u32)) -> two_back seat
+    ) seats;
+    shown "all moved" seats;
+    sorted_map.retain (
+      | (name : ref string) (seat : ref (box u32)) -> number seat < 11
+    ) seats;
+    shown "low seats" seats;
+    ended (sorted_map.pop_first seats) seats;
+    sorted_map.clear seats;
+    shown "empty" seats;
+    ended (sorted_map.pop_last seats) seats;
+    many 0 seats;
+    thinned 0 seats;
+    names ()
+  )
+
+let sit :
+  string -> u32 -> mut (sorted_map string (box u32)) ->
+    () / log, alloc, fail oom, state, diverge :=
+  | name seat seats -> (
+    let old := sorted_map.insert by_name name (with (alloc r) (box seat)) seats;
+    match old with
+      | some b -> log "left seat ${number b}"
+      | none   -> ()
+  )
+
+let leave : string -> mut (sorted_map string (box u32)) -> () / log, state, diverge :=
+  | name seats -> (
+    let gone := sorted_map.remove by_name name seats;
+    match gone with
+      | some x -> log "${x.key} left seat ${number x.value}"
+      | none   -> log "${name} has no seat"
+  )
+
+let ended :
+  option (entry string (box u32)) -> ref (sorted_map string (box u32)) -> () / log :=
+  | (some x) seats ->
+    log "${x.key} went from seat ${number x.value}, left ${sorted_map.size seats}"
+  | none _ -> log "nobody went"
+
+let shown : string -> ref (sorted_map string (box u32)) -> () / log, diverge :=
+  | title seats -> log (sorted_map.look told "${title}:" seats)
+
+let told : string -> ref string -> ref (box u32) -> string :=
+  | line name seat -> "${line} ${name} ${number seat}"
+
+let two_back : mut (box u32) -> () / alloc, fail oom, state :=
+  | seat -> (
+    let behind := number seat + 2;
+    mem.replace seat (with (alloc r) (box behind));
+  )
+
+let number : ref (box u32) -> u32 :=
+  | (box n) -> n
+
+// Enough new texts for a tree of two levels, and then every third one of them goes.
+let many :
+  u32 -> mut (sorted_map string (box u32)) ->
+    () / log, alloc, fail oom, state, diverge :=
+  | n seats when n < 60 -> (
+    sit "guest ${100 + rem (n * 77) 60}" n seats;
+    many (n + 1) seats
+  )
+  | _ seats -> log "${sorted_map.size seats} guests, seats ${sum seats}"
+
+let thinned : u32 -> mut (sorted_map string (box u32)) -> () / log, state, diverge :=
+  | n seats when n < 60 -> (
+    let gone := sorted_map.remove by_name "guest ${100 + n}" seats;
+    thinned (n + 3) seats
+  )
+  | _ seats -> (
+    log "${sorted_map.size seats} guests, seats ${sum seats}";
+    log (sorted_map.look_between by_name "guest 12" "guest 13" told "some:" seats)
+  )
+
+let sum : ref (sorted_map string (box u32)) -> u32 / diverge :=
+  | seats ->
+    sorted_map.look (
+      | (n : u32) (_ : ref string) (seat : ref (box u32)) -> n + number seat
+    ) 0 seats
+
+let names : () -> () / log, alloc, fail oom, state, diverge :=
+  | () -> (
+    let seen : sorted_set string := mut (sorted_set.empty_in r);
+    let tea  := new "tea"  seen;
+    let milk := new "milk" seen;
+    log "${tea} ${milk} ${new "tea" seen} ${sorted_set.size seen}";
+    let gone := sorted_set.remove by_name "tea" seen;
+    match gone with
+      | some name -> log "${name} went"
+      | none      -> log "nothing went";
+    log "${new "tea" seen} ${sorted_set.size seen}"
+  )
+
+let new : string -> mut (sorted_set string) -> u32 / alloc, fail oom, state, diverge :=
+  | name seen -> match sorted_set.insert by_name name seen with
+    | true  -> 1
+    | false -> 0
+
+let by_name : ref string -> ref string -> ordering :=
+  | x y -> texts (string.view x) (string.view y)

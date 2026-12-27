@@ -1,0 +1,274 @@
+// The laws of chapter 46 on maps of 0 to 60 keys below 101, for eight keys each. A row is
+// the text of what look visits. What a law says of it comes from get alone, which asks for
+// one number after the other.
+let env.std.cmp.(ordering, words)
+let env.std.sorted_map
+let env.std.sorted_map.(entry, sorted_map)
+let env.std.vector
+
+let r := arena 8000000
+
+let main :=
+  | () -> log "${sizes 0 0} of 7869 laws are broken"
+
+let sizes : u32 -> u32 -> u32 / log, alloc, fail oom, state, diverge :=
+  | n broken when n < 61 -> sizes (n + 1) (keys_from n 0 (changes n (ends n broken)))
+  | _ broken             -> broken
+
+let keys_from : u32 -> u32 -> u32 -> u32 / log, alloc, fail oom, state, diverge :=
+  | n k broken when k < 101 -> (
+    let put  := puts n k broken;
+    let out  := takes n k put;
+    let near := looks n k out;
+    keys_from n (k + 14) near
+  )
+  | _ _ broken -> broken
+
+let puts : u32 -> u32 -> u32 -> u32 / log, alloc, fail oom, state, diverge :=
+  | n k broken -> (
+    let m    := made n;
+    let one  := mut (made n);
+    let old  := sorted_map.insert order k 7 one;
+    let had  := law "insert" n (equal (back old) (value k m)) broken;
+    let got  := law "get of insert" n (equal (value k one) 8) had;
+    let rest := law "insert of another" n (alike (row_but k one) (row_but k m)) got;
+    let two  := mut (made n);
+    sorted_map.insert order k 5 two;
+    sorted_map.insert order k 7 two;
+    let twice := law "insert again" n (alike (row two) (row one)) rest;
+    let new   := mut (made n);
+    sorted_map.update order doubled 3 k new;
+    let first := match value k m with
+      | 0 -> 7
+      | v -> v * 2 - 1;
+    law "update" n (equal (value k new) first) twice
+  )
+
+let takes : u32 -> u32 -> u32 -> u32 / log, alloc, fail oom, state, diverge :=
+  | n k broken -> (
+    let m    := made n;
+    let one  := mut (made n);
+    let old  := gone (sorted_map.remove order k one);
+    let had  := law "remove" n (equal old (value k m)) broken;
+    let lost := law "get of remove" n (equal (value k one) 0) had;
+    let rest := law "remove of another" n (alike (row_but k one) (row_but k m)) lost;
+    let back := mut (made n);
+    sorted_map.insert order 101 1 back;
+    sorted_map.remove order 101 back;
+    law "remove of insert" n (alike (row back) (row m)) rest
+  )
+
+let looks : u32 -> u32 -> u32 -> u32 / log, alloc, fail oom, state, diverge :=
+  | n k broken -> (
+    let m     := made n;
+    let from  := key_of (sorted_map.first_from order k m);
+    let one   := law "first_from" n (equal from (upward k m)) broken;
+    let after := key_of (sorted_map.first_after order k m);
+    let two   := law "first_after" n (equal after (upward (k + 1) m)) one;
+    let front := key_of (sorted_map.last_before order k m);
+    let three := law "last_before" n (equal front (downward k m)) two;
+    let up_to := key_of (sorted_map.last_up_to order k m);
+    let four  := law "last_up_to" n (equal up_to (downward (k + 1) m)) three;
+    let part  := sorted_map.look_between order k (k + 30) told "" m;
+    let five  := law "look_between" n (alike part (each_value k (k + 30) "" m)) four;
+    let none  := sorted_map.look_between order (k + 30) k told "" m;
+    law "look_between of nothing" n (alike none "") five
+  )
+
+// The laws that need no key.
+let ends : u32 -> u32 -> u32 / log, alloc, fail oom, state, diverge :=
+  | n broken -> (
+    let m       := made n;
+    let order   := law "look" n (alike (row m) (each_value 0 101 "" m)) broken;
+    let size    := law "size" n (equal (sorted_map.size m) n) order;
+    let first   := key_of (sorted_map.first m);
+    let least   := law "first" n (equal first (upward 0 m)) size;
+    let last    := key_of (sorted_map.last m);
+    let most    := law "last" n (equal last (downward 101 m)) least;
+    let rising  := mut (made n);
+    let up      := law "pop_first" n (alike (drained_up "" rising) (row m)) most;
+    let falling := mut (made n);
+    law "pop_last" n (alike (drained_down "" falling) (each_down 101 "" m)) up
+  )
+
+let changes : u32 -> u32 -> u32 / log, alloc, fail oom, state, diverge :=
+  | n broken -> (
+    let m   := made n;
+    let few := mut (made n);
+    sorted_map.retain (| (k v : ref u32) -> passes (u32 k) (u32 v)) few;
+    let kept  := law "retain" n (alike (row few) (each_passing 0 "" m)) broken;
+    let every := mut (made n);
+    sorted_map.change (
+      | (k : ref u32) (v : mut u32) -> (
+        v := v * 3 + k;
+      )
+    ) every;
+    let all := law "change" n (alike (row every) (each_changed 0 "" m)) kept;
+    let sorted : sorted_map u32 (vector u32) := mut (sorted_map.empty_in r);
+    grouped 0 n sorted;
+    law "push" n (alike (sorted_map.look told_group "" sorted) (each_group 0 n "")) all
+  )
+
+// A map with n different keys. The value of each is its product with itself.
+let made : u32 -> sorted_map u32 u32 / alloc, fail oom, state, diverge :=
+  | n -> (
+    let m : sorted_map u32 u32 := mut (sorted_map.empty_in r);
+    fill n m;
+    m
+  )
+
+let fill : u32 -> mut (sorted_map u32 u32) -> () / alloc, fail oom, state, diverge :=
+  | 0 _ -> ()
+  | n m -> (
+    let k := rem (n * 37) 101;
+    sorted_map.insert order k (k * k) m;
+    fill (n - 1) m
+  )
+
+let order : ref u32 -> ref u32 -> ordering :=
+  | x y -> words (u32 x) (u32 y)
+
+let doubled : mut u32 -> () / state :=
+  | v -> (
+    v := v * 2;
+  )
+
+// The value under a key and one more, or 0.
+let value : u32 -> ref (sorted_map u32 u32) -> u32 / diverge :=
+  | k m -> match sorted_map.get order k m with
+    | some v -> u32 v + 1
+    | none   -> 0
+
+let back : option u32 -> u32 :=
+  | some v -> v + 1
+  | none   -> 0
+
+let gone : option (entry u32 u32) -> u32 :=
+  | some x -> x.value + 1
+  | none   -> 0
+
+let key_of : option (ref (entry u32 u32)) -> u32 :=
+  | some x -> x.key
+  | none   -> 999
+
+// The least key from k on, and the greatest one below k.
+let upward : u32 -> ref (sorted_map u32 u32) -> u32 / diverge :=
+  | k m when k < 101 -> (
+    match value k m with
+      | 0 -> upward (k + 1) m
+      | _ -> k
+  )
+  | _ _ -> 999
+
+let downward : u32 -> ref (sorted_map u32 u32) -> u32 / diverge :=
+  | 0 _ -> 999
+  | k m -> match value (k - 1) m with
+    | 0 -> downward (k - 1) m
+    | _ -> k - 1
+
+let row : ref (sorted_map u32 u32) -> string / diverge :=
+  | m -> sorted_map.look told "" m
+
+let row_but : u32 -> ref (sorted_map u32 u32) -> string / diverge :=
+  | but m ->
+    sorted_map.look (| (line : string) (k v : ref u32) -> told_but but line k v) "" m
+
+let told_but : u32 -> string -> ref u32 -> ref u32 -> string :=
+  | but line k _ when but = u32 k -> line
+  | _ line k v -> told line k v
+
+let told : string -> ref u32 -> ref u32 -> string :=
+  | line k v -> "${line} ${k}=${v}"
+
+let each_value : u32 -> u32 -> string -> ref (sorted_map u32 u32) -> string / diverge :=
+  | k end line m when k < end -> (
+    match value k m with
+      | 0 -> each_value (k + 1) end line m
+      | v -> each_value (k + 1) end "${line} ${k}=${v - 1}" m
+  )
+  | _ _ line _ -> line
+
+let each_down : u32 -> string -> ref (sorted_map u32 u32) -> string / diverge :=
+  | 0 line _ -> line
+  | k line m -> match value (k - 1) m with
+    | 0 -> each_down (k - 1) line m
+    | v -> each_down (k - 1) "${line} ${k - 1}=${v - 1}" m
+
+let passes : u32 -> u32 -> bool :=
+  | k v -> 1 < rem (k + v) 5
+
+let each_passing : u32 -> string -> ref (sorted_map u32 u32) -> string / diverge :=
+  | k line m when k < 101 -> (
+    match value k m with
+      | 0 -> each_passing (k + 1) line m
+      | v -> match passes k (v - 1) with
+        | true  -> each_passing (k + 1) "${line} ${k}=${v - 1}" m
+        | false -> each_passing (k + 1) line m
+  )
+  | _ line _ -> line
+
+let each_changed : u32 -> string -> ref (sorted_map u32 u32) -> string / diverge :=
+  | k line m when k < 101 -> (
+    match value k m with
+      | 0 -> each_changed (k + 1) line m
+      | v -> each_changed (k + 1) "${line} ${k}=${(v - 1) * 3 + k}" m
+  )
+  | _ line _ -> line
+
+let drained_up : string -> mut (sorted_map u32 u32) -> string / state, diverge :=
+  | line m -> match sorted_map.pop_first m with
+    | some x -> drained_up "${line} ${x.key}=${x.value}" m
+    | none   -> line
+
+let drained_down : string -> mut (sorted_map u32 u32) -> string / state, diverge :=
+  | line m -> match sorted_map.pop_last m with
+    | some x -> drained_down "${line} ${x.key}=${x.value}" m
+    | none   -> line
+
+let group_of : u32 -> u32 :=
+  | i -> rem (i * i) 23
+
+let grouped :
+  u32 -> u32 -> mut (sorted_map u32 (vector u32)) ->
+    () / alloc, fail oom, state, diverge :=
+  | i n m when i < n -> (
+    sorted_map.push order r (group_of i) i m;
+    grouped (i + 1) n m
+  )
+  | _ _ _ -> ()
+
+let told_group : string -> ref u32 -> ref (vector u32) -> string / diverge :=
+  | line k xs -> (
+    vector.look (
+      | (so_far : string) (x : ref u32) -> "${so_far} ${x}"
+    ) "${line} ${k}:" xs
+  )
+
+let each_group : u32 -> u32 -> string -> string / diverge :=
+  | k n line when k < 23 -> (
+    match items_of k 0 n "" with
+      | "" -> each_group (k + 1) n line
+      | xs -> each_group (k + 1) n "${line} ${k}:${xs}"
+  )
+  | _ _ line -> line
+
+let items_of : u32 -> u32 -> u32 -> string -> string / diverge :=
+  | k i n line when i < n -> (
+    match group_of i with
+      | g when g = k -> items_of k (i + 1) n "${line} ${i}"
+      | _            -> items_of k (i + 1) n line
+  )
+  | _ _ _ line -> line
+
+let equal : u32 -> u32 -> bool :=
+  | x y -> decide_bool (x = y)
+
+let alike : string -> string -> bool :=
+  | x y -> decide_bool (string.view x = string.view y)
+
+let law : string -> u32 -> bool -> u32 -> u32 / log :=
+  | _ _ true broken     -> broken
+  | name n false broken -> (
+    log "${name} of ${n} keys";
+    broken + 1
+  )

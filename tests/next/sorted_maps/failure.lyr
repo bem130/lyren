@@ -1,0 +1,80 @@
+// A test, an order and a change that fail. Whatever the order or the test of retain does,
+// the tree still has every entry that it had. A change keeps what it did before.
+let env.std.cmp.(ordering, words)
+let env.std.sorted_map
+let env.std.sorted_map.(sorted_map)
+let env.std.sorted_set
+let env.std.sorted_set.(sorted_set)
+
+let r := arena 100000
+
+let main :=
+  | () -> (
+    let m : sorted_map u32 u32 := mut (sorted_map.empty_in r);
+    let s : sorted_set u32     := mut (sorted_set.empty_in r);
+    fill 40 m s;
+    log "retain: ${told (with attempt (sorted_map.retain even m))}";
+    log "${sorted_map.size m} keys, sum ${sum m}";
+    let own_even :=
+      | (x : ref u32) -> even x x;
+    log "retain: ${told (with attempt (sorted_set.retain own_even s))}";
+    log "${sorted_set.size s} items, sum ${sorted_set.look plus 0 s}";
+    log "insert: ${put 31 m}, ${put 50 m}, ${put 0 m}, ${put 7 m}";
+    log "${sorted_map.size m} keys, sum ${sum m}";
+    log "change: ${told (with attempt (sorted_map.change tenfold m))}";
+    log "${sorted_map.size m} keys, sum ${sum m}";
+    sorted_map.retain (| (k _ : ref u32) -> 35 < u32 k) m;
+    log (
+      sorted_map.look (
+        | (line : string) (k v : ref u32) -> "${line} ${k}=${v}"
+      ) "left:" m
+    )
+  )
+
+let fill :
+  u32 -> mut (sorted_map u32 u32) -> mut (sorted_set u32) ->
+    () / alloc, fail oom, state, diverge :=
+  | 0 _ _ -> ()
+  | n m s -> (
+    sorted_map.insert (| (x y : ref u32) -> words (u32 x) (u32 y)) n (n * n) m;
+    sorted_set.insert (| (x y : ref u32) -> words (u32 x) (u32 y)) n s;
+    fill (n - 1) m s
+  )
+
+// Fails at 33, which comes behind many that would go.
+let even : ref u32 -> ref u32 -> bool / fail u32 :=
+  | k _ -> match u32 k with
+    | 33 -> fail (u32 k)
+    | n  -> decide_bool (n & 1 = 0)
+
+let put : u32 -> mut (sorted_map u32 u32) -> string / alloc, fail oom, state, diverge :=
+  | k m -> (
+    let old := with (attempt u32) (sorted_map.insert careful k 1 m);
+    match old with
+      | err x         -> "failed at ${x}"
+      | ok (some old) -> "instead of ${old}"
+      | ok none       -> "new"
+  )
+
+// No key can be compared with 40, the last one that the map has.
+let careful : ref u32 -> ref u32 -> ordering / fail u32 :=
+  | x y -> match u32 x with
+    | 40 -> fail (u32 y)
+    | n  -> words n (u32 y)
+
+let tenfold : ref u32 -> mut u32 -> () / state, fail u32 :=
+  | k v -> match u32 k with
+    | 5 -> fail (u32 k)
+    | _ -> (
+      v := v * 10;
+    )
+
+let told : result () u32 -> string :=
+  | ok _  -> "done"
+  | err k -> "failed at ${k}"
+
+let sum : ref (sorted_map u32 u32) -> u32 / diverge :=
+  | m -> sorted_map.look (| (n : u32) (_ v : ref u32) -> n + u32 v) 0 m
+
+let plus : u32 -> ref u32 -> u32 :=
+  | n x -> n + u32 x

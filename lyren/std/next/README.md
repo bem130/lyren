@@ -18,6 +18,7 @@ the module header that gives its import path.
 | [tree.lyr](tree.lyr) | `env.std.tree`, see [trees in order](tree.md) |
 | [map.lyr](map.lyr) and [set.lyr](set.lyr) | `env.std.map` and `env.std.set`, see [maps and sets](map.md) |
 | [hash_map.lyr](hash_map.lyr), [hash_set.lyr](hash_set.lyr) and [table.lyr](table.lyr) | `env.std.hash_map` and `env.std.hash_set`, see [maps and sets that change in place](hash_map.md), and `env.std.table` below them |
+| [sorted_map.lyr](sorted_map.lyr), [sorted_set.lyr](sorted_set.lyr), [btree.lyr](btree.lyr) and [btree_edit.lyr](btree_edit.lyr) | `env.std.sorted_map` and `env.std.sorted_set`, see [maps and sets in order that change in place](sorted_map.md), and `env.std.btree` and `env.std.btree_edit` below them |
 | [heap.lyr](heap.lyr) | `env.std.heap`, see [the first of many](heap.md) |
 | [deque.lyr](deque.lyr) | `env.std.deque`, see [a row with two ends](deque.md) |
 | [num.lyr](num.lyr) | `env.std.num` |

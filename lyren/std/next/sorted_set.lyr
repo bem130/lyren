@@ -1,0 +1,125 @@
+// env.std.sorted_set: items that are there once, in their order and changed in place, see
+// sorted_map.md. The functions take the order as those of a map do.
+let env.core.bool.(bool, false, true)
+let env.core.effect.(diverge, fail, state)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, mut, provider, ref)
+let env.core.num.(u32)
+let env.core.option.(none, option)
+let env.std.btree
+let env.std.btree.(at, btree, gap)
+let env.std.btree_edit
+let env.std.cmp.(greater, less, ordering)
+
+let {pub} sorted_set :=
+  | a -> (items : btree a,)
+
+// The provider serves the set as long as it lives.
+let {pub} empty_in : provider -> sorted_set a :=
+  | p -> sorted_set (items := btree.empty_in p,)
+
+let {pub} size : ref (sorted_set a) -> u32 :=
+  | s -> btree.size s.items
+
+let {pub} contains :
+  (ref a -> ref a -> ordering / e) -> ref a -> ref (sorted_set a) ->
+    bool / diverge, e :=
+  | order x s -> match btree.seek (against order x) s.items with
+    | at _  -> true
+    | gap _ -> false
+
+let against : (ref a -> ref a -> ordering / e) -> ref a -> ref a -> ordering / e :=
+  | order x item -> order item x
+
+// Put x in and tell whether it is new. An equal item that is there already stays, and x
+// goes.
+let {pub} insert :
+  (ref a -> ref a -> ordering / e) -> a -> mut (sorted_set a) ->
+    bool / alloc, fail oom, state, diverge, e :=
+  | order x s -> match btree.seek (against order x) s.items with
+    | at _     -> false
+    | gap slot -> (
+      let _ := btree_edit.add slot x s.items;
+      true
+    )
+
+// Take an item out and give it back.
+let {pub} remove :
+  (ref a -> ref a -> ordering / e) -> ref a -> mut (sorted_set a) ->
+    option a / state, diverge, e :=
+  | order x s -> match btree.seek (against order x) s.items with
+    | at slot -> btree_edit.take slot s.items
+    | gap _   -> none
+
+// The items at both ends.
+let {pub} first : ref {s} (sorted_set a) -> option (ref {s} a) / diverge :=
+  | s -> btree.item_at (btree.first s.items) s.items
+
+let {pub} last : ref {s} (sorted_set a) -> option (ref {s} a) / diverge :=
+  | s -> btree.item_at (btree.last s.items) s.items
+
+let {pub} pop_first : mut (sorted_set a) -> option a / state, diverge :=
+  | s -> btree_edit.take (btree.first s.items) s.items
+
+let {pub} pop_last : mut (sorted_set a) -> option a / state, diverge :=
+  | s -> btree_edit.take (btree.last s.items) s.items
+
+// The first item that is x or comes after it, and the first one behind it.
+let {pub} first_from :
+  (ref a -> ref a -> ordering / e) -> ref a -> ref {s} (sorted_set a) ->
+    option (ref {s} a) / diverge, e :=
+  | order x s -> btree.item_at (btree.bound (before order x) s.items) s.items
+
+let {pub} first_after :
+  (ref a -> ref a -> ordering / e) -> ref a -> ref {s} (sorted_set a) ->
+    option (ref {s} a) / diverge, e :=
+  | order x s -> btree.item_at (btree.bound (up_to order x) s.items) s.items
+
+// The last item that comes before x, and the last one that may be x.
+let {pub} last_before :
+  (ref a -> ref a -> ordering / e) -> ref a -> ref {s} (sorted_set a) ->
+    option (ref {s} a) / diverge, e :=
+  | order x s -> btree.item_at (btree.last_in (before order x) s.items) s.items
+
+let {pub} last_up_to :
+  (ref a -> ref a -> ordering / e) -> ref a -> ref {s} (sorted_set a) ->
+    option (ref {s} a) / diverge, e :=
+  | order x s -> btree.item_at (btree.last_in (up_to order x) s.items) s.items
+
+let before : (ref a -> ref a -> ordering / e) -> ref a -> ref a -> bool / e :=
+  | order x item -> match order item x with
+    | less -> true
+    | _    -> false
+
+let up_to : (ref a -> ref a -> ordering / e) -> ref a -> ref a -> bool / e :=
+  | order x item -> match order item x with
+    | greater -> false
+    | _       -> true
+
+// Take in a loan of each item, the first one first.
+let {pub} look : (b -> ref a -> b / e) -> b -> ref (sorted_set a) -> b / diverge, e :=
+  | step start s -> btree.look step start (btree.first s.items) btree.nowhere s.items
+
+// The same for the items from low on that come before high. If low does not come before
+// high there are none.
+let {pub} look_between :
+  (ref a -> ref a -> ordering / e) -> ref a -> ref a -> (b -> ref a -> b / e) -> b ->
+    ref (sorted_set a) -> b / diverge, e :=
+  | order low high step start s -> match order low high with
+    | less -> (
+      let from := btree.bound (before order low)  s.items;
+      let stop := btree.bound (before order high) s.items;
+      btree.look step start from stop s.items
+    )
+    | _    -> start
+
+// Keep the items that pass. If the test fails, all of them are still there.
+let {pub} retain :
+  (ref a -> bool / e) -> mut (sorted_set a) -> () / state, diverge, e :=
+  | test s -> btree_edit.retain test s.items
+
+// Drop every item. The set keeps its storage for the next ones.
+let {pub} clear : mut (sorted_set a) -> () / state, diverge :=
+  | s -> btree_edit.clear s.items
+
+let env.module := env.std.sorted_set

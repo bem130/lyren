@@ -5,7 +5,8 @@
 `env.std.hash_map` keeps values under keys and `env.std.hash_set` keeps items that are there
 once. Both find a key by its hash and change in place, so a look at a key takes about as
 long in a large map as in a small one. The [map](map.md) and the set beside them are trees:
-they keep their keys in an order, and an insert gives a new map.
+they keep their keys in an order, and an insert gives a new map. A
+[`sorted_map`](sorted_map.md) has an order and changes in place.
 
 ```text
 $ cat words.lyr
