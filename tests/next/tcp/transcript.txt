@@ -22,3 +22,23 @@ value ok ("8388608", "8388608", 2)
 $ exec --native rooms.lyr
 value ok ("hello", "hello", 10)
 [0]
+$ check other.lyr
+other.lyr:7:17  warning[N31] Not checked yet: unsupported effects
+  |     let _ := with defer (read_port number);
+  |                 ^
+[2]
+$ check shadowed.lyr
+shadowed.lyr:11:17  warning[N31] Not checked yet: unsupported effects
+  |     let _ := with defer (drop_peer number);
+  |                 ^
+[2]
+$ check mutable.lyr
+mutable.lyr:8:20  warning[N31] Not checked yet: unsupported effects
+  |     let _    := with defer (drop_peer slot);
+  |                    ^
+[2]
+$ check computed.lyr
+computed.lyr:7:17  warning[N31] Not checked yet: unsupported effects
+  |     let _ := with defer (drop_peer (number + 1));
+  |                 ^
+[2]

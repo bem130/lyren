@@ -70,8 +70,42 @@ let protect_fields : bytes -> bytes -> u32 -> u32 :=
       )
   )
 
-// The elements of the sequence. Return the type of the last one.
+// A fixed descriptor needs no synthetic result. The rest can leave by
+// any effect of the caller, including a failure hidden in a row variable.
 let run_kept : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b e binding expected -> (
+    let group := deferred_group b binding;
+    let call  := unwrapped b (first_child b (first_child b group));
+    match fixed_release b e (closing_head b call) with
+      | false -> check_kept_result b e binding expected
+      | true  -> (
+        let handler := first_child b (protected_rest b binding);
+        let _       := check_work b e group;
+        match true with
+          | _ when elaborate_failed e -> 0
+          | _ when prelude_head b e handler word_attempt ->
+            scope_body b e (one_body (next_sibling b handler)) use_consume expected
+          | _ -> unsupported e missing_expression (node_start b handler)
+      )
+  )
+
+let fixed_release : bytes -> bytes -> u32 -> bool :=
+  | b e head -> match true with
+    | _ when head = 0                -> false
+    | _ when 0 < find_local b e head -> false
+    | _ -> match find_declaration b e head with
+      | 0 -> false
+      | found when closes_descriptor b (request_head b e (found - 1)) ->
+        match find_local b e (next_sibling b head) with
+          | 0 -> false
+          | slot when is_mutable e slot -> false
+          | slot when stays_usable e (slot - 1) ->
+            resolve e (binding_type e (slot - 1)) = prim type_u32
+          | _                                   -> false
+      | _                                                             -> false
+
+// The elements of the sequence. Return the type of the last one.
+let check_kept_result : bytes -> bytes -> u32 -> u32 -> u32 :=
   | b e binding expected -> (
     let work   := next_sibling b binding;
     let outer  := load_word e cancel_pending;

@@ -1,7 +1,9 @@
 // The operations of the host. Each is a word of the prelude that no source can
 // spell: operations.lyr has the declaration of one call it, and the fact of that
 // name is its code here.
+let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
+let env.s0.mem.(bytes)
 
 let host_operation := (
   | op_open_file
@@ -96,3 +98,45 @@ let asked_operation : u32 -> host_operation :=
     | 237 -> op_pass_file
     | 238 -> op_pass_text
     | _   -> op_none
+
+// The second binding of a defer holds the work, see cleanups.lyr.
+let deferred_group : bytes -> u32 -> u32 :=
+  | b binding -> (
+    let work := next_sibling b binding;
+    scope_body_of b (next_sibling b (first_child b work))
+  )
+
+// Only a call on one name can keep the descriptor itself. A computed
+// argument has to wait until the end of the scope to be evaluated.
+let closing_head : bytes -> u32 -> u32 :=
+  | b call -> match true with
+    | _ when opposite (node_kind b call = tree_apply) -> 0
+    | _ when 0 < node_detail b call -> 0
+    | _ -> (
+      let head := first_child b call;
+      let arg  := next_sibling b head;
+      match true with
+        | _ when opposite (node_kind b head = tree_name) -> 0
+        | _ when arg = 0 -> 0
+        | _ when opposite (node_kind b arg = tree_name) -> 0
+        | _ when 0 < next_sibling b arg                 -> 0
+        | _                                             -> head
+    )
+
+// A host close is synchronous and returns an error as a value. When
+// a clause answers it, keep the request so that the clause still runs.
+let closes_descriptor : bytes -> u32 -> bool :=
+  | b head -> match true with
+    | _ when head = 0 -> false
+    | _ when opposite (node_kind b head = tree_name) -> false
+    | _ -> (
+      let word := match node_fact b head = word_request with
+        | true  -> first_child b head
+        | false -> head;
+      match word with
+        | 0 -> false
+        | _ -> match asked_operation (node_fact b word) with
+          | op_drop_peer  -> true
+          | op_close_file -> true
+          | _             -> false
+    )

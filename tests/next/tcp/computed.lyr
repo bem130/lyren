@@ -1,0 +1,9 @@
+let drop_peer : u32 -> result () u32 / net
+
+let give_turn : () -> () / async
+
+let work : u32 -> () / net, async :=
+  | number -> (
+    let _ := with defer (drop_peer (number + 1));
+    give_turn ()
+  )

@@ -9,7 +9,7 @@ let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
 
-let request_word : bytes -> bytes -> u32 -> u32 :=
+let request_head : bytes -> bytes -> u32 -> u32 :=
   | b e index -> (
     let value  := declaration_value e index;
     let clause := match node_kind b value with
@@ -21,12 +21,17 @@ let request_word : bytes -> bytes -> u32 -> u32 :=
     match call with
       | 0 -> 0
       | _ when opposite (node_kind b call = tree_apply) -> 0
-      | _ -> match word_code b (first_child b call) with
-        | 240 when known_operation b (first_child b (first_child b call)) -> 0
-        | 240 -> word_request
-        | 241 -> word_lost
-        | _   -> 0
+      | _                                               -> first_child b call
   )
+
+let request_word : bytes -> bytes -> u32 -> u32 :=
+  | b e index -> match request_head b e index with
+    | 0    -> 0
+    | head -> match word_code b head with
+      | 240 when known_operation b (first_child b head) -> 0
+      | 240 -> word_request
+      | 241 -> word_lost
+      | _   -> 0
 
 // The entry of the operation that a name stands for, or zero.
 let operation_entry : bytes -> bytes -> u32 -> u32 :=
