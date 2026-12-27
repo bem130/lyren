@@ -149,10 +149,10 @@ let use_changing :=
 // The number that u32 n converts, which stays when the place of n is written.
 let read_number :=
   | (v : bytes) (value at : u32) : u32 -> match true with
-    | _ when run_halted v              -> 0
-    | _ when loan_node v value         -> read_node v value at
-    | _ when run_marked v mark_updates -> use_changing v value take_consume at
-    | _                                -> value
+    | _ when run_halted v -> 0
+    | _ when value_kind v value = value_loan -> read_loan v value at
+    | _ when run_marked v mark_updates       -> use_changing v value take_consume at
+    | _                                      -> value
 
 // What an argument lent from a place gives to an input. A mut input takes a node, which
 // lends the place on. For a field see lend_part.

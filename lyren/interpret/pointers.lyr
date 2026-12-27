@@ -316,12 +316,13 @@ let read_loan :=
       | false -> own_copy v (lent_value v value) at
 
 // An operand of an operator on numbers, which reads the one that a loan lends, by
-// chapter 26. In a run without pointers a use of such a loan gives the number already.
+// chapter 26. A call such as arc.view can return an ordinary loan
+// directly, without a local binding that would read its value.
 let read_operand :=
   | (v : bytes) (value at : u32) : u32 -> match true with
-    | _ when run_halted v      -> 0
-    | _ when loan_node v value -> read_node v value at
-    | _                        -> value
+    | _ when run_halted v -> 0
+    | _ when value_kind v value = value_loan -> read_loan v value at
+    | _                                      -> value
 
 let read_node :=
   | (v : bytes) (node at : u32) : u32 -> (

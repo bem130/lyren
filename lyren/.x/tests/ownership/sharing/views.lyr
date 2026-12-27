@@ -552,3 +552,22 @@ let wide_payload := (
     native := pass,
   ),
 )
+
+let direct_operand := (
+  id := "MEM.SHARE.106",
+  source := raw """
+    let main :=
+      | () -> (
+        let x := arc.new (u32 6);
+        (arc.view x + u32 1, u64 (arc.view x))
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(7, 6)",
+    drops := ("main",),
+    destroys := ("arc",),
+    native := pass,
+  ),
+)
