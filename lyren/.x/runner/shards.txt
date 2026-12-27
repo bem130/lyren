@@ -323,6 +323,7 @@ operations/unicode/joining.lyr
 operations/unicode/proofs.lyr
 operations/unicode/ranges.lyr
 operations/unicode/units.lyr
+ownership/allocation/arm_calls.lyr
 ownership/allocation/callbacks.lyr
 ownership/allocation/escapes.lyr
 ownership/allocation/matches.lyr

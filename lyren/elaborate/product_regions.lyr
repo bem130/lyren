@@ -13,6 +13,8 @@ let note_placed : bytes -> u32 -> u32 -> u32 -> u32 :=
     | _ when load_word e region_seen = 0 -> ty
     | _ when elaborate_failed e          -> ty
     | _ -> match type_kind e target with
+      // The first arm can still have the unknown shared by all arms.
+      | 11 -> note_arenas e node ty type_product
       | 44 -> note_arenas e node ty type_product
       | 29 -> note_arenas e node ty type_box
       | _  -> ty
@@ -23,10 +25,25 @@ let note_arenas : bytes -> u32 -> u32 -> u32 -> u32 :=
     match true with
       | _ when opposite (type_kind e actual = kind) -> ty
       | _ when 0 < arena_of e actual                -> mark_type e node ty
+      // Symbolic providers have no local arena word until the outer call.
+      | _ when kind = type_product -> match can_keep e actual with
+        | true  -> mark_type e node ty
+        | false -> ty
       | _ when kind = type_box -> match region_provider e (type_second e actual) with
         | 0 -> ty
         | _ -> mark_type e node ty
       | _                      -> ty
+  )
+
+// A local or a declaration still being checked gives no evidence.
+let checked_callee : bytes -> bytes -> u32 -> u32 :=
+  | b e head -> (
+    let index := load_half e (mark_row head + 2) - declared_mark - 1;
+    match true with
+      | _ when opposite (node_kind b head = tree_name)  -> 0
+      | _ when opposite (index < declaration_count e)   -> 0
+      | _ when opposite (declaration_state e index = 2) -> 0
+      | _                                               -> index + 1
   )
 
 let returned_product : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
@@ -35,19 +52,24 @@ let returned_product : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
     let word   := load_word e region_given;
     match true with
       | _ when opposite (type_kind e result = type_product) -> 0
-      | _ when word = 0 -> 0
-      | _ when opposite (word = arena_ending word)     -> 0
-      | _ when opposite (node_kind b head = tree_name) -> 0
+      | _ when load_word e region_seen = 0         -> 0
+      | _ when opposite (word = arena_ending word) -> 0
       | _ when argument = 0 -> 0
-      | _ -> (
-        let index := load_half e (mark_row head + 2) - declared_mark - 1;
-        match index < declaration_count e with
-          | false -> 0
-          | true  -> (
-            let clause := only_clause b (declaration_value e index);
-            product_clause b e clause argument result (node_start b head)
-          )
-      )
+      | _ -> match checked_callee b e head with
+        | 0     -> 0
+        | found -> (
+          let index  := found - 1;
+          let clause := only_clause b (declaration_value e index);
+          let at     := node_start b head;
+          match true with
+            | _ when 0 < word -> product_clause b e clause argument result at
+            // A written result can omit the providers of its boxes.
+            // Recover them for a helper called with symbolic inputs
+            // before any local arena has an end.
+            | _ when declaration_signature b (declaration_name e index) = 0 -> 0
+            | _ when opposite (can_keep e result) -> 0
+            | _ -> arm_product b e clause argument result at
+        )
   )
 
 // Track either the slots of a tuple argument or the providers of the
@@ -83,10 +105,7 @@ let arm_product : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
     | 0 -> 0
     | _ -> (
       let body := unwrapped b (clause_body b arm);
-      let path := from_arm argument;
-      match node_kind b body = tree_tuple with
-        | true  -> product_outputs b e path (first_child b body) result at
-        | false -> 0
+      forwarded_part b e (from_arm argument) body result at
     )
 
 // The output type supplies the labels and payload types. Rebuild it only
@@ -118,6 +137,9 @@ let forwarded_part : bytes -> bytes -> product_path -> u32 -> u32 -> u32 -> u32 
   | b e path name part at -> match true with
     | _ when type_kind e part = type_product -> match node_kind b name with
       | 9 -> product_outputs b e path (first_child b name) part at
+      | 7 -> match path with
+        | from_arm argument -> arm_result b e argument (arm_call b e name) part at
+        | from_slots _      -> 0
       | _ -> 0
     | _ when opposite (can_keep e part)             -> part
     | _ when opposite (type_kind e part = type_box) -> 0
@@ -128,17 +150,59 @@ let forwarded_part : bytes -> bytes -> product_path -> u32 -> u32 -> u32 -> u32 
         | source -> with_region e part (type_second e source) at
       | from_arm argument -> arm_box b e argument name part at
 
+// The helper has already substituted its arguments into its result.
+// A call of both s r thus names the enclosing inputs s and r, in order.
+// Never inspect a callee body recursively or reuse its signature as a value.
+let arm_call : bytes -> bytes -> u32 -> u32 :=
+  | b e node -> match checked_callee b e (first_child b node) with
+    | 0 -> 0
+    | _ -> noted_type e node
+
+// Pair the actual regions with the checked labels and payloads. A
+// partial match cannot justify dropping any of the caller's arenas.
+let arm_result : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b e argument source result at -> match true with
+    | _ when source = 0 -> 0
+    | _ when result = 0 -> 0
+    | _ when opposite (can_keep e result) -> result
+    | _ when opposite (type_kind e source = type_kind e result) -> 0
+    | _ when type_kind e result = type_box ->
+      provider_box b e argument source result at
+    | _ when opposite (type_kind e result = type_product) -> 0
+    | _ when opposite (branch e at) -> 0
+    | _ -> (
+      let actual := resolve e (type_first e source);
+      let part   := resolve e (type_first e result);
+      let first  := arm_result b e argument actual part at;
+      let more   := type_second e source;
+      let rest   := type_second e result;
+      let made   := match true with
+        | _ when first = 0       -> 0
+        | _ when more + rest = 0 -> rebuilt e result (noted_word e result) first 0 at
+        | _ -> match arm_result b e argument more rest at with
+          | 0    -> 0
+          | tail -> rebuilt e result (noted_word e result) first tail at;
+      ascend e made
+    )
+
 // Use the arm's actual box, never a region guessed from the joined product.
 let arm_box : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b e argument node part at -> (
     let ty := match node_kind b node with
       | 1  -> noted_type e node
+      | 7  -> arm_call b e node
       | 28 -> noted_type e node
       | _  -> 0;
+    provider_box b e argument ty part at
+  )
+
+let provider_box : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b e argument ty part at -> (
     let callee := load_word e region_callee;
     match true with
       | _ when ty = 0 -> 0
       | _ when opposite (type_kind e ty = type_box) -> 0
+      | _ when can_keep e (type_first e part)       -> 0
       | _ -> (
         let input := region_provider e (type_second e ty);
         match given_provider b e callee argument input at with

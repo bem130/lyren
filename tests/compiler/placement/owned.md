@@ -229,8 +229,11 @@ Each function gives a box of the arena `r` and one of `s`. One box leaves
 | call_crossed_inner | The literal 1 selects `both s r`. | rejected region at the arena `s` |
 | call_changing | Each turn gives the arenas in the other order. | rejected region at the arena `s` |
 
-The checker accepts call_swapped and call_arms. It still reports
-`unsupported region` for the other calls. The generator can also use
-the per-word masks of a call in the selected arm, as in call_crossed.
-The two literals in call_crossed and call_crossed_inner select opposite
-orders. A recursive call in call_changing keeps both possibilities.
+The checker accepts call_swapped, call_arms and call_crossed. It rejects
+call_crossed_inner at the use of `a`. The two literals select opposite
+orders. The checker follows the [providers of the returned boxes](../../../lyren/elaborate/regions.md#boxes-returned-in-a-product)
+and the generator uses the per-word masks of the selected call.
+
+The checker still reports `unsupported region` for call_turns, call_part
+and call_changing. The generator keeps both possibilities for the
+recursive call in call_changing.

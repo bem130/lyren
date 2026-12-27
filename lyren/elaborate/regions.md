@@ -94,9 +94,18 @@ can erase a provider from their common type, so the checker keeps each
 original box type and substitutes the caller's providers for the chosen
 arm alone. See the [cases](../.x/tests/ownership/allocation/matches.lyr).
 
-Both rules require a known source for every box and a payload that keeps
+The selected arm can [call a helper](../.x/tests/ownership/allocation/arm_calls.lyr).
+For example, if `both r s` allocates one box in each input in order, the
+first box of `both s r` needs `s`. The checker records the result of the
+call with its arguments substituted, even when the providers are still
+inputs of the enclosing function. A written product type can omit those
+providers. For a single clause returning a tuple, the checked components
+supply them. Each call keeps its own order.
+
+These rules need a known source for every box and a payload that keeps
 no storage. A local callee, an unknown selector or an undecided guard
-still requires the conservative check below.
+still requires the conservative check below. Even a known arm may call
+[a helper with an unknown order](../../tests/soundness/ownership/arenas_called_joined.lyr).
 
 ## What is unsupported
 
