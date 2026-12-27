@@ -17,8 +17,27 @@ let main :=
     vector.push 5 some_items;
     vector.push 5 some_items;
     vector.push 8 some_items;
-    asked "three items" some_items
+    asked "three items" some_items;
+    representatives ()
   )
+
+// The tens digit is the key and the units digit identifies the item.
+// The key 1 starts a fresh run after the two items with key 2.
+let representatives :=
+  | () -> (
+    let xs := mut (vector.empty_in r ());
+    vector.push  10       xs;
+    vector.push  11       xs;
+    vector.push  20       xs;
+    vector.push  21       xs;
+    vector.push  12       xs;
+    vector.push  13       xs;
+    vector.dedup same_key xs;
+    log "first in each run${items xs}"
+  )
+
+let same_key : ref u32 -> ref u32 -> bool :=
+  | x y -> decide_bool (div x 10 = div y 10)
 
 let asked : string -> mut (vector u32) -> () / log, state, diverge :=
   | title xs -> (

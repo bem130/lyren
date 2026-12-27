@@ -66,6 +66,7 @@ three items
   the sixth none
   the first 8
   left 5
+first in each run 10 20 12
 value ()
 [0]
 $ exec --native edges.lyr
@@ -126,6 +127,7 @@ three items
   the sixth none
   the first 8
   left 5
+first in each run 10 20 12
 value ()
 [0]
 $ exec owned.lyr

@@ -1,0 +1,205 @@
+// The input at place i is 3*i + key. The operations see only the key.
+// A second implementation of each contract scans the unchanged input.
+let env.std.cmp.(ordering, words)
+let env.std.vector
+
+let r := arena 4000000
+
+let selection := (
+  | bucket u32
+  | first_in_run
+  | even_keys
+  | everything
+)
+
+let main :=
+  | () -> all_rows ()
+
+let all_rows :=
+  | () -> (
+    short ();
+    rows 5 243 0;
+    // Straddle partitioning at 13 and merging at 20 and 40.
+    rows 12 4 0;
+    rows 13 4 0;
+    rows 19 4 0;
+    rows 20 4 0;
+    rows 21 4 0;
+    rows 39 4 0;
+    rows 40 4 0;
+    rows 41 4 0
+  )
+
+let short :=
+  | () -> (
+    rows 0 1 0;
+    rows 1 3 0;
+    rows 2 9 0;
+    rows 3 27 0;
+    rows 4 81 0
+  )
+
+let rows : u32 -> u32 -> u32 -> () / alloc, state, diverge, log :=
+  | n count code when code + 1 < count -> (
+    let half := div (code + count) 2;
+    rows n half code;
+    rows n count half
+  )
+  | n count code when code < count     -> (
+    let xs := mut (vector.empty_in r ());
+    fill xs n code 0;
+    let order := sorted xs;
+    let runs  := distinct xs;
+    let kept  := filtered xs;
+    match decide_bool (vector.len xs = n) with
+      | true  -> log "${n} ${code} ${order} ${runs} ${kept}"
+      | false -> log "invalid input"
+  )
+  | _ _ _ -> ()
+
+let fill : mut (vector u32) -> u32 -> u32 -> u32 -> () / alloc, state, diverge :=
+  | xs n code i when i < n -> (
+    let key := match code with
+      | _ when n < 6 -> rem code 3
+      | 0            -> 0
+      | 1            -> rem i 2
+      | 2            -> 2 - rem i 3
+      | _            -> rem (div i 3) 3;
+    vector.push (3 * i + key) xs;
+    match n < 6 with
+      | true  -> fill xs n (div code 3) (i + 1)
+      | false -> fill xs n code (i + 1)
+  )
+  | _ _ _ _ -> ()
+
+let sorted : ref (vector u32) -> string / alloc, state, diverge :=
+  | xs -> (
+    let model := mut (vector.empty_in r ());
+    collect (bucket 0) xs model 0;
+    collect (bucket 1) xs model 0;
+    collect (bucket 2) xs model 0;
+    let actual := mut (copy xs);
+    vector.sort by_key actual;
+    // A legal unstable result can differ on ties, but must preserve each tag.
+    let quick := mut (copy xs);
+    vector.sort_unstable by_key quick;
+    let perm   := every_tag xs quick 0;
+    let mutant := mut (copy xs);
+    vector.reverse mutant;
+    vector.sort by_key mutant;
+    let lawful := judge model actual mutant;
+    match (perm, compare model quick 0) with
+      | (true, 0) -> "${lawful} same"
+      | (true, 1) -> "${lawful} tie"
+      | _         -> "invalid sort"
+  )
+
+let distinct : ref (vector u32) -> string / alloc, state, diverge :=
+  | xs -> (
+    let model := mut (vector.empty_in r ());
+    collect first_in_run xs model 0;
+    let actual := mut (copy xs);
+    vector.dedup same actual;
+    // Reversing before and after dedup retains the last tag in each run.
+    let mutant := mut (copy xs);
+    vector.reverse mutant;
+    vector.dedup same mutant;
+    vector.reverse mutant;
+    judge model actual mutant
+  )
+
+let filtered : ref (vector u32) -> string / alloc, state, diverge :=
+  | xs -> (
+    let model := mut (vector.empty_in r ());
+    collect even_keys xs model 0;
+    let actual := mut (copy xs);
+    vector.retain keep actual;
+    let mutant := mut (copy xs);
+    vector.retain keep mutant;
+    vector.reverse mutant;
+    judge model actual mutant
+  )
+
+let by_key : ref u32 -> ref u32 -> ordering :=
+  | a b -> words (rem a 3) (rem b 3)
+
+let same : ref u32 -> ref u32 -> bool :=
+  | a b -> decide_bool (rem a 3 = rem b 3)
+
+let keep : ref u32 -> bool :=
+  | a -> differs (rem a 3) 1
+
+let copy : ref (vector u32) -> vector u32 / alloc, state, diverge :=
+  | xs -> (
+    let ys := mut (vector.empty_in r ());
+    collect everything xs ys 0;
+    ys
+  )
+
+// Select one bucket in input order, the start of each run, the even
+// keys, or everything. The sentinel 3 cannot be a key.
+let collect :
+  selection -> ref (vector u32) -> mut (vector u32) -> u32 ->
+    () / alloc, state, diverge :=
+  | mode xs ys i when i < vector.len xs -> (
+    let key   := rem xs[i] 3;
+    let prior := match i with
+      | 0 -> 3
+      | _ -> match vector.at (i - 1) xs with
+        | some x -> rem x 3
+        | none   -> 3;
+    let selected := match mode with
+      | first_in_run -> differs prior key
+      | even_keys    -> decide_bool (rem key 2 = 0)
+      | everything   -> true
+      | bucket k     -> decide_bool (k = key);
+    match selected with
+      | true  -> (vector.push xs[i] ys; ())
+      | false -> ();
+    collect mode xs ys (i + 1)
+  )
+  | _ _ _ _ -> ()
+
+// Input tags are unique. Inclusion and equal lengths imply a permutation.
+let every_tag : ref (vector u32) -> ref (vector u32) -> u32 -> bool / diverge :=
+  | xs ys i when i < vector.len xs -> (
+    let item := xs[i];
+    match vector.any (| (x : ref u32) -> decide_bool (x = item)) ys with
+      | true  -> every_tag xs ys (i + 1)
+      | false -> false
+  )
+  | xs ys _ -> decide_bool (vector.len xs = vector.len ys)
+
+let judge :
+  ref (vector u32) -> ref (vector u32) -> ref (vector u32) -> string / diverge :=
+  | model actual mutant -> match compare model actual 0 with
+    | 0 -> (match compare model mutant 0 with
+      | 0 -> "same"
+      | 1 -> "tag"
+      | _ -> "key")
+    | _ -> "invalid"
+
+// Compare halves to stay within the evaluator's nesting limit.
+let compare : ref (vector u32) -> ref (vector u32) -> u32 -> u32 / diverge :=
+  | xs ys i when vector.len xs = vector.len ys -> span xs ys i (vector.len xs)
+  | _ _ _ -> 2
+
+let span : ref (vector u32) -> ref (vector u32) -> u32 -> u32 -> u32 / diverge :=
+  | xs ys i end when i + 1 < end -> (
+    let half  := div (i + end) 2;
+    let left  := span xs ys i    half;
+    let right := span xs ys half end;
+    match left < right with
+      | true  -> right
+      | false -> left
+  )
+  | xs ys i end when i < end && i < vector.len xs && i < vector.len ys ->
+    (match () with
+      | _ when xs[i] = ys[i]             -> 0
+      | _ when rem xs[i] 3 = rem ys[i] 3 -> 1
+      | _                                -> 2)
+  | _ _ _ _ -> 0
+
+let differs : u32 -> u32 -> bool :=
+  | a b when a = b -> false
+  | _ _            -> true
