@@ -1,0 +1,72 @@
+// A provider with little storage. An insert that it refuses fails with oom and leaves the
+// map as it was, also where several nodes would have been cut.
+let env.std.cmp.(ordering, words)
+let env.std.sorted_map
+let env.std.sorted_map.(sorted_map)
+let env.std.sorted_set
+let env.std.sorted_set.(sorted_set)
+let env.std.vector
+
+let r    := arena 1000
+
+let q    := arena 400
+
+let tiny := arena 10
+
+let main :=
+  | () -> (
+    let m : sorted_map u32 u32 := mut (sorted_map.empty_in r);
+    log "keys refused: ${filled 0 0 m}";
+    log "keys ${sorted_map.size m}, found ${found 0 0 m}, sum ${sum m}";
+    let taken := sorted_map.pop_first m;
+    log "one less: ${sorted_map.size m}, refused: ${filled 0 0 m}";
+    sorted_map.clear m;
+    log "refused after clear: ${filled 0 0 m}";
+    log "keys ${sorted_map.size m}, found ${found 0 0 m}, sum ${sum m}";
+    let none : sorted_map u32 u32 := mut (sorted_map.empty_in tiny);
+    log "refused at the first node: ${filled 0 0 none}, keys ${sorted_map.size none}";
+    let s : sorted_set u32 := mut (sorted_set.empty_in q);
+    log "items refused: ${joined 0 0 s}";
+    log "items ${sorted_set.size s}, sum ${sorted_set.look plus 0 s}"
+  )
+
+// Put in the numbers below 200 with their squares, and count those that do not fit.
+let filled : u32 -> u32 -> mut (sorted_map u32 u32) -> u32 / alloc, state, diverge :=
+  | n lost m when n < 200 -> (
+    let done := with (attempt oom) (
+      sorted_map.insert order (rem (n * 7) 200) (n * n) m;
+    );
+    filled (n + 1) (lost + refused done) m
+  )
+  | _ lost _ -> lost
+
+let joined : u32 -> u32 -> mut (sorted_set u32) -> u32 / alloc, state, diverge :=
+  | n lost s when n < 200 -> (
+    let done := with (attempt oom) (
+      sorted_set.insert order n s;
+    );
+    joined (n + 1) (lost + refused done) s
+  )
+  | _ lost _ -> lost
+
+let refused : result () oom -> u32 :=
+  | ok _  -> 0
+  | err _ -> 1
+
+// How many of the numbers have their square in the map.
+let found : u32 -> u32 -> ref (sorted_map u32 u32) -> u32 / diverge :=
+  | n count m when n < 200 -> (
+    match sorted_map.get order (rem (n * 7) 200) m with
+      | some x when u32 x = n * n -> found (n + 1) (count + 1) m
+      | _                         -> found (n + 1) count m
+  )
+  | _ count _ -> count
+
+let sum : ref (sorted_map u32 u32) -> u32 / diverge :=
+  | m -> sorted_map.look (| (n : u32) (_ x : ref u32) -> n + u32 x) 0 m
+
+let plus : u32 -> ref u32 -> u32 :=
+  | n x -> n + u32 x
+
+let order : ref u32 -> ref u32 -> ordering :=
+  | x y -> words (u32 x) (u32 y)

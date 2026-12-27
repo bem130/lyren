@@ -1,0 +1,80 @@
+// Count how often each of 500,000 numbers comes among two million, in a map in order. Then
+// take every third number out, look a million times for the next one, add up what lies
+// between two numbers 200,000 times and take the first 100,000 numbers out.
+let env.std.cmp.(ordering, words)
+let env.std.sorted_map
+let env.std.sorted_map.(sorted_map, entry)
+
+let r := arena 4000000000
+
+let main :=
+  | () -> (
+    let counts : sorted_map u32 u32 := mut (sorted_map.empty_in r);
+    tally 2000000 1 counts;
+    drop_thirds 0 counts;
+    let left  := sorted_map.size counts;
+    let far   := next_ones 1000000 7 0 counts;
+    let sum   := spans 200000 5 0 counts;
+    let first := first_ones 100000 0 counts;
+    log "${left} ${far} ${sum} ${first} ${sorted_map.size counts} ${hash_of counts}"
+  )
+
+let tally :
+  u32 -> u32 -> mut (sorted_map u32 u32) -> () / alloc, fail oom, state, diverge :=
+  | 0 _ _ -> ()
+  | n seed counts -> (
+    sorted_map.update rising one_more 0 (rem (seed >> 8) 500000) counts;
+    tally (n - 1) (next seed) counts
+  )
+
+let rising : ref u32 -> ref u32 -> ordering :=
+  | x y -> words (u32 x) (u32 y)
+
+let one_more : mut u32 -> () / state :=
+  | n -> (
+    n := n + 1;
+  )
+
+let next : u32 -> u32 :=
+  | seed -> seed * 1664525 + 1013904223
+
+let drop_thirds : u32 -> mut (sorted_map u32 u32) -> () / state, diverge :=
+  | key counts when key < 500000 -> (
+    let _ := sorted_map.remove rising key counts;
+    drop_thirds (key + 3) counts
+  )
+  | _ _ -> ()
+
+let next_ones : u32 -> u32 -> u32 -> ref (sorted_map u32 u32) -> u32 / diverge :=
+  | 0 _ far _ -> far
+  | n seed far counts -> (
+    let from := rem (seed >> 8) 500000;
+    match sorted_map.first_from rising from counts with
+      | some x -> next_ones (n - 1) (next seed) (far + x.key - from) counts
+      | none   -> next_ones (n - 1) (next seed) far counts
+  )
+
+let spans : u32 -> u32 -> u32 -> ref (sorted_map u32 u32) -> u32 / diverge :=
+  | 0 _ sum _ -> sum
+  | n seed sum counts -> (
+    let from := rem (seed >> 8) 500000;
+    let more := sorted_map.look_between rising from (from + 100) added sum counts;
+    spans (n - 1) (next seed) more counts
+  )
+
+let added : u32 -> ref u32 -> ref u32 -> u32 :=
+  | sum _ n -> sum + n
+
+let first_ones : u32 -> u32 -> mut (sorted_map u32 u32) -> u32 / state, diverge :=
+  | 0 sum _ -> sum
+  | n sum counts -> match sorted_map.pop_first counts with
+    | some (entry (key := key, value := times)) ->
+      first_ones (n - 1) (sum + key * times) counts
+    | none -> sum
+
+let hash_of : ref (sorted_map u32 u32) -> u32 / diverge :=
+  | counts -> (
+    let step :=
+      | (h : u32) (key : ref u32) (n : ref u32) -> h * 31 + (key + n);
+    sorted_map.look step 7 counts
+  )

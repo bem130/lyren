@@ -1,0 +1,136 @@
+$ exec words.lyr
+all: Kobe 31 Nara 42 Otsu 10 Uji 15
+behind Mie comes Nara
+from L to P: Nara 42 Otsu 10
+value ()
+[0]
+$ exec --native words.lyr
+all: Kobe 31 Nara 42 Otsu 10 Uji 15
+behind Mie comes Nara
+from L to P: Nara 42 Otsu 10
+value ()
+[0]
+$ exec --native walks.lyr
+0 6 18180727779866695121, broken 0
+0 5 10770359075424688000, broken 0
+1 5 16817584925121461603, broken 0
+0 15 4251487684318628174, broken 0
+0 23 13814237313670272591, broken 0
+1 62 5805173316913200524, broken 0
+2 50 5608350653003427775, broken 0
+0 33 2559745983836975316, broken 0
+0 208 9714748969966613793, broken 0
+71 287 3730350115609657945, broken 0
+174 198 12267705577812256949, broken 0
+38 314 12439828743014672330, broken 0
+value ()
+[0]
+$ exec --native laws.lyr
+0 of 7869 laws are broken
+value ()
+[0]
+$ exec owned.lyr
+came: Ada 2 Eve 7 Leo 9 Mio 4
+left seat 2
+Ada moved: Ada 5 Eve 7 Leo 9 Mio 4
+Mio left seat 4
+Kim has no seat
+Eve and Kim moved: Ada 5 Eve 9 Kim 3 Leo 9
+all moved: Ada 7 Eve 11 Kim 5 Leo 11
+low seats: Ada 7 Kim 5
+Ada went from seat 7, left 1
+empty:
+nobody went
+60 guests, seats 1770
+40 guests, seats 1200
+some: guest 120 40 guest 122 26 guest 123 19 guest 125 5 guest 126 58 guest 128 44 guest 129 37
+1 1 0 2
+tea went
+1 2
+value ()
+[0]
+$ exec --native owned.lyr
+came: Ada 2 Eve 7 Leo 9 Mio 4
+left seat 2
+Ada moved: Ada 5 Eve 7 Leo 9 Mio 4
+Mio left seat 4
+Kim has no seat
+Eve and Kim moved: Ada 5 Eve 9 Kim 3 Leo 9
+all moved: Ada 7 Eve 11 Kim 5 Leo 11
+low seats: Ada 7 Kim 5
+Ada went from seat 7, left 1
+empty:
+nobody went
+60 guests, seats 1770
+40 guests, seats 1200
+some: guest 120 40 guest 122 26 guest 123 19 guest 125 5 guest 126 58 guest 128 44 guest 129 37
+1 1 0 2
+tea went
+1 2
+value ()
+[0]
+$ exec groups.lyr
+came: Bern = Eve; Oslo = Mio Leo Kim; Rome = Ada;
+turned: Bern = Eve; Oslo = Kim Leo Mio; Rome = Ada;
+Rome had 1
+nobody lives in Lima
+crowds: Oslo = Kim Leo Mio;
+before: 3, now: Oslo =;
+again: Oslo = Leo;
+value ()
+[0]
+$ exec --native groups.lyr
+came: Bern = Eve; Oslo = Mio Leo Kim; Rome = Ada;
+turned: Bern = Eve; Oslo = Kim Leo Mio; Rome = Ada;
+Rome had 1
+nobody lives in Lima
+crowds: Oslo = Kim Leo Mio;
+before: 3, now: Oslo =;
+again: Oslo = Leo;
+value ()
+[0]
+$ exec failure.lyr
+retain: failed at 33
+40 keys, sum 22140
+retain: failed at 33
+40 items, sum 820
+insert: instead of 961, failed at 50, new, instead of 49
+41 keys, sum 21133
+change: failed at 5
+41 keys, sum 21412
+left: 36=1296 37=1369 38=1444 39=1521 40=1600
+value ()
+[0]
+$ exec --native failure.lyr
+retain: failed at 33
+40 keys, sum 22140
+retain: failed at 33
+40 items, sum 820
+insert: instead of 961, failed at 50, new, instead of 49
+41 keys, sum 21133
+change: failed at 5
+41 keys, sum 21412
+left: 36=1296 37=1369 38=1444 39=1521 40=1600
+value ()
+[0]
+$ exec --native refused.lyr
+keys refused: 89
+keys 111, found 111, sum 551515
+one less: 110, refused: 89
+refused after clear: 89
+keys 111, found 111, sum 551515
+refused at the first node: 200, keys 0
+items refused: 169
+items 31, sum 465
+value ()
+[0]
+$ exec shared.lyr
+shared.lyr:7:33  error[N30] This loan only reads. A write needs a mut in place of the ref
+  |     sorted_map.insert order 1 2 m;
+  |                                 ^
+[1]
+$ exec kept.lyr
+kept.lyr:12:39  error[N30] A loan of this place is still in use. Use it before the loan or after its end
+  |     let gone  := sorted_map.pop_first m;
+  |                                       ^
+[1]

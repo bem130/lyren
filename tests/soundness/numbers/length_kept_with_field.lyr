@@ -1,0 +1,23 @@
+// attack: a guard still holds behind the write of the field of an element that it read
+// source: own
+// expect: rejected effect
+
+let node := (
+  count : u32,
+  up    : u32
+)
+
+let climb : mut (vector node) -> u32 -> u32 / state :=
+  | nodes n when n < vector.len nodes ∧ nodes[n].up < vector.len nodes -> (
+    nodes[n].up := 4000000000;
+    nodes[nodes[n].up].count
+  )
+  | _ _ -> 77
+
+let main :=
+  | () -> (
+    let r     := arena 400;
+    let nodes := mut (vector.empty_in r ());
+    vector.push (node (count := 3, up := 0)) nodes;
+    climb nodes 0
+  )

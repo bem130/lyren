@@ -25,9 +25,9 @@ Read on 2026-12-26: the standard library of go1.27.5, `core`, `alloc` and `std` 
 | 8 | [`testing.sample`](next/sample.md), [`testing.bench`](next/bench.md) | `testing/quick`, `testing.B` | none | `quickcheck`, `bench` | The programs that measure the steps above keep their own clocks | done |
 | 9 | Groups: a vector or a map of vectors, [`hash_map.push` and `change`](next/hash_map.md), [`look_chunks`, `look_runs` and `grow`](next/vector.md) | `slices.Chunk`, `slices.Grow` | `Entry`, `chunks`, `chunk_by` | `chunks`, `chunk_by`, `makei` of `array` | The neighbors of a place, the rows under a key and the cells of a row are lists in a list | done |
 | 10 | [`text.scan`](next/scan.md): the lines and words of a file and of the standard input, one after another, and [`fs.open`](next/fs.md#a-file-piece-by-piece) | `bufio.Scanner` | `BufRead::lines` | `lexbuf`, `async/io` | Most programs read their data by lines, and one that read a file went without the passes of Coda | done |
-| 11 | `sorted_map`: a map in the order of its keys that changes in place, with the next key and all between two | none | `BTreeMap` | `sorted_map` | `hash_map` has no order, and the [map](next/map.md) that has one makes new nodes for each change | next |
+| 11 | [`sorted_map` and `sorted_set`](next/sorted_map.md): a map in the order of its keys that changes in place, with the next key and all between two | none | `BTreeMap`, `BTreeSet` | `sorted_map`, `sorted_set` | `hash_map` has no order, and the [map](next/map.md) that has one makes new nodes for each change | done |
 | 12 | `vector`: `insert`, `split_off`, `extend` for items that move | `slices.Insert` | `Vec` | `insert`, `drain` of `array` | The rest of step 1 | waits for [a name for `alloc_error`](#what-the-language-lacks) |
-| 13 | `regex` | `regexp` | none | `Regex` in `string` | A search that `find` and `matches` of a [text](next/text.md) cannot say. The [library in S0](regex/README.md) shows the contract | open |
+| 13 | `regex` | `regexp` | none | `Regex` in `string` | A search that `find` and `matches` of a [text](next/text.md) cannot say. The [library in S0](regex/README.md) shows the contract | next |
 | 14 | `net.url` | `net/url` | none | `net/url` | The [parts of a text with %](next/encoding.md#texts-inside-of-a-url) are here, the address around them is not | open |
 | 15 | `compress.deflate` | `compress/gzip` | none | `compress/gzip` | Files and answers of servers come packed, and the [checksums](next/checksum.md) of both formats are here | open |
 | 16 | `text.diff` | none for programs | none | `diff` | A test that misses could show the lines that differ | open |
@@ -53,33 +53,31 @@ in brackets the median, in milliseconds.
 
 | Program | Lyren | Go | Rust | MoonBit |
 | --- | ---: | ---: | ---: | ---: |
-| `sort`: `sort_unstable` of 1,000,000 numbers | 177.6 (178.6) | 144.4 (161.9) | 19.6 (20.4) | 105.8 (106.9) |
-| `stable`: `sort` of 500,000 records by a key | 228.2 (229.4) | 146.7 (164.8) | 10.5 (10.9) | 99.7 (102.7) |
-| `search`: 2,000,000 searches in 100,000 numbers | 221.9 (224.5) | 227.6 (232.7) | 33.4 (33.5) | 257.4 (259.8) |
-| `sweep`: `retain`, `reverse`, `rotate` and `dedup` of 3,000,000 numbers | 65.2 (66.8) | 122.1 (161.3) | 22.2 (23.2) | 35.3 (35.7) |
-| `tally`: 4,000,000 counts of 500,000 numbers in a map, then looks and removals | 330.4 (341.7) | 249.8 (252.7) | 167.9 (186.1) | 275.1 (300.8) |
-| `names`: 3,000,000 looks for texts in a map of 200,000 | 733.2 (840.1) | 340.9 (411.5) | 557.1 (712.7) | 591.6 (628.5) |
-| `lines`: a text of 1,500,000 lines of words and a number | 139.6 (144.1) | 386.6 (459.2) | 45.4 (46.8) | 199.1 (205.5) |
-| `timers`: 2,000,000 times the first of 100,000 numbers out of a heap and a later one in | 197.6 (199.2) | 408.0 (423.3) | 93.8 (96.9) | 678.1 (689.6) |
-| `window`: the greatest of each 1,000 neighbors among 4,000,000 numbers, then 4,000,000 times the first of 100,000 to the end | 128.9 (129.8) | 49.9 (51.1) | 45.0 (45.4) | 96.1 (97.4) |
-| `sums`: the CRC-32 and the Adler-32 of 64,000,000 bytes | 132.7 (133.9) | 28.9 (29.8) | 159.3 (160.5) | 167.2 (170.3) |
-| `letters`: 3,000,000 bytes as Base64 and back, 16 times | 180.9 (181.7) | 80.5 (87.1) | | 946.7 (968.7) |
-| `rows`: a CSV table of 500,000 rows with five cells, written and read | 307.2 (308.4) | 278.0 (345.4) | | 321.6 (331.1) |
-| `documents`: a JSON text of 100,000 objects, read, added up and written again | 277.4 (282.5) | 502.8 (549.6) | | 243.5 (251.1) |
-| `digits`: the first 3,000 digits of pi, on numbers of up to 50,000 bits | 516.1 (520.1) | 150.6 (159.1) | | 126.0 (126.6) |
-| `powers`: 3^200,000 as a decimal text and back, then 24 powers of numbers of 2,048 bits, divided by a third one | 328.6 (329.8) | 27.5 (28.7) | | 55.7 (55.9) |
-| `samples`: 1,000,000 rows of up to 20 numbers that a test draws, then 1,000,000 pairs | 547.3 (553.1) | 605.9 (639.2) | | 418.7 (424.3) |
-| `groups`: 3,000,000 numbers under 200,000 keys, each group in order | 603.8 (665.8) | 453.0 (497.7) | 336.4 (394.0) | 431.9 (479.0) |
-| `roads`: 1,000,000 places with 6,000,000 neighbors in vectors of their own, and a walk to all of them | 1,237.8 (1,490.8) | 623.3 (735.1) | 656.1 (725.0) | 848.4 (883.3) |
-| `reads`: a file of 1,500,000 lines, written, then read four times by lines and once by words | 568.3 (645.4) | 602.3 (657.2) | 334.8 (355.8) | |
+| `sort`: `sort_unstable` of 1,000,000 numbers | 172.8 (173.4) | 151.5 (163.6) | 19.3 (19.9) | 105.7 (106.0) |
+| `stable`: `sort` of 500,000 records by a key | 231.8 (233.5) | 135.1 (159.9) | 10.0 (10.4) | 96.2 (99.4) |
+| `search`: 2,000,000 searches in 100,000 numbers | 223.4 (229.3) | 229.0 (237.2) | 33.5 (34.4) | 260.3 (265.1) |
+| `sweep`: `retain`, `reverse`, `rotate` and `dedup` of 3,000,000 numbers | 63.9 (65.3) | 126.6 (155.1) | 21.5 (22.5) | 33.8 (34.8) |
+| `tally`: 4,000,000 counts of 500,000 numbers in a map, then looks and removals | 313.3 (326.6) | 231.7 (242.3) | 156.2 (162.7) | 264.6 (269.7) |
+| `names`: 3,000,000 looks for texts in a map of 200,000 | 619.8 (685.6) | 302.5 (334.6) | 378.3 (456.3) | 520.2 (556.2) |
+| `lines`: a text of 1,500,000 lines of words and a number | 130.5 (133.4) | 317.4 (435.9) | 45.2 (45.8) | 197.1 (201.8) |
+| `timers`: 2,000,000 times the first of 100,000 numbers out of a heap and a later one in | 200.5 (203.5) | 409.5 (427.7) | 94.0 (97.2) | 680.4 (700.4) |
+| `window`: the greatest of each 1,000 neighbors among 4,000,000 numbers, then 4,000,000 times the first of 100,000 to the end | 126.6 (130.2) | 50.1 (50.9) | 45.1 (45.4) | 96.4 (96.9) |
+| `sums`: the CRC-32 and the Adler-32 of 64,000,000 bytes | 133.3 (134.9) | 29.4 (30.0) | 159.6 (159.9) | 167.0 (167.6) |
+| `letters`: 3,000,000 bytes as Base64 and back, 16 times | 196.1 (198.6) | 67.8 (84.9) | | 934.1 (942.0) |
+| `rows`: a CSV table of 500,000 rows with five cells, written and read | 293.2 (299.4) | 315.9 (371.8) | | 318.0 (331.0) |
+| `documents`: a JSON text of 100,000 objects, read, added up and written again | 273.4 (335.0) | 556.8 (644.6) | | 251.0 (259.2) |
+| `digits`: the first 3,000 digits of pi, on numbers of up to 50,000 bits | 445.6 (460.2) | 157.2 (168.2) | | 127.4 (128.7) |
+| `powers`: 3^200,000 as a decimal text and back, then 24 powers of numbers of 2,048 bits, divided by a third one | 317.3 (323.4) | 28.1 (30.3) | | 55.9 (56.2) |
+| `samples`: 1,000,000 rows of up to 20 numbers that a test draws, then 1,000,000 pairs | 537.2 (556.2) | 641.4 (691.3) | | 424.7 (435.6) |
+| `groups`: 3,000,000 numbers under 200,000 keys, each group in order | 460.9 (524.1) | 357.3 (397.8) | 219.1 (264.3) | 316.2 (355.5) |
+| `roads`: 1,000,000 places with 6,000,000 neighbors in vectors of their own, and a walk to all of them | 884.1 (1,201.1) | 411.9 (535.2) | 508.9 (635.6) | 607.5 (662.0) |
+| `reads`: a file of 1,500,000 lines, written, then read four times by lines and once by words | 535.5 (603.3) | 589.4 (715.3) | 327.8 (331.2) | |
+| `spans`: 2,000,000 counts of 500,000 numbers in a map in order, then removals, 1,000,000 next keys, 200,000 sums between two keys and the first 100,000 keys out | 952.2 (1,095.8) | | 504.0 (574.0) | 3,199.3 (3,804.3) |
 
-The library of Rust has no checksums, no encodings, no long numbers and no samples, and
-that of MoonBit no checksums and no files. Their `sums` are loops with a table of 256
-numbers. The machine is a shared one. `names` waits for the memory most of all, and took 16 to 50
-percent longer in each of the four than in the table of step 7.
-
-The machine had less to spare when `groups` and `roads` ran, which wait for the memory, and
-when `reads` ran. So compare their columns with each other and not with the rows above.
+The library of Rust has no checksums, no encodings, no long numbers and no samples, that of
+MoonBit no checksums and no files, and that of Go no map in order. Their `sums` are loops
+with a table of 256 numbers. All times are from one session on a shared machine. Where the
+median stands far above the lowest time, other work took the memory or the processor.
 
 Before step 1 the first four took 1,409, 2,153, 2,297 and 276 ms. The reports on
 [step 1](../../.x/bench/containers.md#a-vector-in-place--2026-12-26),
@@ -90,8 +88,9 @@ Before step 1 the first four took 1,409, 2,153, 2,297 and 276 ms. The reports on
 [step 6](../../.x/bench/optimizer.md#data-for-others--2026-12-26),
 [step 7](../../.x/bench/optimizer.md#words-of-64-bits--2026-12-27),
 [step 8](../../.x/bench/performance.md#tests-that-draw-values--2026-12-27),
-[step 9](../../.x/bench/containers.md#vectors-in-a-vector--2026-12-27) and
-[step 10](../../.x/bench/performance.md#a-file-by-lines--2026-12-27) say what changed.
+[step 9](../../.x/bench/containers.md#vectors-in-a-vector--2026-12-27),
+[step 10](../../.x/bench/performance.md#a-file-by-lines--2026-12-27) and
+[step 11](../../.x/bench/containers.md#a-map-in-order-in-place--2026-12-27) say what changed.
 
 What is left, in the order of what it costs:
 
@@ -106,6 +105,9 @@ What is left, in the order of what it costs:
   `xs[i][j]` reads the number, the block and the item, one after another, where the other
   three have the length and the place of the inner row in the outer one. `roads` takes
   twice the time of Go, most of it for the memory.
+- A search in a node of `sorted_map` reads for each item where the slots lie and how many
+  there are, since Coda moves no load out of a loop. About half of the instructions of
+  `spans` are in that loop. It takes twice the time of Rust, which has both in registers.
 - Each access to the memory compares the address with its end, and a function asks whether
   the stack has room unless that [is sure](../../coda/graph/frames.md#room-that-surely-is-there).
 - `deque` keeps its first slot and its size in the memory, as each record behind a `mut` is
@@ -130,6 +132,9 @@ What is left, in the order of what it costs:
   a call of a function that nobody knows before the program runs.
 - A hash of a text asks for each byte by its number, and each of these calls looks up where
   the text stands and how long it is.
+- `letters` takes 200 ms where the compiler of step 8 gave 178, in turn on one machine, and
+  runs 3 percent fewer instructions. The change came between that step and step 11. Its
+  cause is not known.
 
 ## What the language lacks
 
@@ -155,6 +160,9 @@ What is left, in the order of what it costs:
 - **A row of its own.** A generic function that makes an arena and a vector in it cannot
   give that vector on to another generic function, which is an `unsupported region`. So
   [json](next/encoding/json.lyr) makes the vector where the type of its items is known.
+- **`none` for the evaluator.** A generic function that pushes `none` into an empty vector
+  gives the evaluator no size for the slot if the program names `attempt`. It answers
+  "Not evaluated yet", and [btree_edit](next/btree_edit.lyr) puts the first item in at once.
 - **A constructor as a function.** `f 3` with `round` for `f`, a constructor with a payload,
   runs in the evaluator alone. A native program needs `(| n -> round n)`.
 - **A text with a hole as a `str`.** `parse "${n}"` is unsupported where `parse` takes a

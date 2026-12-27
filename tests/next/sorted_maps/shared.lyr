@@ -1,0 +1,11 @@
+let env.std.cmp.(ordering, words)
+let env.std.sorted_map
+let env.std.sorted_map.(sorted_map)
+
+let count : ref (sorted_map u32 u32) -> () / alloc, fail oom, state, diverge :=
+  | m -> (
+    sorted_map.insert order 1 2 m;
+  )
+
+let order : ref u32 -> ref u32 -> ordering :=
+  | x y -> words (u32 x) (u32 y)

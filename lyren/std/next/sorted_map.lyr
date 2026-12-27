@@ -1,0 +1,215 @@
+// env.std.sorted_map: values under keys, in the order of the keys and changed in place,
+// see sorted_map.md.
+//
+// A map is a B-tree of entries, see btree.lyr. The policy is explicit, as that of a
+// hash_map: each function that looks for a key takes the order, and one map has one.
+let env.core.array.(vector)
+let env.core.bool.(bool, false, true)
+let env.core.effect.(diverge, fail, state)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, mem, mut, provider, ref)
+let env.core.num.(u32)
+let env.core.option.(none, option, some)
+let env.core.result.(err, ok)
+let env.std.btree
+let env.std.btree_edit
+let env.std.btree.(btree, at, gap)
+let env.std.cmp.(greater, less, ordering)
+
+let {pub} sorted_map :=
+  | k v -> (entries : btree (entry k v),)
+
+let {pub} entry :=
+  | k v -> (key : k, value : v,)
+
+// The provider serves the map as long as it lives.
+let {pub} empty_in : provider -> sorted_map k v :=
+  | p -> sorted_map (entries := btree.empty_in p,)
+
+let {pub} size : ref (sorted_map k v) -> u32 :=
+  | m -> btree.size m.entries
+
+// A loan of the value under a key. It lends the map alone, so the key may be a new text.
+let {pub} get :
+  (ref k -> ref k -> ordering / e) -> ref k -> ref {m} (sorted_map k v) ->
+    option (ref {m} v) / diverge, e :=
+  | order key m -> match btree.seek (under order key) m.entries with
+    | gap _ -> none
+    | at s  -> match btree.item_at s m.entries with
+      | some x -> some x.value
+      | none   -> none
+
+let {pub} contains :
+  (ref k -> ref k -> ordering / e) -> ref k -> ref (sorted_map k v) ->
+    bool / diverge, e :=
+  | order key m -> match btree.seek (under order key) m.entries with
+    | at _  -> true
+    | gap _ -> false
+
+let under :
+  (ref k -> ref k -> ordering / e) -> ref k -> ref (entry k v) -> ordering / e :=
+  | order key x -> order x.key key
+
+// Put a value under a key and give back the one that stood there. The key that the map
+// has stays, and the other one goes.
+let {pub} insert :
+  (ref k -> ref k -> ordering / e) -> k -> v -> mut (sorted_map k v) ->
+    option v / alloc, fail oom, state, diverge, e :=
+  | order key value m -> match btree.seek (under order key) m.entries with
+    | at s  -> exchange s value m
+    | gap s -> (
+      let _ := btree_edit.add s (entry (key := key, value := value)) m.entries;
+      none
+    )
+
+let exchange : u32 -> v -> mut (sorted_map k v) -> option v / state :=
+  | s value m when s < vector.len m.entries.slots -> swapped value m.entries.slots[s]
+  | _ _ _ -> none
+
+let swapped : v -> mut (option (entry k v)) -> option v / state :=
+  | value slot -> match slot with
+    | some (x : mut (entry k v)) -> some (mem.replace x.value value)
+    | none -> none
+
+// Change the value under a key where it lies. Where the map lacks the key, start goes
+// there first, so a count needs no search of its own for a new word.
+let {pub} update :
+  (ref k -> ref k -> ordering / e) -> (mut v -> () / e) -> v -> k ->
+    mut (sorted_map k v) -> () / alloc, fail oom, state, diverge, e :=
+  | order act start key m -> (
+    let change :=
+      | (x : mut (entry k v)) -> act x.value;
+    match btree.seek (under order key) m.entries with
+      | at s  -> btree_edit.change_at change s m.entries
+      | gap s -> (
+        let new := btree_edit.add s (entry (key := key, value := start)) m.entries;
+        btree_edit.change_at change new m.entries
+      )
+  )
+
+// Put an item behind the others in the vector under a key. A new key gets a vector of its
+// own from the provider, so this groups items with one search for each. A group is there
+// only with its first item in it.
+let {pub} push :
+  (ref k -> ref k -> ordering / e) -> provider -> k -> a ->
+    mut (sorted_map k (vector a)) -> () / alloc, fail oom, state, diverge, e :=
+  | order p key item m -> match btree.seek (under order key) m.entries with
+    | at s  -> joined s item m
+    | gap s -> (
+      let _ := btree_edit.add s (entry (key := key, value := alone p item)) m.entries;
+    )
+
+let joined : u32 -> a -> mut (sorted_map k (vector a)) -> () / alloc, fail oom, state :=
+  | s item m when s < vector.len m.entries.slots -> appended item m.entries.slots[s]
+  | _ _ _ -> ()
+
+let appended : a -> mut (option (entry k (vector a))) -> () / alloc, fail oom, state :=
+  | item slot -> match slot with
+    | none -> ()
+    | some (x : mut (entry k (vector a))) -> match vector.push item x.value with
+      | ok _  -> ()
+      | err _ -> fail (oom ())
+
+let alone : provider -> a -> vector a / alloc, fail oom :=
+  | p item -> (
+    let group := mut (vector.empty_in p ());
+    match vector.push item group with
+      | ok _  -> group
+      | err _ -> fail (oom ())
+  )
+
+// Take a key and its value out.
+let {pub} remove :
+  (ref k -> ref k -> ordering / e) -> ref k -> mut (sorted_map k v) ->
+    option (entry k v) / state, diverge, e :=
+  | order key m -> match btree.seek (under order key) m.entries with
+    | at s  -> btree_edit.take s m.entries
+    | gap _ -> none
+
+// The entries at both ends.
+let {pub} first : ref {m} (sorted_map k v) -> option (ref {m} (entry k v)) / diverge :=
+  | m -> btree.item_at (btree.first m.entries) m.entries
+
+let {pub} last : ref {m} (sorted_map k v) -> option (ref {m} (entry k v)) / diverge :=
+  | m -> btree.item_at (btree.last m.entries) m.entries
+
+let {pub} pop_first : mut (sorted_map k v) -> option (entry k v) / state, diverge :=
+  | m -> btree_edit.take (btree.first m.entries) m.entries
+
+let {pub} pop_last : mut (sorted_map k v) -> option (entry k v) / state, diverge :=
+  | m -> btree_edit.take (btree.last m.entries) m.entries
+
+// The first entry whose key is this one or comes after it, and the first one behind it.
+let {pub} first_from :
+  (ref k -> ref k -> ordering / e) -> ref k -> ref {m} (sorted_map k v) ->
+    option (ref {m} (entry k v)) / diverge, e :=
+  | order key m -> btree.item_at (btree.bound (before order key) m.entries) m.entries
+
+let {pub} first_after :
+  (ref k -> ref k -> ordering / e) -> ref k -> ref {m} (sorted_map k v) ->
+    option (ref {m} (entry k v)) / diverge, e :=
+  | order key m -> btree.item_at (btree.bound (up_to order key) m.entries) m.entries
+
+// The last entry whose key comes before this one, and the last one that may have it.
+let {pub} last_before :
+  (ref k -> ref k -> ordering / e) -> ref k -> ref {m} (sorted_map k v) ->
+    option (ref {m} (entry k v)) / diverge, e :=
+  | order key m -> btree.item_at (btree.last_in (before order key) m.entries) m.entries
+
+let {pub} last_up_to :
+  (ref k -> ref k -> ordering / e) -> ref k -> ref {m} (sorted_map k v) ->
+    option (ref {m} (entry k v)) / diverge, e :=
+  | order key m -> btree.item_at (btree.last_in (up_to order key) m.entries) m.entries
+
+let before : (ref k -> ref k -> ordering / e) -> ref k -> ref (entry k v) -> bool / e :=
+  | order key x -> match order x.key key with
+    | less -> true
+    | _    -> false
+
+let up_to : (ref k -> ref k -> ordering / e) -> ref k -> ref (entry k v) -> bool / e :=
+  | order key x -> match order x.key key with
+    | greater -> false
+    | _       -> true
+
+// Take in each key with its value, the first key first.
+let {pub} look :
+  (b -> ref k -> ref v -> b / e) -> b -> ref (sorted_map k v) -> b / diverge, e :=
+  | step start m -> (
+    let seen :=
+      | (so_far : b) (x : ref (entry k v)) -> step so_far x.key x.value;
+    btree.look seen start (btree.first m.entries) btree.nowhere m.entries
+  )
+
+// The same for the keys from low on that come before high. If low does not come before
+// high there are none.
+let {pub} look_between :
+  (ref k -> ref k -> ordering / e) -> ref k -> ref k ->
+    (b -> ref k -> ref v -> b / e) -> b -> ref (sorted_map k v) -> b / diverge, e :=
+  | order low high step start m -> match order low high with
+    | less -> (
+      let from := btree.bound (before order low)  m.entries;
+      let stop := btree.bound (before order high) m.entries;
+      let seen :=
+        | (so_far : b) (x : ref (entry k v)) -> step so_far x.key x.value;
+      btree.look seen start from stop m.entries
+    )
+    | _    -> start
+
+// Run act on each key with its value, the first key first. act may change the value where
+// it lies.
+let {pub} change :
+  (ref k -> mut v -> () / e) -> mut (sorted_map k v) -> () / state, diverge, e :=
+  | act m ->
+    btree_edit.change_all (| (x : mut (entry k v)) -> act x.key x.value) m.entries
+
+// Keep the entries that pass. If the test fails, all of them are still there.
+let {pub} retain :
+  (ref k -> ref v -> bool / e) -> mut (sorted_map k v) -> () / state, diverge, e :=
+  | test m ->
+    btree_edit.retain (| (x : ref (entry k v)) -> test x.key x.value) m.entries
+
+// Drop every entry. The map keeps its storage for the next ones.
+let {pub} clear : mut (sorted_map k v) -> () / state, diverge :=
+  | m -> btree_edit.clear m.entries
+
+let env.module := env.std.sorted_map

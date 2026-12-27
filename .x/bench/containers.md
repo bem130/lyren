@@ -158,3 +158,41 @@ block, so a push reads that number, the length in the block and the place of the
 one after another. The other three keep length and address in the outer vector. Elements
 of three words would do the same here, but then a loan of an inner vector would be a
 place in a buffer that may move.
+
+## A map in order in place · 2026-12-27
+
+[`env.std.sorted_map`](../../lyren/std/next/sorted_map.md) is a B-tree in three vectors.
+The parts of [`spans`](std/README.md) in milliseconds, the shortest of 5 runs or more on
+the machine of the library probe:
+
+| | 2,000,000 counts | 166,667 keys out | 1,000,000 next keys | 200,000 sums | 100,000 first keys out |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| As first written | 632 | 59.8 | 382 | 279 | 21.7 |
+| With one numbering of places | 502 | 30.0 | 283 | 223 | 10.0 |
+| With the children beside the slots | 444 | 28.2 | 250 | 226 | 8.5 |
+| Rust, `BTreeMap` | 268 | 12.7 | 139 | 113 | 2.2 |
+
+With a walk over all keys at the end that is 959 ms in place of 1,379, and 536 for Rust.
+
+1. **One numbering of places.** A `mut` in a call is a number that tells where the value
+   lies. That of a cell counted cells, and that of a field or an element counted words of
+   the machine from a base on. So each read of a field behind a `mut` asked which of the
+   two it had, in a function of its own. Now both count
+   [words of the machine](../../lyren/generate/lent_parts.lyr), and a read is one load.
+   Only a write that has to drop what was there asks for the difference.
+2. **Children beside the slots.** The children of a node were a row that the node named by
+   a number, as only inner nodes have any. A search read the node for that number on each
+   level. Now the child in front of the item at a slot has the same place in a second
+   vector. This takes 64 bytes more for each leaf and saves a load that waits for another.
+
+On the last of these layouts the first change alone takes 6 percent of the instructions,
+a fifth of the time of the removals and a third of that of the first keys, and the program
+has 42 KB in place of 57.
+
+The checker asked for a new guard after each `nodes[i].count := n;`, although a write of a
+number in an element changes no length.
+[It keeps the guard](../../lyren/elaborate/vectors.md#proofs-about-a-length) now, as it did
+for `nodes[i] := x;`.
+
+What is left is the loop that compares the key with one item after the other. See
+[what is left](../../lyren/std/core.md#speed) of the plan.

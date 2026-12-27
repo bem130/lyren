@@ -1,0 +1,26 @@
+// attack: the twin of length_kept_with_field asks for the length behind the write
+// source: own
+// expect: value 77
+
+let node := (
+  count : u32,
+  up    : u32
+)
+
+let climb : mut (vector node) -> u32 -> u32 / state :=
+  | nodes n when n < vector.len nodes -> (
+    nodes[n].up := 4000000000;
+    let up := nodes[n].up;
+    match 0 with
+      | _ when up < vector.len nodes -> nodes[up].count
+      | _                            -> 77
+  )
+  | _ _ -> 78
+
+let main :=
+  | () -> (
+    let r     := arena 400;
+    let nodes := mut (vector.empty_in r ());
+    vector.push (node (count := 3, up := 0)) nodes;
+    climb nodes 0
+  )

@@ -1,0 +1,290 @@
+// Twelve walks of 1000 steps over a map from a number to a number and over a set. A line has
+// how many keys there are and a hash of all entries after every step of a walk, as a model
+// in Python has them. The keys are below 40, 300 or 2000. The first half of a walk puts more
+// in than it takes out, and the second half does the opposite. Behind each step the tree has
+// to be whole, see faults.
+let env.std.btree
+let env.std.btree.(btree)
+let env.std.cmp.(ordering, words)
+let env.std.sorted_map
+let env.std.sorted_map.(entry, sorted_map)
+let env.std.sorted_set
+let env.std.sorted_set.(sorted_set)
+
+let r := arena 2000000
+
+let main :=
+  | () -> walk_from 1
+
+let walk_from : u32 -> () / log, alloc, fail oom, state, diverge :=
+  | seed when seed < 13 -> (
+    let m : sorted_map u32 u32 := mut (sorted_map.empty_in r);
+    let s : sorted_set u32     := mut (sorted_set.empty_in r);
+    log (walk (seed - 1 >> 2) 1000 (seed * 7919) 0 0 m s);
+    walk_from (seed + 1)
+  )
+  | _                   -> ()
+
+let walk :
+  u32 -> u32 -> u32 -> u64 -> u32 -> mut (sorted_map u32 u32) -> mut (sorted_set u32) ->
+    string / alloc, fail oom, state, diverge :=
+  | _ 0 _ h broken m s ->
+    "${sorted_map.size m} ${sorted_set.size s} ${h}, broken ${broken}"
+  | kind n seed h broken m s -> (
+    let next := seed * 1664525 + 1013904223;
+    let x    := next >> 12;
+    let k    := key_of kind (x >> 4);
+    let act  := turned kind n (rem x 16);
+    let told := step act k m;
+    let set  := put act k s;
+    let all  := taken (taken (taken (taken h told) set) (hash_of m)) (set_hash s);
+    let bad  := faults m.entries + faults s.items;
+    walk kind (n - 1) next all (broken + bad) m s
+  )
+
+let key_of : u32 -> u32 -> u32 :=
+  | 0 x -> rem x 40
+  | 1 x -> rem x 300
+  | _ x -> rem x 2000
+
+// In the second half of a walk most of the steps that put something in take it out. In the
+// first half of the last four walks it is the other way round.
+let turned : u32 -> u32 -> u32 -> u32 :=
+  | _ n a when n < 500 ∧ 11 < a -> a - 12
+  | 2 n a when 499 < n ∧ a < 4  -> a + 12
+  | _ _ a -> a
+
+let order : ref u32 -> ref u32 -> ordering :=
+  | x y -> words (u32 x) (u32 y)
+
+let taken : u64 -> u64 -> u64 :=
+  | h x -> h * 1099511628211 + x
+
+let hash_of : ref (sorted_map u32 u32) -> u64 / diverge :=
+  | m -> sorted_map.look with_entry 7 m
+
+let with_entry : u64 -> ref u32 -> ref u32 -> u64 :=
+  | h k v -> (h * 31 + u64 k) * 31 + u64 v + 1
+
+let set_hash : ref (sorted_set u32) -> u64 / diverge :=
+  | s -> sorted_set.look with_item 7 s
+
+let with_item : u64 -> ref u32 -> u64 :=
+  | h x -> h * 31 + u64 x + 1
+
+// Do one of sixteen things with a number, and tell what it answers.
+let step :
+  u32 -> u32 -> mut (sorted_map u32 u32) -> u64 / alloc, fail oom, state, diverge :=
+  | 0 k m  -> gone (sorted_map.remove order k m)
+  | 1 k m  -> near k m
+  | 2 _ m  -> gone (sorted_map.pop_first m)
+  | 3 _ m  -> gone (sorted_map.pop_last  m)
+  | 4 k m  -> look_near k m
+  | 5 k m  -> sorted_map.look_between order k (k + rem k 90) with_entry 3 m
+  | 6 k m  -> seen (sorted_map.get order k m)
+  | 7 k m  -> yes (sorted_map.contains order k m)
+  | 8 k m  -> (
+    sorted_map.update order (doubled k) 3 k m;
+    0
+  )
+  | 9 k m  -> kept_at k m
+  | 10 k m -> clear_at k m
+  | 11 k m -> (
+    sorted_map.change (
+      | (key : ref u32) (v : mut u32) -> (
+        v := v + key + k;
+      )
+    ) m;
+    0
+  )
+  | a k m  -> (
+    let old := sorted_map.insert order k (a * k) m;
+    let new := sorted_map.insert order (k * 7 + a) a m;
+    back old * 1000 + back new
+  )
+
+// Take out the entry at a key or the one behind it.
+let near : u32 -> mut (sorted_map u32 u32) -> u64 / state, diverge :=
+  | k m -> (
+    let key := match sorted_map.first_from order k m with
+      | some x -> u32 x.key
+      | none   -> k;
+    gone (sorted_map.remove order key m)
+  )
+
+let look_near : u32 -> ref (sorted_map u32 u32) -> u64 / diverge :=
+  | k m -> (
+    let from  := entry_hash (sorted_map.first_from  order k m);
+    let after := entry_hash (sorted_map.first_after order k m);
+    let front := entry_hash (sorted_map.last_before order k m);
+    let up_to := entry_hash (sorted_map.last_up_to  order k m);
+    let ends  := taken (
+      entry_hash (sorted_map.first m)
+    ) (entry_hash (sorted_map.last m));
+    taken (taken (taken (taken from after) front) up_to) ends
+  )
+
+let entry_hash : option (ref (entry u32 u32)) -> u64 :=
+  | some x -> u64 x.key * 1000 + u64 x.value + 1
+  | none   -> 0
+
+let kept_at : u32 -> mut (sorted_map u32 u32) -> u64 / state, diverge :=
+  | k m when rem k 16 = 0 -> (
+    sorted_map.retain (
+      | (key value : ref u32) -> 0 < rem (key + value) (rem k 5 + 2)
+    ) m;
+    1
+  )
+  | _ _ -> 0
+
+let clear_at : u32 -> mut (sorted_map u32 u32) -> u64 / state, diverge :=
+  | k m when rem k 64 = 7 -> (
+    sorted_map.clear m;
+    1
+  )
+  | _ _ -> 0
+
+let put : u32 -> u32 -> mut (sorted_set u32) -> u64 / alloc, fail oom, state, diverge :=
+  | 0 k s -> back (sorted_set.remove order k s)
+  | 1 k s -> yes (sorted_set.contains order k s)
+  | 2 _ s -> back (sorted_set.pop_first s)
+  | 3 _ s -> back (sorted_set.pop_last  s)
+  | 4 k s -> set_near k s
+  | 5 k s -> sorted_set.look_between order k (k + rem k 90) with_item 3 s
+  | 6 k s when rem k 16 = 0 -> (
+    sorted_set.retain (| (x : ref u32) -> 0 < rem x (rem k 5 + 2)) s;
+    0
+  )
+  | _ k s -> yes (sorted_set.insert order k s)
+
+let set_near : u32 -> ref (sorted_set u32) -> u64 / diverge :=
+  | k s -> (
+    let from  := seen (sorted_set.first_from  order k s);
+    let after := seen (sorted_set.first_after order k s);
+    let front := seen (sorted_set.last_before order k s);
+    let up_to := seen (sorted_set.last_up_to  order k s);
+    let ends  := taken (seen (sorted_set.first s)) (seen (sorted_set.last s));
+    taken (taken (taken (taken from after) front) up_to) ends
+  )
+
+let doubled : u32 -> mut u32 -> () / state :=
+  | k v -> (
+    v := v * 2 + k;
+  )
+
+let gone : option (entry u32 u32) -> u64 :=
+  | some x -> u64 x.key * 1000 + u64 x.value + 1
+  | none   -> 0
+
+let seen : option (ref u32) -> u64 :=
+  | some v -> u64 v + 1
+  | none   -> 0
+
+let back : option u32 -> u64 :=
+  | some v -> u64 v + 1
+  | none   -> 0
+
+let yes : bool -> u64 :=
+  | true  -> 1
+  | false -> 0
+
+// How many nodes break a rule of btree.lyr: a node has its items first and at least seven of
+// them, its children know it and are as high as each other, and all items count. A node of
+// the chain has neither items nor children, and each node is in the tree or in the chain.
+let faults : ref (btree a) -> u32 / diverge :=
+  | t when t.root = btree.nowhere -> unlike (btree.size t) 0
+  | t -> (
+    let below := faults_below t.root btree.nowhere t;
+    let nodes := nodes_below t.root t + spares t.spare t;
+    let lost  := unlike nodes (vector.len t.nodes);
+    below + unlike (items_below t.root t) t.size + spare_faults t.spare t + lost
+  )
+
+let nodes_below : u32 -> ref (btree a) -> u32 / diverge :=
+  | n t -> match btree.child_at (n * 16) t with
+    | 0xf0000000 -> 1
+    | _          -> 1 + nodes_of n 0 t
+
+let nodes_of : u32 -> u32 -> ref (btree a) -> u32 / diverge :=
+  | n i t when i ≤ btree.count_of n t ->
+    nodes_below (btree.child_at (n * 16 + i) t) t + nodes_of n (i + 1) t
+  | _ _ _ -> 0
+
+let spares : u32 -> ref (btree a) -> u32 / diverge :=
+  | 0xf0000000 _ -> 0
+  | n t          -> 1 + spares (btree.up_of n t) t
+
+let spare_faults : u32 -> ref (btree a) -> u32 / diverge :=
+  | 0xf0000000 _ -> 0
+  | n t          -> held n 0 t + linked n 0 t + spare_faults (btree.up_of n t) t
+
+let unlike : u32 -> u32 -> u32 :=
+  | x y when x = y -> 0
+  | _ _            -> 1
+
+let faults_below : u32 -> u32 -> ref (btree a) -> u32 / diverge :=
+  | n up t -> (
+    let count := btree.count_of n t;
+    let few   := match up with
+      | 0xf0000000 -> 0
+      | _          -> 7;
+    let least := match count with
+      | _ when count < few -> 1
+      | _                  -> 0;
+    let own := unlike (btree.up_of n t) up + unlike (held n 0 t) count + least;
+    match btree.child_at (n * 16) t with
+      | 0xf0000000 -> own + linked n 0 t
+      | first -> (
+        let children := unlike (linked n 0 t) (count + 1);
+        own + children + faults_of n 0 count (height first t) t
+      )
+  )
+
+let faults_of : u32 -> u32 -> u32 -> u32 -> ref (btree a) -> u32 / diverge :=
+  | n i count high t when i ≤ count -> (
+    let child := btree.child_at (n * 16 + i) t;
+    let own   := faults_below child n t + unlike (height child t) high;
+    own + faults_of n (i + 1) count high t
+  )
+  | _ _ _ _ _ -> 0
+
+// How many slots hold an item, or more than 16 if one does behind an empty one.
+let held : u32 -> u32 -> ref (btree a) -> u32 / diverge :=
+  | n i t when i < 16 -> (
+    match btree.item_at (n * 16 + i) t with
+      | some _ -> held n (i + 1) t
+      | none   -> i + 17 * later n (i + 1) t
+  )
+  | _ i _ -> i
+
+let later : u32 -> u32 -> ref (btree a) -> u32 / diverge :=
+  | n i t when i < 16 -> (
+    match btree.item_at (n * 16 + i) t with
+      | some _ -> 1
+      | none   -> later n (i + 1) t
+  )
+  | _ _ _ -> 0
+
+// How many children a node has.
+let linked : u32 -> u32 -> ref (btree a) -> u32 / diverge :=
+  | n i t when i < 16 -> (
+    match btree.child_at (n * 16 + i) t with
+      | 0xf0000000 -> linked n (i + 1) t
+      | _          -> linked n (i + 1) t + 1
+  )
+  | _ _ _ -> 0
+
+let height : u32 -> ref (btree a) -> u32 / diverge :=
+  | n t -> match btree.child_at (n * 16) t with
+    | 0xf0000000 -> 0
+    | first      -> 1 + height first t
+
+let items_below : u32 -> ref (btree a) -> u32 / diverge :=
+  | n t -> match btree.child_at (n * 16) t with
+    | 0xf0000000 -> btree.count_of n t
+    | _          -> btree.count_of n t + items_of n 0 t
+
+let items_of : u32 -> u32 -> ref (btree a) -> u32 / diverge :=
+  | n i t when i ≤ btree.count_of n t ->
+    items_below (btree.child_at (n * 16 + i) t) t + items_of n (i + 1) t
+  | _ _ _ -> 0

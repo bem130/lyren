@@ -282,6 +282,44 @@ keys, also where all keys have one hash, and
 [another one](../../../tests/next/hash_maps/group_laws.lyr) those of `push` and `change`.
 None of them has a proof yet.
 
+## Maps in order in place
+
+`env.std.sorted_map` changes a map m in place. `get k m` is the value under the key k, j is a
+key that is not the same as k, f is a test of a key and its value, and g a change of a value
+that may read its key. `row m` is the row of its entries, the least key first, and
+`from k xs`, `after k xs`, `before k xs` and `up_to k xs` are the entries of a row whose key
+comes not before, after, before and not after k.
+
+```text
+get k (insert k v m) = some v
+get j (insert k v m) = get j m
+insert k w (insert k v m) = insert k w m
+get k (update f v k m) = some (f w), where w is get k m, or v if m has no k
+get k (remove k m) = none
+get j (remove k m) = get j m
+remove k (insert k v m) = m, if m has no k
+look visits the entries of row m in their order, and their keys rise
+size m = the length of row m
+first m = the first of row m, and last m = the last of it, or none
+first_from k m = the first of from k (row m), or none
+first_after k m = the first of after k (row m), or none
+last_before k m = the last of before k (row m), or none
+last_up_to k m = the last of up_to k (row m), or none
+look_between k j visits from k (before j (row m)) in its order, and nothing if j <= k
+row (pop_first m) = row m without its first entry, which pop_first gives
+row (pop_last m) = row m without its last entry, which pop_last gives
+row (retain f m) = the entries of row m that pass f, in their order
+row (change g m) = row m with g applied to each value
+get k (push k x m) = some (xs ++ [x]), if get k m = some xs, and some [x] if m has no k
+```
+
+They hold for an order in which any two keys have a place and which does not contradict
+itself. With any other one each call still ends, and `look` visits each entry once.
+`env.std.sorted_set` has the same laws without values.
+
+A [program](../../../tests/next/sorted_maps/laws.lyr) runs these laws on maps of up to 60
+keys. None of them has a proof yet.
+
 ## The first in place
 
 `env.std.heap` changes a heap h in place. `items h` is its row of items, o the order and
