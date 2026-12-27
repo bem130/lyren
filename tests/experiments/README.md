@@ -50,3 +50,19 @@ This tests the bound alone, independent of the division equation.
 - `r < k + quotient n 8` stays unresolved over n from 0 to 7, k from 1
   to 8 and r from 0 to 8. Including n = 8 exposes (8, 1, 1).
   Absence of a bounded witness alone cannot establish equivalence.
+
+## [4074](https://github.com/ubugeeei-prod/lyren/issues/4074) · Timing of corrective feedback
+
+[phases.lyr](phases.lyr) tests involutions on all eight bit triples against
+an independent reversal table. Each of four proposals gets eight checks
+and eight replays. Store the output and both verdicts before responding.
+Each witness line gives candidate, input and observed output. A failure
+of involution or a replay mismatch stops the run.
+
+The discovery stream is identity (0), swap the first two bits (1), swap
+the last two (2). Correction spends a slot trying the outer swap (3).
+Immediate feedback produces 0313 and ten distinct witnesses. Deferring
+correction to the last slot produces 0123 and sixteen, including the
+same ten. Both finish with zero misses. The difference comes from
+spending fewer slots repeating a known repair. This scheduling example
+says nothing about the success rate of a learned repair strategy.

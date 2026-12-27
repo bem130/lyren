@@ -138,13 +138,34 @@ EXPECTED
   cat "$d/witnesses-4073"
 }
 
-if [[ $# == 0 ]]; then set -- {4071..4073}; fi
+phases() {
+  build phases
+  local mode count schedule
+  for mode in I D; do
+    printf %s "$mode" | "$d/phases" > "$d/$mode.trace"
+    grep '^w ' "$d/$mode.trace" | sort -u > "$d/$mode.witnesses"
+    count=$(wc -l < "$d/$mode.witnesses")
+    schedule=$(awk '/^candidate / {printf "%s", $2}' "$d/$mode.trace")
+    if [[ $mode == I ]]; then
+      test "$count" -eq 10 && test "$schedule" = 0313 || return 1
+    else
+      test "$count" -eq 16 && test "$schedule" = 0123 || return 1
+    fi
+    tail -1 "$d/$mode.trace" | grep -Fxq repaired
+    echo "$mode $schedule $((count)) distinct witnesses, repaired"
+  done
+  head -10 "$d/D.witnesses" > "$d/common"
+  cmp "$d/I.witnesses" "$d/common"
+}
+
+if [[ $# == 0 ]]; then set -- {4071..4074}; fi
 for issue in "$@"; do
   echo "Running #$issue"
   case "$issue" in
     4071) search ;;
     4072) window ;;
     4073) mutate ;;
+    4074) phases ;;
     *) echo "Unknown experiment $issue" >&2; exit 2 ;;
   esac
   echo "PASS #$issue"
