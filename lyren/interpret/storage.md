@@ -104,8 +104,8 @@ A box is a level of a value, and a value has at most 16, as
 - **Removal.** `vector.pop xs` moves the last element out as `some x`, or gives `none`.
   `vector.truncate n xs` runs n first and drops the elements behind the first n, the last
   one first. The capacity stays, so the next push asks `r` for nothing.
-- **Views.** `vector.view xs` is a slice of the elements where they lie. It copies and
-  drops nothing.
+- **Views.** `vector.view xs` and `xs[a..b]` are slices of the elements where they lie.
+  They copy and drop nothing, and a range that nothing proves raises `bounds` first.
 - **Access.** `xs[i]` compares the index with the length and raises the failure
   `bounds` when it is past the end. `xs[i] := e;` runs the index and this check
   first, then `e`, then stores, and drops the old element last. `xs[i].y := e;` does the

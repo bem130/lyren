@@ -4,7 +4,7 @@ What the [checker](README.md) asks of slices, beside the rules of
 [arrays](arrays.md). [slices.lyr](slices.lyr) checks their types and the
 ranges that make them, and [loans.lyr](loans.lyr) keeps what they borrow.
 
-`xs[a..b]` borrows the elements of an array or a slice from `a` up to `b`,
+`xs[a..b]` borrows the elements of an array, a slice or a vector from `a` up to `b`,
 without `b`, by [chapter
 21](../.x/spec/21-resources.md#places-bits-and-raw-memory). It copies none.
 With two numeral bounds its type is `slice t n` for their difference `n`, so
@@ -16,13 +16,20 @@ input `mut (slice t)` takes `xs[a..b]` exclusively without the word, as any
 `mut` input does, but no slice that a name holds for reading. `bytes` is another
 name for `slice u8`.
 
+A vector has to be a local or an input, as for [`vector.view`](vectors.md), and no
+field. While something uses the range, the vector cannot grow, shrink, move or end, and
+`mut xs[a..b]` leaves no other use of it. The length of the vector is not in its type,
+so each bound but 0 needs a proof or a check, also a numeral.
+[MEM.ALLOC](../.x/tests/ownership/allocation/vector_ranges.lyr) and
+[RUN.STORE](../.x/tests/evaluation/units/vector_ranges.lyr) show both.
+
 A range past the length or one that runs backwards is a type error. Any other one
 needs a proof that `b` is at most the length and `a` at most `b`. Without one it gets one
 [check](effects.md#checks) for both before the loan starts, which fails with `bounds`, so
 the row around it has to allow that. The error without such a row is at the first bound
 that lacks its proof, `b` before `a`. The bounds may have
-any integer type, as an index may, and hex numerals ([slice_bounds.lyr](slice_bounds.lyr))
-and computed whole-numeral bounds (defaulting to exact `int`) work as bounds too.
+any integer type, as an index may, and hex numerals and computed whole-numeral bounds
+(defaulting to exact `int`) work as bounds too.
 
 `xs[i..i + 4]`, where `i` is a name and `4` a numeral, is a `slice t 4`. Its ends are 4
 apart, since the proof of `i` at most `i + 4` shows that the sum does not wrap.

@@ -104,8 +104,8 @@ let main :=
 
 ## Slices
 
-`xs[a..b]` lends the elements from `a` up to but without `b` of an array that a
-local or an input holds, or of another slice:
+`xs[a..b]` lends the elements from `a` up to but without `b` of an array or a
+[vector](vectors.md) that a local or an input holds, or of another slice:
 
 ```lyren
 let last :=
