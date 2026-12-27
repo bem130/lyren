@@ -14,7 +14,6 @@ let env.core.result.(err, ok)
 let env.core.text.(bytes, str, string)
 let env.std.list
 let env.std.list.(cons, list, nil)
-let env.std.text
 let env.std.text.builder
 let env.std.text.builder.(builder)
 
@@ -150,8 +149,10 @@ let sign_of : separator -> str :=
   | bar       -> "|"
 
 let needs_quotes : separator -> str -> bool :=
-  | between cell ->
-    text.starts mark cell ∨ has_sign (str.len cell) (byte_of between) cell
+  | between cell -> (
+    let data := str.bytes cell;
+    has_mark data ∨ has_sign 0 (byte_of between) data
+  )
 
 let byte_of : separator -> u8 :=
   | comma     -> 44
@@ -160,52 +161,58 @@ let byte_of : separator -> u8 :=
   | bar       -> 124
 
 // The mark that some programs put at the start of UTF-8.
-let mark : str := "\u{feff}"
+let has_mark : bytes -> bool :=
+  | data -> is_byte 0xef 0 data ∧ is_byte 0xbb 1 data ∧ is_byte 0xbf 2 data
 
-let has_sign : u32 -> u8 -> str -> bool :=
-  | 0 _ _ -> false
-  | n between cell -> match str.get (n - 1) cell with
-    | some 34                 -> true
-    | some 10                 -> true
-    | some 13                 -> true
-    | some c when c = between -> true
-    | _                       -> has_sign (n - 1) between cell
+let has_sign : u32 -> u8 -> bytes -> bool :=
+  | at between data when at < slice.len data -> (
+    match data[at] with
+      | 34                 -> true
+      | 10                 -> true
+      | 13                 -> true
+      | c when c = between -> true
+      | _                  -> has_sign (at + 1) between data
+  )
+  | _ _ _ -> false
 
 let add_as : bool -> str -> mut {r} builder -> () / alloc, fail oom, state r :=
   | false cell page -> builder.add cell page
   | true cell page  -> (
     builder.add "\"" page;
-    add_replaced "\"" "\"\"" cell page;
+    add_quoted (str.len cell) 0 1 "\"\"" cell page;
     builder.add "\"" page
   )
 
-// Put a text behind what a builder has, with another one in each gap.
-let add_replaced :
-  str -> str -> str -> mut {r} builder -> () / alloc, fail oom, state r :=
-  | gap other source page -> (
-    let _ := source |> text.split gap (
-      | (later : bool) (part : str) -> joined other later part page
-    ) false;
-    ()
+// On writing, replace one quote with two. On reading, closing has checked that
+// each quote has a partner, so we can take two at a time.
+let add_quoted :
+  u32 -> u32 -> u32 -> str -> str -> mut {r} builder -> () / alloc, fail oom, state r :=
+  | 0 _ _ _ _ _ -> ()
+  | left from width other source page -> (
+    let stop := next_quote from (str.bytes source);
+    builder.add (between_of from stop source) page;
+    match stop < str.len source with
+      | true  -> (
+        builder.add other page;
+        add_quoted (left - 1) (stop + width) width other source page
+      )
+      | false -> ()
   )
 
-let joined : str -> bool -> str -> mut {r} builder -> bool / alloc, fail oom, state r :=
-  | gap true part page -> (
-    builder.add gap  page;
-    builder.add part page;
-    true
+let next_quote : u32 -> bytes -> u32 :=
+  | at data when at < slice.len data -> (
+    match data[at] with
+      | 34 -> at
+      | _  -> next_quote (at + 1) data
   )
-  | _ false part page  -> (
-    builder.add part page;
-    true
-  )
+  | at _ -> at
 
 let walk :
   bool -> separator -> (b -> u32 -> u32 -> str -> b / e) -> b -> str ->
     b / alloc, fail oom, fail problem, e :=
   | even between step made source -> (
-    let start := match text.starts mark source with
-      | true  -> str.len mark
+    let start := match has_mark (str.bytes source) with
+      | true  -> 3
       | false -> 0;
     walk_rows (str.len source + 1) start 0 0 made even (byte_of between) step source
   )
@@ -270,15 +277,18 @@ let bounds : u32 -> u8 -> bytes -> (u32, u32, u32, bool) / fail problem :=
 
 // A return in front of a line feed belongs to the end of the line.
 let bare : u32 -> u32 -> bytes -> (u32, u32, u32, bool) / fail problem :=
-  | at stop data when (at < stop) ∧ (past_break (stop - 1) data = stop + 1) -> (
-    at,
-    stop - 1,
-    stop - 1,
-    false
+  | at stop data when stop < slice.len data -> (
+    match data[stop] with
+      | 34 -> wrong lone_quote stop
+      | 10 when at < stop ∧ is_byte 13 (stop - 1) data -> (
+        at,
+        stop - 1,
+        stop - 1,
+        false
+      )
+      | _                                              -> (at, stop, stop, false)
   )
-  | at stop data -> match is_byte 34 stop data with
-    | true  -> wrong lone_quote stop
-    | false -> (at, stop, stop, false)
+  | at stop _ -> (at, stop, stop, false)
 
 let bare_end : u32 -> u8 -> bytes -> u32 :=
   | at between data when at < slice.len data -> (
@@ -294,11 +304,10 @@ let bare_end : u32 -> u8 -> bytes -> u32 :=
 // stand before it.
 let closing : u32 -> u32 -> bool -> bytes -> (u32, bool) :=
   | 0 at doubled _ -> (at, doubled)
-  | left at doubled data -> match is_byte 34 at data with
-    | false -> closing (left - 1) (at + 1) doubled data
-    | true  -> match is_byte 34 (at + 1) data with
-      | true  -> closing (left - 1) (at + 2) true data
-      | false -> (at, doubled)
+  | left at doubled data -> match next_quote at data with
+    | stop when stop < slice.len data ∧ is_byte 34 (stop + 1) data ->
+      closing (left - 1) (stop + 2) true data
+    | stop -> (stop, doubled)
 
 let ended : u32 -> u8 -> bytes -> () / fail problem :=
   | at between data when at < slice.len data -> (
@@ -310,11 +319,13 @@ let ended : u32 -> u8 -> bytes -> () / fail problem :=
 
 // The place behind the line end that stands at a place, or the place itself.
 let past_break : u32 -> bytes -> u32 :=
-  | at data -> match is_byte 10 at data with
-    | true  -> at + 1
-    | false -> match is_byte 13 at data ∧ is_byte 10 (at + 1) data with
-      | true  -> at + 2
-      | false -> at
+  | at data when at < slice.len data -> (
+    match data[at] with
+      | 10 -> at + 1
+      | 13 when is_byte 10 (at + 1) data -> at + 2
+      | _                                -> at
+  )
+  | at _ -> at
 
 let is_byte : u8 -> u32 -> bytes -> bool :=
   | c at data when at < slice.len data -> decide_bool (data[at] = c)
@@ -330,7 +341,7 @@ let unquoted : str -> string / alloc, fail oom :=
   | part -> (
     let room := arena 4294967295;
     let page := mut (builder.empty_in room);
-    add_replaced "\"\"" "\"" part page;
+    add_quoted (str.len part) 0 2 "\"" part page;
     builder.text page
   )
 
