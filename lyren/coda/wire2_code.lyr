@@ -50,9 +50,8 @@ let w2_body : bytes -> bytes -> bytes -> u32 -> u32 -> u32 :=
 // What a signature says about a function that has it or names one that does.
 let w2_note_sig : bytes -> bytes -> bytes -> u32 -> u32 :=
   | e o f sig -> (
-    let row := p2_sig_row sig;
-    let _   := w2_note_types e o f (load_word f row) (load_word f (row + 4));
-    w2_note_types e o f (load_word f (row + 8)) (load_word f (row + 12))
+    let (start, inc, resc) := p2_signature f sig;
+    w2_note_types e o f start (inc + resc)
   )
 
 let w2_note_types : bytes -> bytes -> bytes -> u32 -> u32 -> u32 :=

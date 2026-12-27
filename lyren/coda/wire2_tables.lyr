@@ -231,9 +231,8 @@ let w2_use_inner : bytes -> bytes -> u32 -> u32 -> u32 :=
     | _ -> match w2_kind o (type - 1) 4 with
       | 0 -> w2_use_inner o f (type - 1) sum
       | _ -> (
-        let row := p2_sig_row (type - 1);
-        let _   := w2_use_list o f (load_word f row) (load_word f (row + 4));
-        let _   := w2_use_list o f (load_word f (row + 8)) (load_word f (row + 12));
+        let (start, inc, resc) := p2_signature f (type - 1);
+        let _ := w2_use_list o f start (inc + resc);
         w2_use_inner o f (type - 1) (sum + 1)
       )
 
@@ -252,10 +251,9 @@ let w2_heights : bytes -> bytes -> u32 -> u32 -> u32 :=
   | o f type count -> match type < count with
     | false -> 0
     | true  -> (
-      let row  := p2_sig_row type;
-      let most := w2_highest o f (load_word f row) (load_word f (row + 4)) 0
-        |> w2_highest o f (load_word f (row + 8)) (load_word f (row + 12));
-      let _ := w2_set_kind o type 3 (most + 1);
+      let (start, inc, resc) := p2_signature f type;
+      let most := w2_highest o f start (inc + resc) 0;
+      let _    := w2_set_kind o type 3 (most + 1);
       w2_heights o f (type + 1) count
     )
 
@@ -290,12 +288,12 @@ let w2_take_level : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
     | true  -> match w2_kind o type 4 * w2_kind o type 3 = level with
       | false -> w2_take_level o f level (type + 1) count taken
       | true  -> (
-        let row := p2_sig_row type;
-        let _   := w2_set_kind o type 0 (w2_end o);
-        let _   := w2_type_list o f (load_word f row) (load_word f (row + 4));
-        let _   := w2_type_list o f (load_word f (row + 8)) (load_word f (row + 12));
-        let _   := w2_set_kind o type 1 (w2_end o);
-        let _   := store_word o (w2_type_order + 4 * taken) type;
+        let (start, inc, resc) := p2_signature f type;
+        let _ := w2_set_kind o type 0 (w2_end o);
+        let _ := w2_type_list o f start inc;
+        let _ := w2_type_list o f (start + inc) resc;
+        let _ := w2_set_kind o type 1 (w2_end o);
+        let _ := store_word o (w2_type_order + 4 * taken) type;
         w2_take_level o f level (type + 1) count (taken + 1)
       )
 

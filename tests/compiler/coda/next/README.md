@@ -35,6 +35,12 @@ Suite 75 tests [`next_coda`](../../../../lyren/coda/README.md) end-to-end.
    `ksg` and `tdo` then hash to slot zero. [The data check](frames.lyr)
    expects one record per string at addresses 4, 8 and 16, with a bump
    cursor of 20. Duplicating a record can still give the right answer, 42.
+   [`ref_signatures`](ref_programs.txt) passes two different callback
+   types to [the signature table](../../../../lyren/coda/refs.lyr).
+   Including the environment word, both types hash to `0x23c82386`
+   (slot 143, hint 533382). The last call uses the second type again.
+   The three callbacks select arguments 1, 5 and 9, giving 159. Skipping
+   the exact comparison makes both wire formats fail verification.
    [`ref_visits`](ref_programs.txt) puts a record with a function field
    inside a sum, then stores that sum in an array. The
    [P2 scan](../../../../lyren/coda/ref_plan.lyr) has already visited both

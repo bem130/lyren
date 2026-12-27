@@ -126,6 +126,10 @@ The [closure dispatchers](../lyren/coda/closure_emit.lyr) reuse that
 classification when it spends no checker steps and allocates no types.
 [`ref_dispatch`](../tests/compiler/coda/next/ref_programs.txt) puts
 32-bit and 64-bit results under the same dispatch key.
+The [signature table](../lyren/coda/refs.lyr) indexes P2 callbacks and
+Wire v2 functions in its existing 8 KiB.
+[`ref_signatures`](../tests/compiler/coda/next/ref_programs.txt) checks
+two callback types that agree on all 32 hash bits.
 The [owner cycle search](../lyren/coda/owner_cycles.lyr) records its root
 alongside the visited declarations.
 [`kept_inner_box`](../tests/compiler/coda/next/entry_refusals.lyr)

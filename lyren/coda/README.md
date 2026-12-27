@@ -459,6 +459,17 @@ still refuses `"data"` as `unsupported data`). These forms are left out:
 31. [refs.lyr](refs.lyr) interns Coda P2 `["fn", ...]` signatures and emits
     `ref` / `call_ref` / `tail_ref` indirect calls, declaration trampolines,
     and `cl_trap_<k>` placeholder functions.
+    [Wire v2](wire2_code.lyr) interns every function in the same table.
+    Each row holds the start of its inputs and two 16-bit counts. The
+    8,192-code pool bounds both counts. Copy the results immediately after
+    the inputs so [type ordering](wire2_tables.lyr) can visit both at once.
+    The 512 rows leave 4 KiB for 1,024 slots in the original 8 KiB.
+    Use the high ten bits of the hash as the first slot and probe by
+    triangular offsets. Each occupied slot stores the other 22 bits and
+    the row number plus one. Check both lengths and both lists on a match.
+    Only a miss can consume a row or type codes, even at either limit.
+    The [collision case](../../tests/compiler/coda/next/ref_programs.txt)
+    exercises two different callbacks with the same hash.
 32. [ref_plan.lyr](ref_plan.lyr) runs the pre-pass P2 eligibility analysis over
     exports, flat-memory containers, captures, and curried arities.
     The visit table uses two bits per declaration. Scanning a nominal type
