@@ -18,7 +18,7 @@ let main : u32 -> u32 :=
 let select : u32 -> u32 :=
   | part -> match part with
     | 4 -> square 2 34
-    | 5 -> square 8 58
+    | 5 -> square 8 52
     | _ -> columns part
 
 let columns : u32 -> u32 :=
@@ -85,7 +85,7 @@ let repeat_product : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
 
 // (x^d + y^2 + 2*z^2)^2. Allow two records for the initial zero,
 // 3*d+6 copied factors, six counted terms and one trailing zero.
-// With d = 8 the conservative degree bound calls for six links too.
+// The degree differs across rows. Leave no extra records for links.
 let square : u32 -> u32 -> u32 :=
   | d room -> (
     let b  := alloc arena.narrow;

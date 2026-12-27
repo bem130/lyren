@@ -201,6 +201,34 @@ let copies : bytes -> u32 -> u32 -> u32 -> u32 :=
     | _ when v = first b p -> copies b v (second b p) (count + 1)
     | _                    -> copies b v (second b p) count
 
+// Replace the tail of a sum. Reserve one output record per cell but
+// stack only its address. Each pop frees the address before shared
+// can allocate the corresponding record. No scratch address escapes.
+let {super} copy_sum : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b x tail n -> (
+    let end := arena.blocks b;
+    match true with
+      | _ when arena.failed b -> 0
+      | _ when end < arena.load32 b 20 + 20 * n -> arena.reject b 39 (arena.here b)
+      | _ -> restore_sum b (stack_sum b x end) end tail
+  )
+
+let stack_sum : bytes -> u32 -> u32 -> u32 :=
+  | b x at -> match tag_of b x with
+    | 68 -> (
+      let _ := arena.store32 b (at - 4) x;
+      stack_sum b (third b x) (at - 4)
+    )
+    | _  -> at
+
+let restore_sum : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b at end tail -> match at = end with
+    | true  -> tail
+    | false -> (
+      let x := arena.load32 b at;
+      restore_sum b (at + 4) end (arena.shared b 68 (first b x) (second b x) tail)
+    )
+
 // Index the right terms first using reversed private links (53).
 // A match saves the right term on the left link and clears the right
 // link. Neither source sum changes.
@@ -331,8 +359,8 @@ let visit_key : bytes -> u32 -> u32 -> variable_pass -> bool :=
   )
 
 // Allow for a constant on either side. The pair bound P is rows*cols
-// or rows*(rows+1)/2 for a square. Test P < room by division first,
-// so even an oversized pair count cannot wrap.
+// or rows*(rows+1)/2 for a square. Each record holds five words.
+// Check 4*P+1 by division before multiplying to avoid overflow.
 let grouped : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b x y zero rows cols -> (
     let base   := arena.load32 b 20;
@@ -345,8 +373,8 @@ let grouped : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
       | false -> 2 * cols;
     match room with
       | 0 -> 0
-      | _ when 2 * (room - 1) / rows < twice -> 0
-      | _ when rows * cols < 16              -> 0
+      | _ when (5 * room - 1) / 2 / rows < twice -> 0
+      | _ when rows * cols < 16   -> 0
       | _ when small_counts b x y ->
         accumulate b x y zero (rows * twice / 2) room square
       | _ when too_large b x (rows * twice / 2) room -> 0
@@ -384,9 +412,8 @@ let unmatched : bytes -> u32 -> u32 -> (u32, u32) :=
       | false -> (p, q)
     | _                       -> (p, q)
 
-// Evaluate both sums at all ones. The product bounds every partial
-// coefficient, including doubled contributions in a square. Zero
-// signals overflow since each input has a positive nonconstant term.
+// At all ones the product bounds every partial coefficient, even in a
+// square. Both sums are positive, so zero signals overflow.
 let small_counts : bytes -> u32 -> u32 -> bool :=
   | b x y -> (
     let a := total b x 0;
@@ -407,31 +434,22 @@ let total : bytes -> u32 -> u32 -> u32 :=
         | false -> 0
     )
 
-// At most 2*P+1 words of table and 3*P words of triples fit in P+1
-// records. Grow the triples down from the high end of the free space.
-// Reading them upwards then visits the groups in reverse order.
+// Keep 3*P words for triples at the high end. Prefer 2*P+1 slots,
+// but P+1 still guarantees a free slot for linear probing.
 let accumulate : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> bool -> u32 :=
   | b x y zero pairs room square -> (
-    let width := 2 * pairs + 1;
-    let base  := arena.scratch_words b width;
-    let end   := arena.blocks b;
+    let width := match pairs < room with
+      | true  -> 2 * pairs + 1
+      | false -> 5 * room - 3 * pairs;
+    let base := arena.scratch_words b width;
+    let end  := arena.blocks b;
     match base with
       | 0 -> 0
       | _ -> (
         let start := match square with
           | true  -> collect b base width x 0 end
           | false -> collect b base width x y end;
-        let groups := (end - start) / 12;
-        match groups with
-          | 0 -> 0
-          | _ when room < 4 * groups + 2 -> 0
-          | _ when copies_fit b x ((room - 2) / groups - 3) ->
-            build_groups b start end 12 zero
-          | _ when too_large b x groups room -> 0
-          | _ -> (
-            let _ := keep_groups b start end;
-            build_groups b (base + 4) (arena.load32 b 20 + 4) 20 zero
-          )
+        build_groups b base start end zero
       )
   )
 
@@ -489,51 +507,33 @@ let gather : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
       )
   )
 
-// merged copies at most d left factors. counted needs at most three
-// records per group, plus two for a trailing zero, once. If the room
-// covers (d+3)*groups+2, after every step at least d+3 records remain
-// per unread triple. Each triple uses only twelve bytes.
-let copies_fit : bytes -> u32 -> u32 -> bool :=
-  | b x d -> match x with
-    | 0 -> true
-    | _ -> (
-      let (p, _, rest) := parts b x;
-      match d < degree b p 0 with
-        | true  -> false
-        | false -> copies_fit b rest d
-    )
-
-// For a higher degree keep the usual private links. The earlier check allowed at least
-// five records per group, so even the last link lies below the first triple.
-let keep_groups : bytes -> u32 -> u32 -> u32 :=
-  | b at end -> match at with
-    | _ when at = end       -> 0
-    | _ when arena.failed b -> 0
-    | _ -> (
-      let n := arena.load32 b at;
-      let p := arena.load32 b (at + 4);
-      let _ := node b 53 n p (arena.load32 b (at + 8)) 0;
-      keep_groups b (at + 12) end
-    )
-
-// A private link has the same three words starting at its position field. Clear that
-// temporary position. Read each triple in full before the result can reuse its bytes.
+// Read a triple before reusing its bytes. merged copies at most d
+// factors, counted needs three records and possibly a two-record zero.
+// If that could overwrite the next triple, discard the partial sum and
+// let the caller use ordinary multiplication. All inputs precede base.
 let build_groups : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b at end stride sum -> match at with
+  | b base at end sum -> match at with
     | _ when arena.failed b -> 0
     | _ when at = end       -> sum
     | _ -> (
-      let count := arena.load32 b at;
-      let p     := arena.load32 b (at + 4);
-      let q     := arena.load32 b (at + 8);
-      let _     := match stride with
-        | 20 -> arena.store32 b at 0
-        | _  -> 0;
-      let product := merged b p q;
-      let next    := match product with
-        | 0 -> numeral b count
-        | _ -> counted b product count sum;
-      build_groups b (at + stride) end stride next
+      let count    := arena.load32 b at;
+      let p        := arena.load32 b (at + 4);
+      let q        := arena.load32 b (at + 8);
+      let overlaps := match at + 12 = end with
+        | true  -> false
+        | false -> at + 12 < arena.load32 b 20 + 20 * (degree b p 0 + 5);
+      match overlaps with
+        | true  -> (
+          let _ := arena.store32 b 20 base;
+          0
+        )
+        | false -> (
+          let product := merged b p q;
+          let next    := match product with
+            | 0 -> numeral b count
+            | _ -> counted b product count sum;
+          build_groups b base (at + 12) end next
+        )
     )
 
 // Budget a link and five output records per entry. If six records
