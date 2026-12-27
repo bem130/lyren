@@ -2,8 +2,8 @@
 // input. Check the unit without running it and write the checked image that
 // the settling filter reads, see settle.lyr, which prints the verdict. Request
 // M adds what the checker found out about each node, see marks.lyr, unless it
-// has a verdict against the unit. K also records the role of each argument
-// in index inference. All requests keep marks where a place needs a proof.
+// has a verdict against the unit. K also records which input or result
+// determined each index. All requests keep marks where a place needs a proof.
 // A malformed tree image is an unsupported tree. The checks of default calls
 // come first, next to the table of resolutions that they fill.
 let env.core.bool.(bool, false, true)
@@ -181,10 +181,16 @@ let main : u32 -> u32 :=
       | _ -> true;
     match request with
       | 75 when verdict e = 0 -> (
-        let _     := checked_image b e "LTK1";
+        let extra := load_word e trace_count;
+        let _     := match extra with
+          | 0 -> checked_image b e "LTK1"
+          | _ -> checked_image b e "LTK2";
         let _     := write_marks b e;
         let count := (load_word b 20 - syntax_node_base) / 20;
-        write_arena_bytes e trace_rows (trace_rows + count)
+        let _     := write_arena_bytes e trace_rows (trace_rows + count);
+        match extra with
+          | 0 -> 0
+          | _ -> write_arena_bytes e trace_count (trace_table + extra * 12)
       )
       | _ when with_marks     -> (
         let _ := checked_image b e "LTM1";

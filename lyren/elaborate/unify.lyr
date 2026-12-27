@@ -158,11 +158,9 @@ let same_parts : bytes -> u32 -> u32 -> bool :=
       | _  -> true
   )
 
-// Two types of the same kind agree when their parts agree. A nominal type,
-// kind 6, agrees only with its own declaration and an effect variable, 13,
-// only with itself. Arrows, 10, and futures, 14, also need their effects
-// to fit, and the contents of cells, 15, agree both ways. A fin agrees
-// with the same bound and an array, 46, with one of its length. A type
+// Nominals (6) agree by declaration and effect variables (13) by identity.
+// Arrows (10) and futures (14) need compatible effects, and cell contents
+// (15) agree both ways. Compare fin bounds and array lengths by index. A type
 // parameter, 42, agrees with no other, since the body of its function cannot
 // choose it, and f a, 48, only with an application of f. Two unknown types,
 // 11, are what recover let pass. The fields of a record, 16, agree with those
@@ -177,7 +175,7 @@ let unify_same : bytes -> u32 -> u32 -> bool :=
       | 11 -> true
       | 13 -> same_first
       | 16 -> false
-      | 36 -> unify_index e (type_first e left) (type_first e right)
+      | 36 -> unify_dimension e left right (type_first e left) (type_first e right)
       | 73 -> match unify_index e (type_first e left) (type_first e right) with
         | true  -> unify_index e (type_second e left) (type_second e right)
         | false -> false
@@ -195,7 +193,8 @@ let unify_same : bytes -> u32 -> u32 -> bool :=
       | 27 when opposite (same_layout e left right) -> false
       | 43 -> unify_sums     e left right
       | 44 -> unify_products e left right
-      | 46 when opposite (unify_index e (type_second e left) (type_second e right)) ->
+      | 46 when opposite
+        (unify_dimension e left right (type_second e left) (type_second e right)) ->
         false
       | _ when float_type e left -> same_first
       | 10 -> unify_arrows   e left right

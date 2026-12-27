@@ -332,6 +332,58 @@ let index_roles : bytes -> bytes -> u32 :=
     require (checked_lines dir buffer "K" "J" sums r) "eliminate a shared unknown"
   )
 
+// The result fixes m and n when stated. In either case a fixes k from
+// its inner length before the outer length of b confirms it.
+let matrix_roles : bytes -> bytes -> u32 :=
+  | dir buffer -> (
+    let head   := "let p := {m @ 0 : nat} -> {k @ 0 : nat} -> {n @ 0 : nat} -> ";
+    let inputs := "array (array u8 k) m -> array (array u8 n) k -> ";
+    let ty     := append_bytes (append_bytes head inputs) "array (array u8 n) m\n";
+    let left   := append_bytes ty "let target := | (f : p) (a : array (array u8 4) 3) ";
+    let right  := append_bytes left "(b : array (array u8 8) 4)";
+    let tail   := " : array (array u8 8) 3 -> f a b\n";
+    let good   := append_bytes right tail;
+    let wrong  := append_bytes left  "(b : array (array u8 8) 5)";
+    let lines  := "accepted\nuse@233 n@44 = 8\nuse@233 k@27 = 4\nuse@233 m@10 = 3\n";
+    let one    := append_bytes lines "use@233 result[1] m = 3 [solves]\n";
+    let two    := append_bytes one   "use@233 result[2] n = 8 [solves]\n";
+    let a      := append_bytes two   "use@233 argument@235 m = 3 [confirms]\n";
+    let k      := append_bytes a     "use@233 argument@235[2] k = 4 [solves]\n";
+    let b      := append_bytes k     "use@233 argument@237 k = 4 [confirms]\n";
+    let n      := append_bytes b     "use@233 argument@237[2] n = 8 [confirms]\n";
+    let _      := require (checked_lines dir buffer "K" "J" good n) "matrix result";
+    let bad    := append_bytes wrong tail;
+    let no     := "rejected type@237\n";
+    let _      := require (checked_lines dir buffer "K" "J" bad no) "incompatible rows";
+    let bare   := append_bytes right " -> f a b\n";
+    let rows   := "accepted\nuse@210 n@44 = 8\nuse@210 k@27 = 4\nuse@210 m@10 = 3\n";
+    let x      := append_bytes rows "use@210 argument@212 m = 3 [solves]\n";
+    let y      := append_bytes x    "use@210 argument@212[2] k = 4 [solves]\n";
+    let z      := append_bytes y    "use@210 argument@214 k = 4 [confirms]\n";
+    let end    := append_bytes z    "use@210 argument@214[2] n = 8 [solves]\n";
+    require (checked_lines dir buffer "K" "J" bare end) "matrix without a result"
+  )
+
+// A literal checks its rows first, so the inner length solves n.
+// An expected area waits for one factor, then solves the other.
+let dimension_roles : bytes -> bytes -> u32 :=
+  | dir buffer -> (
+    let shape   := "let p := {n @ 0 : nat} -> array (array u8 n) n -> u8\n";
+    let call    := "let target := | (f : p) -> f [[1, 2], [3, 4]]\n";
+    let square  := append_bytes shape call;
+    let out     := "accepted\nuse@80 n@10 = 2\nuse@80 argument@82 n = 2 [confirms]\n";
+    let both    := append_bytes out "use@80 argument@82[2] n = 2 [solves]\n";
+    let _       := require (checked_lines dir buffer "K" "J" square both) "square rows";
+    let head    := "let p := {m @ 0 : nat} -> {n @ 0 : nat} -> ";
+    let product := append_bytes head "array u8 m -> array u8 (n * m)\n";
+    let use     := "let target := | (f : p) (x : array u8 3) : array u8 12 -> f x\n";
+    let unit    := append_bytes product use;
+    let lines   := "accepted\nuse@132 n@27 = 4\nuse@132 m@10 = 3\n";
+    let area    := append_bytes lines "use@132 result[1] n * m = 12 [solves later]\n";
+    let side    := append_bytes area  "use@132 argument@134 m = 3 [solves]\n";
+    require (checked_lines dir buffer "K" "J" unit side) "expected area"
+  )
+
 let spelled_types : bytes -> bytes -> bytes :=
   | dir buffer -> (
     let _ := spelled_from dir buffer 0;
@@ -339,5 +391,7 @@ let spelled_types : bytes -> bytes -> bytes :=
     let _ := index_products dir buffer;
     let _ := index_sources  dir buffer;
     let _ := index_roles    dir buffer;
+    let _ := matrix_roles dir buffer;
+    let _ := dimension_roles dir buffer;
     "37 types of target are spelled whole, and 24 units give a verdict alone\n"
   )

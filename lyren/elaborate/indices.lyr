@@ -86,7 +86,7 @@ let index_input : bytes -> bytes -> u32 -> u32 :=
 // unknowns waits until all but one are known.
 let unify_index : bytes -> u32 -> u32 -> bool :=
   | e left right -> match size e = traced_size with
-    | true  -> trace_equation e left right
+    | true  -> trace_solve e 0 left right
     | false -> solve_index e left right
 
 let solve_index : bytes -> u32 -> u32 -> bool :=

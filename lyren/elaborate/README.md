@@ -248,10 +248,33 @@ node its type and what a name denotes, so a filter that comes later computes no
 type again. A unit with a verdict has no marks, and `M` gives it the image of `C`.
 Where an index is no numeral or a value enters a refinement, both requests write the marks, since the prover reads
 them, also beside a verdict.
+
+### Index trace format
+
 Checker request `K` adds an [index trace](index_trace.lyr) to the image of `M`
-on success. This image starts with `LTK1`. After the marks come as many role
-bytes as there are four-byte marks, in node order. A zero byte means no
-role was recorded. On failure `K` gives the same image as `M`.
+on success. After the marks come as many role bytes as there are four-byte
+marks, in node order. A zero byte means no role was recorded. On failure
+`K` gives the same image as `M`.
+
+With only those roles the image starts with `LTK1`. With
+[result or inner dimensions](indices.md#matrix-dimensions) it starts with
+`LTK2`. After the roles comes a little-endian word counting the extra rows.
+Each row has twelve bytes, in order.
+
+| Bytes | Meaning |
+| --- | --- |
+| 0–1 | One-based syntax node number of the call head or argument |
+| 2 | Dimension from the outside in, starting at 1 |
+| 3 | Role, as for the outer length |
+| 4–7 | Index from the instantiated function type before solving |
+| 8–11 | Index from the context or argument |
+
+The node number and both index words are little-endian. The checker
+keeps up to 4,096 extra rows per unit and follows up to 64 dimensions.
+Beyond either bound it continues checking without further detail there.
+The settling filter reads both versions.
+
+### Settling requests
 
 The settling filter reads a checked image, then the tree image. Its request `C` prints
 `accepted` or the verdict and its source offset. Its request `W` prints the same line

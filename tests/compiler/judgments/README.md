@@ -97,6 +97,12 @@ the other factor and the second confirms it. Two different sums solve
 an unknown together. A conflicting final input leaves only the refusal,
 and an index written in braces keeps its original row.
 
+[Matrix dimensions](../../../lyren/elaborate/indices.md#matrix-dimensions)
+give a second source for the same equality. The result can fix the row
+and column counts. Without a result annotation the arrays fix them.
+The inner length of a square literal solves its side before the outer
+length confirms it. An expected area can also wait for an argument.
+
 ## Marks
 
 [marked.lyr](marked.lyr) reads what request `M` of the checker adds to its
