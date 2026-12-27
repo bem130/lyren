@@ -1,3 +1,4 @@
 drop_chain passed
 drop_list passed
+drop_stream passed
 drop_tree passed

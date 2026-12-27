@@ -15,7 +15,8 @@ The parse filter builds a tree image for the checker. The files in
 [notation and typed macros](notation.md), links [modules](modules.md),
 joins [clauses by pattern](declarations.md) and resolves scopes,
 `comptime`, [operations](host.md) and [handlers](handlers.md).
-It also moves [text patterns](guards.md#text-patterns) into guards.
+It also moves [text patterns](guards.md#text-patterns) into guards and opens the
+scopes of [local destructors](declarations.md#destructors).
 
 The checker comes in two units, since one does not fit the wide
 compiler's limits with room for more rules. The first checks scopes,
@@ -473,7 +474,8 @@ functions, copy and drop obligations on a parameter, the group filter's
 certificates in the checker, `cell.get` and `cell.replace` of contents that may
 hold a loan or a function, the obligation `sync`, written future types, a kept `attempt` of several failure types, handler values outside
 a scope, a task in any value but a product, the regions of providers,
-randomness, usage annotations, linear values in parts, captures and awaits, [destructors](declarations.md#destructors),
+randomness, usage annotations, linear values in parts, captures and awaits,
+[destructors](declarations.md#destructors) beyond local owners,
 updates of [products with labels](products.md) that no
 record declares, positional and spread record arguments, leading-dot projections
 whose input comes only from a call or pipeline, labeled or

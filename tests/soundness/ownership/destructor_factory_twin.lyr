@@ -1,0 +1,22 @@
+// attack: the twin of destructor_factory: the local file makes an integer
+// source: own
+// expect: value 3
+
+let file := new u32
+
+let drop : file -> () / log :=
+  | _ -> log "closed"
+
+let discard : (u32 -> a) -> u32 :=
+  | make -> (
+    let x := make (u32 1);
+    u32 3
+  )
+
+let main :=
+  | () -> (
+    let file :=
+      | (n : u32) -> n;
+    let n := file 1;
+    discard file
+  )

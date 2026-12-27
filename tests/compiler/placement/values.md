@@ -1,8 +1,7 @@
 # Value programs
 
-What each of the [value programs](README.md#value-programs) shows and what its
-run prints, then what the [checker](../../../lyren/elaborate/) and the
-[reference evaluator](../../../lyren/interpret/) say of the same units.
+The [value programs](README.md#value-programs) and their output, followed by the
+[checker](../../../lyren/elaborate/) and [evaluator](../../../lyren/interpret/) results.
 
 | Program | Shows | Observed |
 | --- | --- | --- |
@@ -195,6 +194,7 @@ run prints, then what the [checker](../../../lyren/elaborate/) and the
 | pattern_order | `cons (_, nil)` before `cons (3, _)`, and `cons _` for both fields. | `value 32` |
 | drop_list | 2,048 cells, each the last field of the next, and the [drop](README.md#depth-of-a-drop) of them all. | 2,048 times `heap-N`, `heap 2048`, then `value 5` |
 | drop_chain | 2,048 cells, each the first field of the next: more than calls can nest. | 2,048 times `heap-N`, `heap 2048`, then `value 5` |
+| drop_stream | A local record runs its destructor before releasing its two boxes. | `log read`, `log closed`, `heap-2`, `heap-1`, `heap 2`, then `value 3` |
 | drop_tree | 128 nodes, each the last field of the next, over leaves with a number. | 128 times `heap-N`, `heap-0` to `heap-128`, `heap 257`, then `value 5` |
 | pattern_cover | `cons (x, nil)` and `nil` leave longer lists over. | rejected coverage at `match` |
 | pattern_foreign | `nil` where a word is. | rejected type at `nil` |

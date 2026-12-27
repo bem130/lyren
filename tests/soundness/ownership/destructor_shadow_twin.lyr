@@ -1,0 +1,16 @@
+// attack: the twin of destructor_shadow: the local has another name
+// source: own
+// expect: value 3
+
+let file := new u32
+
+let drop : file -> () / log :=
+  | _ -> log "closed"
+
+let main :=
+  | () -> (
+    let other : file -> () / log :=
+      | _ -> log "other";
+    let f := file 1;
+    u32 3
+  )

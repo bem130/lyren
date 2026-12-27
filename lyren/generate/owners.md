@@ -170,6 +170,12 @@ behind a call in the last place. Where another field may be lent then, the check
 and `p` stays until the end of its scope. If only some arms move a field, `p` stays until the end of
 its scope, and a call there nests, as it does for a whole value that one arm moves.
 
+The receiver of a [destructor](../elaborate/declarations.md#destructors) also
+keeps its other fields until its body ends, even on its last use. In
+[RUN.PROG.379](../.x/tests/evaluation/programs/endings.lyr) taking the file
+leaves the buffer in place. Request `V` with the checker's solutions gives
+`log closed` before `heap-1` for the moved file and `heap-2` for the buffer.
+
 This holds for a field that is a box, a sum, a cell, a vector or a product of these. An
 array of an owner or a function takes the whole of `p` along instead, as it does where
 nothing else names `p`. The other fields end there, and a later use of one is unsupported,

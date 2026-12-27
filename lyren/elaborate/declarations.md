@@ -482,10 +482,24 @@ let drop : ref file -> () :=
   module everywhere. In a module without one a `drop` is an ordinary function, as in
   MEM.OWN.092. So is a local function, and an import such as `env.files.(drop := close)`
   declares nothing.
-- **Unsupported.** No stage runs a destructor at the end of an owner yet. So one that
-  keeps the contract is unsupported `destructor`, and no program gives an answer in
-  which its message or its write is missing. The same goes for a type that copies for
-  some arguments alone and for a row with a letter, which chapter 26 does not name.
+- **Local owners.** For a direct `new` or record constructor and a `drop` with a
+  written receiver, [owned_locals.lyr](owned_locals.lyr) puts a call at the end of
+  the owning `let`. An immediate move to the next local transfers that call. A
+  discarded construction ends at once. An explicit `drop f` can end the local
+  early, also after a sequence of expressions that binds no names. A written
+  `let _ := with defer (drop f)` immediately after the binding keeps the call
+  for the end of the scope.
+- **Order and effects.** The call uses the same [scopes as defer](results.md).
+  Both stages run it in reverse acquisition order, on success and on a handled
+  failure, before dropping the remaining fields. A preceding failure still runs
+  the call even when it skips an explicit `drop f`. A row that omits the effect of
+  an implicit call fails at the end of the scope.
+- **Unsupported.** The checker verifies that each call reaches the declared
+  destructor and that each construction has a cleanup. An owner returned by a
+  function, hidden in an aggregate or made through an alias requires more than this
+  local plan. So do a constructor passed as a function, a generic destructor,
+  a sum and an owner moved to a parameter.
+  These give unsupported `destructor`. The restrictions of `defer` also apply.
 - **Not decided.** The chapter refuses a second input too, but `drop n xs` of
   [list.lyr](../std/next/list.lyr) has one beside the type `list`. A `drop` with two
   inputs stays an ordinary function

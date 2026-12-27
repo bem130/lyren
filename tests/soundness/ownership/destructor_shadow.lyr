@@ -1,0 +1,16 @@
+// attack: a local function cannot replace the destructor of a live owner
+// source: own
+// expect: unsupported destructor
+
+let file := new u32
+
+let drop : file -> () / log :=
+  | _ -> log "closed"
+
+let main :=
+  | () -> (
+    let drop : file -> () / log :=
+      | _ -> log "other";
+    let f := file 1;
+    u32 3
+  )

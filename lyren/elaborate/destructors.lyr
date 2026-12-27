@@ -2,10 +2,9 @@
 // the destructor of the type t. A drop that breaks the contract of one is an error, so
 // that nothing looks like a destructor and is none.
 //
-// No stage runs a destructor yet, so an owner would end in silence. One that keeps the
-// contract is therefore unsupported, and nobody takes the answer of such a program for
-// the right one. So is one whose type copies for some of its arguments alone, or whose
-// effects only a caller knows, since chapter 26 does not name these.
+// The parse filter makes the cleanup of a local an ordinary call in a defer.
+// Require the checked receiver and the resolution of the call to agree with
+// that plan. An owner whose cleanup the filter cannot express is unsupported.
 //
 // A drop is an ordinary function in a module that declares no type, unless it takes a
 // type of another module. The chapter refuses more than one input too, but the drop of
@@ -33,9 +32,98 @@ let check_destructor :=
     let at := node_start b (declaration_name e index);
     match judge_destructor b e index ty with
       | 0 -> 0
-      | 1 -> unsupported e missing_destructor at
+      | 1 -> check_cleanup b e index (resolve e ty) at
       | _ -> reject_rule e rule_destructor at
   )
+
+let check_cleanup :=
+  | (b e : bytes) (index ty at : u32) : u32 -> (
+    let value := declaration_value e index;
+    match true with
+      | _ when opposite (type_kind e ty = type_arrow) ->
+        unsupported e missing_destructor at
+      | _ when opposite (node_kind b value = tree_clauses) ->
+        unsupported e missing_destructor at
+      | _ when node_fact b value = cleanup_type -> (
+        let input := resolve e (type_first e ty);
+        let owner := destroyed_index e input;
+        check_owner_sites b e index owner syntax_node_base at
+      )
+      | _                                       -> unsupported e missing_destructor at
+  )
+
+// The plan is made before type checking. Check the resolved head of
+// each cleanup call, so a local named drop cannot take its place. A
+// construction in an aggregate, at a return or through an alias has no
+// cleanup plan. Refuse the declaration in that case.
+let check_owner_sites :=
+  | (b e : bytes) (index owner node at : u32) : u32 -> match true with
+    | _ when node = load_word b 20          -> 0
+    | _ when opposite (elaborate_step e at) -> 0
+    | _ when unplanned_owner b e index owner node ->
+      unsupported e missing_destructor at
+    | _ -> check_owner_sites b e index owner (node + 20) at
+
+let unplanned_owner :=
+  | (b e : bytes) (index owner node : u32) : bool -> (
+    let ty   := noted_type e node;
+    let fact := node_fact b node;
+    match node_kind b node with
+      | _ when builds_owner b e (next_sibling b node) owner -> true
+      | 7 when fact = cleanup_value -> match ty with
+        | 0 -> false
+        | _ when destroyed_index e ty = owner ->
+          wrong_head e (first_child b node) owner
+        | _ -> builds_owner b e (first_child b node) owner
+      | _ when builds_owner b e (first_child b node) owner -> true
+      | 7 when fact = cleanup_call -> (
+        let head := first_child b node;
+        match same_global b head (declaration_name e index) with
+          | true  -> wrong_head e head (index + 1)
+          | false -> false
+      )
+      | _ when ty = 0 -> false
+      | _ when opposite (destroyed_index e ty = owner) -> false
+      | 7 -> true
+      | 9 -> true
+      | _ -> false
+  )
+
+// A constructor passed as a function can make an owner behind a type
+// parameter. Its application would have no nominal type to find above.
+// Inspect both links to names. Only the head of a planned construction
+// may have this type.
+let builds_owner :=
+  | (b e : bytes) (name owner : u32) : bool -> match name with
+    | 0 -> false
+    | _ when opposite (node_kind b name = tree_name) -> false
+    | _ -> (
+      let ty := noted_type e name;
+      match ty with
+        | 0 -> false
+        | _ when type_kind e ty = type_arrow ->
+          destroyed_index e (resolve e (type_second e ty)) = owner
+        | _                                  -> false
+    )
+
+let wrong_head :=
+  | (e : bytes) (head owner : u32) : bool -> match head with
+    | 0 -> true
+    | _ -> opposite (load_half e (mark_row head + 2) = declared_mark + owner)
+
+// When an owner moved elsewhere in the rest, a call inserted by the
+// filter is not a second use written by the program. That transfer
+// needs a cleanup at its destination.
+let cleanup_transferred :=
+  | (b e : bytes) (work : u32) : bool -> match node_kind b work with
+    | 7 when node_fact b work = cleanup_call -> (
+      let name := next_sibling b (first_child b work);
+      let slot := find_local b e name;
+      match slot with
+        | 0 -> false
+        | _ -> binding_moved e (slot - 1)
+    )
+    | _                                      -> false
 
 // Zero for an ordinary function, one for a destructor and two for a broken one. An
 // overload set is the worst of its functions.

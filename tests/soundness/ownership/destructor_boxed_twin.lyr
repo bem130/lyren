@@ -1,0 +1,14 @@
+// attack: the twin of destructor_boxed: drop the owner directly
+// source: own
+// expect: value 3
+
+let file := new u32
+
+let drop : file -> () / log :=
+  | _ -> log "closed"
+
+let main :=
+  | () -> (
+    drop (file 1);
+    u32 3
+  )

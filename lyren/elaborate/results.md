@@ -286,5 +286,6 @@ failure. The checker reports unsupported `effects` for what it would get wrong, 
 | A rest or an `e` with an operation that never comes back | It passes every `attempt` |
 | A rest or an `e` with the effects of a callback | They may be any of these |
 
-A destructor does not run this way yet. [EFF.FAIL](../.x/tests/effects/failure/deferred.lyr)
-shows each rule.
+The [destructor of a local](declarations.md#destructors) uses the same scopes.
+[EFF.FAIL](../.x/tests/effects/failure/deferred.lyr) shows the rules of `defer`.
+[RUN.PROG](../.x/tests/evaluation/programs/endings.lyr) checks their order together.

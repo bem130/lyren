@@ -71,8 +71,8 @@ once it comes.
 | A failure carries a loan out | #47470 | Unsupported: `failure_carries_loan` |
 | A handler gives a loan of its body, or runs twice | #46557, #105084, #152463 | `handled_body_gives_loan`, `handler_runs_twice`, `continuation_twice` |
 | A future outlives what it borrows | #47516, #144155 | Refused: `future_outlives_owner`, and `future_ends_first` is accepted |
-| A destructor sees what it borrows destroyed | #26656, #52786, #90838, #148854 | Absent: no program writes a destructor yet. A type with one may only hold loans that live longer than its value |
-| A destructor fails, and a half-built or half-moved value is dropped again | #30380, #83618, #159334, #159368, #159370, #164902 | Absent for the same reason. A library that calls it must stand in a whole state first |
+| A destructor sees what it borrows destroyed | #26656, #52786, #90838, #148854 | A type with a [local destructor](../../../lyren/elaborate/declarations.md#destructors) may only hold loans that live longer than its value |
+| A destructor fails, and a half-built or half-moved value is dropped again | #30380, #83618, #159334, #159368, #159370, #164902 | [destructor_fails](../ownership/destructor_fails.lyr) rejects failure in the destructor. Partial moves still need the live fields at entry |
 | A future or a task is dropped before or in the middle of its run | #161026, #164614, #164843, #164901 | What it owns is dropped once, also when it fails or something beside it does: `future_never_run`, `future_run_twice`, `failure_beside_task`, `failure_in_task` |
 | A drop runs asynchronously | #164704, #164706, #164721 | Absent. What is dropped then crosses suspensions like any other owner |
 | Untagged unions escape the checks of moves and drops | #45157, #52786 | Absent |

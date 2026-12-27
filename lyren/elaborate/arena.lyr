@@ -322,7 +322,7 @@ let missing_generic := 11
 // A value of a scope that may hold storage of the scope's own arena.
 let missing_region := 13
 
-// The destructor of a type, which no stage runs yet, see destructors.lyr.
+// A destructor whose cleanup the checker cannot establish, see destructors.lyr.
 let missing_destructor := 14
 
 let limit_declarations := 1

@@ -14,6 +14,7 @@ lyren/elaborate/expand.lyr
 lyren/elaborate/operations.lyr
 lyren/elaborate/bodies.lyr
 lyren/elaborate/cleanups.lyr
+lyren/elaborate/owned_locals.lyr
 lyren/elaborate/handlers.lyr
 lyren/elaborate/misplaced.lyr
 lyren/elaborate/rests.lyr

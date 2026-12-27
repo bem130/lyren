@@ -1,0 +1,14 @@
+// attack: a hidden owner must not lose its destructor when the box ends
+// source: own
+// expect: unsupported destructor
+
+let file := new u32
+
+let drop : file -> () / log :=
+  | _ -> log "closed"
+
+let main :=
+  | () -> (
+    let f := box (file 1);
+    u32 3
+  )

@@ -1,0 +1,14 @@
+let stream := (
+  file   : box u32,
+  buffer : box u32,
+)
+
+let drop :=
+  | (s : stream) -> log "closed"
+
+let main :=
+  | () -> (
+    let f := stream (file := box 1, buffer := box 2);
+    log "read";
+    u32 3
+  )

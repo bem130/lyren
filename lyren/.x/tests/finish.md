@@ -55,7 +55,7 @@ them as `pending` before the work starts, and add their names here.
 | own.10 | A function gives back a loan of a part of its input | `MEM.PROJ`, `RUN.PROG.135-136` |
 | own.11 | Slices: their length, the bytes of a text, parts, `slice.get`, `slice.at` and `slice.split_at` | `TYP.SLICE`, `TYP.STR`, `INF.VIEW`, `RUN.UNIT.102-105`, `RUN.PROG.137-139` |
 | own.12 | Arrays and vectors own their elements | `MEM.ALLOC.101-145`, `MEM.ALLOC.148-160`, `MEM.ALLOC.171-181`, `MEM.ALLOC.189-208`, `MEM.ALLOC.267-278`, `RUN.STORE.015-040`, `RUN.STORE.051-084`, `INF.VEC`, `RUN.PROG.140-141` |
-| own.13 | `drop x`, a destructor of a type, `linear` and `defer` | `MEM.OWN.080-093`, `MEM.OWN.358-366`, `INF.USE.007-012`, `RUN.PROG.142-147` |
+| own.13 | `drop x`, a destructor of a type, `linear` and `defer` | `MEM.OWN.080-093`, `MEM.OWN.358-366`, `INF.USE.007-012`, `RUN.PROG.142-147`, `RUN.PROG.375-381` |
 | own.14 | Only what [may cross a task](../spec/21-resources.md#sharing-and-asynchronous-work) crosses it | `EFF.TASK.024-039`, `MEM.BORROW.181`, `MEM.BORROW.190` |
 | own.15 | [`mutex`, `arc` and `rc`](../spec/21-resources.md#counted-owners-and-synchronization) | `MEM.SHARE.001-005`, `MEM.SHARE.011-016`, `MEM.SHARE.018-024` |
 | own.16 | Atomics, raw pointers and layout values | `MEM.ATOMIC`, `MEM.RAW`, `RUN.PTR`, `TYP.LAYOUT` |
@@ -95,7 +95,7 @@ the whole have a track of their own. No tool needs them.
 | eff.7 | The evaluator runs them on recorded answers | `EFF.HOST.001`, `EFF.HOST.003`, `EFF.HOST.016`, `EFF.HOST.025-031`, `EFF.HOST.040-042`, `EFF.HOST.060-068` |
 | eff.8 | A program declares an operation and handles it: reader, state, writer, exceptions | `EFF.HANDLE`, `EFF.HOST.010` |
 | eff.9 | `let _ := with h;` handles the rest of a sequence | `EFF.HANDLE.021`, `EFF.HANDLE.055-059`, `RUN.PROG.311-312`, `EFF.FAIL.349-352` |
-| eff.10 | `defer` and a destructor have effects and run on each way out | `RUN.PROG.313-315`, `EFF.FAIL.368-382` |
+| eff.10 | `defer` and a destructor have effects and run on each way out | `RUN.PROG.313-315`, `RUN.PROG.377-379`, `EFF.FAIL.368-382` |
 | eff.11 | `scope`, `fork`, `join`, `race` and `unsafe` | `EFF.TASK`, `EFF.BATCH.251-289`, `RUN.UNIT.054-084`, `RUN.PROG.041` |
 | eff.12 | Handlers that wait, `lazy`, `retry` and `timeout` | `RUN.PROG.316-317` |
 | eff.13 | A rule says which effects may leave `main` | `EFF.HOST.011-012` |

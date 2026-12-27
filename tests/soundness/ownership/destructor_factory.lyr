@@ -1,0 +1,17 @@
+// attack: passing the constructor hides the new owner behind a type parameter
+// source: own
+// expect: unsupported destructor
+
+let file := new u32
+
+let drop : file -> () / log :=
+  | _ -> log "closed"
+
+let discard : (u32 -> a) -> u32 :=
+  | make -> (
+    let x := make (u32 1);
+    u32 3
+  )
+
+let main :=
+  | () -> discard file

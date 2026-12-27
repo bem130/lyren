@@ -104,13 +104,15 @@ let check_work :=
     let marker  := arena_mark e;
     let saved   := body_effects e;
     let _       := restore_effects e marker;
-    let dropped := synth b e work use_discard;
-    let word    := body_effects e - marker;
-    let _       := restore_effects e saved;
-    let _       := take_up e duty;
-    let _       := close_given e around;
-    let _       := drop_value e dropped base at;
-    let row     := load_word e allowed_row;
+    let dropped := match cleanup_transferred b e work with
+      | true  -> unsupported e missing_destructor (node_start b (first_child b work))
+      | false -> synth b e work use_discard;
+    let word := body_effects e - marker;
+    let _    := restore_effects e saved;
+    let _    := take_up e duty;
+    let _    := close_given e around;
+    let _    := drop_value e dropped base at;
+    let row  := load_word e allowed_row;
     match true with
       | _ when elaborate_failed e    -> 0
       | _ when misses_row e word row -> (

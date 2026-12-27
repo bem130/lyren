@@ -297,9 +297,10 @@ in declaration order either keeps its explicit value or runs its
 initializer, in a frame of the record's declaration that sees only the
 fields bound before it, so an overridden initializer never runs. The
 record holds the field values. It owns something while a field does, so a
-write can begin or end that, also through a loan. Such a record drops first,
-where a custom destructor would run, and then its fields from the last one
-declared to the first, as
+write can begin or end that, also through a loan. For a record with a
+[local destructor](../elaborate/declarations.md#destructors), the parse filter
+supplies the call that consumes it. Its remaining fields drop from the last
+one declared to the first, as
 [partial moves and destruction](../.x/spec/26-destruction.md#exit-paths)
 orders them, so a field that owns fields drops them the same way.
 `main` reports a record by label, as in
@@ -577,7 +578,7 @@ calls that give a loan type in braces as in
 the exclusivity of a `mut` loan taken as a value or by a type letter, patterns of products
 with labels that no record declares, moving a field that does not copy out by value,
 leading-dot projections that lack a written function type, what the
-[handlers](../elaborate/handlers.md) of a program do not take, destructors with effects
+[handlers](../elaborate/handlers.md) of a program do not take, destructors after partial moves
 and constructor clauses are missing, and so is the checker's choice between heads that one
 value class does not tell apart, as `u8` and `u32` inputs, for a numeral that no written
 type reached. So are a comparison chain, an integer written with a point or an exponent,

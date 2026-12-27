@@ -10,9 +10,13 @@ let release_field :=
     let kept  := match local with
       | 0 -> false
       | _ -> places_owner (local_type g (local - 1));
+    let receiver := match local with
+      | 0 -> false
+      | _ -> destructor_input g b (local_name g (local - 1));
     let there := match true with
-      | _ when opposite kept     -> false
-      | _ when gave_away g local -> false
+      | _ when opposite kept      -> false
+      | _ when gave_away g local  -> false
+      | _ when receiver           -> true
       | _ when names_pointers g b -> true
       | _ when lent_beside b node -> true
       | _ -> (
@@ -26,10 +30,22 @@ let release_field :=
       | 0 -> false
       | _ -> only_slots g own;
     match true with
-      | _ when empties ->
+      | _ when empties  ->
         vacate_place g (place_of_type own) record (node_start b node)
+      | _ when receiver -> not_lowered g (node_start b node)
       | _ when lent_beside b node -> not_lowered g (node_start b node)
       | _                         -> release_rest g b node
+  )
+
+// Even the last use of the receiver must leave its other fields in
+// place. The destructor can still perform effects before those fields end.
+let destructor_input :=
+  | (g b : bytes) (name : u32) : bool -> (
+    let value := declared_value g (load_word g 92 - 1);
+    match node_kind b value with
+      | 12 when node_fact b value = cleanup_type ->
+        lies_in b (first_child b (first_child b value)) name
+      | _                                        -> false
   )
 
 // Whether the program names the local again behind a move, or writes it once the value
@@ -37,7 +53,7 @@ let release_field :=
 // nothing of it is left for the end of the scope and a call there can be the last one.
 let used_later :=
   | (b : bytes) (name at node : u32) : bool -> match true with
-    | _ when node = 0                  -> false
+    | _ when node = 0                 -> false
     | _ when node_end b node < at + 1 -> used_later b name at (node_before b node)
     | _ when writes_local b node -> (
       let place := path_start b (first_child b node);
@@ -55,9 +71,9 @@ let used_later :=
 // of the other fields have to stay then, in every arm that may follow.
 let keeps_fields :=
   | (g b : bytes) (name ty first : u32) : bool -> match true with
-    | _ when first = 0                  -> false
-    | _ when opposite (is_product ty)   -> false
-    | _ when opposite (holds_owner ty)  -> false
+    | _ when first = 0                 -> false
+    | _ when opposite (is_product ty)  -> false
+    | _ when opposite (holds_owner ty) -> false
     | _ -> (
       let start := node_start b first;
       let stop  := node_end b (last_sibling b first);
@@ -65,7 +81,7 @@ let keeps_fields :=
         | false -> false
         | true  -> match times_named b name start stop (nodes_at b start) 0 with
           | 0 -> false
-          | 1 -> false
+          | 1 when opposite (destructor_input g b name) -> false
           | _ -> (
             let _ := note_cell_use g uses_read;
             true
@@ -93,7 +109,7 @@ let moves_field :=
 let times_named :=
   | (b : bytes) (name start stop node count : u32) : u32 -> match true with
     | _ when node = 0 -> count
-    | _ when opposite (node_kind b node = tree_name) ->
+    | _ when opposite (node_kind b node = tree_name)  ->
       times_named b name start stop (node_before b node) count
     | _ when opposite (lies_within b node start stop) ->
       times_named b name start stop (node_before b node) count
@@ -119,10 +135,10 @@ let release_rest :=
       | _ when shows_product ty         -> not_lowered g at
       | _ -> (
         let (own, first) := field_words g b ty 0 (first_field g b ty) label operand;
-        let around       := unwind_count g;
-        let _            := push_rest g b ty 0 operand first at;
-        let word         := named_field g b first (words_of own) at;
-        let _            := drop_above g around at;
+        let around := unwind_count g;
+        let _      := push_rest g b ty 0 operand first at;
+        let word   := named_field g b first (words_of own) at;
+        let _      := drop_above g around at;
         (own, word)
       )
   )
@@ -161,7 +177,7 @@ let names_word :=
 // whose words start at taken.
 let push_rest :=
   | (g b : bytes) (ty index operand taken at : u32) : u32 -> match true with
-    | _ when generation_failed g       -> 0
+    | _ when generation_failed g     -> 0
     | _ when index = part_count g ty -> 0
     | _ -> (
       let own   := part_type g ty index;

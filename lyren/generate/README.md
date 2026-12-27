@@ -16,6 +16,11 @@ reads only a part of this fragment, for one no function that calls itself
 without a written signature, so the generator resolves it itself and refuses
 everything else.
 
+The [checker](../elaborate/duties.lyr) enforces the single use of a
+`linear` value. Its payload has the same representation when a function
+takes it, returns it or passes it on. For [local destructors](../elaborate/declarations.md#destructors)
+the tree already contains a call to `drop` in a cleanup scope.
+
 `alloc.in p e` is the earlier stage spelling of `with (alloc p) (e)`.
 [placement.jsonl](../.x/tests/placement.jsonl) still uses it, and it
 lowers the same way.

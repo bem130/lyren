@@ -12,7 +12,10 @@ The parse filter also writes facts that need no type into the node
 records, so each is computed once and its code takes no room in the
 readers: the code of the prelude word that a name spells, how many bits
 the value of a numeral has, and whether a negated one is a power of two,
-as `node_fact` in [arena.lyr](../syntax/arena.lyr) describes. In a complete
+as `node_fact` in [arena.lyr](../syntax/arena.lyr) describes. The facts on
+the clauses of a [destructor](declarations.md#destructors), the constructor
+applications and the calls of `drop` let the checker verify the cleanup
+against the resolved declarations. In a complete
 tree it also gives each clause under a signature what the clause leaves
 out: a name alone in place of an input gets the type of that input as its
 child, and a clause without a result gets a result node with an empty

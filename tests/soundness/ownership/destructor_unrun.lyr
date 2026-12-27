@@ -1,6 +1,6 @@
-// attack: a destructor that no stage runs, so its message is lost
+// attack: an unused local must still log its close before the result
 // source: own
-// expect: unsupported destructor
+// expect: value 3
 
 let file := new u32
 

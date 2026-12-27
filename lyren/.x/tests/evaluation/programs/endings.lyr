@@ -1,8 +1,7 @@
 // RUN.PROG - 21, Usage and lifetime: what runs at the end of a scope, and
 // what a handler in the middle of a sequence protects.
 
-// drop beside a type is its destructor, which runs as the owner ends. No stage runs one
-// yet, so the checker says unsupported destructor.
+// The destructor runs when the owner ends.
 let closed_file := (
   id := "RUN.PROG.142",
   source := raw """
@@ -18,13 +17,14 @@ let closed_file := (
         u32 3
     """,
   check := (
-    status := pending,
+    status := pass,
+    checker := next,
     verdict := accept,
   ),
   execute := (
-    status := pending,
+    status := pass,
     trace := ("opened", "closed"),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -42,7 +42,8 @@ let silent_close := (
         3
     """,
   check := (
-    status := pending,
+    status := pass,
+    checker := next,
     verdict := reject,
     rule := effect,
     at := (line := 9, text := "3"),
@@ -219,6 +220,7 @@ let closed_after_failure := (
 // So does the destructor of an owner.
 let owner_after_failure := (
   id := "RUN.PROG.314",
+  law := "R011",
   source := raw """
     let file := new u32
 
@@ -237,13 +239,14 @@ let owner_after_failure := (
         | err n -> n
     """,
   check := (
-    status := pending,
+    status := pass,
+    checker := next,
     verdict := accept,
   ),
   execute := (
-    status := pending,
+    status := pass,
     trace := ("work", "closed"),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -306,5 +309,221 @@ let silent_force := (
     rule := effect,
     at := (line := 2, text := "force x"),
     message := "Whoever forces the input has its effects.",
+  ),
+)
+
+// A move passes the cleanup to the new name. The inner local ends first.
+let handed_on := (
+  id := "RUN.PROG.375",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "${n}"
+
+    let main :=
+      | () ->
+        let first := file 1
+        let moved := first
+        let other := file 2
+        log "work"
+        u32 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("work", "2", "1"),
+    native := pass,
+  ),
+)
+
+// An explicit drop takes the owner before the end of its scope.
+let closed_early := (
+  id := "RUN.PROG.376",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | _ -> log "closed"
+
+    let main :=
+      | () ->
+        let f := file 1
+        drop f
+        log "after"
+        u32 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("closed", "after"),
+    native := pass,
+  ),
+)
+
+// A failure before the written drop still closes the file. The handler
+// receives the original failure, and no statement after the drop runs.
+let missed_close := (
+  id := "RUN.PROG.377",
+  law := "R011",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | _ -> log "closed"
+
+    let fail_now : () -> () / fail u32 :=
+      | () -> fail (u32 7)
+
+    let risky : () -> u32 / log, fail u32 :=
+      | () ->
+        let f := file 1
+        log "work"
+        fail_now ()
+        drop f
+        log "never"
+        u32 1
+
+    let main :=
+      | () -> match with attempt (risky ()) with
+        | ok n  -> n
+        | err 7 -> (log "caught"; u32 7)
+        | err n -> n
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("work", "closed", "caught"),
+    native := pass,
+  ),
+)
+
+// A discarded value ends at once. A later defer runs before the local ends.
+let temporary_file := (
+  id := "RUN.PROG.378",
+  source := raw """
+    let file := new u32
+
+    let drop :=
+      | (f : file) -> log "closed"
+
+    let main :=
+      | () ->
+        let _ := file 1
+        log "next"
+        let f := file 2
+        let _ := with defer (log "deferred")
+        log "work"
+        u32 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("closed", "next", "work", "deferred", "closed"),
+    native := pass,
+  ),
+)
+
+// The destructor takes the file. Both fields stay live through the log.
+// Native events end in log closed, heap-1, heap-2. Compare drop_stream in
+// the placement suite, whose receiver keeps both fields and drops 2 first.
+let owned_stream := (
+  id := "RUN.PROG.379",
+  source := raw """
+    let stream := (file : box u32, buffer : box u32)
+
+    let drop :=
+      | (s : stream) -> (
+        let handle := s.file;
+        log "closed"
+      )
+
+    let main :=
+      | () ->
+        let f := stream (file := box 1, buffer := box 2)
+        log "read"
+        u32 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("read", "closed"),
+    native := pass,
+  ),
+)
+
+// The call of drop consumed the receiver even if its body ignores it.
+let repeated_close := (
+  id := "RUN.PROG.380",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | _ -> log "closed"
+
+    let main :=
+      | () ->
+        let f := file 1
+        drop f
+        drop f
+        u32 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := use_after_move,
+    at := (line := 10, text := "f"),
+    message := "The first drop consumed the file.",
+  ),
+)
+
+// A written cleanup consumes the file. The loan ends before it runs.
+let close_after_loan := (
+  id := "RUN.PROG.381",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | _ -> log "closed"
+
+    let read : ref file -> u32 / log :=
+      | _ -> (log "read"; u32 4)
+
+    let main :=
+      | () ->
+        let f := file 1
+        let _ := with defer (drop f)
+        read f
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("read", "closed"),
+    native := pass,
   ),
 )
