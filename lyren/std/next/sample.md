@@ -97,10 +97,11 @@ let word : u32 -> mut {r} builder -> () / draw, alloc, fail oom, state r, diverg
 - **No proof.** That 1,000 samples passed says nothing about the next one. A
   [proof](../../.x/spec/09-types.md#propositions-and-equality) does.
 
-[samples.lyr](../../../tests/next/testing/samples.lyr) has laws of
-[large integers](big.md), [base64](encoding.md), the [heap](heap.md) and the
-[deque](deque.md), and [ranges.lyr](../../../tests/next/testing/ranges.lyr) those of the
-draws. [smaller.lyr](../../../tests/next/testing/smaller.lyr) misses something in each case,
+[division.lyr](../../../tests/next/testing/division.lyr) tests [large integers](big.md),
+[samples.lyr](../../../tests/next/testing/samples.lyr) tests [base64](encoding.md),
+the [heap](heap.md) and the [deque](deque.md), and
+[ranges.lyr](../../../tests/next/testing/ranges.lyr) tests the draws.
+[smaller.lyr](../../../tests/next/testing/smaller.lyr) misses something in each case,
 and the [transcript](../../../tests/next/testing/transcript.txt) shows the smallest samples.
 
 ## Not yet

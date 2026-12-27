@@ -1,46 +1,18 @@
-// Laws that hold for every sample: of the division of large integers, of base64, of a
-// heap, and of a deque beside a vector to which the same is done.
+// Laws of base64, a heap and a deque beside a vector to which the same is done.
 let env.std.cmp.(ordering, words)
 let env.std.deque
 let env.std.encoding.base64
 let env.std.encoding.hex
 let env.std.heap
-let env.std.num.big
 let env.std.testing.(expect, it, missed, note, suite)
-let env.std.testing.sample.(between, draw, each, fill, index, up_to)
+let env.std.testing.sample.(draw, each, fill, index, up_to)
 let env.std.vector
 
 let main :=
   | () -> with suite (
-    with (it "a quotient and a remainder give the number back") (each 1000 divides);
     with (it "base64 gives the octets back")      (each 1000 encodes);
     with (it "a heap gives its items in order")   (each 1000 orders);
     with (it "a deque has the items of a vector") (each 1000 rows)
-  )
-
-let divides : () -> () / draw, missed, note, alloc, fail oom, diverge :=
-  | () -> (
-    let x := some_big ();
-    let y := some_big ();
-    note "${big.shown x} over ${big.shown y}";
-    match with (attempt zero_divisor) (big.over y x) with
-      | err _ -> expect (big.shown y) "0"
-      | ok (whole := q, rest := m) -> (
-        let product := big.times y q;
-        expect (big.shown (big.plus m product)) (big.shown x)
-      )
-  )
-
-// Up to five words behind a small number.
-let some_big : () -> big.big / draw, alloc, fail oom, diverge :=
-  | () -> grown (index 5) (big.of (between (-9) 9))
-
-let grown : u32 -> big.big -> big.big / draw, alloc, fail oom, diverge :=
-  | 0 x -> x
-  | n x -> (
-    let high := big.doubled 64 x;
-    let low  := big.of_u64 (up_to 0xffffffffffffffff);
-    grown (n - 1) (big.plus low high)
   )
 
 let encodes : () -> () / draw, missed, note, alloc, fail oom, diverge :=

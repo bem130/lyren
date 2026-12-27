@@ -60,12 +60,15 @@ ok a row has at most so many items
 ok a seed tells the samples
 6 passed
 [0]
-$ exec --native samples.lyr
+$ exec --native division.lyr
 ok a quotient and a remainder give the number back
+1 passed
+[0]
+$ exec --native samples.lyr
 ok base64 gives the octets back
 ok a heap gives its items in order
 ok a deque has the items of a vector
-4 passed
+3 passed
 [0]
 $ exec smaller.lyr
 FAIL a number stays below 1000
