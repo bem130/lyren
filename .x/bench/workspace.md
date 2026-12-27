@@ -87,6 +87,71 @@ Try 9, 10, 1000 and 1001 as generator inputs. Only the two middle values
 should produce archives. Also try `010`, a missing LF and a second line. Each
 must exit nonzero with empty stdout.
 
+## Rebuilds after library edits
+
+The [workspace tests](../../lyren/build/tests/workspace.lyr) run
+[writes.lyr](../../lyren/build/tests/writes.lyr) in the bootstrap job. Its
+second table follows three [consumers](../../lyren/build/tests/writes/.config.lyr)
+of two [libraries](../../lyren/build/tests/packages/shared/). One calls
+`answer` directly, one through the facade and one calls only `identity` in
+the facade. Both calls to `answer` reach the private helper `increment`.
+
+The test compares each product and its key before and after `lyr test` and
+checks the byte the program writes. With the B0 `dev` profile of `641dc1208`,
+three runs on macOS arm64 and one on Linux x86-64 gave the same results.
+
+| Edit | Direct | Through facade | Identity only |
+| --- | --- | --- | --- |
+| None | Reused | Reused | Reused |
+| Change `increment` | Changed | Changed | Rebuilt same |
+| Change `identity` | Reused | Rebuilt same | Changed |
+| Change the unused private function | Rebuilt same | Rebuilt same | Rebuilt same |
+| Restore after a rejected edit | Reused | Reused | Reused |
+
+`Rebuilt same` means the key changed and the image stayed byte for byte
+the same. Reuse also passes in those cells. An unknown name in the unused
+function must still give E19 and leave the previous image and key intact.
+The final three images must match a clean build of the edited sources.
+
+### History replay for [#3326](https://github.com/ubugeeei-prod/lyren/issues/3326)
+
+Of 100 commits, 23 caused at least one rebuild. The 92 binaries and 54
+suites stayed in the plan throughout. Of 14,600 requests, 149 rebuilt a
+product. The image changed in 144 cases. The other five rewrote a total
+of 1,030,460 bytes with identical contents.
+
+| Target | Commits | Bytes per image |
+| --- | --- | ---: |
+| `//coda/lift:lift` | `9eedd5aaf`, `125303614` | 96,514 |
+| `//coda/component:compile_component` | `756502b76`, `a324dda37` | 302,824 |
+| `//coda/graph:evaluate` | `66d01f09a` | 231,784 |
+
+All 146 final images and keys matched a clean build. All 54 suites passed
+in both runs. The [earlier replay on #19][replay] covered different commits
+and targets, so the two counts cannot establish a change in cache efficiency.
+
+[replay]: https://github.com/ubugeeei-prod/lyren/issues/19#issuecomment-8048457024
+
+To reproduce on macOS arm64, boot `641dc1208` once and use the absolute
+path to that `lyr` throughout. In a separate worktree at `139c4b84b`,
+populate `.work/dev` with `lyr build --jobs 4` and `lyr test` on all suite
+labels from `lyr plan`. Walk the next 100 commits in this order.
+
+```bash
+git rev-list --reverse --first-parent 139c4b84b..641dc1208
+```
+
+1. Copy the prior `.work/dev` outside the worktree. Switch to the next
+   revision with the original cache in place.
+2. Run `lyr plan`, then `lyr build --jobs 4`. Build each suite from the
+   plan with `lyr build //PACKAGE:SUITE`, up to four in parallel. This
+   measures compilation. Run the suites at the endpoints.
+3. Count existing products whose keys changed. Compare each rebuilt B0
+   image with its previous bytes using `cmp`. Count new products separately.
+   Compare the final `.work/dev` with a clean build of the last revision.
+
+## Earlier measurements
+
 The results below are history. The command was called `lr` and sources ended
 in `.lr` then, and this page writes the new names. The root listed all
 members itself, and a small reader parsed each manifest. A configuration is

@@ -1,0 +1,4 @@
+let env.deps.shared.facade.(identity)
+
+let main : u32 -> u32 :=
+  | _ -> write (identity 65)

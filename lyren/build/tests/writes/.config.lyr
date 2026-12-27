@@ -1,0 +1,15 @@
+let env.std.build.(binary, external, package)
+
+// Replace the app in packages. Two programs use answer, one through
+// the facade. The third calls only identity in that same facade.
+let constant      := external (package := "shared", name := "constant")
+
+let facade        := external (package := "shared", name := "facade")
+
+let direct        := binary (name := "direct",  deps := [constant])
+
+let through       := binary (name := "through", deps := [facade])
+
+let other         := binary (name := "other",   deps := [facade])
+
+let {pub} project := package (targets := [direct, through, other])

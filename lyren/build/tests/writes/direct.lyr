@@ -1,0 +1,4 @@
+let env.deps.shared.constant.(answer)
+
+let main : u32 -> u32 :=
+  | _ -> write (answer 0)
