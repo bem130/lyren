@@ -178,6 +178,9 @@ The [Wire reader](../coda/graph/text.lyr) matches required fields as they
 arrive and selects a [scalar type](../coda/graph/types.lyr) by two bytes
 before checking the rest. [Verifier cases](../tests/compiler/coda/graph/README.md)
 cover malformed fields and types and collisions in instruction names.
+The [dependent specializer](../lyren/compiler/dependent/specialize.md#executing-on-real-inputs)
+drops written zero inputs from calls to supplied operations. The S0 wrapper
+takes the remaining scalars in order.
 The [direct native path](../lyren/coda/README.md) takes staged `u64`
 values. The [natural number checker](../lyren/compiler/dependent/numbers.md)
 multiplies numerals a limb at a time and matches shared variables before

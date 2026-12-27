@@ -71,6 +71,12 @@ explicit arguments, inferred results and ordinary proof terms. Ownership,
 implicit insertion and tactics remain outside this checker. Supplied
 operations must be pure.
 
+[Part 2](replay.lyr) checks that written zero inputs disappear from
+[supplied operations](../../../lyren/compiler/dependent/specialize.md#executing-on-real-inputs)
+at the start, middle and end of a call, including a returned prefix and an
+opaque alias. A bad index still gives E37. With the middle index removed,
+the nested calls must agree with [the binary reference](binary.lyr).
+
 ## Usage annotations
 
 The acceptance rows run as suite 35, apart from the corpus, which fills

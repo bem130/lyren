@@ -54,11 +54,8 @@ input remains, specialization fails at `main` (E46).
 
 An inferred zero keeps its slot in the entry signature, as in
 [constant.lyr](../../../tests/dependent/specialize/constant.lyr).
-Erasure inside the signature of a supplied operation is still missing.
-If a call would pass an erased root input to that operation, the residual
-term has no parameter for it and specialization stops with E47.
 The [native replay](../../../tests/compiler/evidence/replay.lyr) checks the
-generated signatures and runs a function with two erased inputs against
+generated signatures and runs functions with erased inputs against
 [an arithmetic reference](../../../tests/compiler/evidence/binary.lyr).
 
 ## Sharing during checking
@@ -90,11 +87,18 @@ other inputs, use
 [function_entry.lyr](tests/function_entry.lyr).
 It selects `run_specializer true` and emits a function named `specialized`.
 The scalar parameters stay in order. At least one is required. Parameters
-and the result can be `u32` or `bool`. A function parameter must take only
-scalars and return a scalar. Supply its implementation as a pure, total
-S0 function named `opN`, where N is the zero-based position in the full
-signature. The wrapper and operations are separate S0 source, checked by
-C0. Reserve `specialized`, `opN`, `xN` and `vN` for this interface.
+and the result can be `u32` or `bool`. Supply a pure, total operation as `opN`,
+where N is its zero-based position in the full signature. The wrapper and
+operations are separate S0 source, checked by C0. Reserve `specialized`, `opN`,
+`xN` and `vN` for this interface.
+
+The checker validates every argument, including proofs and indices.
+For each call the pass follows the checked function type one binder at a
+time and drops arguments marked `@ 0`. Only the remaining inputs and the
+result must be scalars. For example, given
+`f : forall (x : u32) (n @ 0 : nat) -> u32 -> u32` in position zero,
+`f x 2 y` becomes `op0 x y`. Omit the middle parameter in the S0 wrapper.
+If every input of `f` disappears, supply `op0` as a scalar constant.
 
 For example, [pipeline.lyr](../../../tests/dependent/specialize/pipeline.lyr)
 takes three operations and two numbers. Two paths through the polymorphic
