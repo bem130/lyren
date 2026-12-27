@@ -189,16 +189,17 @@ The `F` asks the lifter for a module that [counts no
 units](../../coda/lift/README.md#programs-of-c0-as-modules). The program does the same, has
 about a third of the bytes and is
 [2.2 to 5.8 times as fast](../../.x/bench/performance.md#generated-programs-through-coda--2026-12-25).
-A program that calls more of the system than to write and to end, such as one that reads a
-file or its arguments, has no module. The [lifter](../../coda/lift/README.md#processes)
-says so with `unsupported import N`, and `link` makes that program. A large unit can also
-be too much for a pass, with `unsupported size`, and takes the same way. So does a program
-with [other workers](turns.md#tasks-on-other-workers), whose table of imports is longer
-than the lifter reads. If one of the filters has an error, `link` makes the program too,
-and the build [says so](../build/next.md#native-programs). The report of the
-build does not tell the two apart, since `through Coda` stands for a unit that needs
-neither S0 nor B0. The size does. On a Mac all of them go to `link`, whose lowerer has
-none of these two actions yet.
+A program that calls more of the system than to write, to end and to ask for the time,
+such as one that reads a file or its arguments, has no module. The
+[lifter](../../coda/lift/README.md#processes) says so with `unsupported import N`, and
+`link` makes that program. A large unit can also be too much for a pass, with
+`unsupported size`, and takes the same way. So does a program with
+[other workers](turns.md#tasks-on-other-workers), whose table of imports is longer than
+the lifter reads. If one of the filters has an error, `link` makes the program too, and
+the build [says so](../build/next.md#native-programs). The report of the build does not
+tell the two apart, since `through Coda` stands for a unit that needs neither S0 nor B0.
+The size does. On a Mac all of them go to `link`, whose lowerer has none of these
+actions yet.
 
 ## Speed
 

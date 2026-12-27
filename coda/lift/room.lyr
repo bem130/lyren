@@ -58,6 +58,9 @@ let {pub} begun    := 3235309
 // Whether the module counts no units.
 let {pub} free := 3235310
 
+// Whether the program asks for the time.
+let {pub} timed := 3235311
+
 // The block where a function that calls itself at its end begins again.
 let {pub} again := 3235312
 

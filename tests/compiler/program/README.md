@@ -15,9 +15,9 @@ its program stop the replay, and it prints how many runs passed.
 
 On Linux on x86-64 each program is built a second time [through
 Coda](../../../lyren/generate/program.md#through-coda) and has to do the same, if it only
-writes and ends. The others also read files or arguments, start programs or use workers, so
-the lifter has to refuse them. The suite fails if fewer than 56 runs go through Coda.
-Raise the number in replay.lyr when new programs do.
+writes, ends and asks for the time. The others also read files or arguments, start
+programs or use workers, so the lifter has to refuse them. The suite fails if fewer than
+67 runs go through Coda. Raise the number in replay.lyr when new programs do.
 
 The checker accepts all of them. The
 [placement replay](../placement/README.md#value-programs) and the

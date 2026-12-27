@@ -53,7 +53,10 @@ A line of [processes.txt](processes.txt) gives [asks.lyr](programs/asks.lyr) suc
 Two of its functions become [imports](../../../../coda/lift/README.md#processes) this way:
 one writes bytes to a stream, the other ends the program. No interpreter of B0 can run that
 image, since the bodies come from a linker. So the line states what the module does, and
-it has to do the same after all passes.
+it has to do the same after all passes. [times.lyr](programs/times.lyr) calls the clock
+that way, which its module imports, so the interpreter says that it cannot run it. The
+[programs of a user](../../program/README.md) run natively, and one of them asks for the
+time.
 
 A line of [changed.txt](changed.txt) has such changes, too, but the image still
 runs. The parts behind them are the input, the output and the end. A branch enters
