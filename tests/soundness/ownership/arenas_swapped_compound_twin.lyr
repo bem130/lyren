@@ -1,0 +1,25 @@
+// attack: the twin of arenas_swapped_compound: keep the second box
+// source: own
+// expect: value 4
+
+let one : box u32 -> u32 :=
+  | (box n) -> n
+
+let both :=
+  | (r : provider) (s : provider) (n : u32) -> match n with
+    | _ when (n * 3 > 6) ∨ (n + 1 = 4) -> (
+      with (alloc r) (box (u32 1)),
+      with (alloc s) (box (u32 2))
+    )
+    | _ -> (with (alloc s) (box (u32 3)), with (alloc r) (box (u32 4)))
+
+let main :=
+  | () -> (
+    let r    := arena 9;
+    let kept := (
+      let s := arena 9;
+      let (_, a) := both r s 2;
+      a
+    );
+    one kept
+  )

@@ -561,7 +561,9 @@ value. Status 1 means it failed and already dropped what it held.
   the arguments. The shared [arm selection](../elaborate/literal_arms.lyr)
   counts each function's visits using its starting word and the total
   decrement per cycle. It tests guards in source order with wrapping
-  word arithmetic.
+  word arithmetic. For [a compound guard](../../tests/compiler/placement/values/call_compound.lyr),
+  it skips visits only while every comparison keeps its answer.
+  An unfinished search on either side leaves the arm unknown.
   If [another function](../../tests/compiler/placement/values/call_mutual_stop.lyr)
   returns the boxes, use its arm row only when all three input words
   have the same region marks in both functions. The ambient and shared

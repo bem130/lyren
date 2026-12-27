@@ -1,5 +1,5 @@
 // Select a result arm for a direct call on a literal u32 or a
-// countdown that passes its providers unchanged to a single exit.
+// countdown with a known provider order at its first reachable exit.
 // Both the checker and the generator use the same first-match rule. They
 // supply the binding test, numeral reader and work limit for their phase.
 // Zero means that the call must keep the union of all possible arms.
@@ -67,11 +67,14 @@ let choose_result :
       | _              -> (0, input_order, 0);
     match true with
       | _ when 0 < arm -> (arm, permutation, source)
-      | _ when literal -> (matching_arm b state first subject value, input_order, 0)
+      | _ when literal -> (
+        let (immediate_arm, _) := matching_arm b state first subject (value, 0) 0;
+        (immediate_arm, input_order, 0)
+      )
       | _              -> (0, input_order, 0)
   )
 
-// Verify every exit, including one that covers zero, then require
+// Check the patterns and coverage at zero, then require
 // one unguarded wildcard with a direct call.
 let countdown_link :
   bytes -> bytes -> u32 -> u32 -> u32 -> bool -> (u32, u32, u32, arm_order) :=
@@ -86,19 +89,27 @@ let countdown_link :
       match true with
         | _ when 0 < next_sibling b pattern -> (0, 0, 0, input_order)
         | _ when 0 < next -> (
-          let bounds := exit_bounds b state subject patterns;
-          let base   := match zero with
-            | true  -> true
-            | false -> span_holds bounds 0;
-          match bounds with
-            | unknown_bounds -> (0, 0, 0, input_order)
-            | _              -> countdown_link b state input subject next base
+          let catch_all := match selector_wildcard b pattern with
+            | true  -> opposite (node_kind b body = tree_guard)
+            | false -> false;
+          match catch_all with
+            | true  -> (0, 0, 0, input_order)
+            | false -> countdown_base b state input subject arm zero
         )
         | _ when opposite zero           -> (0, 0, 0, input_order)
         | _ when 0 < next_sibling b body -> (0, 0, 0, input_order)
         | _ when opposite (selector_wildcard b pattern) -> (0, 0, 0, input_order)
         | _ -> countdown_call b state input subject (unwrapped b body)
     )
+
+let countdown_base :
+  bytes -> bytes -> u32 -> u32 -> u32 -> bool -> (u32, u32, u32, arm_order) :=
+  | b state input subject arm zero ->
+    match arm_test b state subject (first_child b arm) (0, 0) with
+      | unknown_guard -> (0, 0, 0, input_order)
+      | steady_guard (fits, _) ->
+        countdown_link b state input subject (next_sibling b arm)
+          (guard_either zero fits)
 
 let countdown_call :
   bytes -> bytes -> u32 -> u32 -> u32 -> (u32, u32, u32, arm_order) :=
@@ -114,181 +125,222 @@ let countdown_call :
       (owner, clause, stride, order)
     )
 
-// An interval can cross zero: n + 1 < 2 holds for the largest word
-// and zero. Keep an empty interval distinct from an unknown condition.
-let arm_bounds := (
-  | unknown_bounds
-  | no_words
-  | word_span (u32, u32)
-)
-
-let span_holds : arm_bounds -> u32 -> bool :=
-  | bounds value -> match bounds with
-    | word_span (low, high) -> opposite (high - low < value - low)
-    | _                     -> false
-
-let exit_bounds : bytes -> bytes -> u32 -> u32 -> arm_bounds :=
-  | b state subject patterns -> (
-    let pattern := first_child b patterns;
-    let slot    := next_sibling b patterns;
-    let (known, n) := selector_word b pattern;
-    match true with
-      | _ when node_kind b slot = tree_guard -> (
-        let bounds := guard_bounds b state subject (first_child b slot);
-        match true with
-          | _ when selector_wildcard b pattern -> bounds
-          | _ when opposite known              -> unknown_bounds
-          | _ when span_holds bounds n         -> word_span (n, n)
-          | _ -> match bounds with
-            | unknown_bounds -> unknown_bounds
-            | _              -> no_words
-      )
-      | _ when known -> word_span (n, n)
-      | _            -> unknown_bounds
-  )
-
-// Keep just constants, n + c and c - n, using the same u32 arithmetic
-// as the program. A second occurrence of n or a different name gives
-// no evidence. Never evaluate a call to decide a guard.
+// A word in a guard has a value at this visit and a change per
+// subsequent visit, both modulo 2^32. Keep track of a use of the
+// subject even when the change is zero. A different name, possibly
+// signed, is never evidence about this u32 counter.
 let guard_term := (
   | unavailable_word
-  | fixed_guard    u32
-  | shifted_guard  u32
-  | reversed_guard u32
+  | guard_series (bool, u32, u32)
 )
 
-let guard_operand : bytes -> bytes -> u32 -> u32 -> guard_term :=
-  | b state subject expr -> (
+let guard_operand : bytes -> bytes -> u32 -> u32 -> (u32, u32) -> guard_term :=
+  | b state subject expr count -> (
     let node := unwrapped b expr;
     let at   := node_start b node;
     let kind := node_kind  b node;
     match true with
       | _ when opposite (selector_step state at) -> unavailable_word
-      | _ when kind = tree_name  -> match same_selector b state subject node with
-        | true  -> shifted_guard 0
-        | false -> unavailable_word
+      | _ when kind = tree_name  -> (
+        let (value, stride) := count;
+        match same_selector b state subject node with
+          | true  -> guard_series (true, value, 0 - stride)
+          | false -> unavailable_word
+      )
       | _ when kind = tree_infix -> match selector_descend state at with
         | false -> unavailable_word
         | true  -> (
           let first := first_child b node;
-          let x     := guard_operand b state subject first;
-          let y     := guard_operand b state subject (next_sibling b first);
+          let x     := guard_operand b state subject first count;
+          let y     := guard_operand b state subject (next_sibling b first) count;
           let _     := selector_ascend state;
           guard_binary (node_detail b node) x y
         )
       | _ -> (
         let (known, n) := selector_word b node;
         match known with
-          | true  -> fixed_guard n
+          | true  -> guard_series (false, n, 0)
           | false -> unavailable_word
       )
   )
 
+let guard_either : bool -> bool -> bool :=
+  | x y -> match x with
+    | true  -> true
+    | false -> y
+
 let guard_binary : u32 -> guard_term -> guard_term -> guard_term :=
   | op left right -> match left with
-    | fixed_guard n -> match op with
-      | 43 -> guard_add right n
-      | 45 -> match right with
-        | fixed_guard x    -> fixed_guard (n - x)
-        | shifted_guard x  -> reversed_guard (n - x)
-        | reversed_guard x -> shifted_guard (n - x)
-        | unavailable_word -> unavailable_word
-      | 42 -> match right with
-        | fixed_guard x -> fixed_guard (n * x)
-        | _             -> unavailable_word
-      | _  -> unavailable_word
-    | _ -> match right with
-      | fixed_guard n -> match op with
-        | 43 -> guard_add left n
-        | 45 -> guard_add left (0 - n)
-        | _  -> unavailable_word
-      | _             -> unavailable_word
-
-let guard_add : guard_term -> u32 -> guard_term :=
-  | term n -> match term with
-    | fixed_guard x    -> fixed_guard (x + n)
-    | shifted_guard x  -> shifted_guard (x + n)
-    | reversed_guard x -> reversed_guard (x + n)
     | unavailable_word -> unavailable_word
+    | guard_series (a, x, dx) -> match right with
+      | unavailable_word -> unavailable_word
+      | guard_series (c, y, dy) -> (
+        let uses_input := guard_either a c;
+        match op with
+          | 43                 -> guard_series (uses_input, x + y, dx + dy)
+          | 45                 -> guard_series (uses_input, x - y, dx - dy)
+          | 42 when opposite a -> guard_series (c, x * y, x  * dy)
+          | 42 when opposite c -> guard_series (a, x * y, dx * y)
+          | _                  -> unavailable_word
+      )
 
-let guard_bounds : bytes -> bytes -> u32 -> u32 -> arm_bounds :=
-  | b state subject guard -> (
+// A run includes the current visit. The length counts only additional
+// visits on which the answer cannot change. Zero is useful evidence
+// for a direct call, distinct from a test we could not decide.
+let guard_run := (
+  | unknown_guard
+  | steady_guard (bool, u32)
+)
+
+let shorter_run : u32 -> u32 -> u32 :=
+  | x y -> match x < y with
+    | true  -> x
+    | false -> y
+
+// Interpret the change as a signed step. Between wraps the two sides
+// are straight lines. Stop before either wraps or their order changes.
+let before_wrap : u32 -> u32 -> u32 :=
+  | x dx -> match true with
+    | _ when dx = 0          -> 4294967295
+    | _ when dx < 2147483648 -> (4294967295 - x) / dx
+    | _                      -> x / (0 - dx)
+
+// x starts below y. Adding the sign bit puts signed steps in unsigned
+// order. Only a faster lower side can close the gap. In that case the
+// positive difference of the steps fits in one unsigned word.
+let below_run : u32 -> u32 -> u32 -> u32 -> u32 :=
+  | x dx y dy -> (
+    let span := shorter_run (before_wrap x dx) (before_wrap y dy);
+    match dy + 2147483648 < dx + 2147483648 with
+      | true  -> shorter_run span ((y - x - 1) / (dx - dy))
+      | false -> span
+  )
+
+let comparison_run : u32 -> u32 -> u32 -> u32 -> u32 :=
+  | x dx y dy -> match true with
+    | _ when x < y   -> below_run x dx y dy
+    | _ when y < x   -> below_run y dy x dx
+    | _ when dx = dy -> 4294967295
+    | _              -> 0
+
+let guard_compare : u32 -> guard_term -> guard_term -> guard_run :=
+  | op left right -> match left with
+    | unavailable_word -> unknown_guard
+    | guard_series (a, x, dx) -> match right with
+      | unavailable_word -> unknown_guard
+      | guard_series (c, y, dy) -> (
+        let span := comparison_run x dx y dy;
+        match op with
+          | _ when opposite (guard_either a c) -> unknown_guard
+          | 60 -> steady_guard (x < y, span)
+          | 62 -> steady_guard (y < x, span)
+          | 15 -> steady_guard (opposite (y < x), span)
+          | 16 -> steady_guard (opposite (x < y), span)
+          | 61 -> steady_guard (x = y, span)
+          | _  -> unknown_guard
+      )
+
+let join_guards : u32 -> guard_run -> guard_run -> guard_run :=
+  | op left right -> match left with
+    | unknown_guard -> unknown_guard
+    | steady_guard (x, first) -> match right with
+      | unknown_guard -> unknown_guard
+      | steady_guard (y, second) -> (
+        let answer := match true with
+          | _ when op = 11 -> guard_either x y
+          | _ when x       -> y
+          | _              -> false;
+        steady_guard (answer, shorter_run first second)
+      )
+
+// The syntax tree uses 11 for disjunction and 17 for conjunction.
+let guard_test : bytes -> bytes -> u32 -> u32 -> (u32, u32) -> guard_run :=
+  | b state subject guard count -> (
     let test := unwrapped b guard;
+    let at   := node_start  b test;
     let op   := node_detail b test;
     match true with
-      | _ when opposite (node_kind b test = tree_infix) -> unknown_bounds
+      | _ when opposite (node_kind b test = tree_infix) -> unknown_guard
+      | _ when opposite (selector_step state at)        -> unknown_guard
+      | _ when opposite (selector_descend state at)     -> unknown_guard
       | _ -> (
-        let left := first_child b test;
-        let x    := guard_operand b state subject left;
-        let y    := guard_operand b state subject (next_sibling b left);
-        match x with
-          | fixed_guard n -> comparison_bounds op y n true
-          | _ -> match y with
-            | fixed_guard n -> comparison_bounds op x n false
-            | _             -> unknown_bounds
+        let left  := first_child b test;
+        let right := next_sibling b left;
+        let run   := match true with
+          | _ when guard_either (op = 11) (op = 17) ->
+            join_guards op (guard_test b state subject left count)
+              (guard_test b state subject right count)
+          | _ ->
+            guard_compare op (guard_operand b state subject left count)
+              (guard_operand b state subject right count);
+        let _ := selector_ascend state;
+        run
       )
   )
 
-// First find the range for the expression. Undo its shift or reflection
-// to get the range for the original counter. Strict bounds can be empty.
-let comparison_bounds : u32 -> guard_term -> u32 -> bool -> arm_bounds :=
-  | op term n left -> match term with
-    // Even x < 0 might hold when x is a different, signed input.
-    | unavailable_word -> unknown_bounds
-    | fixed_guard _    -> unknown_bounds
-    | _ -> match true with
-      | _ when op = 61            -> counter_span term n n
-      | _ when opposite (op = 60) -> unknown_bounds
-      | _ when left -> match n with
-        | 4294967295 -> no_words
-        | _          -> counter_span term (n + 1) 4294967295
-      | _ -> match n with
-        | 0 -> no_words
-        | _ -> counter_span term 0 (n - 1)
-
-let counter_span : guard_term -> u32 -> u32 -> arm_bounds :=
-  | term low high -> match term with
-    | shifted_guard n  -> word_span (low - n,    high - n)
-    | reversed_guard n -> word_span (n   - high, n    - low)
-    | _                -> unknown_bounds
-
-// Each function sees a descending progression. If its initial word
-// misses the range, the first possible hit is at or below the upper
-// bound, even when the range crosses zero. Stop before subtraction
-// would wrap. A stride of zero means there can be no second visit.
-let exit_steps : (u32, u32) -> arm_bounds -> (bool, u32) :=
-  | count bounds -> (
+// A literal which misses now cannot match until the counter reaches
+// it. Only test its guard on a visit where the pattern actually fits.
+let arm_test : bytes -> bytes -> u32 -> u32 -> (u32, u32) -> guard_run :=
+  | b state subject patterns count -> (
+    let pattern := first_child b patterns;
+    let slot    := next_sibling b patterns;
     let (value, stride) := count;
-    match bounds with
-      | word_span (_, high) -> match true with
-        | _ when span_holds bounds value -> (true,  0)
-        | _ when stride = 0              -> (false, 0)
-        | _ when opposite (high < value) -> (false, 0)
-        | _ -> (
-          let steps := (value - high - 1) / stride + 1;
-          match value / stride < steps with
-            | true  -> (false, 0)
-            | false -> (span_holds bounds (value - steps * stride), steps)
-        )
-      | _                   -> (false, 0)
+    let (known, n) := selector_word b pattern;
+    match true with
+      | _ when 0 < next_sibling b pattern -> unknown_guard
+      | _ when known -> match true with
+        | _ when value = n                -> slot_run b state subject slot count
+        | _ when value < n                -> steady_guard (false, 4294967295)
+        | _ when stride = 0               -> steady_guard (false, 4294967295)
+        | _ when 0 < (value - n) % stride -> steady_guard (false, 4294967295)
+        | _ -> steady_guard (false, (value - n) / stride - 1)
+      | _ when selector_wildcard b pattern -> slot_run b state subject slot count
+      | _                                  -> unknown_guard
   )
 
-// Scan the validated arms in source order. Keep the first tie.
-let nearest_exit :
-  bytes -> bytes -> u32 -> u32 -> (u32, u32) -> (u32, u32) -> (u32, u32) :=
-  | b state subject arm count best -> match true with
-    | _ when next_sibling b arm = 0 -> best
+let slot_run : bytes -> bytes -> u32 -> u32 -> (u32, u32) -> guard_run :=
+  | b state subject slot count -> match node_kind b slot = tree_guard with
+    | true  -> guard_test b state subject (first_child b slot) count
+    | false -> steady_guard (true, 4294967295)
+
+// Stop at the first match. If this is the final unguarded wildcard,
+// the earlier failures tell us how long it will remain selected.
+let matching_arm :
+  bytes -> bytes -> u32 -> u32 -> (u32, u32) -> u32 -> (u32, u32) :=
+  | b state arm subject count span -> match true with
+    | _ when arm = 0 -> (0, 0)
     | _ when opposite (selector_step state (node_start b arm)) -> (0, 0)
+    | _ -> match arm_test b state subject (first_child b arm) count with
+      | unknown_guard -> (0, 0)
+      | steady_guard (fits, more) -> match fits with
+        | true  -> (arm, span)
+        | false -> matching_arm b state (next_sibling b arm) subject count
+          (shorter_run span more)
+
+// Multiplication can cause a wrap on every other visit. Bound the
+// number of intervals per function independently of the input word.
+let guard_run_limit := 64
+
+// Only the last arm recurs. Jump over consecutive visits which are
+// proved to reach it. Do not mistake an exhausted search for a miss:
+// the other function in a cycle might appear to win by default.
+let nearest_exit :
+  bytes -> bytes -> u32 -> u32 -> (u32, u32) -> u32 -> u32 -> (bool, u32, u32) :=
+  | b state subject first count steps fuel -> match fuel with
+    | 0 -> (false, 0, 0)
     | _ -> (
-      let bounds := exit_bounds b state subject (first_child b arm);
-      let (reached, steps) := exit_steps count bounds;
-      let (hit, distance) := best;
-      let closer := match true with
-        | _ when opposite reached -> best
-        | _ when hit = 0          -> (arm, steps)
-        | _ when steps < distance -> (arm, steps)
-        | _                       -> best;
-      nearest_exit b state subject (next_sibling b arm) count closer
+      let (value, stride) := count;
+      let (arm, more) := matching_arm b state first subject count 4294967295;
+      match true with
+        | _ when arm = 0                -> (false, 0, 0)
+        | _ when 0 < next_sibling b arm -> (true, arm, steps)
+        | _ when stride = 0             -> (true, 0,   0)
+        | _ when more < value / stride -> (
+          let skip := more + 1;
+          let next := value - skip * stride;
+          nearest_exit b state subject first (next, stride) (steps + skip) (fuel - 1)
+        )
+        | _                            -> (true, 0, 0)
     )
 
 // An unknown count suffices only for one exit and an unchanged order.
@@ -302,7 +354,7 @@ let direct_exit :
         | _ -> (0,     input_order, 0)
       | swapped_inputs _ -> (0, input_order, 0)
     | true  -> (
-      let (arm, steps) := nearest_exit b state subject first count (0, 0);
+      let (_, arm, steps) := nearest_exit b state subject first count 0 guard_run_limit;
       match steps % 2 with
         | 0 -> (arm, input_order, 0)
         | _ -> (arm, order, 0)
@@ -357,16 +409,19 @@ let cycle_exit :
       | false -> forward + back;
     let first  := first_child b (next_sibling b left);
     let second := first_child b (next_sibling b right);
-    let (a, x) := nearest_exit b state left first (value, stride) (0, 0);
-    let (c, y) := match value < forward with
-      | true  -> (0, 0)
+    let (left_known, a, x) :=
+      nearest_exit b state left first (value, stride) 0 guard_run_limit;
+    let (right_known, c, y) := match value < forward with
+      | true  -> (true, 0, 0)
       | false ->
-        nearest_exit b state right second (value - forward, stride) (0, 0);
+        nearest_exit b state right second (value - forward, stride) 0 guard_run_limit;
     match true with
-      | _ when c = 0 -> (a, cycle_order order reverse (2 * x), 0)
-      | _ when a = 0 -> (c, cycle_order order reverse (2 * y + 1), owner)
-      | _ when y < x -> (c, cycle_order order reverse (2 * y + 1), owner)
-      | _            -> (a, cycle_order order reverse (2 * x), 0)
+      | _ when opposite left_known  -> (0, input_order, 0)
+      | _ when opposite right_known -> (0, input_order, 0)
+      | _ when c = 0                -> (a, cycle_order order reverse (2 * x), 0)
+      | _ when a = 0                -> (c, cycle_order order reverse (2 * y + 1), owner)
+      | _ when y < x                -> (c, cycle_order order reverse (2 * y + 1), owner)
+      | _                           -> (a, cycle_order order reverse (2 * x), 0)
   )
 
 // Four steps always restore the order. After three steps the two
@@ -485,37 +540,3 @@ let selector_literal : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
         | _ when 0 < found -> 0
         | _ -> selector_literal b state next more subject (unwrapped b argument)
     )
-
-// Only a definite mismatch permits continuing. In particular a wildcard
-// with an unknown guard is not a reason to take the following arm.
-let matching_arm : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b state arm subject value -> match true with
-    | _ when arm = 0 -> 0
-    | _ when opposite (selector_step state (node_start b arm)) -> 0
-    | _ -> (
-      let patterns := first_child b arm;
-      let pattern  := first_child b patterns;
-      let slot     := next_sibling b patterns;
-      let next     := next_sibling b arm;
-      let (known, number) := selector_word b pattern;
-      let fits := match known with
-        | true  -> value = number
-        | false -> selector_wildcard b pattern;
-      match true with
-        | _ when 0 < next_sibling b pattern -> 0
-        | _ when opposite fits -> match known with
-          | false -> 0
-          | true  -> matching_arm b state next subject value
-        | _ when opposite (node_kind b slot = tree_guard) -> arm
-        | _ -> guarded_arm b state arm subject value (first_child b slot)
-    )
-
-let guarded_arm : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b state arm subject value guard -> (
-    let bounds := guard_bounds b state subject guard;
-    match bounds with
-      | unknown_bounds -> 0
-      | _ -> match span_holds bounds value with
-        | true  -> arm
-        | false -> matching_arm b state (next_sibling b arm) subject value
-  )

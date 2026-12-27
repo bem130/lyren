@@ -1,4 +1,4 @@
-// attack: the twin of arenas_turn_repeated: open the box before s ends
+// attack: the twin of arenas_turn_repeated: two exchanges keep the first box in r
 // source: own
 // expect: value 1
 
@@ -23,7 +23,7 @@ let main :=
     let kept := (
       let s := arena 4;
       let (a, _) := turn 2 r s;
-      one a
+      a
     );
-    kept
+    one kept
   )

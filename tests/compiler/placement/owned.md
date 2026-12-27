@@ -234,6 +234,9 @@ Each function gives a box of the arena `r` and one of `s`. One box leaves
 | call_changing_odd | Three exchanges put the first box in `s`. | rejected region at the arena `s` |
 | call_changing_second | The second box after three exchanges belongs to `r`. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_changing_stride | Subtracting two from 2 takes just one step. | rejected region at the arena `s` |
+| call_compound | Only `back` sees 4. Its second comparison succeeds. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_compound_inner | The first box needs `s` at this exit. | rejected region at the arena `s` |
+| call_compound_tie | Both guards hold at 3. The first reverses the exchange. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_exits | Counting from 2 to 1 puts the second box in `r`. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_exits_inner | The first box still needs `s` at 1. | rejected region at the arena `s` |
 | call_guarded | The guard first succeeds at 1, after one exchange. | `s+1 r+2 s-1 r-2`, then `value 2` |
@@ -242,6 +245,8 @@ Each function gives a box of the arena `r` and one of `s`. One box leaves
 | call_mutual | Only `turn` swaps. It runs twice in three steps. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_mutual_inner | In two steps `turn` swaps just once. | rejected region at the arena `s` |
 | call_mutual_stop | From 4, `turn` skips 3 and `back` reverses the boxes at 1. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_scaled | Doubling 2147483650 gives 4. After one exchange it gives 2. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_scaled_inner | The first box after the exchange lives in `s`. | rejected region at the arena `s` |
 | call_stride | Subtracting two from 4 twice restores the order. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_stride_skip | The steps from 5 to 3 to 1 skip the exit at 4. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_stride_skip_inner | The second box still needs `s` at 1. | rejected region at the arena `s` |

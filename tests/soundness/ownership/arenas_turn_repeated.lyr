@@ -1,6 +1,6 @@
 // attack: both sides of a comparison depend on the counter
 // source: own
-// expect: unsupported region
+// expect: rejected region
 
 let one : box u32 -> u32 :=
   | (box n) -> n
@@ -22,7 +22,7 @@ let main :=
     let r    := arena 4;
     let kept := (
       let s := arena 4;
-      let (a, _) := turn 2 r s;
+      let (_, a) := turn 2 r s;
       a
     );
     one kept
