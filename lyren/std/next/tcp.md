@@ -52,20 +52,32 @@ arena of its own.
 `accept` and `connect` have the effect `state`, and so may the `body` that they take, since a
 vector has it.
 
+## When a connection closes
+
+After a successful `listen`, `accept` or `connect`, the scope owns the number and
+registers [a close](../../elaborate/results.md#delayed-cleanup) before calling
+`body`. It calls `drop_peer` once, before the caller can see the value, catch a
+failure or observe the winner of a race. The answer of `drop_peer` is discarded.
+If acquisition fails there is nothing to close. Closing an accepted stream leaves
+its listener open.
+
+[Return and failure](../../../tests/next/tcp/released.lyr) and
+[cancellation](../../../tests/next/tcp/cancelled.lyr) bind the same port again.
+Their recorded runs also check the order of the calls.
+[The two ends](../../../tests/next/tcp/peers.run) reuse one number for different
+connections.
+
 ## What this version does not do
 
-A connection is the number that the system gives it, and `body` is what makes sure that
-it is closed. That is for the time being:
+Use a listener or stream only inside its `body`. The checker still lets a callback
+return a stream. The number then names a closed connection or a later one that
+received the same number.
 
-- **A stream can leave its `body`.** Nothing stops a program from giving it back. Then it
-  names a closed connection, or a later one that got the same number.
-- **A task that is given up closes nothing.** If a `race` drops a task inside of a `body`,
-  its connection stays open until the program ends.
-
-In the final form a stream is an owned value that closes itself where its owner ends, as
-`TcpStream` of Rust. The type then refuses the first of these and mends the second. It
-needs [destruction](../../.x/spec/26-destruction.md) of values that a program defines.
-The way there:
+The proposed API distinguishes a scoped loan from an ownership transfer. A test
+for the loan should reject returning it or keeping it in a closure. A separate
+test for the owned form should move the stream out, use it there and observe
+one close when the new owner ends. This needs
+[destruction](../../.x/spec/26-destruction.md) of values that a program defines.
 
 1. `listener` and `stream` become types with a destructor that calls `drop_peer`.
 2. `accept` and `connect` get forms that give the stream itself. `read_into` and `write` borrow

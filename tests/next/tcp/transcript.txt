@@ -4,6 +4,46 @@ value ok (ok (ok 5), ok (ok "hello"))
 $ exec --host refused.run echo.lyr
 value ok (ok (err closed), err refused)
 [0]
+$ exec --host errors.run errors.lyr
+the system could not do it
+something stands there already
+nobody answers there
+value ()
+[0]
+$ exec --host released.run released.lyr
+released
+released
+value ()
+[0]
+$ exec --host cancelled.run cancelled.lyr
+acquired
+returned 2
+released
+waiting
+returned 2
+released
+value ()
+[0]
+$ exec --host peers.run peers.lyr
+value ok (err 7, err 7, true)
+[0]
+$ exec --host rejected.run peers.lyr
+value ok (err 7, ok (err closed), true)
+[0]
+$ exec handled.lyr
+closed 7
+received
+closed 7
+caught
+value ((ok (err (inr 8)), 1), (err 9, 21))
+[0]
+$ exec --native handled.lyr
+closed 7
+received
+closed 7
+caught
+value ((ok (err (inr 8)), 1), (err 9, 21))
+[0]
 $ exec --native echo.lyr
 value ok (ok (ok 5), ok (ok "hello"))
 [0]
@@ -12,6 +52,23 @@ the system could not do it
 something stands there already
 nobody answers there
 value ()
+[0]
+$ exec --native released.lyr
+released
+released
+value ()
+[0]
+$ exec --native cancelled.lyr
+acquired
+returned 2
+released
+waiting
+returned 2
+released
+value ()
+[0]
+$ exec --native peers.lyr
+value ok (err 7, err 7, true)
 [0]
 $ exec --native crew.lyr
 Not completed: the text space is full

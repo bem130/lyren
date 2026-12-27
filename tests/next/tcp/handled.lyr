@@ -1,0 +1,42 @@
+let env.std.net.tcp
+
+let open_port : ref string -> u32 -> result u32 u32 / net
+
+let drop_peer : u32 -> result () u32 / net
+
+let stop : u32 -> a / stop
+
+let net_ops :
+  u32 -> (() -> a / (net, stop, e)) -> (result a u32, u32) / (log, net, e) :=
+  | count (open_port _ _ k) -> k count (ok 7)
+  | count (drop_peer n k)   -> (
+    log "closed ${n}";
+    k (count + 1) (err 5)
+  )
+  | count (stop n _) -> (
+    log "caught";
+    (err n, count)
+  )
+  | count x -> (ok x, count)
+
+let leave : tcp.listener -> u32 / stop :=
+  | _ -> stop 9
+
+let fail_one : bool -> u32 / fail u8, fail u16 :=
+  | true  -> fail (u8  7)
+  | false -> fail (u16 8)
+
+let together : tcp.listener -> u32 / fail (u8 | u16) :=
+  | _ -> (with attempt (fail_one false))?
+
+let main :=
+  | () -> (
+    let failure := with (net_ops 0) (with attempt (tcp.listen "127.0.0.1" 0 together));
+    log "received";
+    let result := with (net_ops 20) (
+      match tcp.listen "127.0.0.1" 0 leave with
+        | ok value -> value
+        | err _    -> u32 0
+    );
+    (failure, result)
+  )
