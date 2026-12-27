@@ -295,7 +295,7 @@ let {super} plus : bytes -> u32 -> u32 -> u32 :=
   | b x y -> match tag_of b y with
     | 0 -> x
     | 2 when first  b y = 0   -> x
-    | 2 when tag_of b x = 68  -> add_constant b (matches b x 0 0) y
+    | 2 when tag_of b x = 68  -> add_constant b x x y 0
     | 68 when tag_of b x = 2  -> plus b y x
     | 68 when tag_of b x = 1  -> insert b x 1 y 0 y
     | 68 when tag_of b x = 69 -> insert b x 1 y 0 y
@@ -347,12 +347,13 @@ let collect : bytes -> u32 -> u32 -> u32 :=
       collect b (third b links) (counted b p count sum)
     )
 
-// The first reversed link holds the old constant, if positive. Add it
-// once, then prepend the products unchanged using a scalar of one.
-let add_constant : bytes -> u32 -> u32 -> u32 :=
-  | b links y -> match tag_of b (first b links) with
-    | 2 -> cross b 0 1 0 (third b links) (plus b (first b links) y)
-    | _ -> cross b 0 1 0 links y
+// Compute the new tail before borrowing the free end of the arena.
+// Adding a positive constant leaves all product coefficients unchanged.
+let add_constant : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b start tail y n -> match tag_of b tail with
+    | 68 when arena.blocks b < 20 * (n + 1) -> arena.reject b 39 (arena.here b)
+    | 68 -> add_constant b start (third b tail) y (n + 1)
+    | _  -> monomials.copy_sum b start (plus b tail y) n
 
 // Insert one product. For x + sum, front holds the original sum and x
 // stays first. For sum + x, front is zero and a match keeps its place.

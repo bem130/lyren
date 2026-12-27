@@ -233,7 +233,7 @@ Reject 13 in place of 12. The control `(c*a+c*b)*(d*b+d*a)` shares
 variables only in the second factors. The term `a*b*c*d` must count
 twice, even though the factors occur in different orders.
 
-For sums S of 12, 19, 24, 26 and 27 distinct variables, compare `(S*S)*(S*S)` with
+For sums S of 12, 19, 24, 26, 27 and 28 distinct variables, compare `(S*S)*(S*S)` with
 `S*(S*(S*S))` and reject an extra unit. With 19 variables, S squared
 has 190 terms. Its square needs 18,145 pairs with repetition in place
 of 36,100 ordered pairs. Both sides have 7,315 multisets of size four.
@@ -248,6 +248,10 @@ For this comparison the final product has a linear left operand.
 At 27 variables there are 27,405 products. Sharing more of their
 tails leaves room for the final multiplication. With the low bits of
 the record hash both the equation and its negative control reached E39.
+At 28 variables there are 31,465 products. A smaller table and
+checking space as each group is read let both sides finish.
+At 22 variables, add one eight times to the fourth power. Compare
+with adding eight once and reject adding nine. Both used to reach E39.
 For 32 variables, `(x0*S+3)^2` must have the cross term `6*x0*S`,
 with `5*x0*S` rejected.
 
@@ -511,8 +515,8 @@ sharing. Check all factors in order and coefficients 1, 2, 4, 1, 4, 4.
 The six groups copy `3*d + 6` factors in all. Allow three records per
 term and two each for the initial and trailing zeros. For d = 2,
 byte 4 leaves exactly 34 records. Copying the groups into links used
-to exhaust the space. For d = 8, byte 5 leaves 58 records, including
-six links since the maximum degree is too high for the direct walk.
+to exhaust the space. For d = 8, byte 5 leaves exactly 52 records.
+Budgeting all six groups at degree eight would exceed that space.
 All six inputs must write K.
 
 - **Equal.** Two trees are one number if and only if they agree at three drawn points

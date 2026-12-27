@@ -205,8 +205,10 @@ When the degree bound leaves room, the checker reads those groups
 directly. It hashes the left factors once per row. The
 [arena](../lyren/compiler/dependent/arena.lyr) uses the high bits of the
 hash to share product tails. [The fourth power check](../tests/compiler/evidence/shared.lyr)
-now covers 27 variables and 27,405 distinct products. With 28 variables
-the same comparison still runs out of space.
+now covers 28 variables and 31,465 distinct products. The table can
+shrink to one more slot than the pair bound. Each group checks its
+own space before the result can overwrite an unread triple. With 29
+variables the same comparison still runs out of space.
 
 Ownership, dependent types and effects come first. The
 [roadmap](../lyren/.x/roadmap.md) says in which order they are finished and then

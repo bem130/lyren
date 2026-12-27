@@ -27,6 +27,8 @@ let verify_shared : bytes -> u32 :=
     let _   := fourth_power dir cli 23 "E38@844";
     let _   := fourth_power dir cli 25 "E38@916";
     let _   := fourth_power dir cli 26 "E38@952";
+    let _   := fourth_power dir cli 27 "E38@988";
+    let _   := shifted_power dir cli;
     let _   := grouped_counts dir cli;
     let _   := large_counts dir cli;
     let _   := near_squares dir cli;
@@ -235,6 +237,20 @@ let fourth_power : bytes -> bytes -> u32 -> bytes -> u32 :=
     let right := append_bytes start (append_bytes start end);
     let whole := append_bytes left  (append_bytes " = " right);
     term_row dir cli (append_bytes head whole) "" " + 1" code
+  )
+
+// The same products occur on both sides. Only the constant changes.
+let shifted_power : bytes -> bytes -> u32 :=
+  | dir cli -> (
+    let names := indexed "x" " " 21;
+    let head  := append_bytes "let add := | (" (append_bytes names " : nat) : ");
+    let s     := variable_sum "x" 21;
+    let ss    := append_bytes s   (append_bytes " * " s);
+    let sq    := append_bytes "(" (append_bytes ss    ")");
+    let power := append_bytes sq  (append_bytes " * " sq);
+    let more  := append_bytes power " + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 = ";
+    let both  := append_bytes head (append_bytes more power);
+    term_row dir cli both " + 8" " + 9" "E38@802"
   )
 
 // Four pairs contribute to x^3. Reject the sum missing 7 * 11.

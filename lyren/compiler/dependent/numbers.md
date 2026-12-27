@@ -96,8 +96,8 @@ separately so that no product is allocated while the table is live.
 
 For m and n nonconstant terms, allow one extra term per side for the
 constant. The bound P on pairs is `(m+1)*(n+1)`, or `(m+1)*(m+2)/2` for
-a square. Check by division that P is smaller than the number of free
-records before forming either product.
+a square. Before multiplying, check by division that the available
+words in whole records cover at least `4*P+1` words.
 
 Evaluate each sum at all ones, including its constant. The product of
 the totals is the sum of all the contributions. They are nonnegative,
@@ -112,26 +112,22 @@ gives the same slot as starting each left product with the right hash.
 In a square the first column visited is the diagonal. Use the left
 coefficient there and twice that coefficient for the rest of the row.
 
-Put the table of 2P+1 words at the cursor. Grow one triple per distinct
-product downwards from the other end of the free space. Each triple
-holds the running coefficient and the first pair's two factor lists.
-This uses at most 5P+1 words, within P+1 records. After the table's
-last use, read triples upwards in reverse order of first occurrence.
+Grow one triple per distinct product downwards from the high end of
+the free space. Each triple holds the running coefficient and the first
+pair's two factor lists. Reserve 3P words for these triples. Give the
+table at the cursor up to 2P+1 of the remaining words. At least P+1
+slots fit, so linear probing always finds a free slot or a matching
+product. A hash match still requires checking all factor counts.
 
-Let g be the number of groups and d the largest degree on the left.
-Merging copies at most d factors. Each counted term takes up to three
-records for the sum cell, numeral and type. Allow two more records
-once for a trailing zero. With at least `(d+3)*g + 2` records free,
-read the triples directly. After i groups there are still at least
-`(d+3)*(g-i)` records free. Each unread triple occupies only 12 bytes
-of a 20-byte record. Read all three words before any
-allocation for the group, since the result can reuse its bytes.
-
-When that degree bound is too high, the usual estimate below may
-still fit. In that case copy all triples into private links (53) over
-the dead table. With at least five records per group the links fit
-below the triples. The three words start at the position field of each
-link. Clear the temporary coefficient from that field after reading it.
+After the table's last use, read the triples upwards in reverse order
+of first occurrence. Read all three words before allocating the group.
+For left degree d, merging copies at most d factors. The sum cell, its
+numeral and type need at most three records. Allow two more for a
+trailing zero. If these d+5 records could reach the next unread triple,
+rewind to the original cursor and use ordinary multiplication. All
+inputs predate the table and the sharing cache checks live records.
+The last group has no unread neighbor. Normal allocation checks the
+arena limit throughout.
 
 If the coefficient bound exceeds one limb, make a contiguous list
 of private links in row order, one per pair, pointing to the two
@@ -185,10 +181,12 @@ left factors of each multiplication and share its right operand.
 
 Adding a normalized sum to itself takes the same linear coefficient-scaling
 path as multiplication by two. Adding zero on either side reuses the sum.
-For a positive numeral on either side, read the same reversed links as
-for scaling. If the old constant is positive, it comes first in the links.
-Add it to the numeral once, then prepend the remaining terms with a scalar
-of one. This takes one link per term and no stack frame per product.
+For a positive numeral on either side, add it to the tail first, so
+even a carry into a new limb finishes before taking scratch space.
+Stack the addresses of the sum cells from the free end downwards.
+Budget one output record per address. Pop the cells to rebuild the
+sum with each original product and coefficient, allocating at most
+one record per step. A popped address is dead before allocation.
 Comparing one shared normal-form record with itself needs no term walk.
 
 For a variable or product x on the left of a sum, find its first match
