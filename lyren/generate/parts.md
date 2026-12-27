@@ -11,14 +11,16 @@ let lr_main :=
     let v1 := 1;
     let v2 := v1 + 1;
     ...
-    part_1 m v32
+    part_7_1 m v32
   )
 // The rest of main.
-let part_1 :=
+let part_7_1 :=
   | (m : bytes) (v1 : u32) : (u32, u32) -> (
     let v2 := v1 + 1;
     ...
 ```
+
+The first number is the one of the function among the declarations.
 
 - **Inputs.** A part takes the words that the rest still names, and those of each value
   that has to be dropped or undone. The others stay behind, so only the words that live

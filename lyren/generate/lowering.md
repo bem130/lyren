@@ -341,8 +341,9 @@ value. Status 1 means it failed and already dropped what it held.
   these is unsupported, and
   any other `string`, as an input of `string` passed on, is a type error.
   `log` takes either one.
-- **Types.** A function is typed by lowering it without output, a callee
-  on its first call, then lowered again with output. Both passes follow
+- **Types.** A function is typed by lowering it, a callee on its first
+  call. That writes a [draft](drafts.lyr) of its text, and the program takes the draft
+  if all that it rests on still holds. Otherwise the function is lowered once more, on
   the same path. A written result type is the function's type, and the
   body is checked against it, as text describes. A match that ends the
   body checks each arm against it, as the checker does, so under `: str`

@@ -3,7 +3,7 @@
 // inside the one before it. So a long sequence is written in parts: where its elements
 // have filled the function, that one ends with a call of the next part,
 //
-//   part_1 m v3 v9
+//   part_7_1 m v3 v9
 //
 // whose inputs are the words that the rest still needs. Those are the words of each
 // local that the rest names and of each value that a part has to drop or to undo. The
@@ -370,10 +370,17 @@ let new_number :=
 // The call of the part, whose inputs keep the order of the variables.
 let emit_next :=
   | (g : bytes) (number : u32) : u32 -> (
-    let _ := emit_text    g "part_";
-    let _ := emit_decimal g number;
-    let _ := emit_text    g " m";
+    let _ := emit_part_name g number;
+    let _ := emit_text g " m";
     emit_planned g 1
+  )
+
+let emit_part_name :=
+  | (g : bytes) (number : u32) : u32 -> (
+    let _ := emit_text g "part_";
+    let _ := emit_decimal g (load_word g 92 - 1);
+    let _ := emit_byte g 95;
+    emit_decimal g number
   )
 
 let emit_planned :=
@@ -447,9 +454,9 @@ let open_text :=
   | (g b : bytes) (number count at : u32) : u32 -> (
     let _ := emit_text g "\n// The rest of ";
     let _ := emit_name g b (declared_name g (load_word g 92 - 1));
-    let _ := emit_text    g ".\nlet part_";
-    let _ := emit_decimal g number;
-    let _ := emit_text    g " :=\n  | (m : bytes)";
+    let _ := emit_text      g ".\nlet ";
+    let _ := emit_part_name g number;
+    let _ := emit_text      g " :=\n  | (m : bytes)";
     let _ := emit_parameters g 0 count;
     let _ := emit_text g " : (u32, u32) -> (";
     let _ := store_word g 36 count;
@@ -569,9 +576,11 @@ let move_up :=
 // Write the parts behind their function. S0 lets a function call a later one.
 let write_laid :=
   | (g : bytes) : u32 -> (
-    let laid := part_word g 12;
+    let base := draft_word g 12;
+    let laid := part_word g 12 - base;
     let used := output_size g;
-    let _    := move_output g used (generate_output_limit - laid) generate_output_limit;
-    let _    := set_part g 12 0;
+    let stop := generate_output_limit - base;
+    let _    := move_output g used (stop - laid) stop;
+    let _    := set_part g 12 base;
     store_word g 12 (used + laid)
   )

@@ -70,7 +70,7 @@ let talks :=
 // Which functions pause, and which name a declared arena, is not known while they get
 // their types. A captured vector may grow in such an arena too.
 let may_talk :=
-  | (g : bytes) (known : u32) : bool -> match generation_quiet g with
+  | (g : bytes) (known : u32) : bool -> match ends_draft g with
     | true  -> true
     | false -> (
       let flags := pause_flags g (shape_code g known - 1);
@@ -150,7 +150,7 @@ let bits_above :=
 
 // The scope of this function keeps its tasks in the machine from now on.
 let note_leaving :=
-  | (g : bytes) : u32 -> match generation_quiet g with
+  | (g : bytes) : u32 -> match ends_draft g with
     | false -> 0
     | true  -> add_flag g (load_word g 92 - 1) pause_away
 
@@ -188,7 +188,7 @@ let keep_home :=
 // The tasks of a scope lie in the machine only since one of them may leave. Then none
 // pauses, so whoever awaits one of them waits for all, as the scope does at its end.
 let only_leaves :=
-  | (g : bytes) : bool -> match generation_quiet g with
+  | (g : bytes) : bool -> match ends_draft g with
     | true  -> false
     | false -> (
       let flags := pause_flags g (load_word g 92 - 1);

@@ -334,8 +334,10 @@ let check_shapes :=
     let _      := match quiet with
       | 0 -> 0
       | _ -> (
+        let _ := store_word g 44 1;
         let _ := decide g b first 0;
-        every_arm g b first 0
+        let _ := every_arm g b first 0;
+        store_word g 44 quiet
       );
     nested
   )

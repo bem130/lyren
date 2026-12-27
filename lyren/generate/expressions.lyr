@@ -86,9 +86,10 @@ let live_entries :=
   | (g : bytes) (entry count : u32) : u32 ->
     count_entries g (unwind_floor g) entry count
 
-// Every live entry, those below the floor of what attempt protects too.
+// Every live entry of the function, those below the floor of what attempt protects too.
 let held_entries :=
-  | (g : bytes) : u32 -> count_entries g 0 (unwind_count g) 0
+  | (g : bytes) : u32 ->
+    count_entries g (load_word g generate_entry_floor) (unwind_count g) 0
 
 let count_entries :=
   | (g : bytes) (floor entry count : u32) : u32 -> match floor < entry with

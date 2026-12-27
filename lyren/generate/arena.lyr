@@ -14,7 +14,7 @@
 //   32  unwind floor: a failure unwinds only entries at or above it
 //   36  variables of the current function
 //   40  groups the current function left open
-//   44  1 while a function is typed without output
+//   44  1 while a function is typed without output, 2 with a draft, see drafts.lyr
 //   48  steps taken
 //   52  nesting depth
 //   56  provider count
@@ -153,6 +153,9 @@ let generate_failure_base := 58328
 
 let generate_never_seen   := 58344
 
+// The unwind entries of the functions around the one that is being lowered.
+let generate_entry_floor := 58352
+
 // The words of the current function that take no level of their own: its inputs and
 // all but one of the words that one let binds, see levels_taken.
 let generate_flat_words := 59372
@@ -263,7 +266,7 @@ let generate_filler_base := 2024564
 // What the inputs of each one reach, 64 bytes, see regions.lyr.
 let generate_reach_base := 2028664
 
-// Free: 1,024 from 6,272, 6,164 from 23,040, 8,668 from 40,664 and 1,020 from 58,352.
+// Free: 1,024 from 6,272, 6,164 from 23,040, 8,668 from 40,664 and 1,016 from 58,356.
 let generate_arena_size := 2094200
 
 // Verdicts. A rejection names the violated rule. Unsupported input and an exhausted limit

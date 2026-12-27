@@ -1,6 +1,6 @@
-// The passes over the functions of a unit. Each function is lowered without output
-// until what is known of it no longer changes. A function is lowered again only if
-// something that it read of another one has changed since.
+// The passes over the functions of a unit. Each function is lowered with no more than a
+// draft of its text until what is known of it no longer changes. A function is lowered
+// again only if something that it read of another one has changed since.
 //
 // These are what the lowering of a function reads that the lowering of another one
 // wrote:
@@ -76,27 +76,52 @@ let read_stale :=
       | true  -> true
       | false -> read_stale g reader (index + 1)
 
+// What a call reads of a function beside its type and its state.
+let known_facts := new (u32, u32, u32, u32, u32, u32)
+
+let facts_of :=
+  | (g : bytes) (index : u32) : known_facts -> (
+    let requests := declared_field g index 1;
+    let served   := declared_field g index 2;
+    let regions  := declared_field g index 3;
+    let places   := spread_word g 0;
+    let (raised, reasons) := recorded_failures g index;
+    known_facts (requests, served, regions, places, raised, reasons)
+  )
+
+let same_facts :=
+  | (g : bytes) (index : u32) (facts : known_facts) : bool -> (
+    let known_facts (requests, served, regions, places, raised, reasons) := facts;
+    match true with
+      | _ when opposite (requests = declared_field g index 1)  -> false
+      | _ when opposite (served = declared_field g index 2)    -> false
+      | _ when opposite (same_failures g index raised reasons) -> false
+      | _ when opposite (places = spread_word g 0)             -> false
+      | _ -> regions = declared_field g index 3
+  )
+
+// Whether the calls that the first pass over a function read, before anything was known
+// of it, read what is known now.
+let first_holds :=
+  | (g b : bytes) (index : u32) (facts : known_facts) : bool -> match true with
+    | _ when generation_failed g -> false
+    | _ when opposite (declared_state g index = 3) -> false
+    | _ when opposite (same_facts g index facts)   -> false
+    | _ -> stated_result g b index = declared_meaning g index
+
 // Lower a function once more. Return whether all that is known of it stays, or else
 // tell those that read it.
 let lower_again :=
   | (g b : bytes) (index : u32) : bool -> (
-    let found    := declared_meaning g index;
-    let requests := declared_field g index 1;
-    let served   := declared_field g index 2;
-    let regions  := declared_field g index 3;
-    let state    := declared_state g index;
-    let places   := spread_word g 0;
-    let (raised, reasons) := recorded_failures g index;
-    let _    := forget_reads g index 0;
-    let ty   := lower_function g b index;
-    let same := match true with
+    let found := declared_meaning g index;
+    let state := declared_state   g index;
+    let facts := facts_of g index;
+    let _     := forget_reads g index 0;
+    let ty    := lower_drafted g b index;
+    let same  := match true with
       | _ when opposite (found = ty) -> false
-      | _ when opposite (requests = declared_field g index 1)  -> false
-      | _ when opposite (served = declared_field g index 2)    -> false
-      | _ when opposite (state = declared_state g index)       -> false
-      | _ when opposite (same_failures g index raised reasons) -> false
-      | _ when opposite (places = spread_word g 0)             -> false
-      | _ -> regions = declared_field g index 3;
+      | _ when opposite (state = declared_state g index) -> false
+      | _                                                -> same_facts g index facts;
     let _ := match same with
       | true  -> 0
       | false -> tell_readers g index 0;

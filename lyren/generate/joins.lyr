@@ -55,8 +55,8 @@ let find_dispatcher :=
 // called too.
 let note_losers :=
   | (g : bytes) (child stop at : u32) : u32 -> match true with
-    | _ when opposite (generation_quiet g) -> 0
-    | _ when generation_failed g           -> 0
+    | _ when opposite (ends_draft g) -> 0
+    | _ when generation_failed g     -> 0
     | _ when child = stop            -> 0
     | _ when pause_register g 32 = 0 -> 0
     | _ -> (

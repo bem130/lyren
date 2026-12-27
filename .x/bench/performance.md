@@ -268,6 +268,33 @@ map, and 29.1 and 28.1 for the split, where `optimize` is the longest one.
 A type that a node stands for is not remembered. That saved another 4 % of the
 instructions and no time, and a row that gives type parameters their types may change.
 
+### A draft of each function
+
+The generator lowered a function without output to find its type and lowered it again to
+write it. That second time took 41 % of the instructions for the map. Now
+[drafts.lyr](../../lyren/generate/drafts.lyr) keeps the text of the first time, and the
+program takes it if all that it rests on still holds. In the units of the conformance
+suites 25,871 of 27,651 functions do. The others pause, use handlers, or call a function
+whose group was found later. A recursive function also keeps its first text if its calls
+of itself read then what is known of it now.
+
+| `next_generate` on | `8bd004a5d` | The next one | Instructions, millions |
+| --- | ---: | ---: | ---: |
+| a program with a map | 9.27 ms | 6.29 ms | 72.0 → 46.2 |
+| one that splits a text | 1.30 ms | 0.97 ms | 5.5 → 3.2 |
+| the 150 longest of 6,192 units | 1,262 ms | 946 ms | |
+| 4 units of a few lines | 0.31 ms | 0.31 ms | |
+
+The first two rows and the last one have the shortest of 151 and of 1,500 runs in turn,
+and the third adds the medians of 9. Its ratios lie between 0.47 and 1.02, half of them
+below 0.74. Of a whole `lyr build`, 31 in turn, the map took 61.5 ms and takes 57.8, and
+the split 26.2 and 25.6. A program that [next_coda](../../lyren/coda/README.md) takes does
+not come here and keeps its time.
+
+All 6,192 units give the same program or verdict as before, but for the names of parts and
+two programs whose parts begin later. The passes without output did not count a word that
+the text takes, met a limit at it, and the parts began early.
+
 ## Linux measurements · 2026-12-21
 
 Blacksmith Linux x86-64, four vCPUs. Each column links to a separate

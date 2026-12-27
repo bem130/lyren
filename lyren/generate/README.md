@@ -80,7 +80,7 @@ output and a verdict. These files follow.
 | | [handlers.lyr](handlers.lyr) lowers handler values, scopes, also those of a function that takes the body, bindings with a handler and `alloc.in`, installs and restores providers and runs what `attempt` protects. |
 | | [functions.lyr](functions.lyr) loads the table, types and emits functions and provides `generate_unit`. |
 | | [entry.lyr](entry.lyr) finds `main`, writes the entry of the program and decides which value it prints. |
-| | [passes.lyr](passes.lyr) lowers a function again when something that it read of another one has changed. |
+| | [passes.lyr](passes.lyr) lowers a function again when something that it read of another one has changed. [drafts.lyr](drafts.lyr) keeps the text that it writes meanwhile and decides whether the program can take it. |
 | | [recursion.lyr](recursion.lyr) finds the functions that call each other and writes each such group as one S0 function. |
 | | [instances.lyr](instances.lyr) finds or makes the instance of a generic function that a call needs. |
 | | [closures.lyr](closures.lyr) makes function values, holds what they need and applies them. [lending.lyr](lending.lyr) finds the places that they hand to a `mut` input, and [copied_parts.lyr](copied_parts.lyr) the elements of which they hold a copy. |
@@ -152,8 +152,10 @@ line of the program says `with floats`, also join
 the files of [floats.files](floats.files) after runtime_quotients.lyr, and if it ends in
 `with host` the files of a [recorded run](../interpret/record.md#who-reads-it) before
 the program. `P` has no restriction either and writes the program of a user, which joins
-[another runtime](program.md). A malformed image, table or answer of `E` is an
-unsupported tree, and a table's links are not checked, as an image's are not.
+[another runtime](program.md). The small letters ask for the same programs without
+[drafts](drafts.lyr), so a test can compare the two. A malformed image, table or answer
+of `E` is an unsupported tree, and a table's links are not checked, as an image's are
+not.
 For example, if the table ends partway through a declaration, the generator
 reports `unsupported tree@0` before emitting any program.
 [Suite 41](../../tests/compiler/placement/) checks this verdict with the same

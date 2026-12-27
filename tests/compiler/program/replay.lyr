@@ -38,7 +38,7 @@ let main :=
     match failed with
       | 0 -> (
         let _ := match has_lowerer tools with
-          | true  -> ensure (66 < twice) "Fewer programs go through Coda.\n"
+          | true  -> ensure (67 < twice) "Fewer programs go through Coda.\n"
           | false -> 0;
         out (cat (literal "programs of a user: ") count (literal " passed\n"))
       )
@@ -368,15 +368,24 @@ let linked :=
     run_filter (under tools "link") (run_filter (under tools "bind") unit)
 
 // The generated program of a source, which every filter must accept. The memory is the
-// power of two of its bytes.
+// power of two of its bytes. Request p lowers each function anew where P may take the
+// draft of an earlier pass, and has to write the same.
 let generated :=
   | (tools source : u32) (memory : bytes) : u32 -> (
     let parse   := under tools "lsp_parse";
     let collect := under tools "next_collect";
     let image   := run_filter parse (append (literal "I") source);
     let table   := append (run_filter collect image) (solved tools image);
-    let request := append (literal "P") (literal memory);
-    run_filter (under tools "next_generate") (cat request image table)
+    let input   := cat (literal memory) image table;
+    let filter  := under tools "next_generate";
+    let text    := run_filter filter (append (literal "P") input);
+    let anew    := run_filter filter (append (literal "p") input);
+    match same text anew with
+      | true  -> text
+      | false -> (
+        let _ := log source;
+        fail "The program differs from the one without drafts.\n"
+      )
   )
 
 // What the checker solved for the generator.

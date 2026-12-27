@@ -77,8 +77,8 @@ and the depth of the next one with the open groups, since C0 reads them on
 the same stack: a pattern of seven list cells with their numerals fits the
 body of a function, and an eighth cell reaches the limit.
 
-Work without output takes steps too. Each walk from an arm down to a place
-that a decision asks about counts as four steps for every pattern on the way,
+Work without output or for a draft takes steps too. Each walk from an arm down to a
+place that a decision asks about counts as four steps for every pattern on the way,
 so fourteen arms that each test other places of three levels reach limit 4. Each
 numeral arm of a match is compared with every earlier one, which counts as
 eight steps. A match of 256 arms, the most that limit 13 allows, takes a third
@@ -116,9 +116,11 @@ the 20 billion of 4 MiB ended at 270 KB, and a program of limit 8 needs up to 40
 15 MiB the [interpreter of Coda](../../coda/graph/README.md), which has as much itself,
 could not hold the generator. The arena takes 2.1 MB beside the 1 MB of the syntax
 arena, with room for the program, and what [known.lyr](known.lyr) remembers of the nodes
-0.7 MB behind it. [A second run](taken.lyr) keeps the tables as far as they are in use
-and a byte of each node, up to 0.3 MB. The generator copies each text that goes into the
-program, so one as large as limit 8 allows takes at most 1 MiB for them. A unit of 240
+0.7 MB behind it. The [drafts](drafts.lyr) of the functions take 0.5 MB, as much as the
+program. One that finds no room there is lowered again instead. [A second
+run](taken.lyr) keeps the tables as far as they are in use and a byte of each node, up
+to 0.3 MB. The generator copies each text that goes into the program, so one as large as
+limit 8 allows takes at most 1 MiB for them. A unit of 240
 small functions gives 98 KB of code. One that reads and writes JSON gives 203 and takes
 297 of the rows of limit 1, and
 [one with CSV, base64, sums and a map](../../tests/next/units/many.lyr)

@@ -95,9 +95,10 @@ let first_kept := 28
 let run_again :=
   | (g b kept : bytes) (last : ending) : u32 -> (
     let _     := lower_loaded g b last;
-    let again := match note_taken g b with
-      | true  -> true
-      | false -> keep_home g;
+    let again := match true with
+      | _ when note_taken g b -> true
+      | _ when keep_home g    -> true
+      | _                     -> gives_up_drafts g;
     match again with
       | false -> 0
       | true  -> (
@@ -105,6 +106,7 @@ let run_again :=
         let _      := clear_registers g (load_word kept 0) generate_taken_base;
         let _      := clear_registers g behind (generate_filler_base + 4);
         let _      := move_tables g kept true;
+        let _      := forget_drafts g;
         let _      := mark_again b kept syntax_node_base (load_word kept 24);
         run_again g b kept last
       )

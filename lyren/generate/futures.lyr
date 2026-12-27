@@ -174,7 +174,7 @@ let fork_future :=
     let known := known_future g b ty at;
     let _     := match owns_storage g known with
       | false -> 0
-      | true  -> match generation_quiet g with
+      | true  -> match ends_draft g with
         | false -> 0
         | true  -> (
           let _ := add_flag g (load_word g 92 - 1) pause_keeps;
@@ -218,7 +218,7 @@ let owns_storage :=
 // Only a task in the machine can own what its future holds. Which functions have such
 // tasks is not known while the functions get their types.
 let moves_futures :=
-  | (g : bytes) : bool -> match generation_quiet g with
+  | (g : bytes) : bool -> match ends_draft g with
     | true  -> true
     | false -> keeps_tasks g
 
@@ -383,14 +383,14 @@ let await_task :=
         let _ := run_tasks g b scope 0 at;
         task_result g record at
       )
-      | _ when generation_quiet g    -> match attempt_reaches g scope with
+      | _ when ends_draft g -> match attempt_reaches g scope with
         | false -> failed_pair (lacking g lacking_expression at)
         | true  -> (
           let _ := add_flag g (load_word g 92 - 1) pause_keeps;
           let _ := set_pause_register g 32 1;
           (child_type g b (load_word g (record + 8)) at, 0)
         )
-      | _                            -> failed_pair (lacking g lacking_expression at)
+      | _                   -> failed_pair (lacking g lacking_expression at)
   )
 
 let await_in_machine :=

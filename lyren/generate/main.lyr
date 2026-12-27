@@ -7,7 +7,8 @@
 // no_alloc. V has none, and its program also prints main's value. These four
 // make the program of a test. P has no restriction and makes the program of a
 // user. One more byte follows it, the power of two of the memory in bytes, from 24 for 16
-// MiB to 30, or 32 more if the user asked for that size. Any other request traps.
+// MiB to 30, or 32 more if the user asked for that size. Any other request traps. The
+// small letters ask for the same programs without the drafts of drafts.lyr.
 let restriction_of :=
   | (request : u32) : u32 -> match request with
     | 71 -> 0
@@ -34,17 +35,24 @@ let size_power :=
 
 let main :=
   | (_ : u32) -> (
-    let request     := read 0;
+    let letter  := read 0;
+    let drafts  := letter < 96;
+    let request := match drafts with
+      | true  -> letter
+      | false -> letter - 32;
     let restriction := restriction_of request;
     let b           := alloc syntax_arena_size;
-    let g           := alloc (generate_known_base + generate_known_size);
+    let g           := alloc generate_draft_end;
     let last        := ending_of request;
-    let root        := load_tree b;
-    let _           := erase_proofs b syntax_node_base;
-    let _           := plain_usages b syntax_node_base;
-    let _           := mark_patterns b syntax_node_base;
-    let _           := generate_unit g b root restriction last;
-    let output_end  := generate_output_base + load_word g 12;
+    let _           := match drafts with
+      | true  -> 0
+      | false -> set_draft g 0 1;
+    let root       := load_tree b;
+    let _          := erase_proofs b syntax_node_base;
+    let _          := plain_usages b syntax_node_base;
+    let _          := mark_patterns b syntax_node_base;
+    let _          := generate_unit g b root restriction last;
+    let output_end := generate_output_base + load_word g 12;
     match generation_verdict g with
       | 0 -> write_range g generate_output_base output_end
       | _ -> report_verdict b g

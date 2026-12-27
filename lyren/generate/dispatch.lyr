@@ -401,7 +401,7 @@ let dispatch :=
   | (g b : bytes) (index : u32) : u32 -> (
     let ty     := dispatched g index;
     let inputs := place_words g ty 0;
-    let _      := match generation_quiet g with
+    let _      := match ends_draft g with
       | true  -> 0
       | false -> (
         let _ := emit_text g "\nlet ";
@@ -414,7 +414,7 @@ let dispatch :=
     let _       := note_status g;
     let _       := admit_place g ty 0 (place_size g + 1);
     let regions := dispatch_arms g b index inputs 0 0;
-    let _       := match generation_quiet g with
+    let _       := match ends_draft g with
       | true  -> 0
       | false -> emit_text g "    | _ -> (1, 0)\n";
     let _ := declare_regions g index regions;
@@ -452,7 +452,7 @@ let dispatch_arms :=
         let held := words_of ty;
         let _    := note_call g code 0;
         let _    := mark_callee g code;
-        let _    := match generation_quiet g with
+        let _    := match ends_draft g with
           | true  -> 0
           | false -> (
             let _ := emit_text    g "    | ";

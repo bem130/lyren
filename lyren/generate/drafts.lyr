@@ -1,0 +1,259 @@
+// The text of a function, written while its type is found. The passes of passes.lyr lower
+// each function at least once before the program can be written, since the text depends
+// on what is known of all of them. For most functions nothing of that changes any more.
+// So a pass writes the text too, as a draft, and the program takes the last draft of a
+// function that still holds. Any other function is lowered once more.
+//
+// The register 44 says what the lowering does: 0 writes the program, 1 writes nothing
+// and 2 writes a draft. A draft reads what the last lowering would read, but for what is
+// known only after the passes:
+//
+//   passes.lyr      what another function wrote. A read that is no longer true lowers
+//                   the function again, and that writes a new draft
+//   calls.lyr       a callee that had no step that fails. It may get one later, so the
+//                   call gets a mark, called_unfailing
+//   pauses.lyr      which functions pause. A draft takes none for one that does. One
+//                   that calls such a function has a flag too, see settle_pauses
+//   recursion.lyr   the group of the function. A callee has all of its group once a
+//                   function outside of it writes the call
+//   ends_draft      all else, as what tasks, handlers and layout queries ask. There the
+//                   draft ends, and the rest of the function only gets its type
+//
+// The helpers and the links that the text uses wait with it, since the program notes them
+// in the order of its functions. A function typed on its first call begins its draft
+// behind the unfinished one of its caller, in the room of the output, and leaves that
+// room as it found it.
+//
+// A pass that writes meets limits that one without output does not. So where a run with
+// drafts ends without a program, the unit is lowered again from the start without them,
+// see taken.lyr, and the verdict is that of the passes without output. A request in a
+// small letter has no drafts at all and has to give the same program. They may differ
+// only where a function is almost full: a pass without output does not count the word
+// that the question for the room of the calls takes, see emit_room. So it can meet a
+// limit that the text does not, and then the parts begin early.
+//
+// The registers at generate_draft_base:
+//
+//   0    1 if this run writes no drafts
+//   4    how many bytes the kept drafts take
+//   8    how many uses the unfinished drafts have noted
+//   12   how many bytes of parts waited when the function began, see parts.lyr
+//   16   how often a function has joined a group
+//   20   the leader of the last group whose width was asked for, plus one, what the
+//        register 16 was then, and the width, see group_width
+//
+// Then come what the functions around wait with, see keep_writing, the uses and two words
+// for each declaration: where its draft starts in the room behind them, plus one, and how
+// long the text is. A draft has the number of its uses, what the register 16 was when it
+// began, the uses and the text.
+let generate_draft_base := generate_known_base + generate_known_size
+
+// For each function around the one that is being lowered.
+let generate_writing_size := 88
+
+let generate_draft_kept   := generate_draft_base + 32
+
+let generate_draft_uses    :=
+  generate_draft_kept + (generate_nesting_limit + 1) * generate_writing_size
+
+let generate_draft_limit   := 1024
+
+let generate_draft_records := generate_draft_uses + generate_draft_limit * 4
+
+let generate_draft_text    := generate_draft_records + generate_declaration_limit * 8
+
+let generate_draft_end     := generate_draft_text + generate_output_limit
+
+let draft_word :=
+  | (g : bytes) (register : u32) : u32 -> load_word g (generate_draft_base + register)
+
+let set_draft :=
+  | (g : bytes) (register value : u32) : u32 ->
+    store_word g (generate_draft_base + register) value
+
+let draft_record :=
+  | (index : u32) : u32 -> generate_draft_records + index * 8
+
+// What a pass that finds the type of a function does.
+let typing_mode :=
+  | (g : bytes) : u32 -> 2 - draft_word g 0
+
+// Whether the function only gets its type, with a draft or without.
+let generation_typing :=
+  | (g : bytes) : bool -> 0 < load_word g 44
+
+// The same where the text needs what is known only after the passes, so a draft ends.
+let ends_draft :=
+  | (g : bytes) : bool -> match load_word g 44 with
+    | 0 -> false
+    | _ -> (
+      let _ := store_word g 44 1;
+      true
+    )
+
+// A call of index needs no check as long as that has no step that fails.
+let called_unfailing := 32
+
+let note_unfailing :=
+  | (g : bytes) (index : u32) : call_kind -> (
+    let _ := match load_word g 92 with
+      | 0 -> 0
+      | _ -> add_mark g (call_mark (load_word g 92 - 1) index) called_unfailing;
+    cannot_fail
+  )
+
+// What a text uses: the links of requests.lyr, or a helper by its number, which is
+// greater.
+let links_used := 0
+
+let note_use :=
+  | (g : bytes) (used : u32) : u32 -> match load_word g 44 with
+    | 0 -> note_used g used
+    | 1 -> 0
+    | _ -> (
+      let count := draft_word g 8;
+      match count < generate_draft_limit with
+        | false -> store_word g 44 1
+        | true  -> (
+          let _ := store_word g (generate_draft_uses + count * 4) used;
+          set_draft g 8 (count + 1)
+        )
+    )
+
+let note_used :=
+  | (g : bytes) (used : u32) : u32 -> match used = links_used with
+    | true  -> set_answer_register g 2 1
+    | false -> note_helper g used 0
+
+// Lower a function to find its type, and keep the draft if it did not end. The function
+// around it goes on with its own text, its parts and the words that a call of it reads.
+let lower_drafted :=
+  | (g b : bytes) (index : u32) : u32 -> match load_word g 44 with
+    | 2 -> (
+      let start := output_size g;
+      let uses  := draft_word g 8;
+      let joins := draft_word g 16;
+      let laid  := part_word g 12;
+      let kept  := keep_writing g;
+      let _     := store_word g (draft_record index) 0;
+      let _     := set_draft g 12 laid;
+      let ty    := lower_function g b index;
+      let _     := match true with
+        | _ when generation_failed g              -> 0
+        | _ when opposite (load_word g 44 = 2)    -> 0
+        | _ when opposite (part_word g 12 = laid) -> 0
+        | _ -> keep_draft g index start uses joins;
+      let _ := restore_writing g kept;
+      ty
+    )
+    | _ -> lower_function g b index
+
+// The words of a call that are written late, the registers of the parts, the room for the
+// calls, the size of the output and the registers 8 and 12. Return where they are kept,
+// which is one place for each level of the functions typed on their first call.
+let keep_writing :=
+  | (g : bytes) : u32 -> (
+    let kept := generate_draft_kept + load_word g 60 * generate_writing_size;
+    let _    := copy_between g g generate_late_base kept 48;
+    let _    := copy_between g g generate_part_base (kept + 48) 24;
+    let _    := store_word g (kept + 72) (load_word g generate_call_rooms);
+    let _    := store_word g (kept + 76) (output_size g);
+    let _    := store_word g (kept + 80) (draft_word g 8);
+    let _    := store_word g (kept + 84) (draft_word g 12);
+    kept
+  )
+
+let restore_writing :=
+  | (g : bytes) (kept : u32) : u32 -> (
+    let _ := copy_between g g kept generate_late_base 48;
+    let _ := copy_between g g (kept + 48) generate_part_base 24;
+    let _ := store_word g generate_call_rooms (load_word g (kept + 72));
+    let _ := store_word g 12 (load_word g (kept + 76));
+    let _ := set_draft g 8 (load_word g (kept + 80));
+    set_draft g 12 (load_word g (kept + 84))
+  )
+
+// Without room for it the function has no draft.
+let keep_draft :=
+  | (g : bytes) (index start uses joins : u32) : u32 -> (
+    let used   := draft_word g 4;
+    let count  := draft_word g 8 - uses;
+    let length := output_size g - start;
+    let text   := used + 8 + count * 4;
+    let end    := text + (length + 3) / 4 * 4;
+    match generate_output_limit < end with
+      | true  -> 0
+      | false -> (
+        let at   := generate_draft_text + used;
+        let from := generate_output_base + start;
+        let _    := store_word g at count;
+        let _    := store_word g (at + 4) joins;
+        let _    := copy_text g g from (from + length) (generate_draft_text + text);
+        let _    := store_word g (draft_record index) (used + 1);
+        let _    := store_word g (draft_record index + 4) length;
+        let _    := set_draft g 4 end;
+        copy_between g g (generate_draft_uses + uses * 4) (at + 8) (count * 4)
+      )
+  )
+
+// Write a function into the program.
+let write_function :=
+  | (g b : bytes) (index : u32) : u32 -> match draft_holds g index with
+    | false -> lower_function g b index
+    | true  -> (
+      let at   := draft_place g index;
+      let text := at + 8 + load_word g at * 4;
+      let _    := use_again g (at + 8) text;
+      emit_all g g text (text + load_word g (draft_record index + 4))
+    )
+
+let draft_place :=
+  | (g : bytes) (index : u32) : u32 ->
+    generate_draft_text + load_word g (draft_record index) - 1
+
+let use_again :=
+  | (g : bytes) (at stop : u32) : u32 -> match at < stop with
+    | false -> 0
+    | true  -> (
+      let _ := note_used g (load_word g at);
+      use_again g (at + 4) stop
+    )
+
+// Whether the text of a function is the one that a lowering would write now.
+let draft_holds :=
+  | (g : bytes) (index : u32) : bool -> match true with
+    | _ when load_word g (draft_record index) = 0   -> false
+    | _ when 0 < pause_flags g index % gives_status -> false
+    | _ when opposite (grouped g index)             -> calls_hold g index 0
+    | _ when load_word g (draft_place g index + 4) = draft_word g 16 ->
+      calls_hold g index 0
+    | _                                                              -> false
+
+let calls_hold :=
+  | (g : bytes) (index callee : u32) : bool -> match callee < declared_count g with
+    | false -> true
+    | true  -> match mask_has (get (g, call_mark index callee)) called_unfailing with
+      | false -> calls_hold g index (callee + 1)
+      | true  -> match mask_has (pause_flags g callee) gives_status with
+        | true  -> false
+        | false -> calls_hold g index (callee + 1)
+
+// Whether a run ended without a program and the unit has to be lowered without drafts,
+// as if there had been no run.
+let gives_up_drafts :=
+  | (g : bytes) : bool -> match true with
+    | _ when opposite (generation_failed g) -> false
+    | _ when draft_word g 0 = 1             -> false
+    | _ -> (
+      let stop := generate_arena_size + generate_pause_size;
+      let _    := clear_registers g generate_arena_size stop;
+      let _    := store_word g generate_taken_base 0;
+      let _    := set_draft g 0 1;
+      true
+    )
+
+let forget_drafts :=
+  | (g : bytes) : u32 -> (
+    let _ := clear_registers g (generate_draft_base + 4) generate_draft_uses;
+    clear_registers g generate_draft_records generate_draft_text
+  )

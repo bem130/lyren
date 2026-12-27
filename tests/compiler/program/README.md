@@ -17,7 +17,12 @@ On Linux on x86-64 each program is built a second time [through
 Coda](../../../lyren/generate/program.md#through-coda) and has to do the same, if it only
 writes, ends and asks for the time. The others also read files or arguments, start
 programs or use workers, so the lifter has to refuse them. The suite fails if fewer than
-67 runs go through Coda. Raise the number in replay.lyr when new programs do.
+68 runs go through Coda. Raise the number in replay.lyr when new programs do.
+
+The generator writes each program twice, with request `P` and with `p`, which takes no
+[draft](../../../lyren/generate/drafts.lyr) of an earlier pass. The two have to be the
+same. The [conformance shards](../../../lyren/.x/tests/) compare `V` and `v` in the same
+way.
 
 The checker accepts all of them. The
 [placement replay](../placement/README.md#value-programs) and the
@@ -26,6 +31,8 @@ events show what happened to each slot.
 
 Each of these changes makes the suite fail:
 
+- A draft that stays although a function of its group was found later: drafts differs
+  from the program without drafts. One that forgets which helpers it uses: fitting does.
 - A division that does not read what the checker proved: refined tests its divisors.
 - A generator or a C0 that writes the digits of `word_and` in another way: the linker
   does not know the function that joins bits. Teach it the new one.

@@ -39,7 +39,7 @@ let lower_query :=
     let (known, number) := match last with
       | 0 -> (false, 0)
       | _ when 0 < next_sibling b last -> (false, 0)
-      | _ when generation_quiet g      -> (true,  0)
+      | _ when ends_draft g            -> (true,  0)
       | _                              -> query_answer b g query argument;
     match known with
       | false -> not_lowered g at

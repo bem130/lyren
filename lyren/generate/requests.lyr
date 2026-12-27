@@ -98,9 +98,7 @@ let lower_asking :=
 let note_links :=
   | (g : bytes) : u32 -> (
     let _ := note_effect g;
-    match generation_quiet g with
-      | true  -> 0
-      | false -> set_answer_register g 2 1
+    note_use g links_used
   )
 
 // Lower a value whose words wait on the unwind stack. Return its type and how many
@@ -186,7 +184,7 @@ let lower_answers :=
     let states := states_type g kept inputs at;
     let start  := waiting_region g (before + 1) words;
     let call   := answer_register g 0 + 1;
-    let _      := match generation_quiet g with
+    let _      := match ends_draft g with
       | true  -> 0
       | false -> set_answer_register g 0 call;
     let first := input_after b (next_sibling b run) inputs;
@@ -331,7 +329,7 @@ let note_answer :=
     let count := answer_register g 1;
     let row   := answer_row count;
     match true with
-      | _ when generation_quiet g            -> 0
+      | _ when ends_draft g -> 0
       | _ when count = generate_answer_limit -> exceeded g exceeded_instances at
       | _ -> (
         let _ := store_word g row operation;

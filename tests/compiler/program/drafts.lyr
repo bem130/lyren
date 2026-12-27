@@ -1,0 +1,192 @@
+// Functions whose text waits as a draft while the text of another one is made. The
+// generator types a function on its first call, so one that stands further down is
+// lowered in the middle of its caller. Both have arms that go on in parts, which wait at
+// the end of the output, and the second one must leave those of the first alone. The
+// replay compares the program with the one that has no drafts.
+let first :=
+  | (n : u32) -> (
+    let a := match n with
+      | 0 -> 1
+      | _ -> (
+        let a1  := mod n   10 + 1;
+        let a2  := mod a1  11 + 2;
+        let a3  := mod a2  12 + 3;
+        let a4  := mod a3  13 + 4;
+        let a5  := mod a4  14 + 5;
+        let a6  := mod a5  15 + 6;
+        let a7  := mod a6  16 + 7;
+        let a8  := mod a7  17 + 8;
+        let a9  := mod a8  18 + 9;
+        let a10 := mod a9  19 + 10;
+        let a11 := mod a10 20 + 11;
+        let a12 := mod a11 21 + 12;
+        let a13 := mod a12 22 + 13;
+        let a14 := mod a13 23 + 14;
+        let a15 := mod a14 24 + 15;
+        let a16 := mod a15 25 + 16;
+        let a17 := mod a16 26 + 17;
+        let a18 := mod a17 27 + 18;
+        let a19 := mod a18 28 + 19;
+        let a20 := mod a19 29 + 20;
+        let a21 := mod a20 30 + 21;
+        let a22 := mod a21 31 + 22;
+        let a23 := mod a22 32 + 23;
+        let a24 := mod a23 33 + 24;
+        let a25 := mod a24 34 + 25;
+        let a26 := mod a25 35 + 26;
+        let a27 := mod a26 36 + 27;
+        let a28 := mod a27 37 + 28;
+        let a29 := mod a28 38 + 29;
+        let a30 := mod a29 39 + 30;
+        let a31 := mod a30 40 + 31;
+        let a32 := mod a31 41 + 32;
+        let a33 := mod a32 42 + 33;
+        let a34 := mod a33 43 + 34;
+        let a35 := mod a34 44 + 35;
+        let a36 := mod a35 45 + 36;
+        let a37 := mod a36 46 + 37;
+        let a38 := mod a37 47 + 38;
+        let a39 := mod a38 48 + 39;
+        let a40 := mod a39 49 + 40;
+        let a41 := mod a40 50 + 41;
+        let a42 := mod a41 51 + 42;
+        a1 + a42 + within a42
+      );
+    a + later (mod a 100)
+  )
+
+let within :=
+  | (n : u32) -> (
+    let c := match n with
+      | 0 -> 2
+      | _ -> (
+        let c1  := mod n   10 + 1;
+        let c2  := mod c1  11 + 2;
+        let c3  := mod c2  12 + 3;
+        let c4  := mod c3  13 + 4;
+        let c5  := mod c4  14 + 5;
+        let c6  := mod c5  15 + 6;
+        let c7  := mod c6  16 + 7;
+        let c8  := mod c7  17 + 8;
+        let c9  := mod c8  18 + 9;
+        let c10 := mod c9  19 + 10;
+        let c11 := mod c10 20 + 11;
+        let c12 := mod c11 21 + 12;
+        let c13 := mod c12 22 + 13;
+        let c14 := mod c13 23 + 14;
+        let c15 := mod c14 24 + 15;
+        let c16 := mod c15 25 + 16;
+        let c17 := mod c16 26 + 17;
+        let c18 := mod c17 27 + 18;
+        let c19 := mod c18 28 + 19;
+        let c20 := mod c19 29 + 20;
+        let c21 := mod c20 30 + 21;
+        let c22 := mod c21 31 + 22;
+        let c23 := mod c22 32 + 23;
+        let c24 := mod c23 33 + 24;
+        let c25 := mod c24 34 + 25;
+        let c26 := mod c25 35 + 26;
+        let c27 := mod c26 36 + 27;
+        let c28 := mod c27 37 + 28;
+        let c29 := mod c28 38 + 29;
+        let c30 := mod c29 39 + 30;
+        let c31 := mod c30 40 + 31;
+        let c32 := mod c31 41 + 32;
+        let c33 := mod c32 42 + 33;
+        let c34 := mod c33 43 + 34;
+        let c35 := mod c34 44 + 35;
+        let c36 := mod c35 45 + 36;
+        let c37 := mod c36 46 + 37;
+        let c38 := mod c37 47 + 38;
+        let c39 := mod c38 48 + 39;
+        let c40 := mod c39 49 + 40;
+        let c41 := mod c40 50 + 41;
+        let c42 := mod c41 51 + 42;
+        c1 + c42
+      );
+    c * 3
+  )
+
+let later :=
+  | (n : u32) -> (
+    let b := match n with
+      | 0 -> 3
+      | _ -> (
+        let b1  := mod n   10 + 1;
+        let b2  := mod b1  11 + 2;
+        let b3  := mod b2  12 + 3;
+        let b4  := mod b3  13 + 4;
+        let b5  := mod b4  14 + 5;
+        let b6  := mod b5  15 + 6;
+        let b7  := mod b6  16 + 7;
+        let b8  := mod b7  17 + 8;
+        let b9  := mod b8  18 + 9;
+        let b10 := mod b9  19 + 10;
+        let b11 := mod b10 20 + 11;
+        let b12 := mod b11 21 + 12;
+        let b13 := mod b12 22 + 13;
+        let b14 := mod b13 23 + 14;
+        let b15 := mod b14 24 + 15;
+        let b16 := mod b15 25 + 16;
+        let b17 := mod b16 26 + 17;
+        let b18 := mod b17 27 + 18;
+        let b19 := mod b18 28 + 19;
+        let b20 := mod b19 29 + 20;
+        let b21 := mod b20 30 + 21;
+        let b22 := mod b21 31 + 22;
+        let b23 := mod b22 32 + 23;
+        let b24 := mod b23 33 + 24;
+        let b25 := mod b24 34 + 25;
+        let b26 := mod b25 35 + 26;
+        let b27 := mod b26 36 + 27;
+        let b28 := mod b27 37 + 28;
+        let b29 := mod b28 38 + 29;
+        let b30 := mod b29 39 + 30;
+        let b31 := mod b30 40 + 31;
+        let b32 := mod b31 41 + 32;
+        let b33 := mod b32 42 + 33;
+        let b34 := mod b33 43 + 34;
+        let b35 := mod b34 44 + 35;
+        let b36 := mod b35 45 + 36;
+        let b37 := mod b36 46 + 37;
+        let b38 := mod b37 47 + 38;
+        let b39 := mod b38 48 + 39;
+        let b40 := mod b39 49 + 40;
+        let b41 := mod b40 50 + 41;
+        let b42 := mod b41 51 + 42;
+        b1 + b42
+      );
+    b * 2
+  )
+
+// A call of even is lowered before anything tells that even and odd are one group.
+let asks :=
+  | (n : u32) -> even n ∨ even (n + 1)
+
+let even : u32 -> bool / diverge :=
+  | (n : u32) -> match n with
+    | 0 -> true
+    | _ -> odd (n - 1)
+
+let odd : u32 -> bool / diverge :=
+  | (n : u32) -> match n with
+    | 0 -> false
+    | _ -> even (n - 1)
+
+// The call of side is lowered while down has no step that fails, which comes behind it.
+let down : u32 -> u32 -> u32 / diverge, fail zero_divisor :=
+  | (n : u32) (m : u32) -> match n with
+    | 0 -> 0
+    | _ -> side (n - 1) m + div 100 m
+
+let side : u32 -> u32 -> u32 / diverge, fail zero_divisor :=
+  | (n : u32) (m : u32) -> match n with
+    | 0 -> 1
+    | _ -> down (n - 1) m * 2
+
+let main :=
+  | () -> (
+    log "${first 7} ${first 0}";
+    log "${asks 5} ${down 9 7}";
+    down 4 3
+  )

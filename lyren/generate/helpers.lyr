@@ -85,9 +85,7 @@ let emit_helper_name :=
 // Write the name of a helper that the program calls and note that it does.
 let call_helper :=
   | (g : bytes) (kind of : u32) : u32 -> (
-    let _ := match generation_quiet g with
-      | true  -> 0
-      | false -> note_helper g (kind * 262144 + of) 0;
+    let _ := note_use g (kind * 262144 + of);
     emit_helper_name g kind of
   )
 

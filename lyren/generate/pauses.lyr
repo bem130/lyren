@@ -120,7 +120,7 @@ let wrapper_record :=
 // Whether a call of a function may give the status 3. That is known once all functions
 // have their types.
 let may_pause :=
-  | (g : bytes) (index : u32) : bool -> match generation_quiet g with
+  | (g : bytes) (index : u32) : bool -> match generation_typing g with
     | true  -> false
     | false -> mask_has (pause_flags g index) pause_gives
 
@@ -130,7 +130,7 @@ let pauses_itself :=
 
 // Whether the function being lowered keeps its tasks in the machine.
 let keeps_tasks :=
-  | (g : bytes) : bool -> match generation_quiet g with
+  | (g : bytes) : bool -> match generation_typing g with
     | true  -> false
     | false -> (
       let flags := pause_flags g (load_word g 92 - 1);
@@ -267,7 +267,7 @@ let lower_turn :=
       | true  -> live_entries g last 0 = 0
       | false -> false;
     let direct := passes_pause g ends true;
-    let paused := opposite (generation_quiet g);
+    let paused := opposite (ends_draft g);
     let (status, value) := open_step g direct at;
     let _ := open_turns g paused;
     let _ := match asks with
@@ -618,7 +618,7 @@ let restart_arms :=
 
 // A function starts with its inputs and without a group.
 let begin_pauses :=
-  | (g : bytes) (inputs : u32) : u32 -> match generation_quiet g with
+  | (g : bytes) (inputs : u32) : u32 -> match generation_typing g with
     | true  -> 0
     | false -> (
       let _ := clear_registers g (generate_arena_size + 4) (generate_arena_size + 16);
@@ -643,20 +643,20 @@ let refuse_kept :=
 
 // Whether the program of a function that goes on is being written.
 let goes_on :=
-  | (g : bytes) : bool -> match generation_quiet g with
+  | (g : bytes) : bool -> match generation_typing g with
     | true  -> false
     | false -> 0 < pause_register g 0
 
 let end_pauses :=
   | (g : bytes) (index : u32) : u32 -> match true with
-    | _ when generation_quiet g -> 0
-    | _ when goes_on g          -> 0
-    | _                         -> put (g, point_count index, pause_register g 4)
+    | _ when generation_typing g -> 0
+    | _ when goes_on g           -> 0
+    | _                          -> put (g, point_count index, pause_register g 4)
 
 // The code that a handler runs for a request, and a future that no scope serves, may
 // not pause.
 let refuse_pause :=
   | (g : bytes) (index flag at : u32) : u32 -> match true with
-    | _ when generation_quiet g -> 0
+    | _ when generation_typing g                 -> 0
     | _ when mask_has (pause_flags g index) flag -> lacking g lacking_expression at
     | _                                          -> 0

@@ -206,8 +206,7 @@ let kept_row :=
       let place := product_place row;
       let _     := match true with
         | _ when generation_failed g -> 0
-        | _ when generation_quiet g  -> 0
-        | _                          -> note_helper g (helper_kept * 262144 + place) 0;
+        | _                          -> note_use g (helper_kept * 262144 + place);
       place
     )
 

@@ -30,7 +30,7 @@ let kind_of_call :=
     | _ when in_one_group g index (load_word g 92 - 1) -> may_fail
     | _ when may_pause g index -> may_fail
     | _ when mask_has (pause_flags g index) gives_status -> may_fail
-    | _                                                  -> cannot_fail
+    | _                                                  -> note_unfailing g index
 
 let in_one_group :=
   | (g : bytes) (first second : u32) : bool ->
@@ -52,9 +52,9 @@ let note_status :=
       | 0 -> 0
       | _ -> add_flag g (load_word g 92 - 1) gives_status;
     match true with
-      | _ when first = 0          -> 0
-      | _ when generation_quiet g -> 0
-      | _                         -> lacking g lacking_expression 0
+      | _ when first = 0           -> 0
+      | _ when generation_typing g -> 0
+      | _                          -> lacking g lacking_expression 0
   )
 
 // How many steps with a check the lowering met. A match or a part that has none gives
