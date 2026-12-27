@@ -61,6 +61,14 @@ also meet the target atomic requirement. Expose pointer operations only
 with certified provenance-preserving lowering. No arithmetic on pointer
 cells or implicit reinterpretation of an aggregate.
 
+A cell may also hold a sum whose constructors have no payload and which has no
+type parameter, or a [refinement](09-types.md) of one. It admits load, store, swap
+and comparison. Fetch operations reject it, since its values have no
+arithmetic, order or bits. The implementation selects one of the integer widths
+above for the cell. A program cannot observe the width or the number that stands
+for a constructor. Every operation names a constructor of the sum, so no cell
+ever holds another number.
+
 | Operation | Legal orders |
 | --- | --- |
 | load | relaxed, acquire, seq_cst |
@@ -74,7 +82,7 @@ read half, release the write half, acq_rel both. A fence requires the
 corresponding atomic communication specified by N4861 to publish data.
 
 Comparison uses storage identity of the supported scalar, independent of
-overloaded equality. compare_exchange and compare_exchange_weak take the
+overloaded equality. Two states are identical if they have the same constructor. compare_exchange and compare_exchange_weak take the
 cell, expected, desired, success order and failure order. Return the old
 value as a `result t t`, under ok on success and under err on failure. Success is one RMW. Failure reads only.
 Only weak may fail on equality. So the constructor tells whether the cell was
