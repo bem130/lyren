@@ -96,7 +96,15 @@ let lent_use :=
 let name_use :=
   | (b v : bytes) (name head k node : u32) : u32 -> match lends_shared v name with
     | true  -> use_lent
-    | false -> lent_use (use_here b v head k node)
+    | false -> match head with
+      | 0 -> 0
+      // A bare statement consumes its value, as evaluate_sequence
+      // discards it before the next statement or at a trailing semicolon.
+      | _ when node_kind b head = tree_sequence ->
+        match next_sibling b name + node_detail b head with
+          | 0 -> 0
+          | _ -> 2
+      | _                                       -> lent_use (use_here b v head k node)
 
 // How a use of a part takes it. A number, a truth value or a text owns nothing,
 // whatever the place holds later, so its use copies it, unless it goes to an input that
