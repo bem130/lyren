@@ -191,7 +191,7 @@ let read_names : bytes -> bytes -> bytes -> u32 -> bool :=
       let _ := group_reset g;
       let _ := declare_names b e g (first_child b root);
       let _ := classify_declarations b e g;
-      let _ := go_on e;
+      let _ := forget_verdict e;
       let _ := list_names b g syntax_node_base;
       let _ := find_operations  b e g syntax_node_base;
       let _ := find_annotations b e g syntax_node_base;
@@ -207,9 +207,6 @@ let read_names : bytes -> bytes -> bytes -> u32 -> bool :=
       true
     )
 
-let go_on : bytes -> u32 :=
-  | e -> store_word e verdict_kind 0
-
 let declare_names : bytes -> bytes -> bytes -> u32 -> u32 :=
   | b e g node -> match node with
     | 0 -> 0
@@ -221,7 +218,7 @@ let declare_names : bytes -> bytes -> bytes -> u32 -> u32 :=
       let _ := match selects b name with
         | true  -> declare_imported b e name (section_of b (next_sibling b node))
         | false -> declare_name b e name (declaration_body b name);
-      let _ := go_on e;
+      let _ := forget_verdict e;
       declare_names b e g (next_sibling b node)
     )
 
@@ -264,7 +261,7 @@ let declare_listed : bytes -> bytes -> u32 -> u32 -> u32 :=
         | true  -> first_child b element
         | false -> element;
       let _ := declare_name b e name select;
-      let _ := go_on e;
+      let _ := forget_verdict e;
       declare_listed b e select (next_sibling b element)
     )
 
@@ -284,7 +281,7 @@ let read_uses : bytes -> bytes -> bytes -> u32 -> u32 :=
     | false -> 0
     | true  -> (
       let _ := read_references b e g index;
-      let _ := go_on e;
+      let _ := forget_verdict e;
       read_uses b e g (index + 1)
     )
 

@@ -12,7 +12,15 @@ let env.core.num.(u32)
 let env.s0.mem.(bytes, get, put)
 
 let open_numeral : bytes -> bytes -> u32 -> u32 :=
-  | b e node -> new_type e type_numeral 0 0 node (node_start b node)
+  | b e node -> (
+    let made := new_type e type_numeral 0 0 node (node_start b node);
+    let _    := store_word e last_numeral made;
+    made
+  )
+
+// The newest type of a numeral, which the checker may have given back since, or zero. The
+// word stands between the rows of stable.lyr and those of field_moves.lyr.
+let last_numeral := 87892
 
 // Whether a type, as resolve gives it, is that of a numeral that has met none.
 let is_open : bytes -> u32 -> bool :=
@@ -138,7 +146,13 @@ let blame_numeral : bytes -> u32 -> bool :=
 // The types that a local's value left open, from the record t on, are those of
 // all its uses.
 let share_numerals : bytes -> bytes -> u32 -> u32 :=
-  | b e t -> each_numeral b e t share_types
+  | b e t -> match none_open e t with
+    | true  -> 0
+    | false -> each_numeral b e t share_types
+
+// Whether no type of a numeral or of a text was made from the record t on.
+let none_open : bytes -> u32 -> bool :=
+  | e t -> newer (load_word e last_numeral) (load_word e last_text) < t
 
 // Only the binding itself can supply its digits. An inferred use shares
 // the stored type, so it cannot coexist with uses at different widths.
@@ -214,10 +228,12 @@ let check_number_use : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
 // the record t on. Each numeral has to fit its type. The uses of the declaration
 // share a type that is still open, as those of a local do.
 let close_numerals : bytes -> bytes -> u32 -> u32 :=
-  | b e t -> (
-    let _ := each_numeral b e t check_values;
-    each_numeral b e t take_default
-  )
+  | b e t -> match none_open e t with
+    | true  -> 0
+    | false -> (
+      let _ := each_numeral b e t check_values;
+      each_numeral b e t take_default
+    )
 
 // What a walk over the types of numerals does with each.
 let numeral_walk := (

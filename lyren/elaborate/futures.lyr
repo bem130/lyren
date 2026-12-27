@@ -132,7 +132,10 @@ let retain : bytes -> bytes -> u32 -> u32 :=
     let _    := end_effects e saved_effects;
     let made := new_type e type_future ty answer latent at;
     let _    := match took with
-      | true  -> add_note e made note_duty
+      | true  -> (
+        let _ := store_word e no_duty 0;
+        add_note e made note_duty
+      )
       | false -> 0;
     captured_type b e made word at
   )

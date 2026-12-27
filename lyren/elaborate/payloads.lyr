@@ -44,9 +44,10 @@ let payloads_free : bytes -> u32 -> bool :=
 let raises_loans : bytes -> u32 -> bool :=
   | e callee -> (
     let f := resolve e callee;
-    match type_kind e f = type_arrow with
-      | false -> false
-      | true  -> match raised_by e (call_effects e (type_effects e f)) with
+    match true with
+      | _ when opposite (type_kind e f = type_arrow) -> false
+      | _ when type_effects e f = 0 -> raises_loans e (type_second e f)
+      | _ -> match raised_by e (call_effects e (type_effects e f)) with
         | raises_none   -> raises_loans e (type_second e f)
         | raises_some   -> true
         | raises_type _ -> true

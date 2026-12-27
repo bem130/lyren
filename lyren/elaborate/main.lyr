@@ -167,9 +167,10 @@ let main : u32 -> u32 :=
   | _ -> (
     let request := read 0;
     let b       := alloc spelled_tree_size;
-    let e       := match request with
-      | 75 -> alloc traced_size
-      | _  -> alloc check_size;
+    let e       := alloc traced_size;
+    let _       := match request with
+      | 75 -> store_word e trace_asked 1
+      | _  -> 0;
     let _ := match request with
       | 67 -> elaborate_whole b e (load_tree b)
       | 75 -> elaborate_whole b e (load_tree b)

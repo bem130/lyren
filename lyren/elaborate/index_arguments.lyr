@@ -4,7 +4,7 @@
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.io.(write)
-let env.s0.mem.(alloc, bytes, get, size)
+let env.s0.mem.(alloc, bytes, get)
 
 let dimension_heads := settle_arena_size + syntax_node_limit
 
@@ -12,13 +12,13 @@ let dimension_rows  := dimension_heads + syntax_node_limit * 2
 
 let dimension_end   := dimension_rows + 4096 * 12
 
-let checked_arena : u32 -> bytes :=
+let is_image : u32 -> bool :=
   | tag -> match tag with
-    | 826496076 -> alloc settle_arena_size
-    | 827151436 -> alloc settle_arena_size
-    | 827020364 -> alloc dimension_heads
-    | 843797580 -> alloc dimension_end
-    | _         -> alloc (write 256)
+    | 826496076 -> true
+    | 827151436 -> true
+    | 827020364 -> true
+    | 843797580 -> true
+    | _         -> false
 
 // LTK2 adds a count and twelve bytes per equation. Replace each node
 // number by the next row for the same node. Walking backwards keeps the
@@ -188,12 +188,10 @@ let length_equation :
     )
 
 let show_dimensions : bytes -> bytes -> bytes -> u32 -> u32 -> bool -> u32 :=
-  | b e out n node result -> match size e = dimension_end with
-    | false -> 0
-    | true  -> (
-      let start := dimension_heads + (node - syntax_node_base) / 10;
-      dimension_lines b e out n node result (load_half e start)
-    )
+  | b e out n node result -> (
+    let start := dimension_heads + (node - syntax_node_base) / 10;
+    dimension_lines b e out n node result (load_half e start)
+  )
 
 let dimension_lines :
   bytes -> bytes -> bytes -> u32 -> u32 -> bool -> u32 -> u32 :=
@@ -238,9 +236,7 @@ let equation_text : bytes -> bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
   )
 
 let index_role : bytes -> u32 -> u32 :=
-  | e arg -> match size e = settle_arena_size with
-    | true  -> 0
-    | false -> show_role (get (e, settle_arena_size + (arg - syntax_node_base) / 20))
+  | e arg -> show_role (get (e, settle_arena_size + (arg - syntax_node_base) / 20))
 
 let show_role : u32 -> u32 :=
   | role -> match role with

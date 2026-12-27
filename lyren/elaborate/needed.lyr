@@ -160,7 +160,7 @@ let needed_lines : bytes -> bytes -> bytes -> u32 -> u32 :=
       let _ := load_rows g 0;
       let _ := declare_each b e (first_child b root);
       let _ := classify_declarations b e g;
-      let _ := store_word e verdict_kind 0;
+      let _ := forget_verdict e;
       note_words b e g root 0 0
     )
 
@@ -180,7 +180,7 @@ let note_words : bytes -> bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
             index
           );
         let _ := read_references b e g index;
-        let _ := store_word e verdict_kind 0;
+        let _ := forget_verdict e;
         note_words b e g root (index + 1) begun
       )
 
@@ -206,7 +206,7 @@ let declare_each : bytes -> bytes -> u32 -> u32 :=
     | _ -> (
       let next := next_sibling b node;
       let _    := collect_one b e node;
-      let _    := store_word e verdict_kind 0;
+      let _    := forget_verdict e;
       declare_each b e next
     )
 

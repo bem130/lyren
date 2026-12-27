@@ -370,51 +370,55 @@ let free_within : bytes -> u32 -> sought -> u32 -> u32 -> u32 -> u32 :=
     let kind := type_kind e t;
     let left := budget - 1;
     match kind with
-      | _ when budget < 2              -> 0
-      | _ when depth = 0               -> 0
-      | _ when opposite (has_room e 0) -> 0
-      | _ when t = 0               -> left
+      | _ when budget < 2          -> 0
+      | _ when depth = 0           -> 0
       | _ when kind < type_nominal -> left
       | _ when kind - type_u64 < 8 -> left
       | _ when kind - type_ptr < 8 -> left
-      | _ when kind = type_never   -> left
-      | _ when kind = type_failure -> left
-      | _ when kind = type_has     -> left
-      | _ when kind = type_feature -> left
-      | _ when laned_type e t      -> left
-      | 42 when 0 < inside         -> left
-      | _ when stores_nothing e t what -> left
-      | _ when stays_bound e t what    -> 0
-      | 43 -> free_sum e t what inside depth left
-      | 42 -> free_letter e t what left
-      | 11 -> free_letter e t what left
-      | 33 -> free_both e t what inside depth left
-      | 44 -> free_both e t what inside depth left
-      | 48 -> free_both e t what inside depth left
-      | 6  -> free_within e (type_second e t) what inside depth left
-      | 7  -> free_within e (type_first  e t) what inside depth left
-      | 15 -> free_cell e t what inside depth left
-      | 27 -> free_within e (type_first e t) what inside depth left
-      | 29 -> free_within e (type_first e t) what inside depth left
-      | 30 -> free_vector e t what inside depth left
-      | 46 -> free_within e (type_first e t) what inside depth left
-      | 57 -> free_within e (type_first e t) what inside depth left
-      | 58 -> free_within e (type_first e t) what inside depth left
-      | 68 -> free_within e (type_first e t) what inside depth left
-      | 69 -> free_within e (type_first e t) what inside depth left
-      | _ when kind - 74 < 6  -> free_within e (type_first e t) what inside depth left
-      | _ when leaf_kind kind -> left
-      | 16 -> free_record e t what inside depth left
-      | 8  -> free_holder e t what inside depth left
-      | 9  -> free_holder e t what inside depth left
-      | 10 -> free_holder e t what inside depth left
-      | 14 -> free_holder e t what inside depth left
-      | 18 when owes_free e t -> left
-      | 18 -> free_holder e t what inside depth left
-      | 28 -> free_holder e t what inside depth left
-      | 51 -> free_holder e t what inside depth left
-      | _  -> free_letter e t what left
+      | _                          -> free_part e t kind what inside depth left
   )
+
+// The kinds that walks meet most often come first.
+let free_part : bytes -> u32 -> u32 -> sought -> u32 -> u32 -> u32 -> u32 :=
+  | e t kind what inside depth left -> match kind with
+    | _ when opposite (has_room e 0) -> 0
+    | 43                 -> free_sum e t what inside depth left
+    | 42 when 0 < inside -> left
+    | _ when stores_nothing e t what -> left
+    | 42 -> free_letter e t what left
+    | 44 -> free_both   e t what inside depth left
+    | 10 -> free_holder e t what inside depth left
+    | 8  -> free_holder e t what inside depth left
+    | 7  -> free_within e (type_first  e t) what inside depth left
+    | 6  -> free_within e (type_second e t) what inside depth left
+    | 16 -> free_record e t what inside depth left
+    | 33 -> free_both   e t what inside depth left
+    | 11 -> free_letter e t what left
+    | 48 -> free_both   e t what inside depth left
+    | 9  -> free_holder e t what inside depth left
+    | 14 -> free_holder e t what inside depth left
+    | 18 when owes_free e t -> left
+    | 18 -> free_holder e t what inside depth left
+    | 28 -> free_holder e t what inside depth left
+    | 15 -> free_cell   e t what inside depth left
+    | 27 -> free_within e (type_first e t) what inside depth left
+    | 29 -> free_within e (type_first e t) what inside depth left
+    | 30 -> free_vector e t what inside depth left
+    | 45 -> left
+    | 46 -> free_within e (type_first e t) what inside depth left
+    | 51 -> free_holder e t what inside depth left
+    | 57 -> free_within e (type_first e t) what inside depth left
+    | 65 -> left
+    | 67 -> left
+    | 81 -> left
+    | _ when laned_type e t       -> left
+    | _ when stays_bound e t what -> 0
+    | 58 -> free_within e (type_first e t) what inside depth left
+    | 68 -> free_within e (type_first e t) what inside depth left
+    | 69 -> free_within e (type_first e t) what inside depth left
+    | _ when kind - 74 < 6  -> free_within e (type_first e t) what inside depth left
+    | _ when leaf_kind kind -> left
+    | _                     -> free_letter e t what left
 
 // Both words of these kinds hold parts, see holds_second.
 let free_both : bytes -> u32 -> sought -> u32 -> u32 -> u32 -> u32 :=

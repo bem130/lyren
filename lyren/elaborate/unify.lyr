@@ -11,9 +11,7 @@ let find_parameter : bytes -> bytes -> u32 -> u32 -> u32 :=
     | _ -> find_parameter b e name (type_second e parameter)
 
 let walk_into : bytes -> u32 -> bool :=
-  | e at -> match elaborate_steps e 3 at with
-    | true  -> descend_by e 2 at
-    | false -> false
+  | e at -> branch_by e 2 at
 
 // A use of a generic function gives each of its type parameters, kind 42,
 // an unknown of its own, as chapter 10 asks, and copies the types around

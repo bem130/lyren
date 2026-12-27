@@ -1,0 +1,39 @@
+// Suite 45 also counts the walks of the checker past 255, where their numbers come round.
+// walked.lyr beside this file has the entry of that program, so the one of the checker
+// gets another name first.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes, get, size)
+
+let numbered_walks : bytes -> bytes -> bytes :=
+  | dir buffer -> (
+    let last  := "lyren/elaborate/main.lyr";
+    let text  := whole_file buffer last;
+    let at    := place_in text "\nlet main :" 0 + 5;
+    let entry := append_bytes dir "entry.lyr";
+    let named := append_bytes (slice text 0 at) "checked_";
+    let _     := save entry (slice text at (size text) |> append_bytes named);
+    let list  := whole_file buffer "lyren/elaborate/check.files";
+    let first := place_in list "\n" 0 + 1;
+    let files := slice list first (place_in list last 0);
+    let own   := append_bytes entry " tests/compiler/judgments/walked.lyr";
+    let unit  := append_bytes dir   "next-walked.lyr";
+    let _     := joined_tool dir (join_unit (append_bytes files own) unit) "walked";
+    let _     := observe dir (append_bytes dir "walked") "" 0 "0\n";
+    "1200 walks of the checker found each type as if nobody had been there\n"
+  )
+
+// The first place of a part in a text that has it, from one place on.
+let place_in : bytes -> bytes -> u32 -> u32 :=
+  | text part at -> (
+    let _ := require (at + size part < size text + 1) part;
+    match has_part text part at 0 with
+      | true  -> at
+      | false -> place_in text part (at + 1)
+  )
+
+let has_part : bytes -> bytes -> u32 -> u32 -> bool :=
+  | text part at i -> match i with
+    | _ when i = size part -> true
+    | _ when get (text, at + i) = get (part, i) -> has_part text part at (i + 1)
+    | _                                         -> false

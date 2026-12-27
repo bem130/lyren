@@ -165,7 +165,12 @@ let fin_fits : bytes -> bytes -> u32 -> u32 -> bool :=
 // literal or match that a caller looks for. comptime e is no parentheses
 // here, since the effects of e are its own.
 let unwrapped : bytes -> u32 -> u32 :=
-  | b node -> match node_with b node tree_group 40 with
+  | b node -> match node_kind b node = tree_group with
+    | false -> node
+    | true  -> ungrouped b node
+
+let ungrouped : bytes -> u32 -> u32 :=
+  | b node -> match node_detail b node = 40 with
     | false -> node
     | true  -> (
       let inner := first_child b node;

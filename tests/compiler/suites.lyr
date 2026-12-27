@@ -124,13 +124,13 @@ let checker_parts : bytes -> bytes :=
 let destruction_parts : u32 -> bytes :=
   | _ -> checker_parts "destruction/loans destruction/replay"
 
-// The checks of numerals, of made images and of spelled types and lists of
-// cases, then the judgment replay, whose main runs them.
+// The checks of numerals, of made images, of spelled types, of marks and of walks and
+// lists of cases, then the judgment replay, whose main runs them.
 let judgment_parts : u32 -> bytes :=
   | _ -> (
     let cases := "judgments/numerals judgments/images judgments/spelled ";
-    checker_parts
-      (append_bytes cases "judgments/marked judgments/listed judgments/replay")
+    let marks := "judgments/marked judgments/numbered judgments/listed ";
+    checker_parts (append_bytes cases (append_bytes marks "judgments/replay"))
   )
 
 // The drawn programs about ownership and the model that judges them, then the replay.

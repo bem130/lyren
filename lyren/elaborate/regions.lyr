@@ -253,9 +253,9 @@ let held_storage : bytes -> u32 -> u32 :=
 
 // Whether a type is that of an owner whose second word is a region.
 let has_region : u32 -> bool :=
-  | kind -> match kind with
-    | 30 -> true
-    | _  -> single_slot kind
+  | kind -> match kind < type_rc with
+    | true  -> kind - type_box < 2
+    | false -> single_slot kind
 
 // The region of what a type holds so, or zero for a type that holds neither. A
 // box ends no later than what it holds may stay, so box b has the region of b

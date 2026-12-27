@@ -113,6 +113,15 @@ image, see [marks.lyr](../../../lyren/elaborate/marks.lyr).
 declaration and its type. The settling filter has to read that image too, and
 a unit with a verdict has no marks.
 
+## Walks
+
+A walk of the checker marks each type with its number, and after 255 of them the
+numbers [come round](../../../lyren/elaborate/kinds.lyr). No unit of the suites has
+walks enough to show a mark that stayed. So
+[numbered.lyr](numbered.lyr) builds the checker with the entry of
+[walked.lyr](walked.lyr), which counts 1,200 walks that come to each type with the number
+of the last one there, while others are made and given back.
+
 ## Numeral matrix
 
 Before the rows, the suite checks 37 spellings of numerals at `u8`, at

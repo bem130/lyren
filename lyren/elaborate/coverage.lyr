@@ -426,7 +426,7 @@ let split_fields : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
     let fields := fields_of e (carrier_of e (type_first e unknown));
     let part   := unknown_product e fields 0 0 at;
     let _      := follow b e clause value unknown known_product part row at;
-    store_word e 12 mark
+    forget_types e mark
   )
 
 // The integer is the numeral that the arm asks for, or any other unless the
@@ -443,7 +443,7 @@ let split_numeral : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
       | true  -> 0
       | false -> follow b e clause value unknown 0 list row at;
     let _ := store_word e (unknown + 8) others;
-    store_word e 12 mark
+    forget_types e mark
   )
 
 let split_sum : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
@@ -454,7 +454,7 @@ let split_sum : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 
     let code    := known_constructors + constructor;
     let _       := assume b e clause value unknown code payload row at;
     let next    := constructor_after b e constructor;
-    let _       := store_word e 12 mark;
+    let _       := forget_types e mark;
     match next with
       | 0 -> 0
       | _ -> split_sum b e clause value unknown next row at
@@ -490,7 +490,7 @@ let assume : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> 
       | _ when uninhabited e payload             -> 0
       | _ when opposite (elaborate_steps e 8 at) -> 0
       | _ -> follow b e clause value unknown code part row at;
-    store_word e 12 mark
+    forget_types e mark
   )
 
 // Follow the case in which the unknown record has this code and part, then
@@ -542,5 +542,5 @@ let cover_shapes : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
       | true  -> 0
       | false -> cover b e clause value row at;
     let _ := reached b e clause row;
-    store_word e 12 mark
+    forget_types e mark
   )

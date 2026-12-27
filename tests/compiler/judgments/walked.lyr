@@ -1,0 +1,58 @@
+// A walk of the checker over a type marks each record with its number, see number_walk in
+// lyren/elaborate/kinds.lyr. After 255 walks the numbers come round, and the marks go. A
+// question gives back the types that it made for itself, and the next ones stand in their
+// place. In this program a walk goes over one record in 255, so it comes to each with the
+// number that marked it the last time. It has to find all of them new. Write how many it
+// did not, and 1 more if a verdict stopped the program.
+let env.core.bool.(false, true)
+let env.core.num.(u32)
+let env.s0.io.(write)
+let env.s0.mem.(alloc, bytes)
+
+let main : u32 -> u32 :=
+  | _ -> (
+    let e := alloc elaborate_arena_size;
+    let _ := elaborate_reset e;
+    let _ := make_types e 300;
+    let n := walk_rounds e 1200 0;
+    let _ := match elaborate_failed e with
+      | true  -> print_decimal (n + 1)
+      | false -> print_decimal n;
+    write 10
+  )
+
+let make_types : bytes -> u32 -> u32 :=
+  | e count -> match count with
+    | 0 -> 0
+    | _ -> (
+      let _ := new_type e type_vector 0 0 0 0;
+      make_types e (count - 1)
+    )
+
+// A question has up to 400 types for itself in each round, and gives them back.
+let walk_rounds : bytes -> u32 -> u32 -> u32 :=
+  | e left missed -> match left with
+    | 0 -> missed
+    | _ -> (
+      let mark  := load_word e 12;
+      let _     := make_types e (left % 5 * 100);
+      let walk  := number_walk e;
+      let start := elaborate_type_base + left % 255 * 16;
+      let more  := walk_some e start (load_word e 12) walk 0;
+      let _     := forget_types e mark;
+      walk_rounds e (left - 1) (missed + more)
+    )
+
+// The first look at a record finds it new and the second one does not.
+let walk_some : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | e t stop walk missed -> match t < stop with
+    | false -> missed
+    | true  -> (
+      let early := match seen e t walk with
+        | true  -> 1
+        | false -> 0;
+      let late := match seen e t walk with
+        | true  -> 0
+        | false -> 1;
+      walk_some e (t + 255 * 16) stop walk (missed + early + late)
+    )

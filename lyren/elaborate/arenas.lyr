@@ -48,6 +48,11 @@ let loosened : u32 -> u32 :=
 // The arena of two that ends first is the one to compare with, and a new one
 // ends first of all. Two words for one arena are as sure as either.
 let join_arenas : u32 -> u32 -> u32 :=
+  | left right -> match left + right with
+    | 0 -> 0
+    | _ -> join_known left right
+
+let join_known : u32 -> u32 -> u32 :=
   | left right -> (
     let first  := arena_ending left  + flag_of left  arena_new;
     let second := arena_ending right + flag_of right arena_new;
@@ -135,18 +140,20 @@ let shown_arena : bytes -> u32 -> u32 -> u32 :=
 // a product.
 let shown_parts : bytes -> u32 -> (u32, u32) :=
   | e t -> match type_kind e t with
-    | _ when t = 0 -> (0, 0)
-    | 7            -> (type_first e t, 0)
-    | 8            -> (type_first e t, 0)
-    | 9            -> (type_first e t, 0)
-    | 15           -> (type_first e t, 0)
-    | 28           -> (type_first e t, 0)
+    | _ when type_kind e t < 7 -> (0, 0)
+    | 44 -> (type_first e t, type_second e t)
+    | 43 -> (type_first e t, 0)
+    | 8  -> (type_first e t, 0)
+    | 10 -> (0, 0)
+    | 42 -> (0, 0)
+    | 7  -> (type_first e t, 0)
+    | 9  -> (type_first e t, 0)
+    | 15 -> (type_first e t, 0)
+    | 28 -> (type_first e t, 0)
     | _ when has_region (type_kind e t) -> (type_first e t, 0)
     | 33 -> (type_first e t, type_second e t)
     | 34 -> (type_first e t, 0)
     | 35 -> (type_first e t, 0)
-    | 43 -> (type_first e t, 0)
-    | 44 -> (type_first e t, type_second e t)
     | 46 -> (type_first e t, 0)
     | 48 -> (type_first e t, 0)
     | 68 -> (type_first e t, 0)
@@ -365,7 +372,7 @@ let keeps_parts : bytes -> u32 -> arena_part -> bool :=
         let found := match family_record e index with
           | true  -> field_keeps e (fields_of e whole) part
           | false -> payload_keeps e whole (first_constructor e index) part;
-        let _ := store_word e 12 mark;
+        let _ := forget_types e mark;
         found
       )
       | _ when type_kind e represented = type_record ->
@@ -454,12 +461,18 @@ let settle_walks : bytes -> u32 -> bool -> u32 :=
       | false -> 0
       | true  -> (
         let free := free_answers + index * 2;
-        let _    := settle_digits e (region_kept + index) 1 held 1;
-        let _    := settle_digits e free 2 held 1;
-        let _    := settle_digits e (free + 1) 2 held 1;
-        let _    := settle_digits e (free_bound + index) 2 held 1;
+        let _    := settle_byte e (region_kept + index) 1 held;
+        let _    := settle_byte e free 2 held;
+        let _    := settle_byte e (free + 1) 2 held;
+        let _    := settle_byte e (free_bound + index) 2 held;
         settle_walks e (index + 1) held
       )
+
+// Most declarations are no sum and have no digits.
+let settle_byte : bytes -> u32 -> u32 -> bool -> u32 :=
+  | e place answer held -> match get (e, place) with
+    | 0 -> 0
+    | _ -> settle_digits e place answer held 1
 
 let settle_digits : bytes -> u32 -> u32 -> bool -> u32 -> u32 :=
   | e place answer held digit -> match digit < 256 with

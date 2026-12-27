@@ -312,6 +312,7 @@ let new_type : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
 // Whether a type would hide a duty in a part that duties.lyr does not track.
 let hides_duty : bytes -> u32 -> u32 -> u32 -> bool :=
   | e kind first second -> match kind % 256 with
+    | _ when 0 < load_word e no_duty -> false
     | 6  -> has_duty e second
     | 8  -> false
     | 10 -> false
@@ -361,12 +362,10 @@ let fresh_meta : bytes -> u32 -> u32 :=
 
 // Follow solved metavariables to the type they stand for.
 let resolve : bytes -> u32 -> u32 :=
-  | e t -> match t with
-    | 0 -> 0
-    | _ -> match type_kind e t with
-      | 11 -> resolve_first e t
-      | 50 -> resolve_first e t
-      | _  -> t
+  | e t -> match type_kind e t with
+    | 11 -> resolve_first e t
+    | 50 -> resolve_first e t
+    | _  -> t
 
 let resolve_first : bytes -> u32 -> u32 :=
   | e t -> match type_first e t with

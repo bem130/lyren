@@ -598,24 +598,28 @@ let settle_tree : bytes -> bytes -> u32 -> bool -> u32 :=
       )
 
 // The arenas of the tree and of this filter take almost a MiB, and the prover another
-// half. The rest buys the instructions of its searches, see goals.lyr.
+// half. The rest buys the instructions of its searches, see goals.lyr. The rows of a trace
+// have their room with any image, and come before anything is read: each function knows a
+// size and a place that are always the same, and then it checks no offset that it knows.
 let env.memory := 8
 
 let main : u32 -> u32 :=
   | _ -> (
     let request := read 0;
     let b       := alloc spelled_tree_size;
-    let header  := read_table header_size header_size;
-    let e       := checked_arena (load_word header 0);
+    let e       := alloc dimension_end;
     let _       := elaborate_reset e;
-    let _       := load_types e header;
-    let checks  := load_word header 24;
-    let _       := read_image_bytes b unsettled_base (unsettled_base + checks * 12);
-    let _       := store_word e checks_left checks;
-    let _       := store_word e checker_verdict (load_word header 4);
-    let calls   := load_word header 28;
-    let table   := read_table (calls * 8) (elaborate_resolution_limit * 8);
-    let _       := match load_word header 0 with
+    let header  := read_table header_size header_size;
+    let _       := match load_word header 0 |> is_image with
+      | true  -> load_types e header
+      | false -> write 256;
+    let checks := load_word header 24;
+    let _      := read_image_bytes b unsettled_base (unsettled_base + checks * 12);
+    let _      := store_word e checks_left checks;
+    let _      := store_word e checker_verdict (load_word header 4);
+    let calls  := load_word header 28;
+    let table  := read_table (calls * 8) (elaborate_resolution_limit * 8);
+    let _      := match load_word header 0 with
       | 827151436 -> load_marks      e (read_image_word 0)
       | 827020364 -> load_traces     e (read_image_word 0)
       | 843797580 -> load_dimensions e (read_image_word 0)

@@ -1,9 +1,8 @@
-// Suite 45 checks the judgment scenarios of lyren/.x/tests/judgments.jsonl
-// as a user would. The parse filter writes each fixture's tree image, the
-// next-dialect checker of lyren/elaborate checks it, and the reference
-// evaluator of lyren/interpret runs every fixture that the checker
-// accepts. A separate comparator checks each verdict and run against the
-// reading of the row or the adjacent case, and its listing must match
+// Suite 45 checks the judgment scenarios of lyren/.x/tests/judgments.jsonl as a user
+// would. The parse filter writes each fixture's tree image, the next-dialect checker of
+// lyren/elaborate checks it, and the reference evaluator of lyren/interpret runs every
+// fixture that the checker accepts. A separate comparator checks each verdict and run
+// against the reading of the row or the adjacent case, and its listing must match
 // rows.txt.
 //
 // Each name below is a fixture file and the id of its row. A row without a
@@ -652,6 +651,7 @@ let main : u32 -> u32 :=
     let _ := show (numeral_images    dir buffer);
     let _ := show (spelled_types     dir buffer);
     let _ := show (marked_names      dir buffer);
+    let _ := show (numbered_walks    dir buffer);
     let _ := show (dense_conversions dir buffer);
     let _ := show (open_literal      dir buffer);
     let _ := show (nested_calls      dir buffer);

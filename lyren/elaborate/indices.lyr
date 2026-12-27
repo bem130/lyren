@@ -8,7 +8,7 @@
 // with a number. lengths.lyr says how a type keeps it.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
-let env.s0.mem.(bytes, size)
+let env.s0.mem.(bytes)
 
 let index_value : bytes -> bytes -> u32 -> u32 :=
   | b e index -> (
@@ -85,7 +85,7 @@ let index_input : bytes -> bytes -> u32 -> u32 :=
 // with itself alone. An unknown takes what is left on the other side. A sum of several
 // unknowns waits until all but one are known.
 let unify_index : bytes -> u32 -> u32 -> bool :=
-  | e left right -> match size e = traced_size with
+  | e left right -> match traces e with
     | true  -> trace_solve e 0 left right
     | false -> solve_index e left right
 
@@ -93,7 +93,7 @@ let solve_index : bytes -> u32 -> u32 -> bool :=
   | e left right -> (
     let one := settled_index e left;
     let two := settled_index e right;
-    let _   := match size e = traced_size with
+    let _   := match traces e with
       | true  -> trace_known e one two
       | false -> 0;
     let factor := match is_factor e one with
@@ -128,7 +128,7 @@ let is_unknown : bytes -> u32 -> bool :=
 
 let settles_as : bytes -> u32 -> u32 -> bool :=
   | e unknown index -> (
-    let _ := match size e = traced_size with
+    let _ := match traces e with
       | true  -> trace_assignment e
       | false -> 0;
     let _ := store_word e (index_record unknown + 4) (index_type e index);
@@ -198,7 +198,7 @@ let waits_for : bytes -> u32 -> u32 -> bool :=
     match t with
       | 0 -> true
       | _ -> (
-        let _ := match size e = traced_size with
+        let _ := match traces e with
           | true  -> trace_wait e number
           | false -> 0;
         let _ := store_half e index_waiting number;
@@ -215,7 +215,7 @@ let join_each : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
     | _ when opposite (elaborate_step e nowhere) -> true
     | _ -> (
       let t    := elaborate_type_base + (other - 1) * 16;
-      let fits := match size e = traced_size with
+      let fits := match traces e with
         | true  -> trace_join e left right other t
         | false -> join_two e left right (type_first e t) (type_second e t);
       match fits with
@@ -291,7 +291,7 @@ let ask_each : bytes -> u32 -> bool :=
       let t     := elaborate_type_base + (number - 1) * 16;
       let left  := type_first  e t;
       let right := type_second e t;
-      let fits  := match size e = traced_size with
+      let fits  := match traces e with
         | true  -> trace_solve e (waiting_input e number) left right
         | false -> solve_index e left right;
       let _ := ascend e 0;

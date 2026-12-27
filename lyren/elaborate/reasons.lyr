@@ -67,7 +67,7 @@ let print_reason : bytes -> bytes -> u32 :=
       | 0 -> 0
       | _ -> load_word e told_reason;
     // A walk over a type stops after a verdict, and this one is written already.
-    let _ := store_word e verdict_kind 0;
+    let _ := forget_verdict e;
     let _ := match reason with
       | 0 -> 0
       | _ when reason_limit < reason + 1 -> write 256

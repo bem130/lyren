@@ -629,6 +629,7 @@ let check_all : bytes -> bytes -> u32 -> u32 :=
 let elaborate_unit : bytes -> bytes -> u32 -> bool -> u32 :=
   | b e root callees_first -> (
     let _ := elaborate_begin e;
+    let _ := store_word e no_duty 1;
     let _ := reset_erasure e;
     let _ := match true with
       | _ when root = 0 -> unsupported e missing_complete_tree 0

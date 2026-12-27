@@ -11,7 +11,7 @@ returns a stream, is productive. It checks the
 [binding scopes](README.md#binding-scopes) first. A unit goes on
 to the checker only once the filter accepts it. The list
 [groups.files](groups.files) names its files: `lyren/syntax/arena.lyr`,
-`tree.lyr`, `words.lyr`, `print.lyr`, `arena.lyr`, `nodes.lyr`,
+`tree.lyr`, `words.lyr`, `print.lyr`, `arena.lyr`, `allowance.lyr`, `nodes.lyr`,
 `spellings.lyr`, `scope.lyr` and `report.lyr`, which give it the checker's declaration
 table, scope rules, limits and verdicts without any type, then these
 files, [recursion.lyr](recursion.lyr) for the order of the passes and
@@ -20,8 +20,8 @@ files, [recursion.lyr](recursion.lyr) for the order of the passes and
 nothing here, and [occurrences.lyr](../lsp/occurrences.lyr) of the editor, whose
 unit has it in place of `grouping.lyr`, keeps what the names stand for. The checker's
 effect sets, moved states and default resolutions stay in its own files,
-so this unit does not carry them. Joined, it takes 226,000 bytes and
-46,100 tokens of the 327,678 that the wide compiler reads.
+so this unit does not carry them. Joined, it takes 254,000 bytes and
+49,900 tokens of the 327,678 that the wide compiler reads.
 
 1. [groups.lyr](groups.lyr) holds the filter's arena and reads what each
    declaration is: a sum, which declares its constructors as names of

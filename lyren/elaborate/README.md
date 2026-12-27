@@ -38,7 +38,9 @@ start with `lyren/syntax/arena.lyr`, [tree.lyr](tree.lyr) and the first six of t
 
 1. [arena.lyr](arena.lyr) holds the registers, tables and limits that the
    [group filter](#recursive-groups) shares, and the checks that the settling filter
-   makes, as the sum `unsettled`. [refusals.lyr](refusals.lyr) holds the verdicts.
+   makes, as the sum `unsettled`. [refusals.lyr](refusals.lyr) holds the verdicts, and
+   [allowance.lyr](allowance.lyr) counts the steps, the depth and the native stack that
+   a walk may still take.
 2. [words.lyr](words.lyr) names the codes of the prelude words and compares
    names. The [reference evaluator](../interpret/) shares it. The words
    are spelled once, as the table `install_prelude` of
@@ -237,8 +239,8 @@ reached later, so the split does not change which error a unit reports.
 Join each unit with [join.sh](../../.x/join.sh), as the workspace builder does,
 and compile it with the [wide compiler](../bootstrap/c0/core/README.md#units-with-more-tokens),
 which reads 1,572,863 bytes and 327,678 tokens. Joined, the checker takes
-1,197,400 bytes and 237,400 tokens, the settling filter with the prover 651,400 bytes
-and 135,000 tokens, and the parse filter 319,500 bytes and 66,500 tokens.
+1,367,200 bytes and 261,100 tokens, the settling filter with the prover 733,300 bytes
+and 153,400 tokens, and the parse filter 384,000 bytes and 76,200 tokens.
 The [group filter](#recursive-groups) checks recursive groups before
 any type, in a unit of its own.
 Each filter reads a request byte first. Request `I` of the parse filter

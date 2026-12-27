@@ -72,6 +72,14 @@ let names_beside : bytes -> u32 -> u32 -> u32 :=
 // Two rows together. A second word that adds no name leaves the names as they
 // are, so admits knows by the number of the word that nothing is new.
 let merge_words : bytes -> u32 -> u32 -> u32 :=
+  | e first second -> match true with
+    | _ when second = 0     -> first
+    | _ when first = 0      -> second
+    | _ when first = second -> first
+    | _ when newer first second < effect_span -> mask_union first second 1
+    | _                                       -> join_words e first second
+
+let join_words : bytes -> u32 -> u32 -> u32 :=
   | e first second -> (
     let mask  := mask_union (effect_bits first) (effect_bits second) 1;
     let left  := names_beside e first  second;
@@ -491,13 +499,14 @@ let open_payload : bytes -> u32 -> bool :=
     | _ when holds_kind e (payload_at e payloads) type_meta -> true
     | _ -> open_payload e (more_payloads e payloads)
 
-// The effects of saturating an arrow at this call. A solved variable is
-// replaced by its solution, and an unsolved one stays, under the name that
-// its binder gave it. The region of a callee's loan input is solved by the
-// state of what the call lends. A payload that the arguments have solved, as
-// that of fail x, stands for its solution.
+// The effects of saturating an arrow at this call. A solved variable is replaced by its
+// solution, and an unsolved one stays, under the name that its binder gave it. The region
+// of a callee's loan input is solved by the state of what the call lends. A payload that
+// the arguments have solved, as that of fail x, stands for its solution.
 let call_effects : bytes -> u32 -> u32 :=
-  | e word -> call_names e (names_of word) (untold_effects e word)
+  | e word -> match word < effect_span with
+    | true  -> word
+    | false -> call_names e (names_of word) (untold_effects e word)
 
 // The mask of a word without a failure and a state that its names tell.
 let untold_effects : bytes -> u32 -> u32 :=

@@ -1,23 +1,30 @@
-// Checker request K records which input led to an assignment. The
-// ordinary arena ends after the snapshots. K adds a byte per syntax node
-// and a one-based origin per waiting equation. Zero means no origin.
+// Checker request K records which input led to an assignment. Behind the
+// snapshots it has a byte per syntax node and a one-based origin per
+// waiting equation. Zero means no origin. The arena has room for them with
+// any request, since each function knows a size that is always the same
+// and then checks no offset. A word in front of them says whether it is K.
 // index_arguments.lyr prints the roles. A retry can promote a waiting
 // argument, but it must never demote a joint solution to a confirmation.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
-let env.s0.mem.(bytes, get, put, size)
+let env.s0.mem.(bytes, get, put)
 
-let check_size   := marked_arena_size + elaborate_snapshot_limit * 2
+let check_size := marked_arena_size + elaborate_snapshot_limit * 2
 
-let trace_input  := check_size
+// Each of these counts from the same place. A definition that stands on the one before it
+// adds a step to the size below, and the compiler takes away only so many of them before it
+// has to know where the arena ends.
+let trace_asked  := check_size
 
-let trace_domain := trace_input  + 4
+let trace_input  := check_size + 4
 
-let trace_origin := trace_domain + 4
+let trace_domain := check_size + 8
 
-let trace_peer   := trace_origin + 4
+let trace_origin := check_size + 12
 
-let trace_rows   := trace_peer   + 4
+let trace_peer   := check_size + 16
+
+let trace_rows   := check_size + 20
 
 let trace_queue  := trace_rows + syntax_node_limit
 
@@ -31,6 +38,9 @@ let trace_count := trace_last + 64 * 2
 let trace_table := trace_count + 4
 
 let traced_size := trace_table + 4096 * 12
+
+let traces : bytes -> bool :=
+  | e -> 0 < load_word e trace_asked
 
 // Save the enclosing call while checking an argument that may itself
 // contain calls. Only compare the index in this input's domain.
@@ -51,7 +61,7 @@ let traced_argument : bytes -> bytes -> u32 -> u32 -> bool :=
 // meet_early checks the result against its context before the arguments.
 // A head above syntax_node_limit distinguishes this from an input.
 let result_indices : bytes -> u32 -> u32 -> u32 -> bool :=
-  | e head expected found -> match size e = traced_size with
+  | e head expected found -> match traces e with
     | false -> meet_early e expected found
     | true  -> (
       let previous := load_word e trace_input;
@@ -70,7 +80,7 @@ let result_indices : bytes -> u32 -> u32 -> u32 -> bool :=
 // Track the array or fin record itself. In a square matrix the same
 // index occurs twice but only the first comparison can assign it.
 let unify_dimension : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
-  | e one two left right -> match size e = traced_size with
+  | e one two left right -> match traces e with
     | false -> solve_index e left right
     | true  -> (
       let domain := load_word e trace_domain;
