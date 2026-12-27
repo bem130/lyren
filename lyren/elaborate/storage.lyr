@@ -77,7 +77,7 @@ let storage_within :=
 let check_region :=
   | (e : bytes) (ty region how at : u32) : u32 -> (
     let held := held_storage e ty;
-    let made := match type_kind e held = type_box with
+    let made := match single_slot (type_kind e held) with
       | true  -> type_second e held = region
       | false -> false;
     match true with

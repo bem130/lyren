@@ -119,6 +119,7 @@ let value_height :=
     | 27 when stored_array v value -> 1
     | 27 -> value_third v value + 1
     | 29 -> value_height v (value_first v value) + 1
+    | 62 -> value_height v (value_first v (value_first v value)) + 1
     | 33 -> value_third v value
     | 35 -> value_height v (value_first v value)
     | _  -> 0
@@ -400,6 +401,9 @@ let holds_state :=
     | 27 when owns_elements v value -> elements_state v value 0 state
     | 29 -> resource_state v (value_third v value) = state
     | 35 -> resource_state v (value_third v value) = state
+    | _ when value_kind v value - value_strong < 2 -> match value_first v value with
+      | 0 -> state = resource_dropped
+      | _ -> resource_state v (value_third v value) = state
     | 22 when node_closed v value -> state = resource_dropped
     | 22 -> holds_state v (value_second v value) state
     | 23 -> match holds_state v (value_first v value) state with

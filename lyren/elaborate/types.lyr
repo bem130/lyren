@@ -457,7 +457,7 @@ let holds_kind :=
       | 46 -> type_first  e r
       | 58 -> type_first  e r
       | _ when found - 68 < 2 -> type_first  e r
-      | _ when found - 75 < 3 -> type_first  e r
+      | _ when found - 75 < 5 -> type_first  e r
       | 11 -> type_second e r
       | 48 -> type_second e r
       | _  -> 0;
@@ -518,7 +518,7 @@ let holds_part :=
     | 57 -> true
     | 58 -> true
     | _ when kind - 68 < 2 -> true
-    | _                    -> kind - 75 < 3
+    | _                    -> kind - 75 < 5
 
 // Whether the second word of a type of this kind holds such a part too: the
 // result of an arrow, the error of a result, the later components of a product

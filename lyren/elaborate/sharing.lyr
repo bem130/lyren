@@ -15,23 +15,17 @@ let reads_shared_guard :=
       | _                                                                    -> false
   )
 
-// The three handle types each hold their payload in the first word.
+// The handle types each hold their payload in the first word.
 // A reader guard keeps the same kind of loan as a mutex guard. Its
 // owner is a reader-writer lock, so mutex.write cannot take it.
-let type_rc      := 75
-
-let type_arc     := 76
-
 let type_rw_lock := 77
 
 let written_kind :=
   | (b : bytes) (head : u32) : u32 -> match word_code b head with
     | 0 -> match true with
-      | _ when reads_word b head 2 (packed 114 99 0 0) 0  -> type_rc
-      | _ when reads_word b head 3 (packed 97 114 99 0) 0 -> type_arc
       | _ when reads_word b head 7 (packed 114 119 95 108) (packed 111 99 107 0) ->
         type_rw_lock
-      | _                                                                        -> 0
+      | _ -> counted_family b head
     | _ -> applied_kind (word_code b head)
 
 // Both ownership and shared access to the payload must be safe for
@@ -48,7 +42,7 @@ let shared_passage :=
 let record_stay :=
   | (e : bytes) (index at : u32) : u32 -> (
     let ty := resolve e (binding_type e index);
-    match type_kind e ty - type_rc < 3 with
+    match type_kind e ty - type_rc < 5 with
       | true  -> add_crossing e index captures_stay 0
       | false -> add_crossing e index captures_stay at
   )
@@ -87,4 +81,98 @@ let row_waits :=
         let _ := ask_letters e (names_of word) at;
         true
       )
+  )
+
+// A weak handle can upgrade, so it has the same crossing rule as its owner.
+let transfer_kind :=
+  | (kind : u32) : u32 -> match kind - type_rc - weak_offset < 2 with
+    | true  -> kind - weak_offset
+    | false -> kind
+
+// Like a box, the control block belongs to one storage region. Every
+// handle keeps that region alive, even after the payload has gone.
+let single_slot :=
+  | (kind : u32) : bool -> match kind = type_box with
+    | true  -> true
+    | false -> transfer_kind kind - type_rc < 2
+
+let counts_owners :=
+  | (b e : bytes) (head : u32) : bool -> match node_kind b head = tree_select with
+    | false -> false
+    | true  -> (
+      let atom := first_child b head;
+      match counted_family b atom with
+        | 0 -> false
+        | _ -> find_local b e atom + find_declaration b e atom = 0
+    )
+
+// new consumes the payload. The other operations may fail before an
+// increment. Clone returns the same kind as its input. Solve that type
+// once, then check which family it belongs to.
+let handle_operation :=
+  | (e : bytes) (family at : u32) (member : counted_member) : u32 ->
+    match member with
+      | makes_strong  -> wrapping e family (storage_row e) at
+      | clones_handle -> (
+        let handle := fresh_meta e at;
+        counted_loan e handle handle at
+      )
+      | makes_weak    -> changes_count e family at false
+      | tries_strong  -> changes_count e family at true
+      | no_count -> unsupported e missing_expression at
+
+let changes_count :=
+  | (e : bytes) (family at : u32) (upgrade : bool) : u32 -> (
+    let part   := fresh_meta e at;
+    let strong := new_type e family part 0 0 at;
+    let weak   := new_type e (family + weak_offset) part 0 0 at;
+    match upgrade with
+      | false -> counted_loan e strong weak at
+      | true  -> counted_loan e weak (new_type e type_option strong 0 0 at) at
+  )
+
+let counted_loan :=
+  | (e : bytes) (handle result at : u32) : u32 -> (
+    let region := fresh_region e;
+    let row    := merge_words e (state_of region) (raised_failure failure_out_of_range);
+    let loan   := new_type e type_ref handle region 0 at;
+    new_type e type_arrow loan result row at
+  )
+
+let counted_call :=
+  | (b e : bytes) (node argument expected : u32) : u32 -> (
+    let head   := first_child b node;
+    let atom   := first_child b head;
+    let at     := node_start b head;
+    let family := counted_family    b atom;
+    let member := counted_member_of b atom;
+    let callee := handle_operation e family at member;
+    let _      := match count_arguments b argument 0 with
+      | 1 -> 0
+      | _ -> unsupported e missing_expression at;
+    let _ := match expected with
+      | 0 -> false
+      | _ when elaborate_failed e -> false
+      | _                         -> meet_result b e callee argument expected 64;
+    let result := match elaborate_failed e with
+      | true  -> 0
+      | false -> apply_call b e head callee argument (earlier_input b e node);
+    let _ := match member with
+      | makes_strong  -> (
+        let payload := type_first e callee;
+        match true with
+          | _ when elaborate_failed e              -> 0
+          | _ when opposite (loan_free e payload)  -> unsupported e missing_region at
+          | _ when holds_kind e payload type_guard -> unsupported e missing_region at
+          | _ when has_duty e payload -> unsupported e missing_expression at
+          | _                         -> 0
+      )
+      | clones_handle -> match true with
+        | _ when elaborate_failed e -> 0
+        | _ when transfer_kind (type_kind e (resolve e result)) = family -> 0
+        | _ -> reject_rule e rule_type (node_start b argument)
+      | makes_weak    -> 0
+      | tries_strong  -> 0
+      | no_count -> 0;
+    result
   )

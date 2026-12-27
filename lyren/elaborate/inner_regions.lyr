@@ -110,8 +110,8 @@ let caller_region :=
 // move changes them.
 let holds_plainly :=
   | (kind : u32) : bool -> match kind with
-    | 7  -> true
-    | 29 -> true
+    | 7 -> true
+    | _ when single_slot kind -> true
     | 30 -> true
     | 33 -> true
     | 44 -> true

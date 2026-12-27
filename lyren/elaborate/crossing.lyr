@@ -222,7 +222,7 @@ let mark_crossed :=
   | (e : bytes) (ty : u32) (how : arrival) (depth : u32) : u32 -> (
     let t     := resolve e ty;
     let first := type_first e t;
-    match type_kind e t with
+    match transfer_kind (type_kind e t) with
       | _ when depth = 0 -> 0
       | _ when opposite (elaborate_step e 0) -> 0
       | 42 -> (
@@ -310,7 +310,7 @@ let passage_of :=
   | (e : bytes) (ty : u32) (how : arrival) (inside depth : u32) : passage -> (
     let t     := resolve e ty;
     let first := type_first e t;
-    match type_kind e t with
+    match transfer_kind (type_kind e t) with
       | _ when depth = 0 -> not_told
       | _ when opposite (elaborate_step e 0) -> not_told
       | 15 -> match how with

@@ -5,6 +5,36 @@ The [checker](sharing.lyr) recognizes `rc t`, `arc t`, `mutex t`, `rw_lock t`,
 when `t` copies. A declaration or import that gives the name another meaning
 still wins. See [chapter 21](../.x/spec/21-resources.md#sharing-and-asynchronous-work).
 
+## Strong and weak handles
+
+`rc.new x` and `arc.new x` take ownership of `x` and request one slot from the
+current provider. Their row includes `alloc, fail oom`. A failed request
+drops the input. The [other three operations](counted_words.lyr) borrow
+one handle, change its count state and may fail with `out_of_range`.
+
+| Operation | Input | Result |
+| --- | --- | --- |
+| `clone` | Strong or weak | A new handle of the same family and strength |
+| `downgrade` | Strong | Weak |
+| `upgrade` | Weak | `some` with a fresh strong handle, or `none` |
+
+The checker infers the weak type. Both kinds move and carry the storage
+region of the same control block. Both obey the family's transfer rule.
+The checker refuses an escape from a temporary arena even for a weak
+handle. Construction requires a payload free of loans and linear duties.
+
+The [evaluator](../interpret/counts.lyr) clears the payload and drops it
+when the strong count reaches zero. It releases the slot when both counts
+are zero. In [MEM.SHARE.054](../.x/tests/ownership/sharing/counts.lyr),
+`close` drops the last strong handle and destroys `token`. The weak handle
+outlives that call. Its release in `main` destroys the `rc` block. The trace
+reads `drops close,main destroys token,rc`.
+
+The evaluator schedules one worker. An upgrade cannot suspend between the
+zero test and the increment. The [fork and cancellation
+cases](../.x/tests/ownership/sharing/counts.lyr) exercise ownership at task
+boundaries. They do not test simultaneous access on different processors.
+
 ## Transfer
 
 `fork` may move the work to another worker. A local future may retain an `rc`.
@@ -47,8 +77,11 @@ at the await in the second argument. MEM.SHARE.045 moves a reader guard,
 drops it and can wait. These cases start with typed parameters. They make
 no execution claim.
 
-[Mutexes](mutexes.md) already support try_lock and whole-value writes in
-the evaluator. Counted owner construction, cloning, weak upgrades, release
-of the last owner, reader-writer lock acquisition and recovery remain open.
-A check of an atomic counter alone cannot establish when it is safe to
-destroy the payload or free the control block.
+## Not yet
+
+The native generator still needs counted owners, including an atomic
+decision between an `arc` upgrade and final release. Borrowed payload
+views and invoking a user-declared destructor inside a counted payload
+remain unsupported. [Mutexes](mutexes.md) support try_lock and whole-value
+writes in the evaluator. Reader-writer lock acquisition and recovery
+remain open.

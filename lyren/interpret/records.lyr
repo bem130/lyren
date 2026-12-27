@@ -594,7 +594,9 @@ let drop_value :=
     | 37 -> drop_task   v value at
     | 40 -> store_word v (value + 4) 0
     | 59 -> store_word v (value + 4) 0
-    | 60 -> release_mutex v value at
+    | 60 -> release_mutex   v value at
+    | 62 -> release_counted v value at
+    | 63 -> release_counted v value at
     | 51 -> drop_value v (value_first v value) at
     // Only the scheduler owns a pause. It uses drop_pending with the tree.
     | 52 -> lacking v lacking_call at

@@ -140,6 +140,8 @@ let bears_resource :=
     | 40 -> true
     | 59 -> true
     | 60 -> true
+    | 62 -> true
+    | 63 -> true
     | _  -> false
 
 let owns_record :=

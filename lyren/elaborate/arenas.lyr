@@ -111,12 +111,11 @@ let shown_arena :=
     let t    := resolve e ty;
     let kind := type_kind e t;
     let own  := match kind with
-      | _ when t = 0 -> 0
-      | 29           -> region_word e (type_second e t)
-      | 30           -> region_word e (type_second e t)
-      | 31           -> type_first e t
-      | 32           -> type_first e t
-      | _            -> noted_arena e t;
+      | _ when t = 0           -> 0
+      | _ when has_region kind -> region_word e (type_second e t)
+      | 31 -> type_first e t
+      | 32 -> type_first e t
+      | _  -> noted_arena e t;
     let (part, rest) := shown_parts e t;
     let word := join_arenas found own;
     let all  := match part with
@@ -142,16 +141,15 @@ let shown_parts :=
     | 9            -> (type_first e t, 0)
     | 15           -> (type_first e t, 0)
     | 28           -> (type_first e t, 0)
-    | 29           -> (type_first e t, 0)
-    | 30           -> (type_first e t, 0)
-    | 33           -> (type_first e t, type_second e t)
-    | 34           -> (type_first e t, 0)
-    | 35           -> (type_first e t, 0)
-    | 43           -> (type_first e t, 0)
-    | 44           -> (type_first e t, type_second e t)
-    | 46           -> (type_first e t, 0)
-    | 48           -> (type_first e t, 0)
-    | _            -> (0, 0)
+    | _ when has_region (type_kind e t) -> (type_first e t, 0)
+    | 33 -> (type_first e t, type_second e t)
+    | 34 -> (type_first e t, 0)
+    | 35 -> (type_first e t, 0)
+    | 43 -> (type_first e t, 0)
+    | 44 -> (type_first e t, type_second e t)
+    | 46 -> (type_first e t, 0)
+    | 48 -> (type_first e t, 0)
+    | _  -> (0, 0)
 
 // What a value may keep: storage that an arena serves, an arena, which a loan
 // lets anyone copy, a cell or a vector that can hold storage in it, or a function
@@ -202,8 +200,7 @@ let may_keep :=
       | 15 -> first
       | 27 -> first
       | 28 -> first
-      | 29 -> first
-      | 30 -> first
+      | _ when has_region kind -> first
       | 34 -> first
       | 35 -> first
       | 46 -> first
@@ -255,8 +252,7 @@ let writes_later :=
 let keeps_itself :=
   | (e : bytes) (t : u32) (part : arena_part) : bool -> match part with
     | part_storage -> match type_kind e t with
-      | 29 -> true
-      | 30 -> true
+      | _ when has_region (type_kind e t) -> true
       | 31 -> true
       | 32 -> true
       | _  -> false

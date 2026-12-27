@@ -108,8 +108,10 @@ join these files in this order.
     gives it. [pauses.lyr](pauses.lyr) leaves a task that gives its
     [turn](ownership.md#turns-of-tasks) and goes on with it later, and
     [loops.lyr](loops.lyr) one that waits for a time.
-31. [atomics.lyr](atomics.lyr) runs the operations on atomic cells, and
-    [mutexes.lyr](mutexes.lyr) those on a mutex and its guard.
+31. [atomics.lyr](atomics.lyr) runs the operations on atomic cells,
+    [mutexes.lyr](mutexes.lyr) those on a mutex and its guard, and
+    [counts.lyr](counts.lyr) those on [strong and weak
+    handles](../elaborate/sharing.md#strong-and-weak-handles).
 32. [vectors.lyr](vectors.lyr) runs [growable vectors](storage.md#vectors),
     [appends.lyr](appends.lyr) puts a slice behind one, and
     [general.lyr](general.lyr) runs the general `len`. [features.lyr](features.lyr) answers a

@@ -190,8 +190,8 @@ let updated_number :=
       | _  -> operate v operator old operand width at
   )
 
-// Whether head is an operation of the prelude's cell, vector, atomic or mutex that is
-// lent an argument, the first one but for vector.push.
+// Whether the prelude borrows an argument here. It is the first
+// argument except for vector.push.
 let prelude_set :=
   | (b v : bytes) (head node : u32) : bool -> (
     let atom  := first_child b head;
@@ -200,7 +200,9 @@ let prelude_set :=
       | 97 -> names_exchange b atom
       | 46 -> true
       | 81 -> lends_atomic b (next_sibling b atom)
-      | 0  -> lends_mutex b head
+      | 0  -> match lends_mutex b head with
+        | true  -> true
+        | false -> lends_counted b head
       | _  -> false;
     match true with
       | _ when opposite lends       -> false

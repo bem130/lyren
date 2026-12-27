@@ -139,9 +139,9 @@ let same_parts :=
       | 0 -> type_first e right = 0
       | _ -> same_type e (type_first e left) (type_first e right);
     let whole := match true with
-      | _ when opposite same       -> false
-      | _ when kind - type_box < 2 -> true
-      | _ when kind = type_future  -> true
+      | _ when opposite same      -> false
+      | _ when has_region kind    -> true
+      | _ when kind = type_future -> true
       | _ when holds_second kind ->
         same_type e (type_second e left) (type_second e right)
       | _ when kind = type_array ->
@@ -199,7 +199,7 @@ let unify_same :=
       | 10 -> unify_arrows   e left right
       | 14 -> unify_futures  e left right
       | 15 -> unify_contents e left right
-      | 29 -> (
+      | _ when single_slot kind -> (
         let _ := blur_region e left right;
         unify e (type_first e left) (type_first e right)
       )

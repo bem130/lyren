@@ -1,0 +1,46 @@
+// The two counted families share operations. A weak handle has its own
+// inferred type, three kinds after the strong type of the same family.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+
+let type_rc     := 75
+
+let type_arc    := 76
+
+let weak_offset := 3
+
+let counted_family :=
+  | (b : bytes) (atom : u32) : u32 -> match true with
+    | _ when reads_word b atom 2 (packed 114 99 0 0) 0  -> type_rc
+    | _ when reads_word b atom 3 (packed 97 114 99 0) 0 -> type_arc
+    | _                                                 -> 0
+
+let counted_member := (
+  | makes_strong
+  | clones_handle
+  | makes_weak
+  | tries_strong
+  | no_count
+)
+
+let counted_member_of :=
+  | (b : bytes) (atom : u32) : counted_member -> match true with
+    | _ when label_is b atom 3 (packed 110 101 119 0) 0    -> makes_strong
+    | _ when label_is b atom 5 (packed 99 108 111 110) 101 -> clones_handle
+    | _ when label_is b atom 7 (packed 117 112 103 114) (packed 97 100 101 0)   ->
+      tries_strong
+    | _ when label_is b atom 9 (packed 100 111 119 110) (packed 103 114 97 100) ->
+      match source_byte b (node_end b (next_sibling b atom) - 1) = 101 with
+        | true  -> makes_weak
+        | false -> no_count
+    | _ -> no_count
+
+// All operations except new borrow their input and keep the same slot.
+let borrows_handle :=
+  | (member : counted_member) : bool -> match member with
+    | makes_strong  -> false
+    | clones_handle -> true
+    | makes_weak    -> true
+    | tries_strong  -> true
+    | no_count      -> false

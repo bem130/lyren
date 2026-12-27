@@ -563,12 +563,16 @@ let place_call :=
       )
       | _ when reads_cell b e head -> place_contents  b e head ty at
       | _ when exchanges b e head  -> place_exchanged b e head ty at
-      | _ when locks b e head       -> ty
-      | _ when vector_head b e head -> place_member b e head ty at
-      | _ when making = word_future -> ty
-      | _ when making = word_fork   -> check_forked b e ty given at
-      | _ when 0 < making           -> marked b e ty (loosened given) at
-      | _ when prelude_head b e head word_box -> box_result b e ty at
+      | _ when locks b e head -> ty
+      | _ when counts_owners b e head ->
+        match borrows_handle (counted_member_of b (first_child b head)) with
+          | true  -> marked b e ty given at
+          | false -> slot_result b e ty at
+      | _ when vector_head b e head   -> place_member b e head ty at
+      | _ when making = word_future   -> ty
+      | _ when making = word_fork     -> check_forked b e ty given at
+      | _ when 0 < making -> marked b e ty (loosened given) at
+      | _ when prelude_head b e head word_box -> slot_result b e ty at
       | _ -> match called_form b e head with
         | applies_word        -> build_result b e ty at
         | applies_constructor -> build_result b e ty at
@@ -582,15 +586,16 @@ let build_result :=
   | (b e : bytes) (ty at : u32) : u32 ->
     marked b e ty (join_arenas (load_word e region_given) (served_word e)) at
 
-// box x puts what x keeps into storage that the scope around serves.
-let box_result :=
+// A new box or counted owner uses the enclosing provider for its own
+// slot. Its payload retains the regions of the argument.
+let slot_result :=
   | (b e : bytes) (ty at : u32) : u32 -> (
     let t := resolve e ty;
-    match type_kind e t = type_box with
+    match single_slot (type_kind e t) with
       | false -> build_result b e ty at
       | true  -> (
         let held := marked b e (type_first e t) (load_word e region_given) at;
-        rebuilt e t type_box held (type_second e t) at
+        rebuilt e t (type_kind e t) held (type_second e t) at
       )
   )
 

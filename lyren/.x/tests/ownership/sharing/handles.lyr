@@ -15,10 +15,11 @@ let rc_live := (
       )
     """,
   check := (
-    status := pending,
+    status := pass,
+    checker := next,
     verdict := accept,
   ),
-  execute := (status := pending, value := "true", native := pending),
+  execute := (status := pass, value := "true", native := pending),
 )
 
 let rc_dead := (
@@ -33,10 +34,11 @@ let rc_dead := (
       )
     """,
   check := (
-    status := pending,
+    status := pass,
+    checker := next,
     verdict := accept,
   ),
-  execute := (status := pending, value := "false", native := pending),
+  execute := (status := pass, value := "false", native := pending),
 )
 
 let arc_live := (
@@ -54,10 +56,11 @@ let arc_live := (
       )
     """,
   check := (
-    status := pending,
+    status := pass,
+    checker := next,
     verdict := accept,
   ),
-  execute := (status := pending, value := "true", native := pending),
+  execute := (status := pass, value := "true", native := pending),
 )
 
 let arc_dead := (
@@ -72,10 +75,11 @@ let arc_dead := (
       )
     """,
   check := (
-    status := pending,
+    status := pass,
+    checker := next,
     verdict := accept,
   ),
-  execute := (status := pending, value := "false", native := pending),
+  execute := (status := pass, value := "false", native := pending),
 )
 
 let mutex := (

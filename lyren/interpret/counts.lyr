@@ -1,0 +1,159 @@
+// Chapter 21. One record per handle, even for a clone. Its words are
+// the shared block, the provider and the block's resource number.
+// Clearing the first word consumes just that handle.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+
+let value_strong := 62
+
+let value_weak   := 63
+
+// A block holds the payload, the number of strong handles and the
+// number of explicit weak handles. Its kind distinguishes the families.
+let block_kind :=
+  | (family : u32) : u32 -> match family = type_rc with
+    | true  -> 64
+    | false -> 65
+
+let names_counted :=
+  | (b v : bytes) (head : u32) : bool -> (
+    let atom := first_child b head;
+    match true with
+      | _ when opposite (node_kind b head = tree_select) -> false
+      | _ when counted_family b atom = 0                 -> false
+      | _ when local_place b v atom -> false
+      | _                           -> lookup_declaration b v atom = 0
+  )
+
+let lends_counted :=
+  | (b : bytes) (head : u32) : bool -> (
+    let atom := first_child b head;
+    match true with
+      | _ when opposite (node_kind b head = tree_select) -> false
+      | _ when counted_family b atom = 0                 -> false
+      | _ -> borrows_handle (counted_member_of b atom)
+  )
+
+let evaluate_counted :=
+  | (b v : bytes) (head argument at : u32) : u32 -> (
+    let _      := take_steps v 1;
+    let atom   := first_child b head;
+    let kind   := block_kind (counted_family b atom);
+    let member := counted_member_of b atom;
+    match borrows_handle member with
+      | false -> make_counted v kind (evaluate b v argument take_consume) at
+      | true  -> (
+        let state  := argument_state b v argument take_loan;
+        let given  := evaluate b v argument take_loan;
+        let handle := lent_value v given;
+        let result := match true with
+          | _ when run_halted v -> 0
+          | _ when opposite (value_kind v handle - value_strong < 2) ->
+            lacking v lacking_call at
+          | _ when value_first v handle = 0 -> broken v broken_dangling at
+          | _ when opposite (value_kind v (value_first v handle) = kind) ->
+            lacking v lacking_call at
+          | _ -> borrow_counted v handle member at;
+        let _ := match state = held_lent with
+          | true  -> drop_value v given at
+          | false -> 0;
+        result
+      )
+  )
+
+let make_counted :=
+  | (v : bytes) (kind payload at : u32) : u32 -> match true with
+    | _ when run_halted v -> 0
+    | _ when value_kind v payload = value_loan -> lacking v lacking_loan at
+    | _ when opposite (admits_height v (value_height v payload + 1)) -> (
+      let _ := exceeded v exceeded_depth at;
+      drop_value v payload at
+    )
+    | _ when opposite (request_slot v at) -> (
+      let _ := drop_value v payload at;
+      0
+    )
+    | _ -> (
+      let provider := load_word v 72;
+      let block    := new_value v kind payload 1 0 at;
+      let resource := make_resource v at;
+      let _        := count_box v provider 1;
+      new_value v value_strong block provider resource at
+    )
+
+// The evaluator has one worker. Nothing can suspend between observing
+// the strong count and incrementing it. A parallel implementation of arc
+// must make that transition atomic with respect to the last release.
+let borrow_counted :=
+  | (v : bytes) (handle : u32) (member : counted_member) (at : u32) : u32 -> (
+    let kind := value_kind v handle;
+    match member with
+      | makes_strong  -> lacking v lacking_call at
+      | clones_handle -> retain_counted v handle kind at
+      | makes_weak    -> match kind = value_strong with
+        | true  -> retain_counted v handle value_weak at
+        | false -> lacking v lacking_call at
+      | tries_strong  -> match true with
+        | _ when opposite (kind = value_weak)              -> lacking v lacking_call at
+        | _ when value_second v (value_first v handle) = 0 -> shared_value shared_none
+        | _ -> plain_value v value_some (retain_counted v handle value_strong at) at
+      | no_count -> lacking v lacking_call at
+  )
+
+let counter_at :=
+  | (block kind : u32) : u32 -> match kind = value_strong with
+    | true  -> block + 8
+    | false -> block + 12
+
+let retain_counted :=
+  | (v : bytes) (handle kind at : u32) : u32 -> (
+    let block   := value_first v handle;
+    let counter := counter_at block kind;
+    let count   := load_word v counter;
+    match count with
+      | 4294967295 -> raise v (shared_value shared_range) at
+      | _ -> (
+        let copy := new_value v kind block (value_second v handle)
+          (value_third v handle) at;
+        match copy with
+          | 0 -> 0
+          | _ -> (
+            let _ := store_word v counter (count + 1);
+            copy
+          )
+      )
+  )
+
+// Retire the payload before its destructor runs. A surviving weak
+// handle keeps only the block and can no longer acquire a strong one.
+let release_counted :=
+  | (v : bytes) (handle at : u32) : u32 -> (
+    let block   := value_first v handle;
+    let kind    := value_kind  v handle;
+    let counter := counter_at block kind;
+    match true with
+      | _ when block = 0               -> broken v broken_dropped at
+      | _ when load_word v counter = 0 -> broken v broken_dropped at
+      | _ -> (
+        let _ := store_word v (handle + 4) 0;
+        let _ := store_word v counter (load_word v counter - 1);
+        let _ := match true with
+          | _ when kind = value_weak        -> 0
+          | _ when 0 < value_second v block -> 0
+          | _ -> (
+            let payload := value_first v block;
+            let _       := store_word v (block + 4) 0;
+            drop_value v payload at
+          );
+        match true with
+          | _ when 0 < value_second v block -> 0
+          | _ when 0 < value_third v block  -> 0
+          | _ -> (
+            let resource := value_third v handle;
+            let _        := set_resource v resource resource_dropped;
+            let _        := count_box v (value_second v handle) (0 - 1);
+            observe v event_drop block (load_word v 40) at
+          )
+      )
+  )

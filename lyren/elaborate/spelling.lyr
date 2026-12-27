@@ -79,6 +79,8 @@ let type_word :=
     | 75 -> "rc"
     | 76 -> "arc"
     | 77 -> "rw_lock"
+    | 78 -> "weak rc"
+    | 79 -> "weak arc"
     | _  -> ""
 
 // Where a type stands. An arrow takes parentheses as an input and as an

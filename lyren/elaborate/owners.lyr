@@ -119,11 +119,10 @@ let placed_parts :=
       | _ when holds_part kind -> placed b e callee argument first change at
       | _                      -> first;
     let after := match kind with
-      | 29                -> placed_region b e callee argument second change at
-      | 30                -> placed_region b e callee argument second change at
-      | _ when second = 0 -> 0
-      | 32 when 0 < given -> given
-      | 32                -> placed b e callee argument second change at
+      | _ when has_region kind -> placed_region b e callee argument second change at
+      | _ when second = 0      -> 0
+      | 32 when 0 < given      -> given
+      | 32 -> placed b e callee argument second change at
       | _ when holds_second kind -> placed b e callee argument second change at
       | _                        -> second;
     match kind with
@@ -249,9 +248,8 @@ let with_region :=
       | 1 -> 0
       | _ -> region;
     match kind with
-      | 29               -> rebuilt e held kind (type_first e held) known at
-      | 30               -> rebuilt e held kind (type_first e held) known at
-      | _ when known = 0 -> new_type e kind 0 0 0 at
+      | _ when has_region kind -> rebuilt e held kind (type_first e held) known at
+      | _ when known = 0       -> new_type e kind 0 0 0 at
       | _ when type_kind e known = kind -> known
       | _                               -> new_type e kind 0 0 0 at
   )

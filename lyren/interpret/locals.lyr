@@ -416,7 +416,8 @@ let apply_form :=
       | 0 -> evaluate b v head take_consume
       | _ when byte_literal b v head argument -> new_value v value_bytes argument 0 0 at
       | _ when selects_member b v head        -> apply_vector b v head argument at
-      | _ when names_mutex b v head           -> evaluate_mutex b v head argument at
+      | _ when names_counted b v head         -> evaluate_counted b v head argument at
+      | _ when names_mutex b v head           -> evaluate_mutex   b v head argument at
       | _ when names_slice b v head   ->
         apply_slice b v (slice_member_of b (first_child b head)) argument at
       | _ when names_len b v head     -> evaluate_len  b v argument at

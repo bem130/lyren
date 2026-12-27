@@ -1,5 +1,6 @@
 // The evaluator, which writes what it observed: next_run.
 lyren/interpret/shared.files
+lyren/elaborate/counted_words.lyr
 lyren/interpret/values.lyr
 lyren/interpret/evaluate.lyr
 lyren/interpret/facts.lyr
@@ -53,6 +54,7 @@ lyren/interpret/tasks.lyr
 lyren/interpret/pauses.lyr
 lyren/interpret/atomics.lyr
 lyren/interpret/mutexes.lyr
+lyren/interpret/counts.lyr
 lyren/interpret/vectors.lyr
 lyren/interpret/appends.lyr
 lyren/interpret/general.lyr
