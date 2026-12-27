@@ -1,6 +1,7 @@
 # Refinements
 
-A refinement is an integer type, or a product of integers, with a condition on its values:
+A refinement is an integer type, a sum of [states](transitions.md#states-with-names) or a
+product of these, with a condition on its values:
 
 ```lyren
 let positive := refine u32 (| x -> x > 0)
@@ -76,7 +77,7 @@ call. Then each argument of that type needs its proof.
 Two uses of one declaration are one type. Two declarations are two types, and a value
 goes from one to the other with a proof.
 
-The predicate is one clause with one input. Its body holds numbers, constants, the
+The predicate is one clause with one input. Its body holds numbers, states, constants, the
 operators on numbers, comparisons, `∧`, `∨`, `¬` and a division by a known number other
 than zero. A body like this ends, has no effects and can be read by the prover. An
 arithmetic operation in it wraps as anywhere else.
@@ -113,8 +114,8 @@ relation, itself a refinement, as its carrier.
 
 ## Not yet
 
-- A refinement of anything but an integer type or a product of them without labels, such
-  as a record or a product in a product. The book also refines `type u` and `a -> b`,
+- A refinement of anything but an integer type, a sum without payloads or a product of them
+  without labels, such as a record or a product in a product. The book also refines `type u` and `a -> b`,
   whose predicates are propositions.
 - What a loan of a product says about its parts, as in a match on a `ref ledger`.
 - `refine` inside another type. Give it a declaration.

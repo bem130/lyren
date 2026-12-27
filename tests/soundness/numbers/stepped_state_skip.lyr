@@ -1,0 +1,31 @@
+// attack: a write to a field leaves out a state of a declared sum
+// source: own
+// expect: refused
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (
+  | s -> true
+) (| old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done)))
+
+let machine := (
+  now   : run,
+  count : u32
+)
+
+let go : mut machine -> () / state :=
+  | m -> match m.now with
+    | idle    -> (
+      m.now := done;
+    )
+    | running -> (
+      m.now := done;
+    )
+    | done    -> ()
+
+let main :=
+  | () -> 1

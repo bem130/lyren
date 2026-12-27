@@ -1,0 +1,17 @@
+// attack: any state enters a type that has two of three
+// source: own
+// expect: refused
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let live := refine phase (| s -> (s = idle) ∨ (s = running))
+
+let enter : phase -> live :=
+  | p -> p
+
+let main :=
+  | () -> 1

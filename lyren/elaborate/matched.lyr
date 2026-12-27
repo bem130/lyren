@@ -80,7 +80,7 @@ let read_pattern :=
       | _                          -> steps.add_unread p
   )
 
-// true, false, _ and a name that binds. A constructor has a meaning.
+// true, false, _, a state and a name that binds. A constructor has a meaning.
 let read_named_pattern :=
   | (b e p : bytes) (head : u32) (value : steps.part) : u32 -> (
     let code := word_code b head;
@@ -95,7 +95,12 @@ let read_named_pattern :=
       | 65535               -> steps.add_truth p 1
       | 49152 when code = 3 -> steps.step_of   p value
       | 49152 when code = 4 -> steps.step_of p value |> steps.deny p
-      | _                   -> steps.add_unread p
+      | _ when 0 < tag_named e (marked_meaning e head) -> (
+        let step := steps.step_of p value;
+        read_declared b e p head (marked_meaning e head) 0
+          |> steps.compare p steps.equal step
+      )
+      | _                                              -> steps.add_unread p
   )
 
 // The first use of a name makes its step if nothing is known of its value. One that the

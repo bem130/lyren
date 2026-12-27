@@ -46,14 +46,13 @@ let note_components :=
       note_components b e p (next_sibling b part) rest
     )
 
-// Some value of a product of integers, with a step for each component, so that what
+// Some value of a product of integers and states, with a step for each component, so that what
 // its refinement says speaks of the numbers that a pattern takes out of it.
 let some_product :=
   | (e p : bytes) (component : u32) : u32 -> match component with
     | 0 -> 0
     | _ -> (
-      let form  := resolve e (type_first e component) |> integer_form e;
-      let first := steps.add_free p form;
+      let first := resolve e (type_first e component) |> some_number e p;
       steps.add_pair p first (some_product e p (type_second e component))
     )
 

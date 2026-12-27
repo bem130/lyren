@@ -1,0 +1,21 @@
+// attack: the twin of stepped_state_entry, which gives the third state another one
+// source: own
+// expect: value 1
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let live := refine phase (| s -> (s = idle) ∨ (s = running))
+
+let enter : phase -> live :=
+  | done -> idle
+  | p    -> p
+
+let main :=
+  | () -> match enter done with
+    | idle    -> 1
+    | running -> 2
+    | done    -> 3

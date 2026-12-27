@@ -344,10 +344,20 @@ let operand_type :=
       | combined   -> unsupported e missing_expression at
       | equated    -> match type_kind e ty with
         | 1 -> ty
-        | _ when is_text e ty -> ty
+        | _ when is_text e ty          -> ty
+        | 43 when compares_states e ty -> ty
         | 10 -> reject_rule e rule_decision at
         | 42 -> reject_rule e rule_decision at
         | _  -> unsupported e missing_expression at
+
+// Nothing runs the condition of a refinement, so there two states can be equal without
+// a decision.
+let claim_open := 83588
+
+let compares_states :=
+  | (e : bytes) (ty : u32) : bool -> match load_word e claim_open with
+    | 0 -> false
+    | _ -> 0 < state_count e ty
 
 // An integer type as that of an operand. By chapter 16 neither / nor % is for
 // integers: an operator error at it. No chapter says what ieee.equal or

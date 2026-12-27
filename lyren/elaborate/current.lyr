@@ -22,7 +22,7 @@ let current_step  := 83576
 let current_apart := 83580
 
 // The settling filter has no word of the checker, so the rows from i on tell it whether
-// any place has such a type.
+// any place has such a type, and whether any refinement has states.
 let tell_stepped :=
   | (b e : bytes) (i count : u32) : u32 -> match i < count with
     | false -> 0
@@ -31,10 +31,15 @@ let tell_stepped :=
       let ty  := match row_code b row with
         | 17 -> load_word b (row + 8)
         | _  -> 0;
-      match ty with
-        | 0 -> tell_stepped b e (i + 1) count
+      let _ := match ty with
+        | 0 -> 0
         | _ when is_stepped e ty -> store_word e stepped_made 1
-        | _                      -> tell_stepped b e (i + 1) count
+        | _                      -> 0;
+      let _ := match ty with
+        | 0 -> 0
+        | _ when refines_states e ty -> store_word e tags_told 1
+        | _                          -> 0;
+      tell_stepped b e (i + 1) count
     )
 
 let forget_current :=
@@ -166,7 +171,7 @@ let lent_step :=
 let place_form :=
   | (b e : bytes) (written : u32) : u32 -> match stated_type b e written with
     | 0 -> 0
-    | _ -> integer_form e (shown_type e (stated_type b e written))
+    | _ -> value_form e (shown_type e (stated_type b e written))
 
 // Whether an operand gives an integer, itself or as such a place.
 let reads_integer :=
@@ -222,7 +227,7 @@ let any_refined :=
     let carrier := carrier_of e ty;
     let step    := match type_kind e carrier = type_product with
       | true  -> some_product e p carrier
-      | false -> steps.add_free p (integer_form e carrier);
+      | false -> some_number  e p carrier;
     let _ := state_predicate b e p ty step |> steps.hold p;
     step
   )

@@ -510,3 +510,66 @@ let step_skipped := (
     message := "Phase two does not follow phase zero.",
   ),
 )
+
+// The states can be the constructors of a sum without payloads.
+let state_taken := (
+  id := "TYP.PROOF.037",
+  source := raw """
+    let phase := (
+      | idle
+      | running
+      | done
+    )
+
+    let run := refine phase (| s -> true)
+      (| old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done)))
+
+    let machine := (now : run, count : u32)
+
+    let start : mut machine -> () / state :=
+      | m -> match m.now with
+        | idle -> (m.now := running;)
+        | _    -> ()
+
+    let main : () -> u32 / state :=
+      | () -> (
+        let m := mut (machine (now := idle, count := 7));
+        start m;
+        match m.now with
+          | running -> m.count
+          | _       -> 0
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "7"),
+)
+
+// The same machine leaves out a state.
+let state_skipped := (
+  id := "TYP.PROOF.038",
+  source := raw """
+    let phase := (
+      | idle
+      | running
+      | done
+    )
+
+    let run := refine phase (| s -> true)
+      (| old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done)))
+
+    let machine := (now : run, count : u32)
+
+    let start : mut machine -> () / state :=
+      | m -> match m.now with
+        | idle -> (m.now := done;)
+        | _    -> ()
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 14, text := "m.now := done"),
+    message := "Done does not follow idle.",
+  ),
+)
