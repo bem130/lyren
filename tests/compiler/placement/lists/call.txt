@@ -27,8 +27,8 @@ call_scaled_inner rejected region at s
 call_shared passed
 call_shared_on passed
 call_square passed
-call_square_inner rejected region at s
 call_square_flat passed
+call_square_inner rejected region at s
 call_square_mutual passed
 call_stride passed
 call_stride_skip passed
