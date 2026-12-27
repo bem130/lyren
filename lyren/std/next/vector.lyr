@@ -1,8 +1,8 @@
 // env.std.vector: work on the items of a vector where they lie, see vector.md.
 //
-// vector.push, vector.len and the like of env.core keep their names here. Only grow takes
-// storage: mem.swap moves items, so each one stays until a function drops it or gives it
-// back. Each index has a guard, so a bad order gives items in a wrong order, no failure.
+// vector.push, vector.len and the like of env.core keep their names here. Only grow,
+// insert, split_off and extend take storage: the others move items, so each one stays
+// until a function drops it or gives it back. Each index has a guard, so a bad order gives items in a wrong order, no failure.
 let env.core.array.(slice, vector)
 let env.core.bool.(bool, false, true)
 let env.core.effect.(diverge, fail, state)
@@ -10,7 +10,7 @@ let env.core.failure.(oom)
 let env.core.mem.(alloc, mem, mut, ref)
 let env.core.num.(u32)
 let env.core.option.(none, option, some)
-let env.core.result.(err, ok)
+let env.core.result.(err, ok, result)
 let env.std.cmp.(greater, less, ordering)
 
 // A loan of the item behind the first n, or none.
@@ -251,38 +251,8 @@ let mirrored : mut (vector a) -> u32 -> u32 -> () / state, diverge :=
   | _ _ _ -> ()
 
 // Bring the item behind the first n to the front, and those n behind the others.
-let {pub} rotate : u32 -> mut (vector a) -> () / state, diverge :=
-  | n xs -> (
-    let size := vector.len xs;
-    match n < size with
-      | true  -> turned xs 0 n size
-      | false -> ()
-  )
-
-// The items from m up to b come before those from a up to m.
-let turned : mut (vector a) -> u32 -> u32 -> u32 -> () / state, diverge :=
-  | xs a m b when a < m ∧ m < b -> turned_by xs m (m - a) (b - m)
-  | _ _ _ _ -> ()
-
-// The i items before m and the j behind the ones that stand where they belong. The
-// shorter part trades places with as many of the longer one until both are of a size.
-let turned_by : mut (vector a) -> u32 -> u32 -> u32 -> () / state, diverge :=
-  | xs m i j when j < i -> (
-    traded xs (m - i) m j;
-    turned_by xs m (i - j) j
-  )
-  | xs m i j when i < j -> (
-    traded xs (m - i) (m + j - i) i;
-    turned_by xs m i (j - i)
-  )
-  | xs m i _ -> traded xs (m - i) m i
-
-let traded : mut (vector a) -> u32 -> u32 -> u32 -> () / state, diverge :=
-  | _ _ _ 0  -> ()
-  | xs i j n -> (
-    swap i j xs;
-    traded xs (i + 1) (j + 1) (n - 1)
-  )
+let {pub} rotate : u32 -> mut (vector a) -> () / state :=
+  | n xs -> vector.turn 0 n (vector.len xs) xs
 
 // Drop the items behind the first n, the last one first.
 let {pub} truncate : u32 -> mut {r} (vector a) -> () / state r :=
@@ -327,21 +297,25 @@ let alike : (ref a -> ref a -> bool / e) -> ref (vector a) -> u32 -> u32 -> bool
   | same xs i j when i < vector.len xs ∧ j < vector.len xs -> same xs[i] xs[j]
   | _ _ _ _ -> false
 
+// Put an item behind the first n, or behind all of fewer. The others keep their order. The
+// item comes back where the provider has no room for it.
+let {pub} insert : u32 -> a -> mut (vector a) -> result () a / alloc, state :=
+  | n x xs -> match vector.push x xs with
+    | ok _ -> (
+      let size := vector.len xs;
+      vector.turn n (size - 1) size xs;
+      ok ()
+    )
+    | err (x, _) -> err x
+
 // Take the item behind the first n out. The others keep their order.
-let {pub} remove : u32 -> mut (vector a) -> option a / state, diverge :=
+let {pub} remove : u32 -> mut (vector a) -> option a / state :=
   | n xs when n < vector.len xs -> (
     let size := vector.len xs;
-    raised_to xs n size;
+    vector.turn n (n + 1) size xs;
     vector.pop xs
   )
   | _ _ -> none
-
-let raised_to : mut (vector a) -> u32 -> u32 -> () / state, diverge :=
-  | xs i size when i + 1 < size -> (
-    swap i (i + 1) xs;
-    raised_to xs (i + 1) size
-  )
-  | _ _ _ -> ()
 
 // The same at once, where the last item takes the place.
 let {pub} swap_remove : u32 -> mut (vector a) -> option a / state :=
@@ -351,6 +325,18 @@ let {pub} swap_remove : u32 -> mut (vector a) -> option a / state :=
     vector.pop xs
   )
   | _ _ -> none
+
+// Move the items behind the first n of one vector to the end of another one. If the other
+// one gets no room for all of them, each stays where it is.
+let {pub} split_off :
+  u32 -> mut (vector a) -> mut (vector a) -> () / alloc, fail oom, state :=
+  | n ys xs -> match vector.pour n ys xs with
+    | ok _  -> ()
+    | err _ -> fail (oom ())
+
+// The same for all items, which leaves the first vector empty.
+let {pub} extend : mut (vector a) -> mut (vector a) -> () / alloc, fail oom, state :=
+  | ys xs -> split_off 0 ys xs
 
 // The items from the first in the order to the last. Two that it finds equal may trade
 // places. Items in order stay, and those in the opposite one turn round. Any other
@@ -597,11 +583,11 @@ let merged :
     () / state, diverge, e :=
   | order xs a m b when m - a = 1 -> (
     let i := after_run order xs a m b;
-    raised_to xs a i
+    vector.turn a m i xs
   )
   | order xs a m b when b - m = 1 -> (
     let i := before_run order xs m a m;
-    lowered_to xs i m
+    vector.turn i m b xs
   )
   | order xs a m b -> (
     let middle := a + (b - a >> 1);
@@ -610,7 +596,7 @@ let merged :
       | true  -> mirror_of order xs (both - 1) (both - b) middle
       | false -> mirror_of order xs (both - 1) a m;
     let end := both - start;
-    turned xs start m end;
+    vector.turn start m end xs;
     match a < start ∧ start < middle with
       | true  -> merged order xs a start middle
       | false -> ();
@@ -642,13 +628,6 @@ let before_run :
       | false -> before_run order xs x (half + 1) j
   )
   | _ _ _ i _ -> i
-
-let lowered_to : mut (vector a) -> u32 -> u32 -> () / state, diverge :=
-  | xs to i when to < i -> (
-    swap (i - 1) i xs;
-    lowered_to xs to (i - 1)
-  )
-  | _ _ _ -> ()
 
 // The first place from i up to j whose item comes after the one that stands as far
 // before the end of both runs.

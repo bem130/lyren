@@ -214,12 +214,12 @@ to the executable modules remains a separate refinement obligation.
 
 ## Items in place
 
-These operations of `env.std.vector` change the items of a vector, and only `grow` asks for
-storage. `xs` is the row of items, `xs ++ ys` one row behind the other, o an order and f a
+These operations of `env.std.vector` change the items of a vector, and only `grow`,
+`insert`, `split_off` and `extend` ask for storage. `xs` is the row of items, `xs ++ ys` one row behind the other, o an order and f a
 test. The items that `retain` leaves out are dropped, and every other one is still there
 once. `chunks n xs` and `runs s xs` are the slices that `look_chunks n` and `look_runs s`
 give, one behind the other, `join` puts the items of such a row into one, and g is a
-function of a place.
+function of a place. A law with an arrow says what two vectors hold after the call.
 
 ```text
 reverse (reverse xs) = xs
@@ -236,16 +236,25 @@ each slice of chunks n xs has n items, and the last one 1 to n
 join (runs s xs) = xs
 two neighbors of xs are in one slice of runs s xs if s holds for them, and in two otherwise
 grow n g xs = xs ++ [g (len xs), g (len xs + 1), ...] with n items behind xs
+insert (len xs) x (xs ++ ys) = xs ++ [x] ++ ys
+insert n x xs = xs ++ [x], if n is larger than len xs
+remove (len xs) (xs ++ [x] ++ ys) = xs ++ ys, and it gives some x
+split_off (len xs) (xs ++ ys) zs -> xs and zs ++ ys
+split_off n xs zs -> xs and zs, if n is larger than len xs
+extend xs zs -> [] and zs ++ xs
 ```
 
-A place that the vector does not have changes nothing. An order that contradicts itself
-gives some permutation, and the call still ends.
+Any other place that the vector does not have changes nothing. An order that contradicts
+itself gives some permutation, and the call still ends.
 
 A `grow` that is refused storage for one of its items, or whose g fails, ends with that
-failure. After a refusal the vector is xs again.
+failure. After a refusal the vector is xs again. An `insert` that is refused storage gives
+x back, a `split_off` or an `extend` fails, and each vector is what it was.
 
 A [program](../../../tests/next/vectors/laws.lyr) runs these laws on each length up to 40,
-and [another one](../../../tests/next/vectors/parts.lyr) those of slices and of `grow`.
+[another one](../../../tests/next/vectors/parts.lyr) those of slices and of `grow`, and
+[a third one](../../../tests/next/vectors/moves.lyr) those of `insert` and what stands below
+it at each place of each length up to 24.
 None of them has a proof yet.
 
 ## Maps in place
