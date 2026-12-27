@@ -18,7 +18,7 @@ let main :=
       | _ -> named_rows (lyr, dir, moon) runs 5
   )
 
-let program_count := 18
+let program_count := 19
 
 let all_rows :=
   | (tools : (u32, u32, u32)) (runs i : u32) : u32 -> match i with
@@ -47,7 +47,8 @@ let program_name :=
     | 14 -> "powers"
     | 15 -> "samples"
     | 16 -> "groups"
-    | _  -> "roads"
+    | 17 -> "roads"
+    | _  -> "reads"
 
 let named_rows :=
   | (tools : (u32, u32, u32)) (runs i : u32) : u32 -> match arg i with
@@ -146,7 +147,12 @@ let build_moon :=
 let moon_program :=
   | (moon name : u32) : u32 -> match moon with
     | 0 -> 0
-    | _ -> cat moon name (cat (literal "/") name (literal ".exe"))
+    | _ -> (
+      let path := cat moon name (cat (literal "/") name (literal ".exe"));
+      match capture_in (append (literal "test\t-e\t") path) 0 0 with
+        | 0 -> path
+        | _ -> 0
+    )
 
 // Whether there is such a compiler. One that fails ends the report.
 let built :=

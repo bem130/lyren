@@ -10,8 +10,9 @@ Each program here makes its input itself, does its work with
 [env.std.deque](../../../lyren/std/next/deque.md),
 [env.std.checksum](../../../lyren/std/next/checksum.md),
 [env.std.encoding](../../../lyren/std/next/encoding.md),
-[env.std.num.big](../../../lyren/std/next/big.md) or
-[env.std.testing.sample](../../../lyren/std/next/sample.md) and prints a line that depends
+[env.std.num.big](../../../lyren/std/next/big.md),
+[env.std.testing.sample](../../../lyren/std/next/sample.md) or
+[env.std.text.scan](../../../lyren/std/next/scan.md) and prints a line that depends
 on every item. The report times them, alone or beside the same programs in three other languages. It
 stops if two programs of one name print different lines. The numbers of `samples` are the ones that each library draws, so
 its line only says that all of them passed.
@@ -36,10 +37,12 @@ its line only says that all of them passed.
 | `samples` | 1,000,000 rows of up to 20 numbers that a test draws and turns round twice, then 1,000,000 pairs of numbers | `sample.each`, `sample.fill`, `sample.draw` | `testing/quick` | | `quickcheck` |
 | `groups` | 3,000,000 numbers under 200,000 keys, each group in order, then the one in its middle | `hash_map.push`, `change`, `look`, `sort_unstable` | `map` of slices, `slices.SortFunc` | `HashMap` of `Vec` | `HashMap` of `Array` |
 | `roads` | 1,000,000 places with 6,000,000 neighbors, then all of them in the order of their distance from the first | `vector` of vectors, `grow`, `push` | slices of slices | `Vec` of `Vec` | `Array` of `Array` |
+| `reads` | The 1,500,000 lines of `lines` in a file, its lines four times and its words once | `scan.lines`, `scan.word`, `fs.open` | `bufio.Scanner` | `BufReader`, `read_line`, `split_ascii_whitespace` | |
 
 All take the order or the test as a function, as programs with records do, and the
 maps of the other three hash as they do by default. Run the report
-from the root of the repository on Linux x86-64.
+from the root of the repository on Linux x86-64. `reads` writes `.work/reads.txt` there and
+removes it again.
 
 ```sh
 work=$(mktemp -d)
@@ -76,8 +79,9 @@ The reports tell what changed it for
 [deques](../optimizer.md#a-row-with-two-ends--2026-12-26), for
 [checksums and encodings](../optimizer.md#data-for-others--2026-12-26), for
 [long numbers](../optimizer.md#words-of-64-bits--2026-12-27), for
-[tests](../performance.md#tests-that-draw-values--2026-12-27) and for
-[vectors of vectors](../containers.md#vectors-in-a-vector--2026-12-27).
+[tests](../performance.md#tests-that-draw-values--2026-12-27), for
+[vectors of vectors](../containers.md#vectors-in-a-vector--2026-12-27) and for
+[files](../performance.md#a-file-by-lines--2026-12-27).
 
 To add a program write it here and put its name into `program_name` in
 [report.lyr](report.lyr).
