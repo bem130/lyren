@@ -82,6 +82,27 @@ let may_abandon :=
     | true  -> true
     | false -> holds_lost e (names_of word)
 
+// The caller has no cleanup after a move. An exit before the receiving
+// call would need one on that path only. Keep all ordinary effects.
+let check_handoff :=
+  | (b e : bytes) (steps expected : u32) : u32 -> (
+    let saved  := body_effects e;
+    let marker := arena_mark e;
+    let _      := restore_effects e marker;
+    let ty     := rest_scope b e (first_child b steps) (node_detail b steps) expected;
+    let word   := body_effects e - marker;
+    let _      := restore_effects e saved;
+    let at     := node_start b steps;
+    match true with
+      | _ when elaborate_failed e          -> 0
+      | _ when may_abandon e word          -> unsupported e missing_destructor at
+      | _ when may_have e word effect_fail -> unsupported e missing_destructor at
+      | _ -> (
+        let _ := add_effect_word e word;
+        ty
+      )
+  )
+
 // Whether r? may raise something else than the rest did: a sum of several failures or
 // one whose type nothing tells.
 let hides_raised :=

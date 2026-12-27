@@ -149,6 +149,15 @@ let cleanup_value := 2
 
 let cleanup_call  := 3
 
+// A function with a cleanup for its input, and a call that hands the
+// duty to that input. The checker verifies the resolved function.
+let cleanup_input    := 4
+
+let cleanup_transfer := 5
+
+// A sequence before a transfer that must reach the receiving call.
+let cleanup_prefix := 6
+
 // Two places of (x, y) := e; share storage, see lyren/elaborate/together.lyr.
 let places_overlap := 1
 

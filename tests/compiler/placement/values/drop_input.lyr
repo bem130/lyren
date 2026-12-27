@@ -1,0 +1,18 @@
+let stream := (
+  file   : box u32,
+  buffer : box u32,
+)
+
+let drop :=
+  | (s : stream) -> log "closed"
+
+let consume : stream -> u32 / log :=
+  | _ -> (log "work"; u32 9)
+
+let main :=
+  | () -> (
+    let f := stream (file := box 1, buffer := box 2);
+    let n := consume f;
+    log "back";
+    n
+  )

@@ -134,6 +134,7 @@ evaluation/programs/functions.lyr
 evaluation/programs/lengths.lyr
 evaluation/programs/loans.lyr
 evaluation/programs/numbers.lyr
+evaluation/programs/owned_inputs.lyr
 evaluation/programs/parts.lyr
 evaluation/programs/places.lyr
 evaluation/programs/proofs.lyr

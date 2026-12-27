@@ -132,12 +132,13 @@ let synth_group :=
       | _                                        -> unsupported e missing_expression at
   )
 
-// A sequence scopes its locals to its end, which no binding is. Its value leaves
-// them as that of an arm leaves the names of its pattern, see check_arms. A task that
-// leaves its scope with them is rejected there, see tasks_within.
+// The result leaves the locals as an arm leaves its pattern names.
+// See check_arms and tasks_within for tasks that would escape.
 let local_scope :=
   | (b e : bytes) (node expected : u32) : u32 ->
-    rest_scope b e (first_child b node) (node_detail b node) expected
+    match node_fact b node = cleanup_prefix with
+      | true  -> check_handoff b e node expected
+      | false -> rest_scope b e (first_child b node) (node_detail b node) expected
 
 let rest_scope :=
   | (b e : bytes) (first trailing expected : u32) : u32 -> (
@@ -384,7 +385,7 @@ let check_against :=
           true
         )
       | 3 when is_text e target -> takes_text b e inner target
-      | _ when text_as_bytes b e inner target ->
+      | _ when text_as_bytes b e inner target  ->
         reject_text_for_bytes b e inner target
       | 17 when descend e (node_start b inner) ->
         0 < ascend e (check_match b e inner expected)

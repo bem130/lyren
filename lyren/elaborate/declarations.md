@@ -489,17 +489,21 @@ let drop : ref file -> () :=
   early, also after a sequence of expressions that binds no names. A written
   `let _ := with defer (drop f)` immediately after the binding keeps the call
   for the end of the scope.
+- **Owned inputs.** [owned_inputs.lyr](owned_inputs.lyr) transfers the call from
+  a local or a temporary to a direct function in the module with one typed input,
+  one unguarded clause and a name or `_`. A loan leaves it with the caller.
+  Calls before the transfer may read the local if they cannot fail or abandon
+  the scope. The checker verifies which declaration takes the input.
 - **Order and effects.** The call uses the same [scopes as defer](results.md).
   Both stages run it in reverse acquisition order, on success and on a handled
   failure, before dropping the remaining fields. A preceding failure still runs
   the call even when it skips an explicit `drop f`. A row that omits the effect of
   an implicit call fails at the end of the scope.
-- **Unsupported.** The checker verifies that each call reaches the declared
-  destructor and that each construction has a cleanup. An owner returned by a
-  function, hidden in an aggregate or made through an alias requires more than this
-  local plan. So do a constructor passed as a function, a generic destructor,
-  a sum and an owner moved to a parameter.
-  These give unsupported `destructor`. The restrictions of `defer` also apply.
+- **Unsupported.** Each construction needs a cleanup that reaches the declared
+  destructor. Owners returned by functions, hidden in aggregates, made through
+  aliases or moved on only some paths give unsupported `destructor`. So do sums,
+  generic destructors and constructors passed as functions. The restrictions
+  of `defer` also apply.
 - **Not decided.** The chapter refuses a second input too, but `drop n xs` of
   [list.lyr](../std/next/list.lyr) has one beside the type `list`. A `drop` with two
   inputs stays an ordinary function

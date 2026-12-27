@@ -1,0 +1,20 @@
+// attack: the twin of destructor_before_call: the loan always returns
+// source: own
+// expect: value 8
+
+let file := new u32
+
+let drop : file -> () / log :=
+  | _ -> log "closed"
+
+let read : ref file -> () / log :=
+  | _ -> log "read"
+
+let consume : file -> u32 / log :=
+  | f -> (log "work"; u32 8)
+
+let main :=
+  | () ->
+    let f := file 1
+    read f
+    consume f

@@ -1,0 +1,142 @@
+// The first owner in a call is its input. Plan its cleanup at the
+// start of the body, outside every local and every written defer.
+// Only a direct call with one argument can transfer the duty this way.
+// No earlier argument waits while a later one might fail.
+
+let plan_inputs :=
+  | (b : bytes) (unit node name owner : u32) : u32 -> match node with
+    | 0 -> 0
+    | _ -> (
+      let bound   := bound_pattern b node;
+      let clauses := input_clauses b bound owner;
+      let _       := match clauses with
+        | 0 -> 0
+        | _ -> plan_input b unit name node clauses;
+      plan_inputs b unit (next_sibling b node) name owner
+    )
+
+// One clause, one input of the declared type, no guard. Never schedule
+// the destructor on its own receiver. The checker still has to verify
+// the declaration that each application reaches.
+let input_clauses :=
+  | (b : bytes) (bound owner : u32) : u32 -> (
+    let after := next_sibling b bound;
+    let value := match node_kind b after with
+      | 19 -> next_sibling b after
+      | _  -> after;
+    match true with
+      | _ when opposite (node_kind b bound = tree_name) -> 0
+      | _ when spells_drop b bound -> 0
+      | _ when opposite (node_kind b value = tree_clauses)              -> 0
+      | _ when opposite (same_owner b (cleanup_receiver b after) owner) -> 0
+      | _ -> (
+        let clause   := first_child b value;
+        let patterns := first_child b clause;
+        let input    := first_child b patterns;
+        let binder   := input_name b input;
+        match true with
+          | _ when 0 < next_sibling b clause -> 0
+          | _ when 0 < next_sibling b input  -> 0
+          | _ when opposite (node_kind b binder = tree_name) -> 0
+          | _ when has_guard b clause -> 0
+          | _                         -> value
+      )
+  )
+
+// An ignored input needs a name until the call of drop. Include the
+// clause's bar and the pattern in its spelling, which no user name has.
+let plan_input :=
+  | (b : bytes) (unit name span clauses : u32) : u32 -> (
+    let clause   := first_child b clauses;
+    let patterns := first_child b clause;
+    let binder   := input_name b (first_child b patterns);
+    let slot     := next_sibling b patterns;
+    let prior    := match node_kind b slot with
+      | 15 -> slot
+      | _  -> patterns;
+    let body := next_sibling b prior;
+    let part := input_place b body;
+    let _    := put (b, clauses + 3, cleanup_input);
+    let _    := match lone_hole b binder with
+      | false -> 0
+      | true  -> (
+        let _ := store_word b (binder + 4) (node_start b clause);
+        store_word b (binder + 8) (node_end b patterns)
+      );
+    match node_kind b part with
+      | 10 -> follow_owner b unit name binder span (part + 12)
+      | _  -> (
+        let _       := follow_owner b unit name binder span (prior + 16);
+        let pending := next_sibling b prior;
+        match planned_cleanup b pending with
+          | false -> 0
+          | true  -> (
+            let _ := store_word b (pending + 16) 0;
+            finish_cleanup b pending body body
+          )
+      )
+  )
+
+// A drop consumes the duty here. A function with the same owned input
+// takes it into its own frame, even if its declaration comes later.
+let cleanup_target :=
+  | (b : bytes) (unit call name : u32) : u32 -> (
+    let head := first_child b call;
+    let arg  := next_sibling b head;
+    match true with
+      | _ when opposite (node_kind b head = tree_name) -> 0
+      | _ when arg = 0                -> 0
+      | _ when 0 < next_sibling b arg -> 0
+      | _ when same_binding b head name -> cleanup_call
+      | _ -> (
+        let owner := cleanup_receiver b (next_sibling b name);
+        input_target b (first_child b unit) head owner
+      )
+  )
+
+let input_target :=
+  | (b : bytes) (node head owner : u32) : u32 -> match node with
+    | 0 -> 0
+    | _ -> (
+      let bound := bound_pattern b node;
+      match same_owner b bound head with
+        | false -> input_target b (next_sibling b node) head owner
+        | true  -> match input_clauses b bound owner with
+          | 0 -> 0
+          | _ -> cleanup_transfer
+    )
+
+// An intervening call may read the owner. Only cross statements that
+// introduce no bindings. Keep a written drop on the path in until_drop
+// so that even a failure before it runs the cleanup.
+let before_transfer :=
+  | (b : bytes) (unit name owner prior : u32) : u32 -> match prior with
+    | 0 -> 0
+    | _ when opposite (node_kind b prior = tree_apply) -> 0
+    | _ -> (
+      let next   := next_sibling b prior;
+      let call   := explicit_cleanup b unit next;
+      let action := owner_action b unit name owner call;
+      match action with
+        | 0 -> before_transfer b unit name owner next
+        | _ when action = cleanup_transfer -> prior
+        | _                                -> 0
+    )
+
+// Keep the calls in a sequence of their own to check their effects.
+// No path may leave the owner between acquisition and the transfer.
+let transfer_after :=
+  | (b : bytes) (unit link prior : u32) : u32 -> (
+    let first := load_word b link;
+    let next  := next_sibling b prior;
+    let call  := explicit_cleanup b unit next;
+    match tight b 2 (node_start b first) with
+      | true  -> 0
+      | false -> (
+        let group := cleanup_steps b first prior;
+        let _     := put (b, first_child b group + 3, cleanup_prefix);
+        let _     := put (b, call + 3, cleanup_transfer);
+        let _     := store_word b (group + 16) next;
+        store_word b link group
+      )
+  )

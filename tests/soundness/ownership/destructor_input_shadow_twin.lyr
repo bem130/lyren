@@ -1,0 +1,19 @@
+// attack: the twin of destructor_input_shadow: the call reaches the global
+// source: own
+// expect: value 4
+
+let file := new u32
+
+let drop : file -> () / log :=
+  | _ -> log "closed"
+
+let consume : file -> u32 / log :=
+  | _ -> (log "work"; u32 4)
+
+let main :=
+  | () -> (
+    let other : file -> u32 / log :=
+      | _ -> (log "other"; u32 9);
+    let f := file 1;
+    consume f
+  )

@@ -10,6 +10,11 @@ checker, which so refuses more programs than a run does.
 Each call has a frame of bindings. An owner drops what it still holds when its
 frame ends, in reverse order of acquisition, and a view never does.
 
+- For a [custom destructor](../elaborate/declarations.md#destructors) the
+  callee acquires its input before any local, even if the pattern is `_`.
+  The call of `drop` runs after those locals end and before control returns
+  to the caller or its failure handler. Forwarding the input moves this
+  duty to the next frame.
 - An argument for a `ref` or `mut` input is lent: a place, in
   parentheses too, stays with its owner and the callee's binding is a
   view. Any other argument moves, and the callee owns it. A temporary

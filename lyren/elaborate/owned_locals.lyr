@@ -5,8 +5,8 @@
 // and that no other expression makes an owner of this type.
 //
 // Start with a new type or record and one written receiver. A value built by
-// its constructor goes straight to a local. An immediate move to another
-// name transfers the duty, and an immediate drop discharges it.
+// its constructor goes to a local or a call. A move to another name
+// transfers the duty, and an explicit drop discharges it.
 
 let spells_drop :=
   | (b : bytes) (name : u32) : bool -> match node_kind b name with
@@ -24,7 +24,10 @@ let plan_cleanups :=
         | true  -> plan_receiver b name (first_child b unit);
       let _ := match owner with
         | 0 -> 0
-        | _ -> plan_bindings b unit syntax_node_base last name owner;
+        | _ -> (
+          let _ := plan_inputs b unit (first_child b unit) name owner;
+          plan_bindings b unit syntax_node_base last name owner
+        );
       plan_cleanups b unit (next_sibling b node) last
     )
 
@@ -132,22 +135,26 @@ let plan_bindings :=
       let _ := match node_kind b node with
         | 10 ->
           plan_elements b unit (first_child b node) (node_detail b node) name owner
-        | 7 when same_owner b (first_child b node) name ->
-          plan_explicit b node owner
-        | _                                             -> 0;
+        | 7  -> plan_explicit b unit node name owner
+        | _  -> 0;
       plan_bindings b unit (node + 20) last name owner
     )
 
-// An explicit drop of a temporary already surrounds the construction.
+// A temporary may go directly to drop or to a function that owns it.
 let plan_explicit :=
-  | (b : bytes) (call owner : u32) : u32 -> (
+  | (b : bytes) (unit call name owner : u32) : u32 -> (
     let arg   := next_sibling b (first_child b call);
     let value := construction b arg owner;
     match value with
       | 0 -> 0
       | _ -> (
-        let _ := put (b, value + 3, cleanup_value);
-        put (b, call + 3, cleanup_call)
+        let action := cleanup_target b unit call name;
+        match action with
+          | 0 -> 0
+          | _ -> (
+            let _ := put (b, value + 3, cleanup_value);
+            put (b, call + 3, action)
+          )
       )
   )
 
@@ -169,12 +176,12 @@ let plan_elements :=
               discard_owner b (local_source b element) name owner
             | _ -> (
               let _ := put (b, value + 3, cleanup_value);
-              follow_owner b unit name element
+              follow_owner b unit name local element (element + 16)
             )
         );
       match same_owner b local owner with
         | true  -> 0
-        | false -> plan_elements b unit next trailing name owner
+        | false -> plan_elements b unit (next_sibling b element) trailing name owner
     )
 
 // A discarded construction ends before the next statement. Keep its
@@ -220,8 +227,8 @@ let drops_owner :=
 let explicit_cleanup :=
   | (b : bytes) (unit next : u32) : u32 -> match next with
     | 0 -> 0
-    | _ when node_kind b next = tree_apply              -> next
-    | _ when opposite (node_kind b next = tree_binding) -> 0
+    | _ when opposite (node_kind b next = tree_binding) -> input_place b next
+    | _ when 0 < local_owner b next -> input_place b (local_source b next)
     | _ when opens_rest b next unit -> (
       let work := kept_by b (local_source b next) unit;
       match work with
@@ -230,19 +237,37 @@ let explicit_cleanup :=
     )
     | _                             -> 0
 
+let owner_action :=
+  | (b : bytes) (unit name owner call : u32) : u32 -> match call with
+    | 0 -> 0
+    | _ when node_kind b call = tree_apply -> (
+      let arg := next_sibling b (first_child b call);
+      match same_owner b (input_place b arg) owner with
+        | true  -> cleanup_target b unit call name
+        | false -> 0
+    )
+    | _                                    -> 0
+
+// link is the address of the first step after acquisition, either the
+// sibling of a local binding or the first step of a function's body.
 let follow_owner :=
-  | (b : bytes) (unit name binding : u32) : u32 -> (
-    let owner := local_owner b binding;
-    let next  := next_sibling b binding;
-    let local := local_owner b next;
-    let call  := explicit_cleanup b unit next;
+  | (b : bytes) (unit name owner span link : u32) : u32 -> (
+    let next   := load_word b link;
+    let local  := local_owner b next;
+    let call   := explicit_cleanup b unit next;
+    let action := owner_action b unit name owner call;
     match true with
-      | _ when drops_owner b call name owner -> put (b, call + 3, cleanup_call)
-      | _ when local = 0         -> schedule_local b name binding owner
-      | _ when lone_hole b local -> schedule_local b name binding owner
+      | _ when 0 < action -> put (b, call + 3, action)
+      | _ when local = 0  -> (
+        let prior := before_transfer b unit name owner next;
+        match prior with
+          | 0 -> schedule_local b name span owner link
+          | _ -> transfer_after b unit link prior
+      )
+      | _ when lone_hole b local -> schedule_local b name span owner link
       | _ when same_owner b (local_source b next) owner ->
-        follow_owner b unit name next
-      | _ -> schedule_local b name binding owner
+        follow_owner b unit name local next (next + 16)
+      | _ -> schedule_local b name span owner link
   )
 
 // A temporary binding between the owning let and the rest of its sequence.
@@ -256,7 +281,7 @@ let planned_cleanup :=
     | _  -> false
 
 let schedule_local :=
-  | (b : bytes) (name binding owner : u32) : u32 -> (
+  | (b : bytes) (name binding owner link : u32) : u32 -> (
     let start := node_start b binding;
     let end   := node_end   b binding;
     match tight b 6 start with
@@ -274,8 +299,8 @@ let schedule_local :=
         let _       := hold b handler attempt;
         let _       := hold b pending handler;
         let _       := put (b, pending + 3, implicit_cleanup);
-        let _       := store_word b (pending + 16) (next_sibling b binding);
-        store_word b (binding + 16) pending
+        let _       := store_word b (pending + 16) (load_word b link);
+        store_word b link pending
       )
   )
 
@@ -300,11 +325,16 @@ let until_drop :=
   | (b : bytes) (pending prior : u32) : u32 -> (
     let first := next_sibling b pending;
     let call  := next_sibling b prior;
+    let _     := store_word b (pending + 16) (next_sibling b call);
+    cleanup_steps b first prior
+  )
+
+let cleanup_steps :=
+  | (b : bytes) (first prior : u32) : u32 -> (
     let start := node_start b first;
     let end   := node_end   b prior;
     let steps := new_node b tree_sequence 1  start end;
     let group := new_node b tree_group    40 start end;
-    let _     := store_word b (pending + 16) (next_sibling b call);
     let _     := store_word b (prior + 16) 0;
     hold b group (hold b steps first)
   )
@@ -325,10 +355,17 @@ let close_local :=
         rest
       )
       | _ -> until_drop b pending prior;
-    let _ := store_word b (work    + 4) (node_start b last);
-    let _ := store_word b (work    + 8) (node_end   b last);
-    let _ := store_word b (pending + 8) (node_end   b last);
-    let _ := put (b, pending + 3, 0);
-    let _ := store_word b (handler + 16) body;
+    finish_cleanup b pending body last
+  )
+
+let finish_cleanup :=
+  | (b : bytes) (pending body last : u32) : u32 -> (
+    let handler := first_child b pending;
+    let work    := next_sibling b (first_child b handler);
+    let _       := store_word b (work    + 4) (node_start b last);
+    let _       := store_word b (work    + 8) (node_end   b last);
+    let _       := store_word b (pending + 8) (node_end   b last);
+    let _       := put (b, pending + 3, 0);
+    let _       := store_word b (handler + 16) body;
     keep_work b pending handler
   )

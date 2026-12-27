@@ -76,7 +76,9 @@ let unplanned_owner :=
           wrong_head e (first_child b node) owner
         | _ -> builds_owner b e (first_child b node) owner
       | _ when builds_owner b e (first_child b node) owner -> true
-      | 7 when fact = cleanup_call -> (
+      | 7 when fact = cleanup_transfer ->
+        opposite (takes_cleanup b e (first_child b node))
+      | 7 when fact = cleanup_call     -> (
         let head := first_child b node;
         match same_global b head (declaration_name e index) with
           | true  -> wrong_head e head (index + 1)
@@ -110,6 +112,25 @@ let wrong_head :=
   | (e : bytes) (head owner : u32) : bool -> match head with
     | 0 -> true
     | _ -> opposite (load_half e (mark_row head + 2) = declared_mark + owner)
+
+// A local can hide a function of the same name. Require a direct
+// declaration with the planned cleanup and the actual owned input.
+let takes_cleanup :=
+  | (b e : bytes) (head : u32) : bool -> (
+    let target := load_half e (mark_row head + 2);
+    let index  := target - declared_mark - 1;
+    match index < declaration_count e with
+      | false -> false
+      | true  -> (
+        let value := declaration_value e index;
+        let ty    := resolve e (declaration_type e index);
+        match true with
+          | _ when opposite (node_kind b value = tree_clauses)  -> false
+          | _ when opposite (node_fact b value = cleanup_input) -> false
+          | _ when opposite (type_kind e ty = type_arrow)       -> false
+          | _ -> 0 < destroyed_index e (resolve e (type_first e ty))
+      )
+  )
 
 // When an owner moved elsewhere in the rest, a call inserted by the
 // filter is not a second use written by the program. That transfer

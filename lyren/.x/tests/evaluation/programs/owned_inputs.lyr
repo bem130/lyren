@@ -1,0 +1,273 @@
+// RUN.PROG - 21 and 26. A call takes an owner into its frame. The
+// destructor belongs to that frame even if the input binds no name.
+
+let unused_input := (
+  id := "RUN.PROG.382",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | _ -> log "closed"
+
+    let consume : file -> u32 / log :=
+      | _ -> (log "work"; u32 2)
+
+    let main :=
+      | () ->
+        let f := file 1
+        let n := consume f
+        log "after"
+        n
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("work", "closed", "after"),
+    drops := ("drop",),
+    destroys := ("file",),
+    native := pass,
+  ),
+)
+
+// The callee acquires its input before its local. A forwarding frame
+// keeps neither. The caller still owns its first file.
+let forwarded_input := (
+  id := "RUN.PROG.383",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "${n}"
+
+    let forward :=
+      | (f : file) -> consume f
+
+    let consume : file -> u32 / log :=
+      | f -> (
+        let inner := file 3;
+        log "work";
+        u32 4
+      )
+
+    let main :=
+      | () ->
+        let first := file 1
+        forward (file 2)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("work", "3", "2", "1"),
+    drops := ("drop", "drop", "drop"),
+    destroys := ("file", "file", "file"),
+    native := pass,
+  ),
+)
+
+// The handler sees the original failure after the input has ended.
+let failed_input := (
+  id := "RUN.PROG.384",
+  law := "R011",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | _ -> log "closed"
+
+    let consume : file -> u32 / log, fail u32 :=
+      | f -> (log "read"; fail (u32 7))
+
+    let run : () -> u32 / log, fail u32 :=
+      | () ->
+        let f := file 1
+        consume f
+
+    let main :=
+      | () -> match with attempt (run ()) with
+        | ok n  -> n
+        | err 7 -> (log "caught"; u32 7)
+        | err n -> n
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("read", "closed", "caught"),
+    drops := ("drop",),
+    destroys := ("file",),
+    native := pass,
+  ),
+)
+
+// A loan never transfers the duty. Moving the input to a local does.
+let lent_input := (
+  id := "RUN.PROG.385",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | _ -> log "closed"
+
+    let read : ref file -> () / log :=
+      | _ -> log "read"
+
+    let consume :=
+      | (f : file) -> (
+        let moved := f;
+        read moved;
+        log "done";
+        drop moved;
+        log "after";
+        u32 8
+      )
+
+    let main :=
+      | () ->
+        let f := file 1
+        consume f
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("read", "done", "closed", "after"),
+    drops := ("drop",),
+    destroys := ("file",),
+    native := pass,
+  ),
+)
+
+let used_after_call := (
+  id := "RUN.PROG.386",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | _ -> log "closed"
+
+    let consume : file -> () / log :=
+      | _ -> ()
+
+    let main :=
+      | () ->
+        let f := file 1
+        consume f
+        drop f
+        u32 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := use_after_move,
+    at := (line := 13, text := "f"),
+    message := "The call has taken the file.",
+  ),
+)
+
+let uncharged_input := (
+  id := "RUN.PROG.387",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | _ -> log "closed"
+
+    let consume : file -> u32 :=
+      | _ -> 3
+
+    let main :=
+      | () -> consume (file 1)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 7, text := "3"),
+    message := "Closing the input is an effect of consume.",
+  ),
+)
+
+// The read finishes before the move. The result of consume remains
+// available after both the loan and the owner have ended.
+let read_before_call := (
+  id := "RUN.PROG.388",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | _ -> log "closed"
+
+    let read : ref file -> () / log :=
+      | _ -> log "read"
+
+    let consume : file -> u32 / log :=
+      | f -> (log "work"; u32 8)
+
+    let main :=
+      | () ->
+        let f := file 1
+        read f
+        log "ready"
+        let n := consume f
+        log "back"
+        n
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("read", "ready", "work", "closed", "back"),
+    drops := ("drop",),
+    destroys := ("file",),
+    native := pass,
+  ),
+)
+
+// Even a one-expression body with no use of the input infers the
+// effect of its cleanup.
+let annotated_hole := (
+  id := "RUN.PROG.389",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "${n}"
+
+    let consume :=
+      | (_ : file) -> u32 4
+
+    let main :=
+      | () -> consume (file 7)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("7",),
+    drops := ("drop",),
+    destroys := ("file",),
+    native := pass,
+  ),
+)
