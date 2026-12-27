@@ -11,7 +11,7 @@ let path_bytes :=
     let n := length path;
     match n with
       | _ when n < size window -> (
-        let _ := read_all (data_fd 0) window 0 n;
+        let _ := read_store (path + 4) window 0 n;
         let _ := put (window, n, 0);
         window
       )
@@ -96,14 +96,36 @@ let resolve_path :=
       | _                             -> window;
     match n with
       | _ when n < capacity -> (
-        let _   := read_all (data_fd 0) path 0 n;
-        let end := extend_directory path n b 0 (size b - 1);
+        let known := match same_start (dir + 4) path n with
+          | true  -> known_end path (n + 1) b 0 0
+          | false -> 0;
+        let _   := read_store (dir + 4) path 0 n;
+        let end := match known with
+          | 0 -> extend_directory path n b 0 (size b - 1)
+          | _ -> add_components path (n + known) b known (size b - 1);
         match end with
           | 0 -> 0
-          | _ -> first_bytes path end
+          | _ -> record_bytes path 0 end
       )
       | _                   -> 0
   )
+
+// A window still has the path before this one. The directories that both lead through
+// passed the check then, so do not look at them again. The files of a unit mostly share
+// theirs.
+let same_start :=
+  | (dir : u32) (path : bytes) (n : u32) : bool -> match get (path, n) with
+    | 47 when n < 4096 -> equal_words (scratch 0) (window_at dir 16 n) path 0 n
+    | _                -> false
+
+// Where the last directory ends whose name stands from byte i of b on and in the path,
+// which has the whole relative name behind n.
+let known_end :=
+  | (path : bytes) (n : u32) (b : bytes) (i end : u32) : u32 -> match get (b, i) with
+    | 0 -> end
+    | _ when 0 < get (path, n + i) - get (b, i) -> end
+    | 47 -> known_end path n b (i + 1) (i + 1)
+    | _  -> known_end path n b (i + 1) end
 
 // Extend the directory of n bytes in path by the relative name in b from i up to
 // last, where a zero byte ends it. Return the length of the whole path. Zero means
@@ -152,14 +174,6 @@ let extend_path :=
       let _ := put (path, n, get (b, i));
       extend_path path (n + 1) b (i + 1) end
     )
-
-// A record of the first n bytes.
-let first_bytes :=
-  | (b : bytes) (n : u32) : u32 -> (
-    let h := reserve n;
-    let _ := write_all (data_fd 0) b 0 n;
-    h
-  )
 
 let join :=
   | (dir rel : u32) -> workspace_path dir rel (alloc 0)

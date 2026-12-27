@@ -61,7 +61,7 @@ let input_files :=
     | _ -> (
       let path := load_word rows i;
       let _    := write_all fd head 0 (size head);
-      let _    := transfer (data_fd 0) (path + 4 + skip) fd 0 (length path - skip);
+      let _    := send_store (path + 4 + skip) fd (length_only path - skip);
       let _    := write_all fd rows (size rows - 1) 1;
       input_files rows head (i + 8) skip fd
     )
@@ -89,8 +89,7 @@ let scan_list :=
     match n with
       | 0 -> 0
       | _ -> (
-        let _   := position_fd (data_fd 0) (list + 4 + i);
-        let _   := read_all (data_fd 0) window 0 n;
+        let _   := read_store (list + 4 + i) window 0 n;
         let _   := put (window, n, 0);
         let end := match i with
           | _ when i + n = limit -> n

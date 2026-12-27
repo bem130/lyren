@@ -267,14 +267,14 @@ let variant_around :=
           | _ -> optional path;
         let own := match source with
           | 0 -> in_none
-          | _ when mentions (buffer source) "variants" 0 -> (
+          | _ when mentions (buffer source) "variants" -> (
             let inner := match start with
               | _ when start = from -> owner
               | _ -> cat owner (literal "/") (slice below from (start - 1));
             let rows := member_rows dir inner path source;
             named_variant (buffer rows) 0 below owner from start
           )
-          | _                                            -> in_none;
+          | _                                          -> in_none;
         match own with
           | in_none          -> variant_above dir below owner from folder
           | in_variant found -> in_variant found

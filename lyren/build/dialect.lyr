@@ -97,10 +97,12 @@ let folder_dialect :=
       )
   )
 
-// The files of a unit mostly share a few folders, and each folder has one root and one
-// dialect as long as this process looks. So the answers stay in tables of eight rows,
-// each behind the path of its folder, and what finds no room is looked up again. The
-// folder of a root gets a row of its own there with the first folder in it.
+// The files of a unit share folders, and each folder has one root and one dialect as
+// long as this process looks. So the answers stay in tables, each behind the path of its
+// folder, and what finds no room is looked up again. The folder of a root gets a row of
+// its own there with the first folder in it.
+let known_folders := 64
+
 let root_around :=
   | (folder : u32) : (u32, u32, u32, u32) -> (
     let b   := scratch 0;
@@ -165,14 +167,14 @@ let root_above :=
       | true  -> root_ahead
       | false -> nothing_above
     | _ -> (
-      let row     := root_row_of dir root_table 8;
+      let row     := root_row_of dir root_table known_folders;
       let section := load_word (scratch 0) (row + 8);
       match row with
         | 0 -> (
-          let source := optional (config_path dir);
+          let source := config_text dir;
           match source with
             | 0 -> root_above (parent_dir dir) packaged_below
-            | _ when mentions (buffer source) "workspace" 0 -> root_ahead
+            | _ when mentions (buffer source) "workspace" -> root_ahead
             | _ -> root_above (parent_dir dir) true
         )
         | _ when 0 < section -> known_above row
@@ -196,9 +198,9 @@ let root_row_of :=
         | _                       -> root_row_of folder (row + 20) (left - 1)
     )
 
-// The row of a folder in a table of eight, or 0. A new row has only the folder.
+// The row of a folder in a table, or 0. A new row has only the folder.
 let known_row :=
-  | (folder table width : u32) : u32 -> row_from folder table width 8
+  | (folder table width : u32) : u32 -> row_from folder table width known_folders
 
 let row_from :=
   | (folder row width left : u32) : u32 -> match left with
@@ -257,16 +259,50 @@ let dialect_row :=
 // in its own. Its rows would have another label.
 let folder_rows :=
   | (dir folder : u32) : u32 -> (
+    let row  := known_row (cat dir (literal "/") folder) rows_table 8;
+    let kept := kept_answer row;
+    match kept with
+      | 0 -> found_rows dir folder |> keep_answer row
+      | _ -> kept - 1
+  )
+
+// What a row of two words has for its folder, plus one, or 0.
+let kept_answer :=
+  | (row : u32) : u32 -> match row with
+    | 0 -> 0
+    | _ -> load_word (scratch 0) (row + 4)
+
+let keep_answer :=
+  | (row answer : u32) : u32 -> (
+    let _ := match row with
+      | 0 -> 0
+      | _ -> store_word (scratch 0) (row + 4) (answer + 1);
+    answer
+  )
+
+// The configuration in a folder, or 0 without one. The way up from each folder leads
+// through others again.
+let config_text :=
+  | (folder : u32) : u32 -> (
+    let row  := known_row folder text_table 8;
+    let kept := kept_answer row;
+    match kept with
+      | 0 -> optional (config_path folder) |> keep_answer row
+      | _ -> kept - 1
+  )
+
+let found_rows :=
+  | (dir folder : u32) : u32 -> (
     let place := match length folder with
       | 0 -> literal ""
       | _ -> append folder (literal "/");
     let path   := config_of dir (beside_config place);
     let source := match path with
       | 0 -> 0
-      | _ -> optional path;
+      | _ -> config_text (parent_dir path);
     match source with
       | 0 -> 0
-      | _ when mentions (buffer source) "dialect" 0 -> (
+      | _ when mentions (buffer source) "dialect" -> (
         let leaf   := flat (append (literal "=") folder);
         let slot   := append (literal ".work/.config/") leaf;
         let shared := rows_input 0;
@@ -279,7 +315,7 @@ let folder_rows :=
           )
           | _ -> kept
       )
-      | _                                           -> 0
+      | _                                         -> 0
   )
 
 // No path of a product leads into a development directory, but a file in there can
@@ -304,3 +340,26 @@ let keep_rows :=
     let _       := stage pending slot entry;
     publish dir pending (load_word pending 0)
   )
+
+// Whether the text of a source has the word, which has four bytes or more. One step
+// compares these at four places.
+let mentions :=
+  | (text word : bytes) : bool -> holds text word (load_word word 0) 0
+
+let holds :=
+  | (text word : bytes) (head i : u32) : bool -> match size text with
+    | _ when size text < i + 4 -> false
+    | _ when load_word text i = head -> match starts_at text (i + 4) word 4 with
+      | true  -> true
+      | false -> holds text word head (i + 1)
+    | _ when size text < i + 8             -> holds text word head (i + 1)
+    | _ when load_word text (i + 1) = head -> holds text word head (i + 1)
+    | _ when load_word text (i + 2) = head -> holds text word head (i + 2)
+    | _ when load_word text (i + 3) = head -> holds text word head (i + 3)
+    | _                                    -> holds text word head (i + 4)
+
+let starts_at :=
+  | (text : bytes) (i : u32) (word : bytes) (n : u32) : bool -> match n with
+    | _ when n = size word                 -> true
+    | _ when get (text, i) = get (word, n) -> starts_at text (i + 1) word (n + 1)
+    | _                                    -> false

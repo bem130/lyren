@@ -1,0 +1,67 @@
+# How long lyr itself takes
+
+Measurements of `lyr`, the process that reads configurations, finds sources, compares
+keys and starts the tools. [optimize.md](optimize.md) has the time of the largest tool,
+and [latency.md](latency.md) that of whole commands on a Mac.
+
+## A build without a change · 2026-12-27
+
+The machine is the one of [the other measurements](optimizer.md), and the driver before is
+the one of `35b0a06c0`. With nothing to do, `lyr build` of this repository looks at 96
+targets and starts no tool, so all its time is its own. The system calls took most of it.
+What changed:
+
+- **Small records stay in memory.** Each path, row and digest was a
+  [record](../../lyren/build/native/README.md#records) in an anonymous file, written with
+  three calls and read with two. Records of up to 1,024 bytes now have room in the
+  process.
+- **A key is compared with the files.** `lyr` had put all sources of a target together
+  and wrote that copy into the record file, to compare it with the key. Now it
+  [reads both beside each other](../../lyren/build/body_keys.lyr).
+- **A product stays where it is.** Only its digest is needed, so a build no longer keeps a
+  copy of each product, and only `lyr test` does.
+- **What does not change is read once.** The configuration and the rows of a folder, and
+  the folders above a file, were looked up again for each source.
+- **Words at a time.** The digest takes 8 bytes a step, copies and comparisons 16, and the
+  search for a word in a source looks at 4 places at once.
+
+| `lyr build` of this repository, nothing changed | Before | After |
+| --- | ---: | ---: |
+| Shortest of 21 runs | 105.0 ms | 63.1 ms |
+| Median of 21 runs | 121.9 ms | 74.4 ms |
+| Time on a processor, all lanes | 382 ms | 228 ms |
+| Calls of the system | 461,769 | 69,168 |
+| Bytes written | 109 MB | 15 MB |
+| Bytes read | 172 MB | 76 MB |
+
+The other commands in the same run, each with all its results from before. A build of one
+file starts no tool either. What is left of it is the start of the process and its key,
+which has the whole runtime as text.
+
+| Median of 21 runs | Before | After |
+| --- | ---: | ---: |
+| `lyr build //bootstrap:compiler` | 6.9 ms | 4.5 ms |
+| `lyr test //std/cmp:spec` | 9.4 ms | 7.7 ms |
+| `lyr test` of two suites of texts | 17.2 ms | 14.0 ms |
+| `lyr lint` | 69.8 ms | 69.0 ms |
+| `lyr build` of one file | 3.2 ms | 2.3 ms |
+
+`lyr lint` gains nothing that counts, since its filter runs also without a change. A build
+that has to compile gains nothing either: the tools take 58 ms for map, and `lyr` had less
+than 1 ms to lose there. `lyr` has 1,060,867 bytes in place of 1,035,907.
+
+What `lyr` writes to `.work` is byte for byte the same. A comparison of both drivers ran
+134 commands in one place, 91 of which succeed, with edited, damaged and missing files
+between them. All messages, exit codes and files agreed.
+
+## Measure again
+
+Boot two revisions, and give each a checkout of its own, since a target is built again
+once a tool has another digest:
+
+```bash
+lyr=$(cat .work/boot-path)
+"$lyr" build
+hyperfine --warmup 3 --runs 21 -N "$lyr build" "$lyr lint" "$lyr test //std/cmp:spec"
+strace -f -c -o calls.txt "$lyr" build
+```

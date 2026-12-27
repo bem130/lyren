@@ -97,7 +97,7 @@ let find_plan :=
     match end with
       | 0 -> 0
       | _ when is_field plans i wanted -> (
-        let plan := record_of plans (next + 20) end;
+        let plan := record_bytes plans (next + 20) end;
         match equal_chunk plans (next + 4) (key_bytes key request plan) 0 16 with
           | true  -> plan
           | false -> 0
@@ -119,13 +119,6 @@ let is_field :=
     match load_word plans i with
       | _ when load_word plans i = n -> equal_chunk plans (i + 4) wanted 0 n
       | _                            -> false
-  )
-
-let record_of :=
-  | (b : bytes) (i end : u32) : u32 -> (
-    let h := reserve (end - i);
-    let _ := write_all (data_fd 0) b i (end - i);
-    h
   )
 
 let keep_plan :=
@@ -180,7 +173,7 @@ let stage_plans :=
         let old   := match size plans < most_plans / 2 with
           | true  -> size plans - 1
           | false -> 0;
-        stage pending (plans_path 0) (append added (record_of plans 0 old))
+        stage pending (plans_path 0) (append added (record_bytes plans 0 old))
       )
   )
 

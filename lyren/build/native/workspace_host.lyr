@@ -9,7 +9,7 @@ let env.s0.mem.(alloc, bytes, get, put, size)
 
 let main :=
   | (_ : u32) -> (
-    let _    := initialize_driver 656;
+    let _    := initialize_store 3472 1048576;
     let path := executable_path 0;
     let _    := io_ensure (record_byte path 0 = 47) "Missing driver path.\n";
     let _    := store_word (scratch 0) 4 (parent_dir path);
@@ -21,14 +21,8 @@ let main :=
 // Byte i of a stored record, or 256 past its end.
 let record_byte :=
   | (h i : u32) : u32 -> match i with
-    | _ when i < length h -> (
-      let fd := data_fd 0;
-      let b  := scratch 0;
-      let _  := position_fd fd (h + 4 + i);
-      let _  := read_all fd b 12 1;
-      get (b, 12)
-    )
-    | _                   -> 256
+    | _ when i < length_only h -> get (scratch 0, window_at (h + 4 + i) 12 1)
+    | _                        -> 256
 
 // The directory of a path without its trailing slash, / for a file at
 // the root, and nothing for a bare name.
@@ -122,9 +116,13 @@ let cases_cell     := 32796
 
 let root_table     := 32800
 
-let dialect_table  := 32960
+let dialect_table  := 34080
 
-let image_table    := 33056
+let text_table     := 34848
+
+let rows_table     := 35360
+
+let image_table    := 35872
 
 let run_image :=
   | (image input : u32) : u32 -> (
@@ -332,19 +330,25 @@ let hash_length :=
 
 // Use the package-lock polynomials of the tool helper over successive
 // 32 KiB windows. Cache records additionally include all three field
-// lengths. Four bytes in one step take half the fuel of single ones. Their
-// factors are the powers of 257 and 65599 modulo 2^32.
+// lengths. A step takes two words, since a product can have megabytes. The factors are
+// the powers of 257 and 65599 modulo 2^32 for the bytes of a word and for the word.
 let stamp_chunk :=
   | (buf : bytes) (i end a b : u32) : (u32, u32) -> match end with
-    | _ when end - i < 4 -> stamp_rest buf i end a b
+    | _ when end - i < 8 -> stamp_rest buf i end a b
     | _ -> (
-      let p := get (buf, i);
-      let q := get (buf, i + 1);
-      let r := get (buf, i + 2);
-      let s := get (buf, i + 3);
-      stamp_chunk buf (i + 4) end
-        (a * 67503105 + p * 16974593 + q * 66049 + r * 257 + s)
-        (b * 1139564289 + p * 780587199 + q * 8261505 + r * 65599 + s)
+      let v := load_word buf i;
+      let w := load_word buf (i + 4);
+      let q := v / 256   % 256;
+      let r := v / 65536 % 256;
+      let s := v / 16777216;
+      let y := w / 256   % 256;
+      let z := w / 65536 % 256;
+      let e := w / 16777216;
+      let c := a * 67503105 + v % 256 * 16974593 + q * 66049 + r * 257 + s;
+      let d := b * 1139564289 + v % 256 * 780587199 + q * 8261505 + r * 65599 + s;
+      stamp_chunk buf (i + 8) end
+        (c * 67503105   + w % 256 * 16974593  + y * 66049   + z * 257   + e)
+        (d * 1139564289 + w % 256 * 780587199 + y * 8261505 + z * 65599 + e)
     )
 
 let stamp_rest :=
@@ -358,6 +362,23 @@ let stamp_rest :=
 
 let cache_key :=
   | (x y z : u32) : u32 -> literal (key_bytes (hash_start x) y z)
+
+// The cache key of the n bytes of an open file, without a record of them.
+let file_key :=
+  | (fd n : u32) : u32 -> (
+    let _    := position_fd fd 0;
+    let hash := stamp_file fd n (hash_length (n, (1, 1)));
+    literal (key_bytes hash 0 0)
+  )
+
+let stamp_file :=
+  | (fd n : u32) ((a, b) : (u32, u32)) : (u32, u32) -> match n with
+    | 0 -> (a, b)
+    | _ -> (
+      let k := chunk (n, 32768);
+      let _ := read_all fd (scratch 0) 16 k;
+      stamp_file fd (n - k) (stamp_chunk (scratch 0) 16 (16 + k) a b)
+    )
 
 let key_bytes :=
   | (first : (u32, u32)) (y z : u32) : bytes -> (
@@ -387,20 +408,19 @@ let hex_word :=
 
 let hash_field :=
   | (h : u32) (state : (u32, u32)) : (u32, u32) -> (
-    let n := length h;
+    let n := length_only h;
     let (a, b) := hash_length (n, state);
-    stamp_window n a b
+    stamp_window (h + 4) n a b
   )
 
 let stamp_window :=
-  | (n a b : u32) : (u32, u32) -> match n with
+  | (at n a b : u32) : (u32, u32) -> match n with
     | 0 -> (a, b)
     | _ -> (
-      let buf := scratch 0;
-      let k   := chunk (n, 32768);
-      let _   := read_all (data_fd 0) buf 16 k;
-      let (x, y) := stamp_chunk buf 16 (16 + k) a b;
-      stamp_window (n - k) x y
+      let k := chunk (n, 32768);
+      let i := window_at at 16 k;
+      let (x, y) := stamp_chunk (scratch 0) i (i + k) a b;
+      stamp_window (at + k) (n - k) x y
     )
 
 let hash_start :=
@@ -427,32 +447,31 @@ let read_slot :=
     let fd := host_open (133120, 0, path);
     match fd with
       | _ when fd < 2147483648 -> (
-        let result := read_entry fd limit (reserve 0) 0;
+        let result := read_entry fd limit (reserve_in_file (scratch 0) 0) 0;
         let _      := host_close fd;
         result
       )
       | _                      -> 0
   )
 
-// The cache may be a directory or a file larger than the host seek
-// range. Only seek on the private store. A failed or oversized read
-// leaves an unreferenced record. Publish its length only at EOF.
+// The cache may be a directory or a file larger than the host seek range, and some file
+// systems give a directory such an end. So never seek there, but add what is read to an
+// empty record at the end of the store. Publish its length only at the end of the file.
+// A failed or oversized read leaves an unreferenced record.
 let read_entry :=
   | (fd limit h n : u32) : u32 -> (
-    let b       := scratch 0;
-    let request := chunk (limit - n + 1, 32768);
-    let k       := host_read (fd, 16, request, b);
+    let b := scratch 0;
+    let k := host_read (fd, 16, chunk (limit - n + 1, 32768), b);
     match k with
       | 0 -> (
         let _ := store_word b 12 n;
-        let _ := position_fd (data_fd 0) h;
-        let _ := write_all (data_fd 0) b 12 4;
+        let _ := write_store h b 12 4;
         let _ := keep_length b h n;
         h
       )
       | _ when limit - n < k -> 0
       | _ -> (
-        let _ := write_all (data_fd 0) b 16 k;
+        let _ := write_store (h + 4 + n) b 16 k;
         read_entry fd limit h (n + k)
       )
   )
@@ -472,22 +491,21 @@ let save_slot :=
     let fd := host_open (133697, 384, path);
     match fd with
       | _ when fd < 2147483648 -> (
-        let _ := write_chunks fd (length data);
+        let _ := write_chunks fd (data + 4) (length_only data);
         host_close fd
       )
       | _                      -> 0
   )
 
 let write_chunks :=
-  | (fd n : u32) : u32 -> match n with
+  | (fd at n : u32) : u32 -> match n with
     | 0 -> 0
     | _ -> (
-      let b := scratch 0;
       let k := chunk (n, 32768);
-      let _ := read_all (data_fd 0) b 16 k;
-      match k with
-        | _ when host_write (fd, 16, k, b) = k -> write_chunks fd (n - k)
-        | _                                    -> 0
+      let i := window_at at 16 k;
+      match host_write (fd, i, k, scratch 0) = k with
+        | true  -> write_chunks fd (at + k) (n - k)
+        | false -> 0
     )
 
 // The server takes the place of the driver and may run for days. Every
@@ -500,3 +518,64 @@ let serve_editor :=
     let _    := host_exec path;
     io_fail "Could not start the native LSP host.\n"
   )
+
+// Whether the text from byte i on has exactly these fields, each behind its length, as
+// with_fields writes them. A record starts with its length, so compare that along. The
+// empty handle has none, so written_record gives a record for it.
+let has_fields :=
+  | (text i : u32) (parts : [u32]) : bool -> (
+    let end := fields_end text i parts;
+    match end with
+      | 0 -> false
+      | _ -> end = length text
+  )
+
+// Where these fields end, or zero if others stand there.
+let fields_end :=
+  | (text i : u32) (parts : [u32]) : u32 -> match parts with
+    | [] -> i
+    | [one, ..rest] -> (
+      let n    := length_only one + 4;
+      let part := written_record one;
+      match length_only text with
+        | _ when length_only text < i + n         -> 0
+        | _ when equal_data (text + 4 + i) part n -> fields_end text (i + n) rest
+        | _                                       -> 0
+    )
+
+let with_fields :=
+  | (text : u32) (parts : [u32]) : u32 -> (
+    let n := length_only text;
+    let h := reserve (io_result (n + fields_size parts 0));
+    let _ := move_store (text + 4) (h + 4) n |> copy_fields parts;
+    h
+  )
+
+let written_record :=
+  | (h : u32) : u32 -> match h with
+    | 0 -> literal ""
+    | _ -> h
+
+let fields_size :=
+  | (parts : [u32]) (n : u32) : u32 -> match parts with
+    | []            -> n
+    | [one, ..rest] -> fields_size rest (n + length_only one + 4)
+
+let copy_fields :=
+  | (parts : [u32]) (i : u32) : u32 -> match parts with
+    | [] -> i
+    | [one, ..rest] ->
+      move_store (written_record one) i (length_only one + 4) |> copy_fields rest
+
+// The path from the root to the directory in which this process runs, without a link.
+let working_directory :=
+  | (_ : u32) : u32 -> (
+    let room := alloc 4096;
+    let _    := io_result (host_folder room);
+    record_bytes room 0 (folder_end room 0)
+  )
+
+let folder_end :=
+  | (b : bytes) (i : u32) : u32 -> match get (b, i) with
+    | 0 -> i
+    | _ -> folder_end b (i + 1)

@@ -144,6 +144,29 @@ two files, then executable B0. The linker validates records and import
 indices before output. Types live in the binder only. LRP1 keeps its
 original five indices and native routines.
 
+### Records
+
+[records.lyr](records.lyr) gives a driver texts of any length without an allocation in its
+arena. A record is a length word and its bytes, and a handle is its address. The store is
+an anonymous file, so each record costs calls of the system to write, and again to read.
+
+`lyr` makes and reads tens of thousands of short ones for a workspace: paths, rows, digests
+and messages. So it asks for a store with room:
+`initialize_store extra room` keeps each record of up to 1,024 bytes in the scratch, until
+the room is full. All others go into the file, whose addresses begin behind the scratch.
+A driver with room follows two rules:
+
+- It never seeks in the file of the store or gives it to a call of the system.
+  `read_store`, `write_store`, `move_store`, `send_store` and `receive_store` take an address
+  in either place.
+- A process that a fork made has its own copy of the small records, so a new one is unknown
+  to the others. [Lanes](../../cli/lanes.lyr) answer through a file of their own.
+
+`initialize_driver` asks for no room. The language server, the editor and the tests use it,
+and there each handle stays an offset in the file.
+[records.lyr](../tests/records.lyr) of the tests joins, cuts and compares records of both
+places.
+
 ### A library in front of a unit
 
 The binder checks and compiles each declaration and drops the functions that nothing

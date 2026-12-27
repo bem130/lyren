@@ -6,7 +6,7 @@
 // lyren/build/tests/stale. The ones for the lanes have lyren/build/tests/lanes,
 // where this program is the linker, too.
 let env.core.num.(u32)
-let env.s0.mem.(bytes, size)
+let env.s0.mem.(bytes, get, put, size)
 
 let main :=
   | (_ : u32) -> (
@@ -111,7 +111,7 @@ let answer_to :=
 
 // Two sources of one length can have one digest, see tests/next/twins. Each of them
 // makes its own product. So does a build whose key an interrupted one has left empty or
-// cut off.
+// cut off, or whose key or product is another one at any of its bytes.
 let twin_case :=
   | (driver dir : u32) : u32 -> (
     let path   := under dir "many/other.lyr";
@@ -132,7 +132,59 @@ let twin_case :=
     let _      := save key (literal "");
     let _      := after (build_second driver dir) "Built" 0;
     let _      := lacks (build_second driver dir) "Built" 0;
+    let _      := damaged_files driver dir key whole;
     save path source
+  )
+
+// The driver compares a key while it reads it, one field behind the other. So cut it
+// at every fifth byte, and change each byte. Only those of the libraries stay, which
+// are the first field behind the digest. With others there the program can still be the
+// same one.
+let damaged_files :=
+  | (driver dir key whole : u32) : u32 -> (
+    let own     := 20 + load_word (buffer whole) 16;
+    let _       := damaged_from driver dir key whole own 0;
+    let _       := damaged driver dir key (append whole (literal "x")) whole;
+    let _       := damaged driver dir key (append whole whole) whole;
+    let path    := under dir ".work/dev/many/second.b0";
+    let product := file path;
+    let k       := length product;
+    let _       := damaged driver dir path (changed product 0) product;
+    let _       := damaged driver dir path (changed product (k - 1)) product;
+    let _       := damaged driver dir path (slice product 0 (k - 1)) product;
+    let _       := damaged driver dir path (append product (literal "x")) product;
+    let _       := damaged driver dir path (literal "") product;
+    lacks (build_second driver dir) "Built" 0
+  )
+
+let damaged_from :=
+  | (driver dir key whole own i : u32) : u32 -> match i with
+    | _ when i = length whole -> 0
+    | _ -> (
+      let _ := match i % 5 with
+        | 0 -> damaged driver dir key (slice whole 0 i) whole
+        | _ -> 0;
+      let _ := match i with
+        | _ when i - 20 < own - 20 -> 0
+        | _                        -> damaged driver dir key (changed whole i) whole;
+      damaged_from driver dir key whole own (i + 1)
+    )
+
+let damaged :=
+  | (driver dir path other whole : u32) : u32 -> (
+    let _ := save path other;
+    let _ := after (build_second driver dir) "Built" 0;
+    ensure (same (file path) whole) "A damaged file was not repaired.\n"
+  )
+
+// The record with another byte at i.
+let changed :=
+  | (h i : u32) : u32 -> (
+    let front := slice h 0 i;
+    let one   := buffer (slice h i (i + 1));
+    let _     := put (one, 0, (get (one, 0) + 1) % 256);
+    let back  := slice h (i + 1) (length h);
+    cat front (record_bytes one 0 1) back
   )
 
 // So can two graphs. The plan of one is not that of the other, also if the command
@@ -328,7 +380,7 @@ let stopped_case :=
     let _      := swell dir "second.b0" "64";
     let report := built driver dir 1;
     let first  := after report "many/first.b0 " 0;
-    let reason := "lyr: Out of fuel after 20 billion steps\n";
+    let reason := "lyr: Out of fuel after 25 billion steps\n";
     let spent  := after report reason first;
     let _      := after report "Stopped while building //many:second." spent;
     let _      := lacks report "many/third.b0" 0;

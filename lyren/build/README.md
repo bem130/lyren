@@ -84,7 +84,7 @@ in graph order, so N never changes it.
 
 The first target in that order that fails ends the build with status 1. No
 other target starts after a failure, but lyr waits for those that are being
-built. After a trap, such as `lyr: Out of fuel after 20 billion steps`, lyr
+built. After a trap, such as `lyr: Out of fuel after 25 billion steps`, lyr
 adds `Stopped while building //PKG:ID`.
 
 A mistake in the text of a module is an ordinary compiler diagnostic at its
@@ -251,7 +251,9 @@ package after editing the tools. Keep the executables and their `.id`
 files together in a trusted location. Each profile writes under
 `.work/PROFILE`. The `.key` beside a product records the plan, the sources
 with their framing and the SHA-256 of each tool, including `lyr` itself and
-`lyr-tools`. An exact match needs no filters. Comparing the input bytes matters
+`lyr-tools`. An exact match needs no filters. `lyr` [reads the key and the
+sources](body_keys.lyr) beside each other and stops at the first difference, so a target
+that did not change costs no copy of its sources. Comparing the input bytes matters
 because [two sources can have one digest](../../tests/next/twins/README.md).
 The key also has the digest of the product, which finds a damaged one.
 While a build replaces a product, the key is empty and locked. So an interrupted

@@ -130,10 +130,5 @@ let repair_rows :=
     )
 
 let edited :=
-  | (source : u32) (import_edit (from, to, text, n) : import_edit) : u32 -> (
-    let fd   := data_fd 0;
-    let line := reserve n;
-    let _    := position_fd fd (line + 4);
-    let _    := write_all fd text 0 n;
-    cat (slice source 0 from) line (slice source to (length source))
-  )
+  | (source : u32) (import_edit (from, to, text, n) : import_edit) : u32 ->
+    cat (slice source 0 from) (record_bytes text 0 n) (slice source to (length source))

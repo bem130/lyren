@@ -96,14 +96,12 @@ let zero_in :=
   | (h i limit : u32) : u32 -> match limit - i with
     | 0 -> limit
     | _ -> (
-      let b  := scratch 0;
-      let n  := chunk (limit - i, 32768);
-      let _  := position_fd (data_fd 0) (h + 4 + i);
-      let _  := read_all (data_fd 0) b 16 n;
-      let at := zero_before b 16 (16 + n);
-      match at with
-        | _ when at - 16 = n -> zero_in h (i + n) limit
-        | _                  -> i + at - 16
+      let n     := chunk (limit - i, 32768);
+      let start := window_at (h + 4 + i) 16 n;
+      let at    := zero_before (scratch 0) start (start + n) - start;
+      match n - at with
+        | 0 -> zero_in h (i + n) limit
+        | _ -> i + at
     )
 
 // The place of the first zero byte from i on, or end. The product of four bytes is
@@ -166,18 +164,17 @@ let complete :=
   | (answer count : u32) : bool -> match end_of answer with
     | stopped _     -> false
     | finished text -> match record_byte text (length text - 1) with
-      | 0 -> zeros_in (length text) 0 = count
+      | 0 -> zeros_in (text + 4) (length text) 0 = count
       | _ -> false
 
-// Count the zero bytes in the next n bytes of the records.
+// Count the zero bytes in the n bytes of a record from this address on.
 let zeros_in :=
-  | (n count : u32) : u32 -> match n with
+  | (at n count : u32) : u32 -> match n with
     | 0 -> count
     | _ -> (
-      let b := scratch 0;
       let k := chunk (n, 32768);
-      let _ := read_all (data_fd 0) b 16 k;
-      zeros_in (n - k) (count_zeros b 16 (16 + k) count)
+      let i := window_at at 16 k;
+      count_zeros (scratch 0) i (i + k) count |> zeros_in (at + k) (n - k)
     )
 
 let count_zeros :=
@@ -235,10 +232,9 @@ let open_names :=
   | (program : linter) (root list i end : u32) : name_group -> (
     let window := alloc 32768;
     let skip   := length root;
-    let _      := read_all (data_fd 0) window 0 skip;
+    let _      := read_store (root + 4) window 0 skip;
     let part   := alloc (end - i);
-    let _      := position_fd (data_fd 0) (list + 4 + i);
-    let _      := read_all (data_fd 0) part 0 (end - i);
+    let _      := read_store (list + 4 + i) part 0 (end - i);
     name_group (program, (root, skip), part, window)
   )
 

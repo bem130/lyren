@@ -38,9 +38,7 @@ let executable_path :=
     let _     := copy_octets room link 0;
     let n     := io_result (host_readlink (start, room));
     let _     := io_ensure (n < 4096) "The driver path is too long.\n";
-    let h     := reserve n;
-    let _     := write_all (data_fd 0) room start n;
-    h
+    record_bytes room start (start + n)
   )
 
 let copy_octets :=

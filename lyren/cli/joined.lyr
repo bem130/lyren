@@ -64,7 +64,7 @@ let copy_sources :=
     | _ -> (
       let source := load_word files (row + 4);
       let end    := at + length source;
-      let _      := read_all (data_fd 0) b at (end - at);
+      let _      := read_store (source + 4) b at (end - at);
       let long   := has_long_string b at end;
       let after  := match long with
         | true  -> end
@@ -341,11 +341,9 @@ let written_parts :=
           let _   := note_own b own start end;
           write_named b named own start end start
         );
-      let text := reserve (after - start);
-      let _    := write_all (data_fd 0) b start (after - start);
-      let _    := store_word parts row (load_word files row);
-      let _    := store_word parts (row + 4) text;
-      let _    := store_word parts (row + 8) (load_word files (row + 8));
+      let _ := store_word parts row (load_word files row);
+      let _ := store_word parts (row + 4) (record_bytes b start after);
+      let _ := store_word parts (row + 8) (load_word files (row + 8));
       written_parts files b parts named (row + 12)
     )
 
@@ -583,16 +581,13 @@ let joined_size :=
 
 let write_files :=
   | (files : bytes) (row to : u32) : u32 -> (
-    let fd     := data_fd 0;
     let source := load_word files (row + 4);
-    let after  := transfer fd (source + 4) fd to (length source);
+    let after  := move_store (source + 4) to (length_only source);
     match load_word files (row + 12) with
       | 0 -> after
       | _ -> (
         let close := load_word files (row + 8);
-        let end   := transfer fd (close + 4) fd after (length close);
-        let _     := position_fd fd end;
-        let _     := write_all fd "\n" 0 1;
-        write_files files (row + 12) (end + 1)
+        let end   := move_store (close + 4) after (length_only close);
+        write_files files (row + 12) (write_store end "\n" 0 1)
       )
   )

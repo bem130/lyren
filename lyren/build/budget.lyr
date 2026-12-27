@@ -130,7 +130,7 @@ let put_fields :=
       match n with
         | _ when size notes - at < n + 2 -> from
         | _ -> (
-          let _ := read_all (data_fd 0) notes at n;
+          let _ := read_store (field + 4) notes at n;
           let _ := put (notes, at + n, separator);
           put_fields notes from (at + n + 1) rest
         )
@@ -289,8 +289,7 @@ let notes_text :=
   | (old : bytes) (i end : u32) (notes : bytes) : u32 -> (
     let n    := load_word notes 0;
     let text := reserve (end - i + n);
-    let _    := write_all (data_fd 0) old i (end - i);
-    let _    := write_all (data_fd 0) notes 4 n;
+    let _    := write_store (write_store (text + 4) old i (end - i)) notes 4 n;
     text
   )
 

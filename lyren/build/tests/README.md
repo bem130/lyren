@@ -19,6 +19,8 @@ with the system linker.
   changed sources and names, lint cache and library inspection.
 * [contracts.lyr](contracts.lyr) checks entry ownership, private names,
   version pins and package graph isolation.
+* [records.lyr](records.lyr) checks the [record store](../native/README.md#records) with
+  room for small ones: joins, cuts and comparisons of records in memory and in the file.
 * [filter_io.lyr](filter_io.lyr) checks copy boundaries, EOF, exit
   status, partial output before a trap and the report of exhausted fuel.
 
@@ -240,7 +242,8 @@ task whose steps are these builds must end in the same way, and a build must
 wait for a lint task that it names. A wrong label between two others must be
 reported as if it came alone, before a target is built. Two sources with
 [one hash](../../../tests/next/twins/README.md), and two graphs with one, must not
-get the product or the plan of each other.
+get the product or the plan of each other. A key that is cut off or differs in one
+byte, and a product with another byte, must bring back the files of a fresh build.
 In a second workspace, [lanes](lanes/.config.lyr), this program is the linker
 too. It waits until as many targets are linked at once as `--jobs` allows and
 fails if there are more. One run of the planner must be enough for all of them.

@@ -32,12 +32,7 @@ let stop :=
 // The complete row is already in memory. Copy a field directly from
 // that buffer when a caller needs a handle. Compare tags in place.
 let column :=
-  | (b : bytes) (i : u32) : u32 -> (
-    let n := stop b i - i;
-    let h := reserve n;
-    let _ := write_all (data_fd 0) b i n;
-    h
-  )
+  | (b : bytes) (i : u32) : u32 -> record_bytes b i (stop b i)
 
 let column_is :=
   | (b : bytes) (i : u32) (text : bytes) : bool ->

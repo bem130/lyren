@@ -181,10 +181,10 @@ let startable :=
       | _                         -> i
   )
 
-// Handles are offsets in a file whose position all processes would share,
-// so a lane gets a copy of the records of its own. The targets of a lane run
-// one after the other and only add to its files. A target may start programs that
-// write to them at the same time.
+// The handles of large records are offsets in a file whose position all processes would
+// share, so a lane gets a copy of the file of its own. The small records are in the memory
+// that a fork copies. The targets of a lane run one after the other and only add to its
+// files. A target may start programs that write to them at the same time.
 let open_lane :=
   | (state : bytes) (at base : u32) : u32 -> (
     let records := load_word state (at + 24);
@@ -204,7 +204,9 @@ let open_lane :=
 let records_up_to :=
   | (base : u32) : u32 -> (
     let records := io_result (host_memfd "records\x00");
-    let _       := transfer (data_fd 0) 0 records 0 base;
+    let start   := file_start (scratch 0);
+    let _       := position_fd records start;
+    let _       := transfer (data_fd 0) start records start (base - start);
     records
   )
 
@@ -334,7 +336,8 @@ let lane_text :=
     let from := load_word state (at + 4);
     let end  := extent fd;
     let text := reserve (end - from);
-    let _    := transfer fd from (data_fd 0) (text + 4) (end - from);
+    let _    := position_fd fd from;
+    let _    := receive_store (text + 4) fd (end - from);
     let _    := store_word state (at + 4) end;
     text
   )

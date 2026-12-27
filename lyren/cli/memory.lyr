@@ -1,4 +1,5 @@
 // The driver frees nothing before it ends. It keeps the graph of the whole
 // workspace and a row for each source, which can take more than one MiB. For
-// 2,000 sources with names of 90 letters it is 1.2 MB.
-let env.memory := 4
+// 2,000 sources with names of 90 letters it is 1.2 MB. One MiB more has the small
+// records, see initialize_store in ../build/native/records.lyr.
+let env.memory := 5

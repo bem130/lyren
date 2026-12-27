@@ -96,8 +96,8 @@ let checked_source :=
     match reply with
       | _ when matches reply "S"          -> input
       | _ when length reply < size prefix -> fail "Short specialization response."
-      | _ when equal_literal prefix 0     -> reply
-      | _                                 -> fail "Invalid specialization response."
+      | _ when equal_literal (reply + 4) prefix 0 -> reply
+      | _ -> fail "Invalid specialization response."
   )
 
 // The program of a unit and its image, for a command that runs it.

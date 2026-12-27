@@ -21,7 +21,6 @@ let ends_in :=
     match n < size text with
       | true  -> false
       | false -> (
-        let _ := position_fd (data_fd 0) (path + 4 + n - size text);
-        equal_literal text 0
+        equal_literal (path + 4 + n - size text) text 0
       )
   )

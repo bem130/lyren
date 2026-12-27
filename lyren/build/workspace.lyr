@@ -4,7 +4,7 @@
 // get their mark from the interface linker. A suite in the full dialect is a program.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
-let env.s0.mem.(alloc, bytes, get, size)
+let env.s0.mem.(bytes, get)
 
 let suite :=
   | (choice : dialect_choice) (dir path plan : u32) : u32 ->
@@ -134,7 +134,7 @@ let test :=
   | (planned : planning) (source plan target : u32) : u32 -> (
     let planning (dir := dir, ..) := planned;
     let dev   := literal "dev";
-    let image := build planned source plan target dev;
+    let image := build_for its_bytes planned source plan target dev;
     match record_byte plan 0 with
       | 66 -> tested image
       | 84 -> tested image
@@ -143,6 +143,14 @@ let test :=
 
 let build :=
   | (planned : planning) (source plan target profile : u32) : u32 -> (
+    let _ := build_for its_place planned source plan target profile;
+    0
+  )
+
+// Return the product, or perhaps 0 if only its place counts.
+let build_for :=
+  | (use : product_use) (planned : planning) (source plan target profile : u32)
+    : u32 -> (
     let planning (dir := dir, ..) := planned;
     let b    := buffer plan;
     let root := source_root planned plan;
@@ -152,10 +160,10 @@ let build :=
     // A library builds through the S0 path even in the full dialect, where
     // next_module writes it as S0 for consumers and standalone .b0lib output.
     match get (b, 0) with
-      | 76 -> build_in_s0 planned source plan target profile
+      | 76 -> build_in_s0 use planned source plan target profile
       | _  -> match dialect_there root with
         | in_full -> full_target dir root target profile (get (b, 0))
-        | in_s0   -> build_in_s0 planned source plan target profile
+        | in_s0   -> build_in_s0 use planned source plan target profile
   )
 
 let source_root :=
@@ -183,37 +191,59 @@ let root_row :=
   )
 
 let build_in_s0 :=
-  | (planned : planning) (source plan target profile : u32) : u32 -> (
+  | (use : product_use) (planned : planning) (source plan target profile : u32)
+    : u32 -> (
     let planning (dir := dir, ..) := planned;
-    let b        := buffer plan;
-    let mode     := get (b, 0);
-    let path     := artifact (dir, target, profile, output_mode mode);
-    let end      := line_end b 0;
-    let first    := end + 1;
-    let kind     := unit_kind_of b;
-    let selector := match kind with
-      | native_suite -> literal "T"
-      | plain_unit   -> slice plan 0 1;
-    let linker := match get (b, first) with
-      | 0 -> tool "interfaces"
-      | _ -> 0;
+    let b     := buffer plan;
+    let mode  := get (b, 0);
+    let path  := artifact (dir, target, profile, output_mode mode);
+    let flags := wasm_flags plan b;
+    let reach := match flags with
+      | 0 -> use
+      | _ -> its_bytes;
+    match unchanged_product path planned plan b mode reach with
+      | no_product -> build_changed path planned source plan target
+      | product_of (n, image) -> (
+        let _ := checked_wasm dir source mode image flags;
+        let _ := report_build path n reused;
+        image
+      )
+  )
+
+// The features that the plan allows a WebAssembly product, or 0.
+let wasm_flags :=
+  | (plan : u32) (b : bytes) : u32 -> match line_end b 0 with
+    | 1 -> 0
+    | _ when get (b, 0) = 68 -> 0
+    | _ -> match unit_kind_of b with
+      | native_suite -> 0
+      | plain_unit   -> slice plan 1 (line_end b 0)
+
+let checked_wasm :=
+  | (dir source mode image flags : u32) : u32 -> match flags with
+    | 0 -> 0
+    | _ -> validate_wasm dir source mode image flags
+
+let build_changed :=
+  | (path : u32) (planned : planning) (source plan target : u32) : u32 -> (
+    let planning (dir := dir, ..) := planned;
+    let b     := buffer plan;
+    let mode  := get (b, 0);
+    let end   := line_end b 0;
+    let first := end + 1;
+    let kind  := unit_kind_of b;
+    let (selector, linker, keys) := unit_tools plan b mode kind;
     let (data, full, last) := sources b first planned selector for_cache_key;
     let has_full := match full with
       | []       -> false
       | [_, .._] -> true;
-    let frontend := executable_filter mode kind;
-    let tools    := product_tools mode kind has_full;
-    let keys     := match linker with
-      | 0                -> 0
-      | _ when mode = 76 -> 0
-      | _                -> tool "body_key";
     // Keep the complete plan, framed sources and tool identities. Only
     // linked S0 consumers can try a second lookup after a library edit.
     let input := match mode with
       | 68 -> []
       | _ when is_component mode -> []
       | _ -> (
-        let fixed := own_tools [plan, linker, tool "c0_wide", frontend, ..tools];
+        let fixed := fixed_fields plan linker mode kind has_full;
         product_inputs keys data last full fixed
       );
     let (saved, previous) := match input with
@@ -227,7 +257,7 @@ let build_in_s0 :=
         let linked := match linker with
           | 0 -> ready
           | _ -> link_units linker ready dir b (first + 1);
-        let current := workspace_source frontend target linked;
+        let current := workspace_source (executable_filter mode kind) target linked;
         let prior   := match previous with
           | 0 -> 0
           | _ when current = linked ->
@@ -236,12 +266,6 @@ let build_in_s0 :=
         (current, prior)
       )
       | _ -> (0, saved);
-    let flags := match kind with
-      | native_suite -> 0
-      | plain_unit   -> match mode with
-        | 68             -> 0
-        | _ when end = 1 -> 0
-        | _              -> slice plan 1 end;
     let state := match old with
       | 0 -> made
       | _ -> reused;
@@ -259,15 +283,11 @@ let build_in_s0 :=
           | 67 -> optimized_component dir source target core
           | _ when is_component mode -> component dir source mode core
           | _                        -> core;
-        let _ := match flags with
-          | 0 -> 0
-          | _ -> validate_wasm dir source mode result flags;
+        let _ := wasm_flags plan b |> checked_wasm dir source mode result;
         publish_product path mode result input
       )
       | _ -> (
-        let _ := match flags with
-          | 0 -> 0
-          | _ -> validate_wasm dir source mode old flags;
+        let _ := wasm_flags plan b |> checked_wasm dir source mode old;
         old
       );
     let _ := report_build path (length image) state;
@@ -439,11 +459,6 @@ let sources :=
       | _ -> source_rows b first planned fd plain_rows form window [] 0
   )
 
-let row_kind := (
-  | interface_rows
-  | plain_rows
-)
-
 // A plain unit has one LF before every source. Interface units put the
 // planner's metadata row and the decimal byte length before that same LF.
 let source_rows :=
@@ -453,14 +468,14 @@ let source_rows :=
     match get (b, i) with
       | 0 -> (read_fd fd, full, last)
       | _ -> (
-        let planning (dir := dir, ..) := planned;
+        let planning (dir := dir, graph := graph, ..) := planned;
         let end  := line_end b i + 1;
         let path := workspace_path dir (column b i) window;
-        let src  := planned_source planned path (found_at (path_bytes path window));
+        let src  := planned_source dir graph path (found_at (path_bytes path window));
         match dialect_there path with
           | in_s0   -> (
             let n := extent src;
-            let _ := emit_row_head b i end fd kind n;
+            let _ := emit_data fd (row_head b i end kind n);
             let _ := transfer src 0 fd 0 n;
             let _ := io_result (host_close src);
             source_rows b end planned fd kind form window full n
@@ -469,35 +484,27 @@ let source_rows :=
             let _      := io_result (host_close src);
             let mapped := full_module_bytes path form;
             let start  := extent fd;
-            let _      := emit_row_head b i end fd kind (length mapped);
+            let _      := emit_data fd (row_head b i end kind (length mapped));
             let _      := emit_data fd mapped;
             let rows   := [(start, extent fd), ..full];
             source_rows b end planned fd kind form window rows (length mapped)
           )
       )
 
-let emit_row_head :=
-  | (b : bytes) (i end fd : u32) (kind : row_kind) (n : u32) : u32 -> (
-    let _ := match kind with
-      | plain_rows     -> 0
-      | interface_rows -> (
-        let start := stop b i + 1;
-        let _     := write_all fd b start (end - start);
-        emit_data fd (digits n)
-      );
-    write_all fd "\n" 0 1
-  )
+let row_head :=
+  | (b : bytes) (i end : u32) (kind : row_kind) (n : u32) : u32 -> match kind with
+    | plain_rows     -> lf 0
+    | interface_rows -> cat (record_bytes b (stop b i + 1) end) (digits n) (lf 0)
 
 // Return the open source. A plan holds no labels, so ask the graph whose source it is
 // that nobody can read.
 let planned_source :=
-  | (planning (dir := dir, graph := graph, ..) : planning) (path : u32)
-    (found : found_file) : u32 -> match found with
-      | readable fd  -> fd
-      | unopened why -> (
-        let rel := slice path (length dir + 1) (length path);
-        unread_source why (owned_source (buffer graph) 0 0 0 rel)
-      )
+  | (dir graph path : u32) (found : found_file) : u32 -> match found with
+    | readable fd  -> fd
+    | unopened why -> (
+      let rel := slice path (length dir + 1) (length path);
+      unread_source why (owned_source (buffer graph) 0 0 0 rel)
+    )
 
 // The interface linker refuses a name with the node of its source, a tab and
 // the place E26@OFFSET there. The plan rows, from i on, give the path of

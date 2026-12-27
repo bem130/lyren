@@ -155,7 +155,7 @@ let open_stamp :=
   | (old : u32) : old_stamp -> (
     let window := alloc 32772;
     let limit  := length old;
-    let _      := read_all (data_fd 0) window 0 (chunk (limit, 32768));
+    let _      := read_store (old + 4) window 0 (chunk (limit, 32768));
     old_stamp (old, limit, window)
   )
 
@@ -173,7 +173,7 @@ let lint_walk :=
   | (dir graph : u32) (keys : lint_keys) (first : u32) : bytes -> (
     let path  := alloc 32768;
     let root  := length dir;
-    let _     := read_all (data_fd 0) path 0 root;
+    let _     := read_store (dir + 4) path 0 root;
     let found := open_pieces "rows\x00";
     let walk  := input_walk (buffer graph, (path, root), alloc 65536, keys, found);
     let _     := walk_graph walk 0 0 root first;
@@ -228,7 +228,7 @@ let visit_input :=
       | _ -> match found_at path with
         | readable whole -> read_fd whole
         | unopened why   -> (
-          let rel := slice (first_bytes path n) (root + 1) n;
+          let rel := slice (record_bytes path 0 n) (root + 1) n;
           unread_source why (owned_source b 0 0 0 rel)
         );
     let whole := match long with
@@ -238,9 +238,9 @@ let visit_input :=
     match next with
       | 0 -> (
         let data := match long with
-          | 0 -> first_bytes text count
+          | 0 -> record_bytes text 0 count
           | _ -> long;
-        let _ := store_word text 0 (first_bytes path n);
+        let _ := store_word text 0 (record_bytes path 0 n);
         let _ := store_word text 4 data;
         let _ := add_piece found text 0 8;
         at
@@ -377,7 +377,7 @@ let keep_input :=
 let copy_entries :=
   | (old_stamp (old, _, _) : old_stamp) (at : u32) (pieces (fd, _) : pieces)
     (state : bytes) : u32 -> (
-    let _ := transfer (data_fd 0) (old + 4) fd 0 at;
+    let _ := send_store (old + 4) fd at;
     store_word state 12 1
   )
 
@@ -432,8 +432,7 @@ let in_window :=
     match i with
       | _ when i < 32769 - n -> i
       | _ -> (
-        let _ := position_fd (data_fd 0) (old + 4 + at);
-        let _ := read_all (data_fd 0) window 0 (chunk (limit - at, 32768));
+        let _ := read_store (old + 4 + at) window 0 (chunk (limit - at, 32768));
         let _ := store_word window 32768 at;
         0
       )

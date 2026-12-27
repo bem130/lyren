@@ -53,15 +53,15 @@ let nearest_root :=
         (0, 0, 0, 0)
       )
       | _ -> (
-        let path   := config_path dir;
-        let source := optional path;
+        let source := config_text dir;
 
         // A module is the root only when it returns a workspace, which it
         // cannot without that word. Otherwise the walk passes it like a
         // package.
         let (rows, entry) := match source with
-          | _ when mentions (buffer source) "workspace" 0 -> root_rows dir path source
-          | _                                             -> (0, 0);
+          | _ when mentions (buffer source) "workspace" ->
+            root_rows dir (config_path dir) source
+          | _                                           -> (0, 0);
         let nearest := match candidate with
           | 0 when 0 < source -> dir
           | _                 -> candidate;
@@ -90,19 +90,6 @@ let standalone_root :=
 
 let config_path :=
   | (dir : u32) : u32 -> join dir (literal ".config.lyr")
-
-// Whether the text that ends at the first NUL holds the word from i on.
-let mentions :=
-  | (text word : bytes) (i : u32) : bool -> match get (text, i) with
-    | 0 -> false
-    | _ when starts_at text i word 0 -> true
-    | _                              -> mentions text word (i + 1)
-
-let starts_at :=
-  | (text : bytes) (i : u32) (word : bytes) (n : u32) : bool -> match n with
-    | _ when n = size word -> true
-    | _ when get (text, i + n) = get (word, n) -> starts_at text i word (n + 1)
-    | _                                        -> false
 
 // The rows of a root and the entry to stage after a miss.
 let root_rows :=

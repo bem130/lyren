@@ -34,9 +34,7 @@ let block_start := (
 let headers_from :=
   | (b : bytes) (at left own : u32) (begins : block_start) : u32 -> (
     let n     := chunk (left, size b - 2);
-    let fd    := data_fd 0;
-    let _     := position_fd fd at;
-    let _     := read_all fd b 1 n;
+    let _     := read_store at b 1 n;
     let _     := put (b, n + 1, 0);
     let k     := chunk (left, header_block);
     let given := match begins with
@@ -173,12 +171,10 @@ let with_module :=
 // A text with a line behind it that has the bytes from i to end.
 let with_line :=
   | (text : u32) (b : bytes) (i end : u32) : u32 -> (
-    let fd := data_fd 0;
-    let n  := length text;
+    let n  := length_only text;
     let h  := reserve (n + end - i + 1);
-    let _  := transfer fd (text + 4) fd (h + 4) n;
-    let _  := write_all fd b i (end - i);
-    let _  := write_all fd "\n" 0 1;
+    let at := move_store (text + 4) (h + 4) n;
+    let _  := write_store (write_store at b i (end - i)) "\n" 0 1;
     h
   )
 
@@ -285,8 +281,7 @@ let with_lines :=
         let _         := write_part text more_room 0 end 0;
         more_room
       );
-    let _ := length more;
-    let _ := read_all (data_fd 0) room end n;
+    let _ := read_store (more + 4) room end n;
     let _ := put (room, end + n, 0);
     room
   )

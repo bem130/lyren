@@ -6,7 +6,7 @@ against generated packages and checks cache reuse and failure behavior.
 The [library probe](std/README.md) times programs that use `lyren/std`.
 [Are We Fast Yet](awfy/README.md) compares compilers by the same 12 programs in each language.
 What each [newer pass](optimizer.md) of the optimizer brings has a page too, and so has
-the [time that the passes take](optimize.md).
+the [time that the passes take](optimize.md) and the [time of lyr itself](driver.md).
 Another one has a loop that takes [four items a round](window.md).
 What changed for [containers in place](containers.md) stands on its own page.
 

@@ -106,7 +106,7 @@ let lookup_child :=
 let task_args :=
   | (argv : u32) : u32 -> (
     let b      := alloc (length argv);
-    let _      := read_all (data_fd 0) b 0 (size b);
+    let _      := read_store (argv + 4) b 0 (size b);
     let end    := task_fields b 0 (size b);
     let _      := ensure (0 < end) "Invalid command argument.";
     let fields := literal b;

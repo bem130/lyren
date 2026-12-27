@@ -373,6 +373,7 @@ let program_suites :=
     let _ := cli_suite work tools "division.lyr";
     let _ := cli_suite work tools "hosts.lyr";
     let _ := cli_suite work tools "join.lyr";
+    let _ := cli_suite work tools "records.lyr";
 
     let documents := source_names "tests/compiler/document/" "shards generated lowered";
     let runner    := literal ".x/evidence.lyr\ttests/compiler/document/runner.lyr";

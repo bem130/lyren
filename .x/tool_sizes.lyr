@@ -96,6 +96,9 @@ let tool_sizes :=
 // x64_linux and optimize.
 // Writing the imports that a file lacks, see lyren/cli/import_lines.lyr, takes 29 KiB of
 // lyr, which had 21.
+// Keeping small records in memory, see lyren/build/native/README.md#records, and comparing
+// the files of a unit with its key, see lyren/build/body_keys.lyr, take 24 KiB of lyr,
+// which had 12.
 // Floats and vectors in registers of their own, see coda/arch/x64/README.md#floats-and-vectors,
 // take 87 KiB of x64_linux.
 let limits : [(bytes, u32)] := [
@@ -135,7 +138,7 @@ let limits : [(bytes, u32)] := [
   ("lsp_server", 160),
   ("lsp_settle", 608),
   ("lsp_syntax", 240),
-  ("lyr", 1024),
+  ("lyr", 1088),
   ("lyr-check", 160),
   ("lyr-sys", 32),
   ("lyr-tools", 192),
