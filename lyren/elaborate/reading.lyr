@@ -521,6 +521,7 @@ let read_sequence :=
         let pattern := first_child b part;
         let step    := read_operand b e p (last_sibling b pattern);
         let _       := read_pattern b e p pattern (steps.known step);
+        let _       := start_place b e p pattern (last_sibling b pattern);
         match next with
           | 0 -> step
           | _ -> read_sequence b e p next

@@ -1,0 +1,20 @@
+// attack: a function takes the fields of a record and gives one in another phase
+// source: own
+// expect: refused
+
+let phase   := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let machine := (
+  now   : phase,
+  count : u32
+)
+
+let last : machine -> machine :=
+  | m -> machine (now := 3, count := m.count)
+
+let main :=
+  | () -> (
+    let m := mut (last (now := 0, count := 1));
+    m.now := 1;
+    m.now
+  )
