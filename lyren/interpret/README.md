@@ -117,7 +117,8 @@ join these files in this order.
     [counts.lyr](counts.lyr) those on [strong and weak
     handles](../elaborate/sharing.md#strong-and-weak-handles).
 32. [vectors.lyr](vectors.lyr) runs [growable vectors](storage.md#vectors),
-    [appends.lyr](appends.lyr) puts a slice behind one, and
+    [appends.lyr](appends.lyr) puts a slice behind one,
+    [vector_turns.lyr](vector_turns.lyr) moves elements within one and to another, and
     [general.lyr](general.lyr) runs the general `len`. [features.lyr](features.lyr) answers a
     test for a [feature of the processor](../elaborate/features.md) with `none`.
 33. [stages.lyr](stages.lyr) evaluates the `comptime` expressions before

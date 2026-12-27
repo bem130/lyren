@@ -49,6 +49,12 @@ let main :=
   any arena that the vector's elements may. `vector.truncate n xs` lends `xs` the same way
   and drops the elements behind the first `n`, a `u32`. It gives `()`, and an element of
   any type may go.
+- **Moving.** `vector.turn from middle to xs` takes three `u32` and then lends `xs`
+  exclusively. It gives `()`. `vector.pour n ys xs` takes a `u32`, lends `ys` and then
+  `xs`, both exclusively, and gives a `result () alloc_error`. The two have elements of one
+  type, and either tells it to the other. A vector takes the elements in as it takes one
+  from a push, see [stores](stores.lyr) and [writes](writes.lyr). An element of any type
+  may move.
 - **Reading.** `vector.len xs` and `vector.capacity xs` are `u32`, which stands
   for the index type of the target. `xs[i]` gives an element by value where its
   type copies and lends it anywhere else. A loan of an element, or of a part of

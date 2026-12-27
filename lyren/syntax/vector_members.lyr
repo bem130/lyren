@@ -11,6 +11,8 @@ let vector_member := (
   | appends
   | pops
   | cuts
+  | trades_parts
+  | moves_parts
   | gives_view
   | no_member
 )
@@ -32,6 +34,8 @@ let member_of : bytes -> u32 -> vector_member :=
       | 3 when first % 16777216 = packed 112 111 112 0 -> pops
       | 4 when first = packed 112 117 115 104          -> pushes
       | 4 when first = packed 118 105 101 119          -> gives_view
+      | 4 when first = packed 116 117 114 110          -> trades_parts
+      | 4 when first = packed 112 111 117 114          -> moves_parts
       | 6 when second % 65536 = packed 110 100 0 0 ->
         match first = packed 97 112 112 101 with
           | true  -> appends

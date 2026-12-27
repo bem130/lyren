@@ -451,19 +451,17 @@ beside them.
 | math.sum | additive identity and operation, iter[A,E] | A / E and operation effects |
 | proof.decide | decision evidence for P | decision P |
 
-Insert retains the resident key on replacement and returns the previous
-value. Release the redundant input key. On capacity failure return both
-inputs, leaving the container unchanged. Require lawful equality and
-equal-key hash consistency for hashed collections. No implicit IEEE NaN
-key policy. A fixed-capacity small vector never spills unless its chosen
-provider contract permits growth. No implicit entropy or allocator.
-See [text operations](14-data.md#text-operations) for boundary evidence,
-error priority, normalization, comparison and borrowed traversal. A failed
-send transfers nothing. Release needs the original allocation identity,
-even for providers of the same type. A fallible asynchronous close stays
-in the explicit resource protocol. Math sum starts at the given identity
-and folds left. Reordering needs a checked law and effect independence.
-Decision evidence must produce one of the two checked alternatives.
+Insert retains the resident key on replacement and returns the previous value. Release
+the redundant input key. On capacity failure return both inputs, leaving the container
+unchanged. Require lawful equality and equal-key hash consistency for hashed
+collections. No implicit IEEE NaN key policy. A fixed-capacity small vector never spills
+unless its chosen provider contract permits growth. No implicit entropy or allocator.
+See [text operations](14-data.md#text-operations) for boundary evidence, error priority,
+normalization, comparison and borrowed traversal. A failed send transfers nothing.
+Release needs the original allocation identity, even for providers of the same type. A
+fallible asynchronous close stays in the explicit resource protocol. Math sum starts at
+the given identity and folds left. Reordering needs a checked law and effect
+independence. Decision evidence must produce one of the two checked alternatives.
 
 ## Collection storage
 
@@ -518,6 +516,8 @@ owner cannot acquire growth from an ambient allocation handler.
 | push | A, mut G | result unit (A, alloc_error) |
 | append | ref slice[A] whose A copies, mut G | result unit alloc_error |
 | truncate | new length, mut C | unit |
+| turn | from, middle and to, mut C | unit |
+| pour | kept length, mut C, mut G of the same A | result unit alloc_error |
 | spare | mut C | exclusive tail guard |
 | write | A, mut guard | result unit A |
 | put | A, mut guard with a free slot | unit |
@@ -542,13 +542,17 @@ capacity. `truncate n xs` drops the items behind the first n, the last one first
 changes nothing where xs has no more than n. Its cost is that of the drops, so it is
 constant for items without a destructor. Removal never triggers shrinking.
 
+`turn from middle to xs` puts the items from middle up to `to` before those from `from` on
+and does nothing unless `from < middle < to <= len`. `pour n ys xs` reserves room for the
+items of ys behind the first n and moves them, in order, to the end of xs, or none.
+
 ### Reserve and relocation
 
-For a growable contiguous vector let n be length, c capacity, k additional
-slots and s the aligned array stride. Validate alignment, element layout
-and target object limits first. Let M be the largest representable index
-whose array layout is permitted, including byte and pointer-offset limits.
-For zero stride M is the index limit. Maintain 0 <= n <= c <= M.
+For a growable contiguous vector let n be length, c capacity, k additional slots and s
+the aligned array stride. Validate alignment, element layout and target object limits
+first. Let M be the largest representable index whose array layout is permitted,
+including byte and pointer-offset limits. For zero stride M is the index limit. Maintain
+0 <= n <= c <= M.
 
 1. Reject k greater than M minus n with capacity overflow before calling
    a provider. If k fits in c minus n, succeed without touching storage.
@@ -572,38 +576,34 @@ For zero stride M is the index limit. Maintain 0 <= n <= c <= M.
    Replacement releases through the original instance and layout. A bulk
    arena can defer physical reclamation under its own contract.
 
-Successful growth of a backing block renews authority even at the same
-address. A no-op reserve preserves it. Require exclusive access even for
-a no-op. A live slice, iterator loan or tail excludes structural mutation.
-Reject potential relocation of pinned values before attempting growth.
-Proven in-place append may preserve pinned elements with independent
-access to unused slots. Pinning the handle alone supplies no such proof.
-Apply [storage obligations](26-destruction.md#storage-obligations) to
-inline moves, spills, arena reset, removal and rehash as well.
+Successful growth of a backing block renews authority even at the same address. A no-op
+reserve preserves it. Require exclusive access even for a no-op. A live slice, iterator
+loan or tail excludes structural mutation. Reject potential relocation of pinned values
+before attempting growth. Proven in-place append may preserve pinned elements with
+independent access to unused slots. Pinning the handle alone supplies no such proof.
+Apply [storage obligations](26-destruction.md#storage-obligations) to inline moves,
+spills, arena reset, removal and rehash as well.
 
 ### Initialization and rollback
 
-`spare xs` freezes n and c and borrows the owner exclusively. Its counter
-w starts at zero. Only slots in [n, n + w) belong to the guard. Never
-form a safe slice of the uninitialized remainder. On success write the
-next slot, register it and advance w as one non-suspending step. At
-w = c minus n, `write` returns the input unchanged and keeps the guard
-usable. `put` requires static evidence of room at that step.
-A successful reserve establishes at least k free slots. Each successful
-insertion or private write spends one. Finish retains the residual bound,
-rollback restores the bound at guard creation, and joins take the minimum
-across incoming paths. Discarding a result proves no success. Lose the
-fact on an unknown mutation and reject an unproved put. Use write when
-room depends on runtime data.
+`spare xs` freezes n and c and borrows the owner exclusively. Its counter w starts at
+zero. Only slots in [n, n + w) belong to the guard. Never form a safe slice of the
+uninitialized remainder. On success write the next slot, register it and advance w as
+one non-suspending step. At w = c minus n, `write` returns the input unchanged and keeps
+the guard usable. `put` requires static evidence of room at that step. A successful
+reserve establishes at least k free slots. Each successful insertion or private write
+spends one. Finish retains the residual bound, rollback restores the bound at guard
+creation, and joins take the minimum across incoming paths. Discarding a result proves
+no success. Lose the fact on an unknown mutation and reject an unproved put. Use write
+when room depends on runtime data.
 
-Finish consumes the guard, publishes n + w and transfers cleanup to the
-owner. An unfinished guard destroys exactly w values in reverse order
-before releasing the loan on ordinary exit, propagation or cancellation.
-The original length and any earlier successful reservation survive.
-Require valid cleanup on every exit. Linear duties need a checked
-consuming action. Reject suspension unless the loan, storage stability
-and cancellation cleanup all survive it. No safe operation can publish
-a hole. A raw producer needs separately checked initialization evidence.
+Finish consumes the guard, publishes n + w and transfers cleanup to the owner. An
+unfinished guard destroys exactly w values in reverse order before releasing the loan on
+ordinary exit, propagation or cancellation. The original length and any earlier
+successful reservation survive. Require valid cleanup on every exit. Linear duties need
+a checked consuming action. Reject suspension unless the loan, storage stability and
+cancellation cleanup all survive it. No safe operation can publish a hole. A raw
+producer needs separately checked initialization evidence.
 
 ### Sinks and costs
 

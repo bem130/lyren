@@ -1,0 +1,22 @@
+s+1
+r+[1]
+s+2
+s+3
+s+N
+r+[2]
+r-[1]
+s+4
+q+[1]
+q![3]
+q+[2]
+q-[1]
+s-4
+s-1
+r-[2]
+s-N
+s-3
+s-2
+q-[2]
+heap 0
+success
+value (false, true, 1, 1)

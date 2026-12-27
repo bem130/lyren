@@ -1,0 +1,118 @@
+// Two parts of a vector that stand side by side trade places, and one goes to another
+// vector, see vector_turns.lyr. Bytes move and nothing else: no element is read, copied or
+// dropped.
+let env.core.bool.(false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes, get, get4, put, put4)
+
+// The elements from middle up to to come before those from from up to middle. Nothing
+// changes unless from < middle < to and all elements before to are there.
+let vector_turn : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | m vector extent from middle to -> match true with
+    | _ when middle < from + 1           -> 0
+    | _ when to < middle + 1             -> 0
+    | _ when vector_length m vector < to -> 0
+    | _ when extent = 0 -> 0
+    | _ -> (
+      let start := block_start m (block_word m vector 0) + from * extent;
+      turn_bytes m start ((middle - from) * extent) ((to - middle) * extent)
+    )
+
+// The elements of ys behind the first n go to the end of xs, which asks for all slots at
+// once. The answer is as for one push, and a refusal changes nothing. The vectors are two,
+// so their buffers share no byte.
+let vector_pour : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | m ys extent n xs -> (
+    let length := vector_length m ys;
+    match n < length with
+      | false -> 0
+      | true  -> match vector_reserve m xs extent (length - n) with
+        | 0 -> (
+          let count := length - n;
+          let whole := count * extent;
+          let used  := vector_length m xs;
+          let from  := part_start m (vector_buffer m ys) (n    * extent) whole;
+          let into  := part_start m (vector_buffer m xs) (used * extent) whole;
+          let _     := copy_octets m from into whole;
+          let _     := block_put m xs 4 (block_word m ys 4);
+          let _     := block_put m xs 1 (used + count);
+          let _     := block_put m ys 1 n;
+          0
+        )
+        | _ -> 1
+  )
+
+// The first left bytes from an address on and the right ones behind them. If one part is
+// so short that the space for a number holds it, it waits there until the other one has
+// moved. Else as much of the longer part as the shorter one has goes to its place at once.
+let turn_bytes : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | m at left right -> match true with
+    | _ when left < 201   -> (
+      let _ := copy_octets m at machine_number_base left;
+      let _ := copy_octets m (at + left) at right;
+      copy_octets m machine_number_base (at + right) left
+    )
+    | _ when right < 201  -> (
+      let _ := copy_octets m (at + left) machine_number_base right;
+      let _ := copy_back m at (at + right) left;
+      copy_octets m machine_number_base at right
+    )
+    | _ when left < right -> (
+      let _ := trade_bytes m at (at + right) left;
+      turn_bytes m at left (right - left)
+    )
+    | _ when right < left -> (
+      let _ := trade_bytes m at (at + left) right;
+      turn_bytes m (at + right) (left - right) right
+    )
+    | _                   -> trade_bytes m at (at + left) left
+
+// The same as copy_octets for a place behind the first byte: the last bytes go first. A
+// text that takes in others at its front moves so too.
+let copy_back : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | m from to count -> match count < 16 with
+    | true  -> copy_bytes_back m (from + count) (to + count) count
+    | false -> (
+      let whole := count - count % 4;
+      let _     := copy_bytes_back m (from + count) (to + count) (count % 4);
+      copy_words_back m (from + whole) (to + whole) (count / 4)
+    )
+
+// The lifter knows these functions by their records, as copy_bytes and copy_words. Each
+// begins with the ends of both parts.
+let copy_bytes_back : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | m from to count -> match count with
+    | 0 -> 0
+    | _ -> (
+      let _ := put (m, to - 1, get (m, from - 1));
+      copy_bytes_back m (from - 1) (to - 1) (count - 1)
+    )
+
+let copy_words_back : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | m from to count -> match count with
+    | 0 -> 0
+    | _ -> (
+      let _ := put4 (m, to - 4, get4 (m, from - 4));
+      copy_words_back m (from - 4) (to - 4) (count - 1)
+    )
+
+// Two parts of a size that share no byte.
+let trade_bytes : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | m one other count -> match count with
+    | _ when count < 4 -> trade_rest m one other count
+    | _ -> (
+      let word := get4 (m, one);
+      let _    := put4 (m, one, get4 (m, other));
+      let _    := put4 (m, other, word);
+      trade_bytes m (one + 4) (other + 4) (count - 4)
+    )
+
+let trade_rest : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | m one other count -> match count with
+    | 0 -> 0
+    | _ -> (
+      let octet := get (m, one);
+      let _     := put (m, one, get (m, other));
+      let _     := put (m, other, octet);
+      trade_rest m (one + 1) (other + 1) (count - 1)
+    )

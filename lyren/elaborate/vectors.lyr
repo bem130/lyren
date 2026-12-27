@@ -8,6 +8,8 @@
 //   append : slice t -> mut (vector t) -> result () alloc_error / alloc, state
 //   pop : mut (vector t) -> option t / state
 //   truncate : u32 -> mut (vector t) -> () / state
+//   turn : u32 -> u32 -> u32 -> mut (vector t) -> () / state
+//   pour : u32 -> mut (vector t) -> mut (vector t) -> result () alloc_error / alloc, state
 //   view : ref (vector t) -> slice t
 //
 // where u32 stands for the index type of the target, as for slice.get. A vector
@@ -37,6 +39,8 @@ let vector_call : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
     let given  := count_arguments b argument 0;
     let named  := match given with
       | 2 -> known_vector b e (next_sibling b argument)
+      | 3 -> either_vector b e (next_sibling b argument)
+      | 4 -> known_vector b e (fourth_input b argument)
       | _ -> 0;
     let held := match named with
       | 0 -> new_type e type_vector (fresh_meta e at) 0 0 at
@@ -58,6 +62,18 @@ let vector_call : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
     result
   )
 
+// The type of one of two vectors with elements of one type.
+let either_vector : bytes -> bytes -> u32 -> u32 :=
+  | b e operand -> (
+    let first := known_vector b e operand;
+    match first with
+      | 0 -> known_vector b e (next_sibling b operand)
+      | _ -> first
+  )
+
+let fourth_input : bytes -> u32 -> u32 :=
+  | b argument -> next_sibling b (next_sibling b (next_sibling b argument))
+
 let member_inputs : vector_member -> u32 :=
   | member -> match member with
     | makes_empty    -> 2
@@ -67,6 +83,8 @@ let member_inputs : vector_member -> u32 :=
     | appends        -> 2
     | pops           -> 1
     | cuts           -> 2
+    | trades_parts   -> 4
+    | moves_parts    -> 3
     | gives_view     -> 1
     | no_member      -> 0
 
@@ -113,11 +131,31 @@ let member_type : bytes -> vector_member -> u32 -> u32 -> u32 :=
         let rest   := new_type e type_arrow lent unit (state_of region) at;
         new_type e type_arrow (prim type_u32) rest 0 at
       )
-      | gives_view -> (
+      | trades_parts -> (
+        let region := fresh_region e;
+        let place  := prim type_u32;
+        let lent   := new_type e type_mut held region 0 at;
+        let rest   := new_type e type_arrow lent unit (state_of region) at;
+        let last   := new_type e type_arrow place rest 0 at;
+        new_type e type_arrow place (new_type e type_arrow place last 0 at) 0 at
+      )
+      | moves_parts  -> (
+        let region := fresh_region e;
+        let other  := new_type e type_vector (type_first e held) 0 0 at;
+        let cause  := new_type e type_alloc_error 0    0      0 at;
+        let given  := new_type e type_result      unit cause  0 at;
+        let lent   := new_type e type_mut         held region 0 at;
+        let taken  := new_type e type_mut other (fresh_region e) 0 at;
+        let writes := effect_alloc + state_of region;
+        let rest   := new_type e type_arrow lent given writes at;
+        let last   := new_type e type_arrow taken rest 0 at;
+        new_type e type_arrow (prim type_u32) last 0 at
+      )
+      | gives_view   -> (
         let part := slice_of e (type_first e held) 0 at;
         new_type e type_arrow (new_type e type_ref held 0 0 at) part 0 at
       )
-      | no_member  -> unsupported e missing_expression at
+      | no_member    -> unsupported e missing_expression at
   )
 
 let measure_type : bytes -> u32 -> u32 -> u32 :=
@@ -158,6 +196,8 @@ let finish_member : bytes -> vector_member -> u32 -> u32 -> u32 :=
     | appends        -> keeps_copies  e element at
     | pops           -> 0
     | cuts           -> 0
+    | trades_parts   -> 0
+    | moves_parts    -> keeps_element e element at
     | gives_view     -> 0
     | no_member      -> 0
 
@@ -423,8 +463,16 @@ let place_member : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
         let _ := check_move b e (next_sibling b argument);
         ty
       )
-      | gives_view -> ty
-      | no_member  -> ty
+      | trades_parts -> (
+        let _ := check_move b e (fourth_input b argument);
+        ty
+      )
+      | moves_parts  -> (
+        let _ := check_move b e (next_sibling b (next_sibling b argument));
+        ty
+      )
+      | gives_view   -> ty
+      | no_member    -> ty
   )
 
 // The vector must not outlive the arena that the provider brought, which ends with
@@ -497,6 +545,8 @@ let ends_vector : bytes -> bytes -> u32 -> u32 -> bool :=
           | appends        -> false
           | pops           -> false
           | cuts           -> false
+          | trades_parts   -> false
+          | moves_parts    -> false
           | gives_view     -> false
           | no_member      -> false;
     let held := named_local b e operand;

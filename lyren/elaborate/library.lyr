@@ -175,6 +175,8 @@ let word_member : bytes -> u32 -> u32 -> bool :=
       | _ when spells_short b member 3 (packed 112 111 112 0)   -> true
       | _ when spells_short b member 4 (packed 112 117 115 104) -> true
       | _ when spells_short b member 4 (packed 118 105 101 119) -> true
+      | _ when spells_short b member 4 (packed 116 117 114 110) -> true
+      | _ when spells_short b member 4 (packed 112 111 117 114) -> true
       | _ when spells b member (packed 101 109 112 116) (packed 121 95 105 110) -> true
       | _ when spells b member (packed 97 112 112 101) (packed 110 100 0 0)     -> true
       | _ when spells b member (packed 116 114 117 110) (packed 99 97 116 101)  -> true

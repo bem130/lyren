@@ -36,6 +36,7 @@ vector_parts_failing passed
 vector_picked passed
 vector_popped passed
 vector_rows passed in parts
+vector_poured passed
 vector_seen unsupported expression at vector.view
 vector_sole passed
 vector_steps passed
@@ -45,5 +46,6 @@ vector_told passed
 vector_told_ahead passed in parts
 vector_truncated passed in parts
 vector_viewed passed
+vector_turned passed
 vector_wide passed
 vector_words passed

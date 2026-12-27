@@ -78,6 +78,12 @@ value (2, 2, 7, 11)
   vector says what its elements own, so `vector_cut` drops those behind the first n, the
   last one first, and only writes the length where they own nothing. The end of a vector
   is a cut to 0.
+- **Moving.** `vector.turn` and `vector.pour`, in [vector_turns.lyr](vector_turns.lyr), run
+  their numbers in order and then lend the vectors. No type of an element matters to
+  [the runtime](runtime_turns.lyr), which moves bytes. A `turn` puts the shorter part aside
+  if it has at most 200 bytes, moves the longer one and puts the shorter one back. Else as
+  much of the longer part as the shorter one has goes to its place, and the rest follows.
+  A `pour` asks for all slots at once, as an append does, and copies one block.
 - **Writing.** `xs[i] := e;` checks i before it runs e, so a failure of either leaves
   the old element. It is dropped once the new one stands in its place. `xs` may be a
   field, as in `p.xs[i] := e;`: e may write `p.n` and nothing that holds the vector, so

@@ -109,15 +109,6 @@ let text_end : bytes -> u32 -> u32 -> u32 :=
       | false -> set_word m 28 used
   )
 
-// The same as copy_bytes for a place behind that of the bytes, the last one first.
-let copy_back : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | m from to count -> match count with
-    | 0 -> 0
-    | _ -> (
-      let _ := put (m, to + count - 1, get (m, from + count - 1));
-      copy_back m from to (count - 1)
-    )
-
 // A text of the last bytes, as those just built. They move to a free room if there is
 // one of their size.
 let text_over : bytes -> u32 -> u32 -> u32 :=

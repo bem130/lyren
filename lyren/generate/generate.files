@@ -95,6 +95,7 @@ lyren/generate/vectors.lyr
 lyren/generate/vector_sizes.lyr
 lyren/generate/pops.lyr
 lyren/generate/appends.lyr
+lyren/generate/vector_turns.lyr
 lyren/generate/texts.lyr
 lyren/generate/read_texts.lyr
 lyren/generate/octets.lyr
