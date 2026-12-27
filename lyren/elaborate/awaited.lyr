@@ -150,10 +150,10 @@ let elaborate_awaiting :=
     let around := own_lock e;
     let (kind, found) := elaborate_declaration b e index written;
     let _     := check_sort b e index kind found;
-    let _     := restore_lock e around;
     let value := declaration_value e index;
     let at    := load_word e untold_at;
     let name  := load_word e untold_name;
+    let _     := restore_lock e around;
     let _     := match declaration_type e index with
       | 0             -> true
       | _ when at = 0 -> true
