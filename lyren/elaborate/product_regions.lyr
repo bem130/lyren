@@ -67,17 +67,8 @@ let product_clause : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
       let values   := unwrapped b (clause_body b clause);
       match true with
         | _ when input = 0 -> 0
-        | _ when 0 < next_sibling b argument -> (
-          match literal_arm b e input argument values with
-            | 0   -> 0
-            | arm -> (
-              let body := unwrapped b (clause_body b arm);
-              let path := from_arm argument;
-              match node_kind b body = tree_tuple with
-                | true  -> product_outputs b e path (first_child b body) result at
-                | false -> 0
-            )
-        )
+        | _ when 0 < next_sibling b argument ->
+          arm_product b e (literal_arm b e input argument values) argument result at
         | _ when 0 < next_sibling b input    -> 0
         | _ when opposite (node_kind b tuple = tree_tuple)  -> 0
         | _ when opposite (node_kind b values = tree_tuple) -> 0
@@ -85,6 +76,17 @@ let product_clause : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
           let path := from_slots (first_child b tuple, unwrapped b argument);
           product_outputs b e path (first_child b values) result at
         )
+    )
+
+let arm_product : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b e arm argument result at -> match arm with
+    | 0 -> 0
+    | _ -> (
+      let body := unwrapped b (clause_body b arm);
+      let path := from_arm argument;
+      match node_kind b body = tree_tuple with
+        | true  -> product_outputs b e path (first_child b body) result at
+        | false -> 0
     )
 
 // The output type supplies the labels and payload types. Rebuild it only
@@ -121,11 +123,9 @@ let forwarded_part : bytes -> bytes -> product_path -> u32 -> u32 -> u32 -> u32 
     | _ when opposite (type_kind e part = type_box) -> 0
     | _ when can_keep e (type_first e part)         -> 0
     | _ -> match path with
-      | from_slots (inputs, argument) -> match node_kind b name with
-        | 1 -> match product_source b e inputs argument name with
-          | 0      -> 0
-          | source -> with_region e part (type_second e source) at
-        | _ -> 0
+      | from_slots (slots, pair) -> match product_source b e slots pair name with
+        | 0      -> 0
+        | source -> with_region e part (type_second e source) at
       | from_arm argument -> arm_box b e argument name part at
 
 // Use the arm's actual box, never a region guessed from the joined product.
@@ -153,6 +153,7 @@ let product_source : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
   | b e inputs argument name -> (
     let mark := load_half e (mark_row name + 2);
     match true with
+      | _ when opposite (node_kind b name = tree_name) -> 0
       | _ when mark = 0                 -> 0
       | _ when declared_mark < mark + 1 -> 0
       | _ -> (

@@ -98,20 +98,24 @@ let matching_arm : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
           | false -> 0
           | true  -> matching_arm b state next subject value
         | _ when opposite (node_kind b slot = tree_guard) -> arm
-        | _ -> (
-          let test := unwrapped b (first_child b slot);
-          match node_with b test tree_infix 60 with
-            | false -> 0
-            | true  -> (
-              let left  := first_child b test;
-              let right := next_sibling b left;
-              let (literal, threshold) := selector_word b left;
-              match true with
-                | _ when opposite literal -> 0
-                | _ when opposite (node_kind b right = tree_name)       -> 0
-                | _ when opposite (same_selector b state subject right) -> 0
-                | _ when threshold < value -> arm
-                | _                        -> matching_arm b state next subject value
-            )
-        )
+        | _ -> guarded_arm b state arm subject value (first_child b slot)
     )
+
+// The guard must compare the same unshadowed input against a literal.
+let guarded_arm : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b state arm subject value guard -> (
+    let test := unwrapped b guard;
+    match node_with b test tree_infix 60 with
+      | false -> 0
+      | true  -> (
+        let left  := first_child b test;
+        let right := next_sibling b left;
+        let (literal, threshold) := selector_word b left;
+        match true with
+          | _ when opposite literal -> 0
+          | _ when opposite (node_kind b right = tree_name)       -> 0
+          | _ when opposite (same_selector b state subject right) -> 0
+          | _ when threshold < value -> arm
+          | _ -> matching_arm b state (next_sibling b arm) subject value
+      )
+  )

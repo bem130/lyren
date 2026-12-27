@@ -216,8 +216,8 @@ The checker and the evaluator give the same values and the same failure.
 
 ## Boxes of two arenas in one result
 
-Each function gives a box of the arena `r` and one of `s`. The first one leaves `s`, which
-closes before `r`.
+Each function gives a box of the arena `r` and one of `s`. One box leaves
+`s`, which closes before `r`.
 
 | Program | Shows | Observed |
 | --- | --- | --- |
@@ -225,9 +225,12 @@ closes before `r`.
 | call_arms | Two arms give the boxes in the same order. | `r+5 s+6 s-6 r-5`, then `value 5` |
 | call_turns | A function that calls itself gives them. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_part | They come out of a part of a function. | the same |
-| call_crossed | One arm gives them in the other order. | rejected region at the arena `s` |
+| call_crossed | The literal 0 selects the arm that calls `both r s`. | `r+1 s+2 s-2 r-1`, then `value 1` |
+| call_crossed_inner | The literal 1 selects `both s r`. | rejected region at the arena `s` |
 | call_changing | Each turn gives the arenas in the other order. | rejected region at the arena `s` |
 
-The checker accepts call_swapped and leaves the others unsupported, `region` at `s`. The
-evaluator gives the same values. It gives 1 for call_crossed and call_changing too, whose
-runs take the path that keeps the box in `r`.
+The checker accepts call_swapped and call_arms. It still reports
+`unsupported region` for the other calls. The generator can also use
+the per-word masks of a call in the selected arm, as in call_crossed.
+The two literals in call_crossed and call_crossed_inner select opposite
+orders. A recursive call in call_changing keeps both possibilities.
