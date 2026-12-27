@@ -1,0 +1,40 @@
+// Generate the proof body for n copies of x <= 1. Use powers of two.
+let env.core.num.(u32)
+let env.s0.io.(read, write)
+let env.std.io.print
+
+let main : u32 -> u32 :=
+  | _ -> (
+    let n := (read 0 - 48) * 10 + (read 0 - 48);
+    let k := (read 0 - 48) * 10 + (read 0 - 48);
+    match read 0 with
+      | 69 -> explicit n
+      | 83 -> shared n
+      | 82 -> (
+        let _ := print.text    "certify x ";
+        let _ := print.decimal n;
+        let _ := print.text    " ";
+        let _ := print.decimal k;
+        print.text " h refl"
+      )
+      | _  -> write 256
+  )
+
+let explicit : u32 -> u32 :=
+  | n -> match n with
+    | 1 -> print.text "h"
+    | _ -> (
+      let _ := print.text "h + ";
+      explicit (n - 1)
+    )
+
+let shared : u32 -> u32 :=
+  | n -> match n with
+    | 1 -> print.text "h"
+    | _ -> (
+      let _ := print.text "double x ";
+      let _ := print.decimal (n / 2);
+      let _ := print.text " (";
+      let _ := shared (n / 2);
+      print.text ")"
+    )

@@ -1,0 +1,168 @@
+// Contracts constrain a total function on three inputs with three outputs.
+// An observation outside the precondition is unconstrained.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.io.(write)
+let env.std.io.print
+
+let contract := new (u32, u32, u32)
+
+let trace    := (
+  | unknown
+  | recorded (bool, bool)
+)
+
+let decision := (
+  | reuse
+  | miss
+  | unresolved
+)
+
+let main : u32 -> u32 :=
+  | _ -> (
+    let a    := contract (0, 0, 0);
+    let live := recorded (true, true);
+    let _    := match propose a a unknown with
+      | unresolved -> print.line "unknown"
+      | _          -> write 256;
+    let _ := match propose a (contract (1, 0, 5)) live with
+      | miss -> print.line "subject miss"
+      | _    -> write 256;
+    let _ := match propose a (contract (0, 1, 5)) live with
+      | miss -> print.line "observation miss"
+      | _    -> write 256;
+    sweep 0 0 0
+  )
+
+let sweep : u32 -> u32 -> u32 -> u32 :=
+  | a b total -> match true with
+    | _ when a = 6 -> (
+      let _ := print.text    "reuse ";
+      let _ := print.decimal total;
+      print.line " / 1152"
+    )
+    | _ when b = 6 -> (
+      let _ := print.line "";
+      sweep (a + 1) 0 total
+    )
+    | _ -> (
+      let counter := witness a b 0;
+      let n       := withdrawals a b (counter = 27) 0;
+      let _       := match n with
+        | 0 -> print.text "."
+        | 5 -> print.text "+"
+        | _ -> write 256;
+      sweep a (b + 1) (total + n)
+    )
+
+// Fresh implication check. Each base-three numeral gives a whole function.
+// A witness satisfies the old contract and fails the new one.
+let witness : u32 -> u32 -> u32 -> u32 :=
+  | a b f -> match f with
+    | 27 -> 27
+    | _  -> match satisfies a f 0 with
+      | false -> witness a b (f + 1)
+      | true  -> match satisfies b f 0 with
+        | false -> f
+        | true  -> witness a b (f + 1)
+
+let satisfies : u32 -> u32 -> u32 -> bool :=
+  | law f x -> match x with
+    | 3 -> true
+    | _ -> (
+      let y     := f % 3;
+      let holds := match law with
+        | 0 -> y = x
+        | 1 -> y + 1 = x + 1
+        | 2 -> y < x + 1
+        | 3 -> x < y + 1
+        | 4 -> match x with
+          | 2 -> true
+          | _ -> y = x
+        | _ -> true;
+      match holds with
+        | true  -> satisfies law (f / 3) (x + 1)
+        | false -> false
+    )
+
+let withdrawals : u32 -> u32 -> bool -> u32 -> u32 :=
+  | a b valid mask -> match mask with
+    | 32 -> 0
+    | _  -> (
+      let routes  := withdraw mask (recorded (true, true)) 1;
+      let outcome := propose (contract (0, 0, a)) (contract (0, 0, b)) routes;
+      let fresh   := match valid with
+        | false -> false
+        | true  -> match present mask [1, 2, 4, 16] with
+          | true  -> true
+          | false -> present mask [1, 8, 16];
+      let n := match outcome with
+        | unresolved -> write 256
+        | reuse -> match fresh with
+          | true  -> 1
+          | false -> write 256
+        | miss  -> match fresh with
+          | false -> 0
+          | true  -> write 256;
+      n + withdrawals a b valid (mask + 1)
+    )
+
+// Invalidate the routes affected by each withdrawal, one at a time.
+let withdraw : u32 -> trace -> u32 -> trace :=
+  | mask prior bit -> match bit with
+    | 32 -> prior
+    | _  -> (
+      let next := match mask / bit % 2 with
+        | 0 -> prior
+        | _ -> match prior with
+          | unknown -> unknown
+          | recorded (pair, kernel) -> match bit with
+            | 2 -> recorded (false, kernel)
+            | 4 -> recorded (false, kernel)
+            | 8 -> recorded (pair,  false)
+            | _ -> recorded (false, false);
+      withdraw mask next (bit * 2)
+    )
+
+let present : u32 -> [u32] -> bool :=
+  | mask needed -> match needed with
+    | [] -> true
+    | [bit, ..rest] -> match mask / bit % 2 with
+      | 0 -> present mask rest
+      | _ -> false
+
+let propose : contract -> contract -> trace -> decision :=
+  | old next routes -> (
+    let contract (s, o, a) := old;
+    let contract (t, p, b) := next;
+    match s = t with
+      | false -> miss
+      | true  -> match o = p with
+        | false -> miss
+        | true  -> match routes with
+          | unknown -> unresolved
+          | recorded (pair, kernel) -> match subset (allowed a) (allowed b) with
+            | false -> miss
+            | true  -> match pair with
+              | true  -> reuse
+              | false -> match kernel with
+                | true  -> reuse
+                | false -> miss
+  )
+
+// Independent table. Each octal digit holds the allowed output set for
+// one input. Low to high, the identity relation has digits 1, 2, 4.
+let allowed : u32 -> u32 :=
+  | law -> match law with
+    | 0 -> 1 + 8 * 2 + 64 * 4
+    | 1 -> 1 + 8 * 2 + 64 * 4
+    | 2 -> 1 + 8 * 3 + 64 * 7
+    | 3 -> 7 + 8 * 6 + 64 * 4
+    | 4 -> 1 + 8 * 2 + 64 * 7
+    | _ -> 7 + 8 * 7 + 64 * 7
+
+let subset : u32 -> u32 -> bool :=
+  | a b -> match true with
+    | _ when a = 0         -> true
+    | _ when b % 2 < a % 2 -> false
+    | _                    -> subset (a / 2) (b / 2)

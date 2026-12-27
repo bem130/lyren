@@ -1,0 +1,168 @@
+# Proof experiments
+
+From the root on Apple silicon or Linux x86-64 run `./x boot`, then
+`bash tests/experiments/run.sh`. Pass issue numbers to select experiments.
+Expect a `PASS` line per issue and exit status zero. The runner prints
+the evidence directory under `.work` before starting. On failure inspect
+the inputs and logs there, then rerun with the failing issue number.
+The historical comparison in 4076 needs the commit indicated below.
+The experiments change no compiler policy or library implementation.
+
+## [4071](https://github.com/ubugeeei-prod/lyren/issues/4071) · Search contracts
+
+[search.lyr](search.lyr) compares the first match from `vector.search`
+with a backwards scan. Counts of each key give the independent range
+of matches and the gap. Over the 35 sorted rows of length 0 to 4 on
+0, 1 and 2, each queried for all three keys, both pass the weaker law.
+The backwards scan violates the [first-match law](../../lyren/.x/spec/46-library-laws.md#items-in-place)
+30 times. The first witness is key 0 in [0, 0], with indices 0 and 1.
+The evaluator and native run must agree on every line.
+
+When two records compare equal, exchanging their tags is legal for
+`sort_unstable` and violates stability for `sort`. The same distinction
+is useful for `dedup` (keep the first tag of a run) and `retain`
+(preserve the order of the selected items). Those two extensions are
+not part of the sweep.
+
+## [4072](https://github.com/ubugeeei-prod/lyren/issues/4072) · Window validation
+
+[window.lyr](window.lyr) emits a five-block graph and the proposed replacement
+of `x + 3 < n` by 1. Remove each required true edge in turn and search for a
+path to the use. In G both tests dominate. M branches on a flag instead of
+`3 < n`. In J the flag can bypass that test and join the other path.
+Separately, over all byte pairs, `x < n - 3` admits 759 counterexamples to
+the replacement without the guard and zero with it.
+
+The actual 32-bit `ranges` output must match the proposed graph in G and
+the input in M and J. Verify all nine modules. Compare eight executions
+per graph, including wrap boundaries. At `x = n = 0` and flag 1, both bad
+proposals change 0 to 1. An inconclusive run stops the experiment.
+The byte sweep alone cannot establish a theorem for 32 bits.
+
+## [4073](https://github.com/ubugeeei-prod/lyren/issues/4073) · Mutation of a library law
+
+Keep the actual `remainder_below` implementation and proof from
+[numbers.lyr](../../lyren/std/proof/numbers.lyr). Change only its statement.
+The checker refuses `r + 1 < k` (E38) and the ill-typed partial application
+(E37). Three variants survive. [remainders.lyr](remainders.lyr) compares
+allowed triples (dividend, divisor, proposed remainder) with `r < k`.
+This tests the bound alone, independent of the division equation.
+
+- `r ≤ k` admits (0, 1, 1).
+- `r + 1 ≤ k` is equivalent. The dependent checker checks both implications.
+- `r < k + quotient n 8` stays unresolved over n from 0 to 7, k from 1
+  to 8 and r from 0 to 8. Including n = 8 exposes (8, 1, 1).
+  Absence of a bounded witness alone cannot establish equivalence.
+
+## [4074](https://github.com/ubugeeei-prod/lyren/issues/4074) · Timing of corrective feedback
+
+[phases.lyr](phases.lyr) tests involutions on all eight bit triples against
+an independent reversal table. Each of four proposals gets eight checks
+and eight replays. Store the output and both verdicts before responding.
+Each witness line gives candidate, input and observed output. A failure
+of involution or a replay mismatch stops the run.
+
+The discovery stream is identity (0), swap the first two bits (1), swap
+the last two (2). Correction spends a slot trying the outer swap (3).
+Immediate feedback produces 0313 and ten distinct witnesses. Deferring
+correction to the last slot produces 0123 and sixteen, including the
+same ten. Both finish with zero misses. The difference comes from
+spending fewer slots repeating a known repair. This scheduling example
+says nothing about the success rate of a learned repair strategy.
+
+## [4075](https://github.com/ubugeeei-prod/lyren/issues/4075) · Reuse a checked rotation
+
+[rotation.lyr](rotation.lyr) proves the one-place rotation of a triple.
+Save that checked prefix and a separate open goal for two places.
+[turns.lyr](turns.lyr) emits the same composition of one or two turns in
+both dialects. One turn fails E38. Backtrack to two turns and apply the
+saved lemma to the shifted arguments. Both strategies make one retry
+within four dependent checker invocations. Resuming takes three calls,
+starting over takes four. Only one standalone prefix check is saved.
+The kernel still checks the entire final file with no open goals.
+
+[split.lyr](split.lyr) compares the executable and `vector.rotate 2`
+independently against [chapter 46](../../lyren/.x/spec/46-library-laws.md#items-in-place).
+On the eight bit triples and (2, 5, 7), the first program misses seven,
+the second misses none. The evaluator and native run agree. The proof
+covers the pure triple model, with execution tests for the correspondence
+between the two dialects and the library.
+
+## [4076](https://github.com/ubugeeei-prod/lyren/issues/4076) · Costs of a sum of facts
+
+[facts.lyr](facts.lyr) encodes a rule 2 sum of n assumptions `xᵢ ≤ 1`
+with unit weights. Both replays accept 13, 14 and 16 distinct inputs.
+For the [documented boundary](../../tono/kernel.md#what-the-kernel-lacks)
+the runner builds the adapter from 17dec0c9f with today's C0, translating
+only the visibility keyword. That adapter checks 13 and exhausts capacity
+(E39) at 14 and 16. The current adapter checks all three. A shallow
+checkout without that commit skips only the historical comparison.
+With one node cited 16 times both adapters check the sum. Lowering the
+bound to 15 fails both replays (51) and reconstruction (E37).
+
+[terms.lyr](terms.lyr) compares three dependent proofs of
+`n * x ≤ k` given `x ≤ 1`. The first adds h repeatedly. The second
+passes each partial proof once to a checked doubling lemma. The third
+uses [reflection](reflect.lyr) for just the scalar test `n ≤ k`.
+Make the library's comparison transparent, compute the evidence type,
+then eliminate the comparison to prove soundness and add the scaled
+premise. Every lemma and the final application go through the kernel.
+No native evaluation or replay verdict supplies evidence.
+
+| Method | n = 8 | n = 16 | n = 32 | k = n / k = n − 1 |
+| --- | --- | --- | --- | --- |
+| Explicit | 29 / 89 | 61 / 123 | 125 / 187 | K / E38 |
+| Double | 40 / 189 | 53 / 204 | 67 / 218 | K / E38 |
+| Reflect | 20 / 1946 | 22 / 1950 | 22 / 1950 | K / E37 at 8, E39 / E39 above |
+
+Sizes are UTF-8 bytes of the proof body / complete source, including
+helpers and comments in the second number. The [wide checker](../../lyren/compiler/dependent/README.md)
+has room for up to 191,557 records and 200 nested levels. E39 leaves
+the claim undecided. A shorter body need not save space during conversion.
+These are source sizes, not measurements of peak arena usage.
+
+## [4077](https://github.com/ubugeeei-prod/lyren/issues/4077) · Reuse under changes of contract
+
+[reuse.lyr](reuse.lyr) compares six guarantees for total functions from
+{0, 1, 2} to itself. In matrix order they are identity, identity after
+adding one to both sides, output at most input, output at least input,
+identity on {0, 1} only and no restriction. A plus means the old row
+implies the new column. The first two are equivalent. The two bounds
+are incomparable. Restricting the domain preserves identity, while
+extending it requires a fresh check.
+
+Check inclusion of allowed observations against a search for a refuting
+function among all 27. For each ordered pair try all 32 withdrawals from
+the [two proof routes](../../lyren/.x/runner/artifacts/withdrawals.lyr).
+Compare incremental invalidation with rebuilding both dependency lists.
+Losing translation or operand evidence invalidates both. Twenty of 36
+implications hold and five masks per implication keep a route, for 100
+reuses in 1,152 decisions. Subject and observation mismatches miss even
+for the weakest target. An unknown trace stays unresolved. This model
+makes no claim about an unbounded domain or the production cache.
+
+## [4078](https://github.com/ubugeeei-prod/lyren/issues/4078) · Assumptions and linear combinations
+
+[rules.lyr](rules.lyr) models a context by two natural-valued functions
+of the stable key. Rule 1 transports a proof between equal keys.
+Rule 2 multiplies two inequalities by arbitrary natural weights and adds
+them. The lemma includes zero weights. It proves preservation for this
+step, independent of either replay or a particular certificate format.
+
+[facts.lyr](facts.lyr) tests the [wire rules](../../tono/README.md#certificates).
+The two digits come from Tono and the independent replay respectively.
+
+| Case | Proposed step | Verdict |
+| --- | --- | --- |
+| A12 | Cite key 1 for its fact 1 ≤ 2 | 00 |
+| A22 | Cite the same fact under key 2 | 41 |
+| A13 | Cite key 1 for 1 ≤ 3, true but a different fact | 41 |
+| W131 | From x ≤ 1 and y ≤ 1 infer 2x + y ≤ 3 | 00 |
+| W020 | Give y weight zero and conclude 2x + 0y ≤ 2 | 00 |
+| W121 | Lower the first sum's bound to 2 | 51 |
+| W130 | Use zero for y but keep the first sum as goal | 51 |
+
+Separate dependent checks reject the changed key (E37), upper endpoint,
+bound and weight (E38). Truth alone does not identify a fact or validate
+a specific derivation. The lemmas do not establish parser correctness,
+scope handling, surplus coefficient checks or completeness of replay.

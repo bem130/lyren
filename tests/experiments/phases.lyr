@@ -1,0 +1,89 @@
+// Four proposals per schedule. Each row stores the observation and its
+// classification. Recheck every row, even for a successful proposal.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(alloc, bytes, get, put)
+let env.s0.io.(read, write)
+let env.std.io.print
+
+let main : u32 -> u32 :=
+  | _ -> round (read 0) 0 0 0
+
+let round : u32 -> u32 -> u32 -> u32 -> u32 :=
+  | mode slot next failures -> (
+    let repair := match mode with
+      | 73 -> 0 < failures
+      | _  -> slot = 3;
+    let id := match repair with
+      | true  -> 3
+      | false -> next;
+    let rows   := alloc 16;
+    let _      := record id rows 0;
+    let missed := replay id rows 0;
+    let _      := print.text    "candidate ";
+    let _      := print.decimal id;
+    let _      := print.text    " misses ";
+    let _      := print.decimal missed;
+    let _      := print.line    "";
+    match slot with
+      | 3 -> match missed with
+        | 0 -> print.line "repaired"
+        | _ -> print.line "unresolved"
+      | _ -> match repair with
+        | true  -> round mode (slot + 1) next missed
+        | false -> round mode (slot + 1) (next + 1) (failures + missed)
+  )
+
+let record : u32 -> bytes -> u32 -> u32 :=
+  | id rows i -> match i with
+    | 8 -> 0
+    | _ -> (
+      let out := run id i;
+      let _   := put (rows, i, out);
+      let _   := put (rows, i + 8, classify id i out);
+      record id rows (i + 1)
+    )
+
+let replay : u32 -> bytes -> u32 -> u32 :=
+  | id rows i -> match i with
+    | 8 -> 0
+    | _ -> (
+      let out  := get (rows, i);
+      let seen := classify id i out;
+      let _    := match run id i = out with
+        | false -> write 256
+        | true  -> match seen = get (rows, i + 8) with
+          | false -> write 256
+          | true  -> match seen with
+            | 0 -> 0
+            | _ -> (
+              let _ := print.text    "w ";
+              let _ := print.decimal id;
+              let _ := print.text    " ";
+              let _ := print.decimal i;
+              let _ := print.text    " ";
+              let _ := print.decimal out;
+              print.line ""
+            );
+      seen + replay id rows (i + 1)
+    )
+
+// Require an involution. Compare with the fixed reversal table on triples.
+let classify : u32 -> u32 -> u32 -> u32 :=
+  | id i out -> match run id out = i with
+    | false -> write 256
+    | true  -> match out = get ("04261537", i) - 48 with
+      | true  -> 0
+      | false -> 1
+
+let run : u32 -> u32 -> u32 :=
+  | id i -> (
+    let a := i / 4;
+    let b := i / 2 % 2;
+    let c := i % 2;
+    match id with
+      | 0 -> i
+      | 1 -> 4 * b + 2 * a + c
+      | 2 -> 4 * a + 2 * c + b
+      | _ -> 4 * c + 2 * b + a
+  )
