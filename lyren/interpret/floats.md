@@ -95,8 +95,8 @@ of this evaluator. Open is whether the `-` above counts as the consuming add.
 
 ## Equality
 
-`x = y` is a path and no comparison, and the checker does not accept it on
-floating numbers.
+`x = y` is a path and no comparison. The checker accepts it on floating numbers
+[as a proposition](../elaborate/propositions.md#what-a-proposition-says) alone.
 [Chapter 10](../.x/spec/10-elaboration.md#binding-update-and-equality) names
 two comparisons beside it. `ieee.equal x y` compares the numbers: the two
 zeros are equal, and a NaN equals nothing, not even itself. `bits.equal x y`

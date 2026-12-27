@@ -62,3 +62,23 @@ length_changed.lyr:3:20  error[E37] Argument type mismatch. Expected (vec 4), fo
   |                    ^
   = help: Check the argument against the domain after substituting earlier inputs.
 [1]
+$ exec own_monoid.lyr
+value (-1, 0)
+[0]
+$ exec --native own_monoid.lyr
+value (-1, 0)
+[0]
+$ exec same_nan.lyr
+value false
+[0]
+$ exec --native same_nan.lyr
+value false
+[0]
+$ check --dependent once_on_one.lyr
+[0]
+$ check --dependent once_on_none.lyr
+once_on_none.lyr:15:25  error[E49] Usage contract violated
+  |   | {a b @ 0 : type 0} (step @ 1 : a -> b) (xs : vec a zero) : vec b zero -> nil
+  |                         ^
+  = help: Use an @ 0 input only in types and an @ 1 input exactly once.
+[1]

@@ -93,16 +93,53 @@ let check_proposition : bytes -> bytes -> u32 -> u32 :=
 
 let check_parts : bytes -> bytes -> u32 -> u32 -> u32 :=
   | b e node first -> match claim_form_of b node with
-    | relation_claim -> (
-      let _ := check_term b e first;
-      check_term b e (next_sibling b first)
-    )
+    | relation_claim -> match equals_reals b e node first with
+      | true  -> 0
+      | false -> (
+        let _ := check_term b e first;
+        check_term b e (next_sibling b first)
+      )
     | joined_claim   -> (
       let _ := check_proposition b e first;
       check_proposition b e (next_sibling b first)
     )
     | denied_claim   -> check_proposition b e first
     | no_claim -> unsupported e missing_binder_type (node_start b node)
+
+// x = y for two inputs of one floating type says that they are one value, with the same
+// bits, so refl shows x = x for a NaN too. The orders compare numbers and leave a NaN
+// out. No proof speaks of them, and no guard on floating numbers is a fact.
+let equals_reals : bytes -> bytes -> u32 -> u32 -> bool :=
+  | b e node first -> match node_detail b node with
+    | 61 -> (
+      let left  := real_input b e (unwrapped b first);
+      let right := real_input b e (unwrapped b (next_sibling b first));
+      match left with
+        | 0 -> false
+        | _ -> left = right
+    )
+    | _  -> false
+
+// The kind of the type of a name for a floating input, which gets its marks, or zero.
+let real_input : bytes -> bytes -> u32 -> u32 :=
+  | b e name -> (
+    let found := match node_kind b name with
+      | 1 when index_input b e name = 0 -> find_local b e name
+      | _                               -> 0;
+    let ty := match found with
+      | 0 -> 0
+      | _ when names_whole b e (binding_name e (found - 1)) ->
+        resolve e (binding_type e (found - 1))
+      | _                                                   -> 0;
+    match ty with
+      | 0 -> 0
+      | _ when opposite (float_type e ty) -> 0
+      | _ -> (
+        let _ := mark_type e name ty;
+        let _ := mark_local e name (found - 1);
+        type_kind e ty
+      )
+  )
 
 let check_term : bytes -> bytes -> u32 -> u32 :=
   | b e written -> (

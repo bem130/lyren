@@ -1,0 +1,11 @@
+// R064: refl shows x = x for the NaN x, and the comparison of x with itself is false.
+let env.std.math
+
+let main :=
+  | () -> (
+    let x := math.sqrt (-1.0);
+    ordered x x {h := refl}
+  )
+
+let ordered :=
+  | (x y : f64) {h @ 0 : x = y} : bool -> x ≤ y
