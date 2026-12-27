@@ -54,7 +54,7 @@ let moved := (
     status := pass,
     checker := next,
     verdict := reject,
-    rule := active_loan,
+    rule := overlapping_loans,
     at := (line := 3, text := "m;"),
     message := "The mutex cannot end before its guard.",
   ),
