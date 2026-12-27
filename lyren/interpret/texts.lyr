@@ -530,12 +530,12 @@ let cut_text :=
       | false -> match cut_of v start length first last with
         | cut_breaks offset -> (
           let place := number_of v offset word_u32 at;
-          made_result v word_err place at
+          made_result b v word_err place at
         )
         | cut_fits -> (
           let kind := value_string + (start + first) * 256;
           let part := new_value v kind (value_first v text) 0 (last - first + 1) at;
-          made_result v word_ok part at
+          made_result b v word_ok part at
         )
   )
 

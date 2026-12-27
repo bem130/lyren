@@ -36,10 +36,28 @@ cases](../.x/tests/ownership/sharing/counts.lyr) exercise ownership at task
 boundaries. They do not test simultaneous access on different processors.
 
 The [native generator](../generate/counts.md#workers) can share counts for
-direct `arc` captures with immutable scalar payloads. MEM.SHARE.104 checks
+direct `arc` captures, including a box or another `arc` holding plain data.
+MEM.SHARE.104 checks
 that the parent sees the child's release. The [worker
 program](../../tests/compiler/program/shared_counts.lyr) also puts an
 upgrade and the last release in separate tasks.
+
+## Payload destruction
+
+For `arc.new (token 7)` and `rc.new (token 7)` the
+[cleanup planner](owned_locals.lyr) marks the direct construction. The
+[checker](destructors.lyr) verifies the prelude operation and the registered
+receiver in its defining module. The block takes that receiver even when
+its request for storage fails. Otherwise the last strong release runs
+`drop` once, before the remaining fields end. A weak handle keeps only
+the control block alive.
+
+A pure destructor can travel with a transferable handle. For a destructor
+that logs, the checker charges `log` at construction in `main`. This is
+supported only when `main` and `drop` are the only functions and there is
+no future. The [cleanup cases](../.x/tests/ownership/sharing/cleanup.lyr)
+cover the last clone, provider refusal, unwinding, owned fields, a fork
+and a missing effect.
 
 ## Borrowing the payload
 
@@ -104,11 +122,12 @@ no execution claim.
 
 ## Not yet
 
-Native tasks with nested handles or payloads that need cleanup still
-run locally. Native `race` refuses a future with an owned capture. Views require a
+Handles inside captured containers and deeper payload ownership still keep
+native tasks local. Native `race` refuses a future with an owned capture. Views require a
 local place, including an input or a projection. A view of a temporary
-such as `rc.view (rc.clone x)` is unsupported. Invoking a user-declared
-destructor inside a counted payload remains unsupported.
+such as `rc.view (rc.clone x)` is unsupported. Transferring a deferred
+destructor from a local into a block, or tracking its effects across
+function and task boundaries, remains open.
 [Mutexes](mutexes.md) support try_lock and whole-value
 writes in the evaluator. Reader-writer lock acquisition and recovery
 remain open.

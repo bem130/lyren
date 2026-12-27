@@ -52,7 +52,7 @@ let answer_requests :=
     let run   := next_sibling b word;
     let base  := run_binding_count v;
     let set   := held_inputs b v (next_sibling b run);
-    let held  := taken_inputs v base at;
+    let held  := taken_inputs b v base at;
     let outer := load_word v run_handlers;
     let made  := answering_functions b v (first_child b word) set;
     let frame := new_value v value_answers (first_child b word) made outer at;
@@ -69,14 +69,14 @@ let answer_requests :=
         let left  := value_first v (frame + 16);
         match true with
           | _ when left_to v frame -> taken_request b v (first_child b word) at
-          | _ when run_halted v    -> drop_inputs v left at
+          | _ when run_halted v    -> drop_inputs b v left at
           | _ -> (
             let whole := match left with
               | 0 -> value
               | _ -> product_behind v left value at;
             match lost_among b (first_child b word) 0 with
               | 0 -> whole
-              | _ -> made_result v word_ok whole at
+              | _ -> made_result b v word_ok whole at
           )
       )
   )
@@ -111,14 +111,14 @@ let taken_request :=
     let _      := resume v;
     let inner  := match number + 1 = lost_among b names 0 with
       | true  -> whole
-      | false -> made_result v word_ok whole at;
-    wrapped_error v inner (number + 1) at
+      | false -> made_result b v word_ok whole at;
+    wrapped_error b v inner (number + 1) at
   )
 
 let wrapped_error :=
-  | (v : bytes) (value count at : u32) : u32 -> match count with
+  | (b v : bytes) (value count at : u32) : u32 -> match count with
     | 0 -> value
-    | _ -> wrapped_error v (made_result v word_err value at) (count - 1) at
+    | _ -> wrapped_error b v (made_result b v word_err value at) (count - 1) at
 
 // Bind the inputs of the handler without a name, which owns them, and return the first
 // set of clauses behind them.
@@ -136,8 +136,8 @@ let held_inputs :=
 // What is bound from base on, as the arguments of a partial application. A run that
 // ends drops it.
 let taken_inputs :=
-  | (v : bytes) (base at : u32) : u32 -> match run_halted v with
-    | true  -> release v base at
+  | (b v : bytes) (base at : u32) : u32 -> match run_halted v with
+    | true  -> release b v base at
     | false -> (
       let (chain, _) := supplied_from v (run_binding_count v) base 0 at false;
       let _ := store_word v 16 base;
@@ -159,11 +159,11 @@ let answering_functions :=
 
 // The last input goes first, as those of a function do. Nothing is left as a value.
 let drop_inputs :=
-  | (v : bytes) (held at : u32) : u32 -> match held with
+  | (b v : bytes) (held at : u32) : u32 -> match held with
     | 0 -> 0
     | _ -> (
-      let _ := drop_inputs v (value_second v held) at;
-      let _ := drop_value  v (value_first  v held) at;
+      let _ := drop_inputs b v (value_second v held) at;
+      let _ := drop_value  b v (value_first  v held) at;
       0
     )
 
@@ -247,7 +247,7 @@ let leave_request :=
   | (b v : bytes) (word at : u32) : u32 -> (
     let base  := run_binding_count v;
     let _     := component_values b v (next_sibling b word);
-    let given := taken_inputs v base at;
+    let given := taken_inputs b v base at;
     let (frame, number) := find_lost b v (first_child b word)
       (load_word v run_handlers);
     match true with
@@ -297,7 +297,7 @@ let answer_request :=
   | (b v : bytes) (input frame answering at : u32) : u32 -> (
     let base  := run_binding_count v;
     let _     := component_values b v input;
-    let given := taken_inputs v base at;
+    let given := taken_inputs b v base at;
     let held  := value_first v (frame + 16);
     match true with
       | _ when run_halted v -> 0

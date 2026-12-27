@@ -308,6 +308,15 @@ supplies the call that consumes it. Its remaining fields drop from the last
 one declared to the first, as
 [partial moves and destruction](../.x/spec/26-destruction.md#exit-paths)
 orders them, so a field that owns fields drops them the same way.
+
+For a [counted payload](../elaborate/sharing.md#payload-destruction),
+the [block](counts.lyr) holds the destructor declaration plus one in the
+upper half of its kind word. Zero selects structural cleanup. A release
+can reach the last handle through a field, a capture or an unwind, so the
+drop walk carries the syntax image to enter the destructor's ordinary
+frame. It detaches the payload before that call and restores a pending
+failure afterwards.
+
 `main` reports a record by label, as in
 `value size (width 512, height 512)`, a product as it is written, as in
 `value (3, (true, ()))`, `value (3,)` or `value (a := 1, b := 2)`, and an option as its

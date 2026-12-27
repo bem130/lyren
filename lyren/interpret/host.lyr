@@ -155,11 +155,11 @@ let pour_behind :=
         new_value v value_poured vector (value_second v given) lent at
       )
       | _ -> (
-        let _ := end_lent v vector from at;
+        let _ := end_lent b v vector from at;
         match found with
           | slot_granted -> given
           | slot_refused ->
-            made_result v word_err (number_of v 12 word_u32 at) at
+            made_result b v word_err (number_of v 12 word_u32 at) at
       )
   )
 
@@ -198,12 +198,12 @@ let pour_kept :=
       | _ -> call_lends;
     let _ := match run_halted v with
       | true  -> 0
-      | false -> end_lent v vector from at;
+      | false -> end_lent b v vector from at;
     match run_halted v with
       | true  -> 0
       | false -> match found with
-        | slot_granted -> made_result v word_ok  (number_of v count word_u32 at) at
-        | slot_refused -> made_result v word_err (number_of v 12    word_u32 at) at
+        | slot_granted -> made_result b v word_ok  (number_of v count word_u32 at) at
+        | slot_refused -> made_result b v word_err (number_of v 12    word_u32 at) at
   )
 
 let ask_host :=
@@ -322,12 +322,12 @@ let recorded_answer :=
       | 114 when next = 111     -> (
         let _     := expect v "ok ";
         let inner := recorded_payload b v letters (i + 1) head;
-        settled_result v word_ok inner at
+        settled_result b v word_ok inner at
       )
       | 114 -> (
         let _     := expect v "err ";
         let cause := number_of v (recorded_number v) word_u32 at;
-        settled_result v word_err cause at
+        settled_result b v word_err cause at
       )
       | 111 when next = 110 -> (
         let _ := expect v "none";
@@ -374,10 +374,10 @@ let recorded_payload :=
   )
 
 let settled_result :=
-  | (v : bytes) (word payload at : u32) : u32 -> match true with
+  | (b v : bytes) (word payload at : u32) : u32 -> match true with
     | _ when run_halted v     -> 0
     | _ when record_differs v -> 0
-    | _                       -> made_result v word payload at
+    | _                       -> made_result b v word payload at
 
 // The status of a program and what it wrote.
 let recorded_ending :=

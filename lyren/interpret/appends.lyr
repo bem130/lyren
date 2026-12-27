@@ -24,10 +24,10 @@ let append_argument :=
     match run_halted v with
       | true  -> 0
       | false -> (
-        let _ := end_lent v vector from at;
+        let _ := end_lent b v vector from at;
         match found with
-          | slot_granted -> made_result v word_ok (shared_value shared_unit) at
-          | slot_refused -> made_result v word_err (plain_value v value_oom 0 at) at
+          | slot_granted -> made_result b v word_ok (shared_value shared_unit) at
+          | slot_refused -> made_result b v word_err (plain_value v value_oom 0 at) at
       )
   )
 

@@ -15,7 +15,7 @@
 //          many octets ever went in, 64 behind it how many came out, and 128 behind it one
 //          more than the worker that waits for octets and then the one that waits for room.
 //   65536  a ring of 32,768 octets for each way
-//   8372224  shared arc counts, see program_counts.lyr
+//   8355840  shared arc counts, see program_counts.lyr
 //
 // On a line no two threads write the same word except the marks, which are put and
 // read in one step. A thread puts how far it is only behind the octets themselves. A task

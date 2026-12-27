@@ -154,7 +154,7 @@ let captures_height :=
 // A value that its construction did not measure: a record, a clause value,
 // a future or a partial application. One level alone fits everywhere.
 let leveled :=
-  | (v : bytes) (value at : u32) : u32 -> (
+  | (b v : bytes) (value at : u32) : u32 -> (
     let height := value_height v value;
     let fits   := match height with
       | 0 -> true
@@ -164,7 +164,7 @@ let leveled :=
       | true  -> value
       | false -> (
         let _ := exceeded v exceeded_depth at;
-        drop_value v value at
+        drop_value b v value at
       )
   )
 
@@ -344,9 +344,9 @@ let build_sum :=
       )
       | _ when opposite fits -> (
         let _ := exceeded v exceeded_depth at;
-        drop_value v payload at
+        drop_value b v payload at
       )
-      | _                    -> drop_value v payload at
+      | _                    -> drop_value b v payload at
   )
 
 // The constructor that a pattern's head names, as a declaration plus one,

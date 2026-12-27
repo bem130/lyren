@@ -9,8 +9,8 @@ the strong handle and adds nothing.
 ## Storage and lifetime
 
 [Construction](boxes.lyr) evaluates the payload before requesting a slot
-from the selected provider. The unwind stack still owns the payload and
-any temporary block until the request succeeds. The [placement
+from the selected provider. For structural cleanup the unwind stack owns
+the payload and any temporary block until the request succeeds. The [placement
 cases](../../tests/compiler/placement/owned.md) check refusal, reverse
 field order and a weak handle that outlives the payload.
 
@@ -30,6 +30,15 @@ payload. A subsequent upgrade returns `none`. The final release of both
 kinds returns the slot. A retain at the largest `u32` fails with
 `out_of_range` before touching the count.
 
+For a [declared destructor](../elaborate/sharing.md#payload-destruction)
+the [collector](reach.lyr) follows the implicit call as well. A
+[row](holders.lyr) carries the call number and the receiver words. The
+request takes this row once, including on refusal. The final strong
+release calls the function with those words and preserves the machine's
+pending failure and result across the call. The function owns the
+remaining fields. Layout 4 lends the first word directly and layout 5
+opens the row.
+
 In a [user program](program.md) that can create handles, dropping a
 container visits the slots it owns immediately. Deferring the visit until
 the next allocation would let an upgrade succeed after `drop (box x)`.
@@ -39,9 +48,10 @@ value. A remaining count leaves an unclaimed live slot and fails the test.
 ## Workers
 
 [Other workers](turns.md#tasks-on-other-workers) receive a private copy of
-the machine. For a direct `arc` capture with an immutable scalar payload,
-each worker can read its own copy of the value. All workers must agree on
-the strong and weak counts.
+the machine. Each worker can read its own copy of immutable data. An `arc`
+can hold plain words, a box of plain words or one strong or weak `arc` of
+plain words. A pure destructor on plain data can run on either worker.
+All workers must agree on the strong and weak counts.
 
 The [generator](counts.lyr) scans the whole unit for selections on `rc`
 or `arc` before lowering any fork. In such a unit a task can leave only
@@ -52,12 +62,17 @@ an arena stay local. The scope must also have a spare worker and use the
 default heap. A local that hides the prelude can still restrict parallelism.
 
 Before starting a thread the [parent](program_away.lyr) pins a
-[shared record](program_counts.lyr) for each marked capture. Slot tag 254
-means that offset 8 holds the address of this record. Handles for the same
+[shared record](program_counts.lyr) for each marked capture. A tag from
+249 through 254 encodes the original layout plus 249. Offset 8 holds the
+address of this record. A nested handle is pinned once per outer record.
+Handles for the same
 slot use one record. Pinning keeps the record available until the join
 without adding a strong or weak handle. The last strong release and the
 zero test and increment of an upgrade take the same lock. Once the strong
 count reaches zero every later upgrade returns `none`, even before the join.
+The thread that took the count to zero unlocks before calling the
+destructor or releasing a nested handle. Only the parent reclaims private
+box and row storage at the last join.
 If a thread exhausts its fuel inside the lock, a bounded wait lets the
 other workers report a stalled lock and exit.
 
@@ -71,6 +86,9 @@ Run `lyr exec --dialect full --native tests/compiler/program/shared_counts.lyr`.
 The [program](../../tests/compiler/program/shared_counts.lyr) allows either
 order of upgrade and last release. It also checks each outcome separately
 and compares two captures of one slot with and without a spare worker.
-Handles inside containers and payloads that need cleanup still stay local.
-Owned captures in `race`, native atomic and mutex operations and user-defined
-payload destructors remain open.
+The [nested case](../../tests/compiler/program/count_cleanup.lyr) tries
+the inner weak handle in the child before the join. The
+[destructor case](../../tests/compiler/program/count_drop.lyr) transfers
+the only strong handle. Captures inside containers, deeper owners and
+records with owned fields stay local. Owned captures in `race` and native
+atomic and mutex operations remain open.

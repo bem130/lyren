@@ -1,3 +1,5 @@
 counted_failure passed
 counted_product passed
+counted_refused passed
+counted_unwind passed
 counted_weak passed

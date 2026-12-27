@@ -12,7 +12,7 @@ let apply_literal :=
       | _ when run_halted v -> 0
       | _ when bears_resource v callee -> (
         let result := apply_node b v 0 open callee argument at;
-        end_retained v callee result at
+        end_retained b v callee result at
       )
       | _                              -> apply_node b v last open callee argument at
   )
@@ -20,9 +20,9 @@ let apply_literal :=
 // A future or an immediately called clause keeps its captures across a pause.
 // Completion and cancellation both drop only what the body left behind.
 let end_retained :=
-  | (v : bytes) (owner result at : u32) : u32 -> match paused v result with
+  | (b v : bytes) (owner result at : u32) : u32 -> match paused v result with
     | true  -> pause_step v step_retained owner result at
     | false -> (
-      let _ := drop_value v owner at;
+      let _ := drop_value b v owner at;
       result
     )

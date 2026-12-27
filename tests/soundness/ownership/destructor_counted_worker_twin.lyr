@@ -1,0 +1,14 @@
+// attack: the twin of destructor_counted_worker transfers a pure destructor
+// source: own
+// expect: value 1
+
+let token := new u32
+
+let drop : token -> () := | _ -> ()
+
+let main :=
+  | () -> with (scope 2) (
+    let x := arc.new (token 7);
+    let child := fork (future (let saved := x; u32 1));
+    child.await
+  )

@@ -187,7 +187,9 @@ let counted_call :=
           | _ when opposite (loan_free e payload)  -> unsupported e missing_region at
           | _ when holds_kind e payload type_guard -> unsupported e missing_region at
           | _ when has_duty e payload -> unsupported e missing_expression at
-          | _                         -> 0
+          | _ when node_fact b node = cleanup_counted ->
+            check_counted_cleanup b e (destroyed_index e (resolve e payload)) at 0
+          | _                                         -> 0
       )
       | clones_handle -> match true with
         | _ when elaborate_failed e -> 0

@@ -124,9 +124,9 @@ let lent_vector :=
   )
 
 let end_lent :=
-  | (v : bytes) (vector : u32) (from : lender) (at : u32) : u32 -> match from with
+  | (b v : bytes) (vector : u32) (from : lender) (at : u32) : u32 -> match from with
     | place_lends -> 0
-    | call_lends  -> drop_value v vector at
+    | call_lends  -> drop_value b v vector at
 
 // len and capacity, as a u32.
 let measure := (
@@ -144,7 +144,7 @@ let measure_vector :=
         let count := match of with
           | its_length   -> value_second v slots
           | its_capacity -> slots_capacity v slots;
-        let _ := end_lent v vector from at;
+        let _ := end_lent b v vector from at;
         new_value v value_u32 count word_u32 0 at
       )
   )
@@ -165,7 +165,7 @@ let push_argument :=
       | false -> (
         let _      := set_held v holder held_moved;
         let result := push_element b v vector element at;
-        let _      := end_lent v vector from at;
+        let _      := end_lent b v vector from at;
         result
       )
   )
@@ -204,12 +204,12 @@ let push_element :=
       | slot_refused -> 0
       | slot_granted -> next_row v slots at;
     match true with
-      | _ when run_halted v -> drop_value v element at
-      | _ when row = 0      -> refuse_element v element at
+      | _ when run_halted v -> drop_value b v element at
+      | _ when row = 0      -> refuse_element b v element at
       | _ -> (
         let _ := store_word v (row + 4) element;
         let _ := store_word v (slots + 8) (value_second v slots + 1);
-        made_result v word_ok (shared_value shared_unit) at
+        made_result b v word_ok (shared_value shared_unit) at
       )
   )
 
@@ -244,7 +244,7 @@ let pop_element :=
             let _       := store_word v (slots + 8) (length - 1);
             plain_value v value_some element at
           );
-        let _ := end_lent v vector from at;
+        let _ := end_lent b v vector from at;
         taken
       )
   )
@@ -263,28 +263,28 @@ let cut_vector :=
       | true  -> 0
       | false -> (
         let slots := value_first v vector;
-        let _     := cut_slots v slots count (value_second v slots) at;
-        let _     := end_lent v vector from at;
+        let _     := cut_slots b v slots count (value_second v slots) at;
+        let _     := end_lent b v vector from at;
         shared_value shared_unit
       )
   )
 
 let cut_slots :=
-  | (v : bytes) (slots count length at : u32) : u32 -> match count < length with
+  | (b v : bytes) (slots count length at : u32) : u32 -> match count < length with
     | false -> 0
     | true  -> (
       let _ := take_steps v 1;
       let _ := store_word v (slots + 8) (length - 1);
-      let _ := drop_value v (value_first v (element_row v slots (length - 1))) at;
-      cut_slots v slots count (length - 1) at
+      let _ := drop_value b v (value_first v (element_row v slots (length - 1))) at;
+      cut_slots b v slots count (length - 1) at
     )
 
 let refuse_element :=
-  | (v : bytes) (element at : u32) : u32 -> (
+  | (b v : bytes) (element at : u32) : u32 -> (
     let cause := plain_value v value_oom 0 at;
     let rest  := new_value v value_product cause 0 0 at;
     let tall  := value_height v element;
-    made_result v word_err (new_value v value_product element rest tall at) at
+    made_result b v word_err (new_value v value_product element rest tall at) at
   )
 
 // Give the numbers of a new element the scalars of the type written for the
@@ -517,11 +517,11 @@ let exchange_element :=
       | true  -> 0
       | false -> admit_element b v (value_first v vector) element at;
     match run_halted v with
-      | true  -> drop_value v element at
+      | true  -> drop_value b v element at
       | false -> (
         let previous := value_first v row;
         let _        := store_word v (row + 4) element;
-        let _        := drop_value v previous at;
+        let _        := drop_value b v previous at;
         shared_value shared_unit
       )
   )
@@ -529,26 +529,26 @@ let exchange_element :=
 // Destroy the elements, the last one first as the fields of a record, and then
 // return the slots.
 let drop_vector :=
-  | (v : bytes) (vector at : u32) : u32 -> (
+  | (b v : bytes) (vector at : u32) : u32 -> (
     let resource := value_third v vector;
     let slots    := value_first v vector;
     match resource_state v resource = resource_live with
       | false -> broken v broken_dropped at
       | true  -> (
         let _ := set_resource v resource resource_dropped;
-        let _ := drop_elements v slots (value_second v slots) at;
+        let _ := drop_elements b v slots (value_second v slots) at;
         let _ := count_box v (value_second v vector) (0 - 1);
         observe v event_drop vector (load_word v 40) at
       )
   )
 
 let drop_elements :=
-  | (v : bytes) (slots count at : u32) : u32 -> match count with
+  | (b v : bytes) (slots count at : u32) : u32 -> match count with
     | 0 -> 0
     | _ -> (
       let _ := take_steps v 1;
-      let _ := drop_value v (value_first v (element_row v slots (count - 1))) at;
-      drop_elements v slots (count - 1) at
+      let _ := drop_value b v (value_first v (element_row v slots (count - 1))) at;
+      drop_elements b v slots (count - 1) at
     )
 
 // The first element from i on that holds a node in an arena that is gone, see

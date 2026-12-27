@@ -104,19 +104,19 @@ let keep_sequence :=
   )
 
 let pause_frame :=
-  | (v : bytes) (base body written types inner at : u32) : u32 -> (
+  | (b v : bytes) (base body written types inner at : u32) : u32 -> (
     let second := new_value v value_rest body written types at;
     let first  := new_value v value_rest (load_word v 40) (load_word v 64) second at;
     let step   := pause_step v step_frame first inner at;
-    end_scope v base step at
+    end_scope b v base step at
   )
 
 // The bindings from base on end with their scope, unless the scope pauses. Its step
 // then keeps them.
 let end_scope :=
-  | (v : bytes) (base result at : u32) : u32 -> match true with
+  | (b v : bytes) (base result at : u32) : u32 -> match true with
     | _ when opposite (paused v result) -> (
-      let _ := release v base at;
+      let _ := release b v base at;
       result
     )
     | _ -> (
@@ -182,7 +182,7 @@ let resume_pause :=
         | 4 -> resume_frame b v pause at
         | 5 -> (
           let result := resume_pause b v (value_third v pause) at;
-          end_retained v (value_first v pause) result at
+          end_retained b v (value_first v pause) result at
         )
         | 6 -> run_slots b v (value_first v pause) (value_third v pause) in_open at
         | 7 -> resume_subject b v pause at
@@ -199,7 +199,7 @@ let resume_sequence :=
     let given    := resume_pause b v (value_third v pause) at;
     let result   := evaluate_sequence b v (value_first v rest) trailing
       (value_second v rest) in_open given;
-    end_scope v base (keep_sequence v sequence result) (node_start b sequence)
+    end_scope b v base (keep_sequence v sequence result) (node_start b sequence)
   )
 
 let resume_subject :=
@@ -229,7 +229,7 @@ let select_arm :=
         | true  -> 0
         | false ->
           try_arms b v first tested hidden last open at (guarded_match b first);
-      end_scope v base result at
+      end_scope b v base result at
     )
 
 // The first binding is the hidden one of the subject.
@@ -239,8 +239,8 @@ let resume_arm :=
     let base   := run_binding_count v;
     let _      := restore_rows v (value_second v pause) at;
     let given  := resume_pause b v (value_third v pause) at;
-    let result := end_arm v clause (base + 1) given (node_start b clause);
-    end_scope v base result at
+    let result := end_arm b v clause (base + 1) given (node_start b clause);
+    end_scope b v base result at
   )
 
 let resume_frame :=
@@ -265,7 +265,7 @@ let resume_frame :=
 let drop_pending :=
   | (b v : bytes) (value at : u32) : u32 -> match paused v value with
     | true  -> drop_pause b v value at
-    | false -> drop_value v value at
+    | false -> drop_value b v value at
 
 // A task that never goes on gives up what its levels hold, the innermost first.
 let drop_pause :=
@@ -277,7 +277,7 @@ let drop_pause :=
       | 0 -> forget_request v about
       | 5 -> (
         let _ := drop_pending b v inner at;
-        drop_value v about at
+        drop_value b v about at
       )
       | 6 -> drop_slots b v inner at
       | 4 -> (
@@ -297,7 +297,7 @@ let drop_scope :=
     let _ := match step_of v pause = step_local with
       | true  -> cancel_rest b v (value_first v pause)
       | false -> 0;
-    release v base at
+    release b v base at
   )
 
 // The protected body has ended. Run only the work of the next binding

@@ -1,7 +1,8 @@
-// A worker gets its own copy of each immutable scalar, and the same
+// A worker gets its own copy of each immutable payload, and the same
 // counts as its parent. Only the parent changes the set of records.
-// The last 16 KiB of shared memory follow all rings of program_lines.lyr.
-// At most 16 workers and one pending spawn pin at most 31 words each.
+// The last 32 KiB of shared memory follow all rings of program_lines.lyr.
+// At most 16 workers and one pending spawn pin at most 31 words each,
+// with up to two records per word.
 //
 //   0  lock, 1 while held
 //   4  strong count
@@ -11,7 +12,13 @@ let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes, put)
 
-let counts_start := 8372224
+let counts_start := 8355840
+
+// A scalar may have the bits of a handle. Only layout 1 owns a slot.
+let nested_count :=
+  | (m : bytes) (slot kind : u32) : u32 -> match kind with
+    | 1 when counted_handle (slot_first m slot) -> slot_first m slot
+    | _                                         -> 0
 
 let free_counts :=
   | (m : bytes) (record : u32) : u32 -> match record with
@@ -26,19 +33,23 @@ let pin_count :=
     let kind  := slot_tag m slot;
     let place := slot_record slot;
     match kind with
-      | 0 -> (
+      | 3 -> machine_fault m "a structural row cannot cross workers"
+      | _ when kind < 6 -> (
         let record := free_counts m counts_start;
         let _      := shared_put (record + 4) (slot_second m slot);
         let _      := shared_put (record + 8) (word_at m (place + 12));
         let _      := shared_put (record + 12) 1;
         let _      := set_word m (place + 8) record;
-        put (m, place + 2, shared_scalar)
+        let _      := put (m, place + 2, shared_layout + kind);
+        match nested_count m slot kind with
+          | 0 -> 0
+          | _ -> pin_count m (slot_first m slot % strong_bit)
       )
-      | _ when kind = shared_scalar -> (
+      | _ when shared_count m slot -> (
         let pins := slot_second m slot + 12;
         shared_put pins (shared_word pins + 1)
       )
-      | _ -> machine_fault m "a shared count needs a scalar payload"
+      | _ -> machine_fault m "unsupported shared payload layout"
   )
 
 // The last join leaves no other thread that can touch these counts.
@@ -55,13 +66,40 @@ let unpin_count :=
         let place  := slot_record slot;
         let _      := set_word m (place + 8)  strong;
         let _      := set_word m (place + 12) weak;
-        let _      := put (m, place + 2, 0);
+        let kind   := slot_tag m slot - shared_layout;
+        let _      := put (m, place + 2, kind);
         let _      := shared_put (record + 12) 0;
+        let _      := restore_payload m slot kind strong;
         match strong with
           | 0 when weak = 0 -> slot_drop m slot
           | _               -> 0
       )
       | _ -> shared_put (record + 12) (pins - 1)
+  )
+
+// Free a box or a block only in its original machine. A nested handle
+// already lost its count at final release. Clear it before slot_drop
+// sees the slot, even if the last weak handle will end much later.
+let restore_payload :=
+  | (m : bytes) (slot kind strong : u32) : u32 -> (
+    let inner := nested_count m slot kind;
+    let _     := match inner with
+      | 0 -> 0
+      | _ -> unpin_count m (inner % strong_bit);
+    match true with
+      | _ when 0 < strong -> 0
+      | _ when 0 < inner  -> clear_payload m slot
+      | _ when 3 < kind   -> (
+        let _ := block_drop m (slot_first m slot);
+        clear_payload m slot
+      )
+      | _                 -> retire_payload m slot
+  )
+
+let clear_payload :=
+  | (m : bytes) (slot : u32) : u32 -> (
+    let _ := set_word m (slot_record slot + 4) immediate_base;
+    put (m, slot_record slot + 2, 0)
   )
 
 let pin_captures :=
@@ -104,7 +142,8 @@ let lock_counts :=
 
 let worker_count :=
   | (m : bytes) (handle op : u32) : (u32, u32) -> (
-    let record := slot_second m (handle % strong_bit);
+    let slot   := handle % strong_bit;
+    let record := slot_second m slot;
     let at     := match handle < weak_bit with
       | true  -> record + 4
       | false -> record + 8;
@@ -117,6 +156,11 @@ let worker_count :=
       | _ when n = 4294967295 -> 0
       | _                     -> shared_put at (n + 1);
     let _ := shared_put record 0;
+    // Only the thread that changed strong from one to zero runs
+    // cleanup. Release the lock before any nested release or call.
+    let _ := match op with
+      | 1 when n = 1 -> retire_shared m handle slot
+      | _            -> 0;
     match op with
       | 1 when n = 0 -> (machine_fault m "release of an exhausted count", 0)
       | 1            -> (0, 0)
@@ -124,3 +168,15 @@ let worker_count :=
       | _ when n = 4294967295 -> failed_with m 773
       | _                     -> (op, handle)
   )
+
+let retire_shared :=
+  | (m : bytes) (handle slot : u32) : u32 -> match handle < weak_bit with
+    | false -> 0
+    | true  -> (
+      let kind  := slot_tag m slot - shared_layout;
+      let inner := nested_count m slot kind;
+      match inner with
+        | _ when 3 < kind -> call_drop_row m (slot_first m slot)
+        | 0               -> 0
+        | _               -> count_release m inner
+    )

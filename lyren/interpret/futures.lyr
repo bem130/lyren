@@ -40,7 +40,7 @@ let run_retained :=
     let captures := value_second v future;
     let _        := put (v, future + 1, 1);
     let result   := enter_frame b v running base captures (value_first v future) 0 open;
-    end_retained v future result at
+    end_retained b v future result at
   )
 
 // Make a clause value or a future with its captures, unless its body
@@ -56,7 +56,7 @@ let made_with_captures :=
         let _        := move_captures b v node outer count at;
         let captures := own_in_order b v node shared at;
         let _        := store_word v 16 count;
-        leveled v (new_value v kind node captures outer at) at
+        leveled b v (new_value v kind node captures outer at) at
       )
 
 // A running clause value or future still owns what its owned captures hold. One that
@@ -103,9 +103,9 @@ let owned_place :=
 // A future that ran or was dropped keeps no loan, though a place may still
 // share it, so both mark it, see future_ran.
 let drop_future :=
-  | (v : bytes) (future at : u32) : u32 -> (
+  | (b v : bytes) (future at : u32) : u32 -> (
     let _ := put (v, future + 1, 1);
-    drop_owned v (value_second v future) (value_third v future) at
+    drop_owned b v (value_second v future) (value_third v future) at
   )
 
 // Whether a future inside held is yet to run and keeps value, see keeps_loan.

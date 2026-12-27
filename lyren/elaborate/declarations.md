@@ -494,16 +494,16 @@ let drop : ref file -> () :=
   one unguarded clause and a name or `_`. A loan leaves it with the caller.
   If a preceding call fails, the caller closes the owner and re-raises the
   failure. Calls before a deferred transfer must reach its registration.
+- **Counted owners.** A direct constructor in `rc.new` or `arc.new` transfers
+  cleanup to the [block](sharing.md#payload-destruction).
 - **Order and effects.** The call uses the same [scopes as defer](results.md).
   Both stages run it in reverse acquisition order, on success and on a handled
   failure, before dropping the remaining fields. A preceding failure still runs
   the call even when it skips an explicit `drop f`. A row that omits the effect of
   an implicit call fails at the end of the scope.
-- **Other paths.** [Linear patterns, returns, branches, field moves and
-  collections](owned_paths.md) require a checked path to cleanup. Owners hidden in
-  other aggregates, constructors passed as functions, aliases, sums and generic
-  destructors still give unsupported `destructor`. The restrictions of `defer`
-  also apply.
+- **Other paths.** [Patterns, returns, branches, field moves and collections](owned_paths.md)
+  require checked cleanup. Hidden owners, constructor values, aliases, sums and
+  generic destructors remain unsupported. The restrictions of `defer` apply.
 - **Not decided.** The chapter refuses a second input too, but `drop n xs` of
   [list.lyr](../std/next/list.lyr) has one beside the type `list`. A `drop` with two
   inputs stays an ordinary function

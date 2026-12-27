@@ -341,9 +341,9 @@ let leads_out :=
 
 // ptr.write p x where p names such a place.
 let write_part :=
-  | (v : bytes) (pointer place given at : u32) : u32 ->
+  | (b v : bytes) (pointer place given at : u32) : u32 ->
     match admits_access v pointer place true at with
-      | true  -> fill_part v place given at
+      | true  -> fill_part b v place given at
       | false -> 0
 
 // A slice shares the rows of its array, and its accesses are not followed.
@@ -401,7 +401,7 @@ let rows_pointable :=
 // Put a value into a place that an access was admitted to. Numbers take the scalar of
 // what was there. One that shows none is unsupported, as a later sum would guess it.
 let fill_part :=
-  | (v : bytes) (place given at : u32) : u32 -> (
+  | (b v : bytes) (place given at : u32) : u32 -> (
     let old   := held_at v place;
     let value := match old with
       | 0 -> 0
@@ -410,12 +410,12 @@ let fill_part :=
     match true with
       | _ when run_halted v         -> 0
       | _ when old = 0              -> broken v broken_pointer at
-      | _ when bears_resource v old -> fill_owner v place old value at
+      | _ when bears_resource v old -> fill_owner b v place old value at
       | _ when opposite (pointable v old)         -> lacking v lacking_expression at
       | _ when opposite (pointable v value)       -> lacking v lacking_expression at
       | _ when opposite (shows_all v value)       -> lacking v lacking_expression at
       | _ when most_levels < value_height v value -> lacking v lacking_expression at
-      | _ when whole_array v old -> fill_array v old value at
+      | _ when whole_array v old -> fill_array b v old value at
       | _ when part -> (
         let _ := store_word v (slot_of v place + 4) value;
         shared_value shared_unit
@@ -430,14 +430,14 @@ let fill_part :=
 // value drops once the new one is there. A field may cease to own something here, but not
 // begin to.
 let fill_owner :=
-  | (v : bytes) (place old value at : u32) : u32 -> (
+  | (b v : bytes) (place old value at : u32) : u32 -> (
     let part := value_kind v place = value_part;
     match true with
       | _ when opposite part -> lacking v lacking_expression at
       | _ when most_levels < value_height v value -> lacking v lacking_expression at
       | _ -> (
         let _ := store_word v (slot_of v place + 4) value;
-        let _ := drop_value v old at;
+        let _ := drop_value b v old at;
         shared_value shared_unit
       )
   )
@@ -515,7 +515,7 @@ let assign_traced :=
         | _ when held_at v part = 0 -> lacking v lacking_expression (node_start b place)
         | _ -> (
           let _ := end_conflicts v (newest_node v) part 0 true;
-          fill_part v part given at
+          fill_part b v part given at
         )
     )
 
@@ -551,5 +551,5 @@ let fill_traced_row :=
     match true with
       | _ when run_halted v -> 0
       | _ when row = 0      -> lacking v lacking_expression at
-      | _                   -> fill_row v (held_at v (value_first v part)) row value at
+      | _ -> fill_row b v (held_at v (value_first v part)) row value at
   )

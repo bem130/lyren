@@ -34,7 +34,7 @@ let take_waiting :=
         let waiting := value_first v first;
         let _       := store_word v (list + 4) (value_second v first);
         let next    := match run_halted v with
-          | true  -> drop_value v waiting at
+          | true  -> drop_value b v waiting at
           | false -> call_waiting b v waiting value at;
         take_waiting b v list next at
       )

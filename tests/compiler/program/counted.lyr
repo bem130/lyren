@@ -23,10 +23,10 @@ let repeat :=
         | true  -> repeat (n - 1)
         | false -> n
 
-// A box needs cleanup on its original machine. Its task stays local.
+// A box inside another box still keeps this task on its original machine.
 let shared :=
   | () -> with (scope 2) (
-    let x := arc.new (box (u32 7));
+    let x := arc.new (box (box (u32 7)));
     let w := arc.downgrade x;
     let y := arc.clone x;
     let child := fork (future (drop y; u32 1));

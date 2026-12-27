@@ -132,7 +132,7 @@ let local_rest :=
     | _ -> (
       let base   := run_binding_count v;
       let result := evaluate_sequence b v first trailing 0 0 not_given;
-      let _      := release v base at;
+      let _      := release b v base at;
       result
     )
 
@@ -167,17 +167,17 @@ let scope_result :=
       | _ -> resume v;
     match use with
       | result_dropped  -> payload
-      | result_rethrown -> made_result v word payload at
+      | result_rethrown -> made_result b v word payload at
       | result_kept     -> match failure with
-        | 0          -> made_result v word payload at
-        | _ when all -> kept_error v (captured_error b v failure at) at
-        | _          -> made_result v word payload at
+        | 0          -> made_result b v word payload at
+        | _ when all -> kept_error b v (captured_error b v failure at) at
+        | _          -> made_result b v word payload at
   )
 
 let kept_error :=
-  | (v : bytes) (error at : u32) : u32 -> match error with
+  | (b v : bytes) (error at : u32) : u32 -> match error with
     | 0 -> 0
-    | _ -> made_result v word_err error at
+    | _ -> made_result b v word_err error at
 
 // Go on after a failure that a handler has caught.
 let resume :=

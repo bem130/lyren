@@ -64,14 +64,14 @@ let apply_cell :=
       | false -> false;
     match true with
       | _ when run_halted v    -> match owned with
-        | true  -> drop_value v cell at
+        | true  -> drop_value b v cell at
         | false -> 0
       | _ when opposite usable -> lacking v lacking_call at
       | _ when value_kind v replacement = value_loan -> lacking v lacking_loan at
       | _ -> (
-        let result := use_contents v member cell replacement at;
+        let result := use_contents b v member cell replacement at;
         let _      := match owned with
-          | true  -> drop_value v cell at
+          | true  -> drop_value b v cell at
           | false -> 0;
         result
       )
@@ -80,7 +80,7 @@ let apply_cell :=
 // cell.set drops the old contents in the running call, and cell.replace gives them
 // back. Contents that hold a resource never copy.
 let use_contents :=
-  | (v : bytes) (member : cell_member) (cell replacement at : u32) : u32 -> (
+  | (b v : bytes) (member : cell_member) (cell replacement at : u32) : u32 -> (
     let previous := value_first v cell;
     match member with
       | copies_contents   -> match bears_resource v previous with
@@ -92,7 +92,7 @@ let use_contents :=
       )
       | stores_contents   -> (
         let _ := store_word v (cell + 4) replacement;
-        let _ := drop_value v previous at;
+        let _ := drop_value b v previous at;
         shared_value shared_unit
       )
       | no_cell_operation -> lacking v lacking_call at

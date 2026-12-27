@@ -22,9 +22,12 @@ let lower_container :=
       | _ when generation_failed g -> (0, 0)
       | _ when opposite allowed    -> not_lowered g at
       | _ -> (
-        let _ := match owned ty with
-          | true  -> push_unwind g (drop_action ty) operand at
-          | false -> 0;
+        let cleanup := match family with
+          | 0 -> 0
+          | _ -> payload_cleanup g b ty argument at;
+        let _ := match cleanup with
+          | 0 when owned ty -> push_unwind g (drop_action ty) operand at
+          | _               -> 0;
         let (word, used) := match family with
           | 0 -> (
             let fits := fields_fit ty 0;
@@ -33,6 +36,8 @@ let lower_container :=
               | true  -> (word, words_of ty)
               | false -> (word, 1)
           )
+          // count_new owns this row even when the provider refuses it.
+          | _ when 0 < cleanup -> (stage_cleanup_block g b operand ty cleanup at, 1)
           | _ -> match counted_layout ty with
             | 0 when words_of ty = 0       -> (0, 1)
             | _ when counted_layout ty < 2 -> (operand, 1)
@@ -48,7 +53,10 @@ let lower_container :=
           )
           | _ -> (
             let _ := emit_text g "count_new m ";
-            emit_decimal g (counted_layout ty)
+            match cleanup with
+              | 0 -> emit_decimal g (counted_layout ty)
+              | _ when counted_layout ty < 2 -> emit_byte g 52
+              | _                            -> emit_byte g 53
           );
         let _ := emit_payload g b word 0 used;
         let _ := match family with
@@ -134,14 +142,20 @@ let stage_field :=
 // The block of a field with owners of its own starts with the number of its type.
 let stage_owner :=
   | (g b : bytes) (operand ty at : u32) : u32 -> (
+    let block := stage_cleanup_block g b operand ty (kept_row g ty at) at;
+    let _     := push_unwind g unwind_block block at;
+    block
+  )
+
+let stage_cleanup_block :=
+  | (g b : bytes) (operand ty action at : u32) : u32 -> (
     let words := words_of ty;
     let block := new_block g type_word (words + 1) at;
     let _     := emit_text     g "block_put m ";
     let _     := emit_variable g block;
     let _     := emit_text     g " 0 ";
-    let _     := emit_decimal g (kept_row g ty at);
+    let _     := emit_decimal  g action;
     let _     := put_field g b block (operand - 1) 1 (words + 1);
-    let _     := push_unwind g unwind_block block at;
     block
   )
 

@@ -177,7 +177,7 @@ let run_beside_tasks :=
       )
       | _  -> (
         let first := run_future b v (value_first v children) 0 at;
-        let _     := release_children v (value_second v children) at;
+        let _     := release_children b v (value_second v children) at;
         first
       );
     let _ := store_word v run_turns turns;
@@ -208,25 +208,25 @@ let join_children :=
       match run_halted v with
         | false -> join_children b v later base at
         | true  -> (
-          let _ := drop_results v base at;
+          let _ := drop_results b v base at;
           let _ := store_word v 16 base;
-          release_children v later at
+          release_children b v later at
         )
     )
 
 let drop_results :=
-  | (v : bytes) (index at : u32) : u32 -> match index = run_binding_count v with
+  | (b v : bytes) (index at : u32) : u32 -> match index = run_binding_count v with
     | true  -> 0
     | false -> (
-      let _ := drop_value v (run_binding_value v index) at;
-      drop_results v (index + 1) at
+      let _ := drop_value b v (run_binding_value v index) at;
+      drop_results b v (index + 1) at
     )
 
 // A child that never starts gives up what it captured.
 let release_children :=
-  | (v : bytes) (component at : u32) : u32 -> match component with
+  | (b v : bytes) (component at : u32) : u32 -> match component with
     | 0 -> 0
     | _ -> (
-      let _ := drop_value v (value_first v component) at;
-      release_children v (value_second v component) at
+      let _ := drop_value b v (value_first v component) at;
+      release_children b v (value_second v component) at
     )

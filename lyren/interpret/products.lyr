@@ -33,7 +33,7 @@ let plain_product :=
       | true  -> 0
       | false -> exceeded v exceeded_depth at;
     match run_halted v with
-      | true  -> release v base at
+      | true  -> release b v base at
       | false -> (
         let _ := store_word v 16 base;
         let _ := label_written b v made (first_child b tuple);

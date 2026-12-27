@@ -153,12 +153,12 @@ let injected_failure :=
     match value_first v ty = value_either with
       | false -> failure
       | true  -> match fits_type b v first failure with
-        | true  -> made_result v word_inl failure at
+        | true  -> made_result b v word_inl failure at
         | false -> (
           let inner := injected_failure b v (value_third v first) failure at;
           match inner with
             | 0 -> 0
-            | _ -> made_result v word_inr inner at
+            | _ -> made_result b v word_inr inner at
         )
   )
 

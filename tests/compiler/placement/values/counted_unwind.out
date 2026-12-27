@@ -1,0 +1,9 @@
+arena+N
+log opened
+arena!0
+log closed
+arena-N
+log caught
+heap 0
+success
+value true

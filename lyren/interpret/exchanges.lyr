@@ -154,7 +154,7 @@ let fill_place :=
       | 0 -> fill_stored b v place row old given at
       | _ -> (
         let _ := check_written_array b v place old at;
-        exchange_array v (place_storage b v place at) given at
+        exchange_array b v (place_storage b v place at) given at
       )
 
 let fill_stored :=

@@ -137,9 +137,9 @@ let run_body :=
     let next := load_word v run_next;
     match next with
       | 0 when paused v result ->
-        (pause_frame v base body written types result (node_start b body), 0)
+        (pause_frame b v base body written types result (node_start b body), 0)
       | 0 -> (
-        let _ := release v base (node_start b body);
+        let _ := release b v base (node_start b body);
         (result, types)
       )
       | _ -> (
@@ -198,23 +198,23 @@ let move_bindings :=
 // The bindings from base on end with the scope at at, unless a call in last
 // position takes over their frame, see leave_to_frame.
 let release :=
-  | (v : bytes) (base at : u32) : u32 -> match load_word v run_next with
-    | 0 -> release_from v base at
+  | (b v : bytes) (base at : u32) : u32 -> match load_word v run_next with
+    | 0 -> release_from b v base at
     | _ -> 0
 
 // Drop what each owner from the top down to base still holds, in reverse
 // order of acquisition, and pop those bindings. A lent temporary has its
 // call's frame as its owner.
 let release_from :=
-  | (v : bytes) (base at : u32) : u32 -> match run_binding_count v = base with
+  | (b v : bytes) (base at : u32) : u32 -> match run_binding_count v = base with
     | true  -> 0
     | false -> (
       let index := run_binding_count v - 1;
       let _     := match run_binding_state v index with
-        | 1 -> drop_value v (run_binding_value v index) at
-        | 4 -> drop_value v (run_binding_value v index) at
+        | 1 -> drop_value b v (run_binding_value v index) at
+        | 4 -> drop_value b v (run_binding_value v index) at
         | _ -> 0;
       let _ := end_arenas v (held_arenas v index) at;
       let _ := put4 (v, 16, index);
-      release_from v base at
+      release_from b v base at
     )

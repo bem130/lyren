@@ -16,7 +16,7 @@ let local_sequence :=
     let open   := open_node v sequence;
     let result := evaluate_sequence b v (first_child b sequence)
       (node_detail b sequence) last open not_given;
-    end_scope v base (keep_sequence v sequence result) (node_start b sequence)
+    end_scope b v base (keep_sequence v sequence result) (node_start b sequence)
   )
 
 // Earlier elements are discarded, which drops what they hold. A trailing
@@ -385,7 +385,7 @@ let evaluate_apply :=
       | 0 -> apply_form b v last open head argument at
       | _ -> construct b v (resolved - 1) argument at;
     let _ := put4 (v, 68, outer);
-    let _ := release v base at;
+    let _ := release b v base at;
     result
   )
 

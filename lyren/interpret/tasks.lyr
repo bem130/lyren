@@ -65,7 +65,7 @@ let tasks_within :=
           | true  -> (
             let _ := match value with
               | 0 -> 0
-              | _ -> drop_value v value at;
+              | _ -> drop_value b v value at;
             drop_waiting b v (value_first v scope) at
           )
       )
@@ -143,7 +143,7 @@ let run_task :=
     match true with
       | _ when opposite (paused v result) -> (
         let _ := claim v before;
-        end_task v task result at
+        end_task b v task result at
       )
       | _ -> (
         let _ := store_word v (task + 4) result;
@@ -180,9 +180,9 @@ let give_turn :=
   )
 
 let end_task :=
-  | (v : bytes) (task result at : u32) : u32 -> match true with
+  | (b v : bytes) (task result at : u32) : u32 -> match true with
     | _ when run_halted v -> fail_scope v (value_second v task)
-    | _ when get (v, task + 1) = task_left -> drop_value v result at
+    | _ when get (v, task + 1) = task_left -> drop_value b v result at
     | _ -> (
       let _ := store_word v (task + 4) result;
       put (v, task + 1, task_done)
@@ -245,15 +245,15 @@ let await_task :=
     match run_halted v with
       | false -> value_first v task
       | true  -> (
-        let _ := drop_task v task at;
+        let _ := drop_task b v task at;
         0
       )
   )
 
 // The owner of a task has its result. Dropping it never stops the task.
 let drop_task :=
-  | (v : bytes) (task at : u32) : u32 -> match get (v, task + 1) = task_done with
-    | true  -> drop_value v (value_first v task) at
+  | (b v : bytes) (task at : u32) : u32 -> match get (v, task + 1) = task_done with
+    | true  -> drop_value b v (value_first v task) at
     | false -> put (v, task + 1, task_left)
 
 // Whether a task of the scope or of one around it waits and keeps value, see

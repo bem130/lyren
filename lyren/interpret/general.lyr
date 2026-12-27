@@ -30,7 +30,7 @@ let evaluate_len :=
       match run_halted v with
         | true  -> 0
         | false -> (
-          let _ := end_lent v held from at;
+          let _ := end_lent b v held from at;
           number_of v count word_u32 at
         )
     )

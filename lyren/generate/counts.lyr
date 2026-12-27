@@ -110,7 +110,7 @@ let view_counted :=
     (loan_of part, value)
   )
 
-// A worker gets immutable payload words and shares only their counts.
+// A worker gets an immutable snapshot and shares only the counts.
 // It cannot replay an operation on those counts. Refuse tasks that may
 // suspend or use an enclosing arena, as well as host connections.
 let may_share_counts :=
@@ -125,9 +125,23 @@ let may_share_counts :=
       | _                                     -> may_come_back g b known at
   )
 
-// One bit per captured word from the first, or zero to keep the task
-// here. An owner inside another value or a payload with cleanup
-// would need more than the word snapshots and counts that a worker gets.
+// A single nested arc can have another observer, so its release must
+// run on the thread that retires the outer owner. Only the parent
+// reclaims private storage. See program_counts.lyr.
+let shareable_arc :=
+  | (g : bytes) (ty : u32) : bool -> (
+    let part := counted_payload g ty;
+    match true with
+      | _ when (ty - type_counted_base) / type_place_limit % 2 = 0 -> false
+      | _ when is_box part     -> printable (box_held g part)
+      | _ when is_counted part ->
+        match (part - type_counted_base) / type_place_limit % 2 with
+          | 0 -> false
+          | _ -> printable (counted_payload g part)
+      | _                      -> printable part
+  )
+
+// One bit per captured word from the first, or zero to keep the task here.
 let arc_captures :=
   | (g : bytes) (known i word mask : u32) : u32 ->
     match i = part_count g known with
@@ -137,10 +151,9 @@ let arc_captures :=
         let ty   := owner_of part;
         let next := word + words_of part;
         match true with
-          | _ when is_counted ty -> match true with
-            | _ when (ty - type_counted_base) / type_place_limit % 2 = 0 -> 0
-            | _ when 0 < counted_layout (counted_payload g ty)           -> 0
-            | _ -> arc_captures g known (i + 1) next (mask + bits_above 1 word)
+          | _ when is_counted ty -> match shareable_arc g ty with
+            | false -> 0
+            | true  -> arc_captures g known (i + 1) next (mask + bits_above 1 word)
           | _ when printable ty  -> arc_captures g known (i + 1) next mask
           | _                    -> 0
       )

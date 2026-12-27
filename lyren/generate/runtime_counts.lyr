@@ -25,11 +25,44 @@ let count_new :=
         let _ := set_word m (slot_record slot + 12) 0;
         (0, strong_bit + slot)
       )
-      | _ -> (status, 0)
+      | _ when 3 < kind -> (
+        let _ := destroy_row m value;
+        (status, 0)
+      )
+      | _               -> (status, 0)
   )
 
+// Layouts 4 and 5 hold a declared destructor and the receiver words.
+// A single word is lent directly. A larger value opens its row as usual.
 let count_view :=
-  | (m : bytes) (handle : u32) : u32 -> slot_first m (handle - strong_bit)
+  | (m : bytes) (handle : u32) : u32 -> (
+    let slot    := handle - strong_bit;
+    let payload := slot_first m slot;
+    match slot_tag m slot with
+      | 4 -> block_word m payload 1
+      | _ when slot_tag m slot = shared_layout + 4 -> block_word m payload 1
+      | _                                          -> payload
+  )
+
+// A destructor is an ordinary call. Preserve a pending failure and
+// any further words of the surrounding result while the body runs.
+let destroy_row :=
+  | (m : bytes) (block : u32) : u32 -> (
+    let _ := call_drop_row m block;
+    block_drop m block
+  )
+
+let call_drop_row :=
+  | (m : bytes) (block : u32) : u32 -> (
+    let reason := word_at m 52;
+    let saved  := block_new   m 39;
+    let start  := block_start m saved;
+    let _      := copy_words m machine_kept_base start 39;
+    let _      := drop_row m block;
+    let _      := copy_words m start machine_kept_base 39;
+    let _      := set_word m 52 reason;
+    block_drop m saved
+  )
 
 let count_clone :=
   | (m : bytes) (handle : u32) : (u32, u32) -> count_retain m handle 0
@@ -44,13 +77,18 @@ let count_upgrade :=
   | (m : bytes) (handle : u32) : (u32, u32) ->
     count_retain m (handle - weak_bit + strong_bit) 2
 
-// The slot of a shared scalar points at the same record in each worker.
+// Add this to the local payload layout while the counts are shared.
+// The six tags keep the original layout available until the join.
 // Operation 0 retains, 1 releases and 2 upgrades a weak handle.
-let shared_scalar := 254
+let shared_layout := 249
+
+let shared_count :=
+  | (m : bytes) (handle : u32) : bool ->
+    slot_tag m (handle % strong_bit) - shared_layout < 6
 
 let count_retain :=
   | (m : bytes) (handle success : u32) : (u32, u32) ->
-    match slot_tag m (handle % strong_bit) = shared_scalar with
+    match shared_count m handle with
       | true  -> worker_count m handle success
       | false -> local_retain m handle success
 
@@ -78,7 +116,7 @@ let retiring := 255
 
 let count_release :=
   | (m : bytes) (handle : u32) : u32 ->
-    match slot_tag m (handle % strong_bit) = shared_scalar with
+    match shared_count m handle with
       | false -> local_release m handle
       | true  -> (
         let (status, _) := worker_count m handle 1;
@@ -122,7 +160,8 @@ let retire_payload :=
       let _       := match kind with
         | 1 -> slot_drop m payload
         | 2 -> block_drop m payload
-        | _ -> end_row m payload;
+        | 3 -> end_row m payload
+        | _ -> destroy_row m payload;
       put (m, slot_record slot + 2, 0)
     )
   )

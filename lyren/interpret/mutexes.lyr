@@ -48,11 +48,11 @@ let evaluate_mutex :=
         let mutex := locked_place v value_mutex (evaluate b v argument take_loan) at;
         match true with
           | _ when run_halted v             -> 0
-          | _ when 0 < value_second v mutex -> refuse_lock v at
-          | _ when 0 < value_third v mutex  -> refuse_lock v at
+          | _ when 0 < value_second v mutex -> refuse_lock b v at
+          | _ when 0 < value_third v mutex  -> refuse_lock b v at
           | _ -> (
             let _ := store_word v (mutex + 8) 1;
-            made_result v word_ok (plain_value v value_guard mutex at) at
+            made_result b v word_ok (plain_value v value_guard mutex at) at
           )
       )
       | copies_guarded -> (
@@ -80,8 +80,8 @@ let evaluate_mutex :=
   )
 
 let refuse_lock :=
-  | (v : bytes) (at : u32) : u32 ->
-    made_result v word_err (plain_value v value_lock_error 1 at) at
+  | (b v : bytes) (at : u32) : u32 ->
+    made_result b v word_err (plain_value v value_lock_error 1 at) at
 
 let new_mutex :=
   | (v : bytes) (contents at : u32) : u32 -> match true with

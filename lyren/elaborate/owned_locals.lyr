@@ -193,12 +193,15 @@ let plan_bindings :=
 // A temporary may go directly to drop or to a function that owns it.
 let plan_explicit :=
   | (b : bytes) (unit call name owner : u32) : u32 -> (
-    let arg   := next_sibling b (first_child b call);
+    let head  := first_child b call;
+    let arg   := next_sibling b head;
     let value := construction b arg owner;
     match value with
       | 0 -> 0
       | _ -> (
-        let action := cleanup_target b unit call name;
+        let action := match node_kind b head = tree_select with
+          | true  -> counted_target b head arg
+          | false -> cleanup_target b unit call name;
         match action with
           | 0 -> 0
           | _ -> (
@@ -206,6 +209,20 @@ let plan_explicit :=
             put (b, call + 3, action)
           )
       )
+  )
+
+// Only a direct construction, never a factory or a local that already
+// has deferred cleanup. The checker resolves both the prelude and type.
+let counted_target :=
+  | (b : bytes) (head arg : u32) : u32 -> (
+    let atom   := first_child b head;
+    let member := next_sibling b atom;
+    match true with
+      | _ when 0 < next_sibling b arg -> 0
+      | _ when opposite (spells_short b member 3 (packed 110 101 119 0)) -> 0
+      | _ when spells_short b atom 2 (packed 114 99 0 0)  -> cleanup_counted
+      | _ when spells_short b atom 3 (packed 97 114 99 0) -> cleanup_counted
+      | _                                                 -> 0
   )
 
 let plan_elements :=

@@ -386,7 +386,7 @@ let make_pointer :=
         lacking v lacking_expression (node_start b source)
       | _ when owned_storage v value -> derive_node v value value_pointer permission at
       | _ -> lacking v lacking_expression (node_start b source);
-    let _ := release v base at;
+    let _ := release b v base at;
     made
   )
 
@@ -426,7 +426,7 @@ let write_pointer :=
       | _                               -> given;
     match true with
       | _ when run_halted v -> 0
-      | _ when traced       -> write_part v pointer storage given at
+      | _ when traced       -> write_part b v pointer storage given at
       | _ when opposite (value_kind v value = value_kind v storage) ->
         lacking v lacking_expression (node_start b contents)
       | _ when opposite (admits_access v pointer storage true at)   -> 0

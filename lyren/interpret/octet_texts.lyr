@@ -35,9 +35,9 @@ let checked_text :=
       | _ when place - first = length -> (
         let kind := value_string + start * 256;
         let text := new_value v kind 0 0 (length + 1) at;
-        made_result v word_ok text at
+        made_result b v word_ok text at
       )
-      | _ -> made_result v word_err (number_of v (place - first) word_u32 at) at
+      | _ -> made_result b v word_err (number_of v (place - first) word_u32 at) at
   )
 
 // Where the octets of bytes lie and how many there are. Those of an array are numbers,

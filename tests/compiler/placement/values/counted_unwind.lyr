@@ -1,0 +1,15 @@
+let token := new u32
+
+let drop : token -> () / log := | _ -> log "closed"
+
+let main :=
+  | () -> match with attempt (
+    with (alloc (arena 1)) (
+      let x := rc.new (token 7);
+      log "opened";
+      let y := box (u32 0);
+      y;
+      x;
+      ()
+    )
+  ) with | ok _ -> false | err _ -> (log "caught"; true)

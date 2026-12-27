@@ -282,11 +282,11 @@ let swap_rows :=
     )
 
 let refill_owning :=
-  | (v : bytes) (array given at : u32) : u32 -> (
+  | (b v : bytes) (array given at : u32) : u32 -> (
     let own := put_owning v array given at;
     let _   := match run_halted v with
       | true  -> 0
-      | false -> drop_value v own at;
+      | false -> drop_value b v own at;
     match run_halted v with
       | true  -> 0
       | false -> shared_value shared_unit
@@ -312,11 +312,11 @@ let put_owning :=
 // it reads the new elements. They are copies, as a write to one array never shows in
 // another.
 let fill_array :=
-  | (v : bytes) (array given at : u32) : u32 -> match true with
+  | (b v : bytes) (array given at : u32) : u32 -> match true with
     | _ when run_halted v -> 0
     | _ when opposite (whole_array v given) -> lacking v lacking_expression at
-    | _ when owns_elements v array          -> refill_owning v array given at
-    | _ when owns_elements v given          -> refill_owning v array given at
+    | _ when owns_elements v array          -> refill_owning b v array given at
+    | _ when owns_elements v given          -> refill_owning b v array given at
     | _ -> (
       let own  := copied_array v given at;
       let both := match run_halted v with
@@ -326,7 +326,7 @@ let fill_array :=
           | false -> false;
       match true with
         | _ when run_halted v  -> 0
-        | _ when opposite both -> fill_rows v array own 0 at
+        | _ when opposite both -> fill_rows b v array own 0 at
         | _ -> (
           let storage := value_third v array;
           let _       := store_word v (storage + 4) (value_first v (value_third v own));
@@ -335,15 +335,15 @@ let fill_array :=
     )
 
 let fill_rows :=
-  | (v : bytes) (array own i at : u32) : u32 -> match true with
+  | (b v : bytes) (array own i at : u32) : u32 -> match true with
     | _ when run_halted v             -> 0
     | _ when i = value_second v array -> shared_value shared_unit
     | _ -> (
       let value := value_first v (element_place v own i at);
       let _     := match run_halted v with
         | true  -> 0
-        | false -> fill_row v array (element_place v array i at) value at;
-      fill_rows v array own (i + 1) at
+        | false -> fill_row b v array (element_place v array i at) value at;
+      fill_rows b v array own (i + 1) at
     )
 
 // A place whose value moved away has nothing to drop, chapter 26. The record of that
@@ -395,14 +395,14 @@ let name_array :=
 
 // The old elements drop nowhere here, since what exchanged_array gave has them.
 let exchange_array :=
-  | (v : bytes) (array given at : u32) : u32 -> (
+  | (b v : bytes) (array given at : u32) : u32 -> (
     let owns := match run_halted v with
       | true  -> false
       | false -> match owns_elements v array with
         | true  -> true
         | false -> owns_elements v given;
     match owns with
-      | false -> fill_array v array given at
+      | false -> fill_array b v array given at
       | true  -> (
         let _ := put_owning v array given at;
         match run_halted v with

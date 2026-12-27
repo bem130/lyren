@@ -42,7 +42,17 @@ let evaluate_counted :=
     let kind   := block_kind (counted_family b atom);
     let member := counted_member_of b atom;
     match borrows_handle member with
-      | false -> make_counted v kind (evaluate b v argument take_consume) at
+      | false -> (
+        let value  := evaluate b v argument take_consume;
+        let source := inside_parentheses b argument;
+        let action := match true with
+          | _ when run_halted v -> 0
+          | _ when opposite (counted_construction b source) -> 0
+          | _ when value_kind v value = value_nominal ->
+            payload_drop b v (run_declaration_name v (value_first v value)) 0 at
+          | _                                         -> lacking v lacking_call at;
+        make_counted b v kind value action at
+      )
       | true  -> (
         let state  := argument_state b v argument take_loan;
         let given  := evaluate b v argument take_loan;
@@ -56,27 +66,29 @@ let evaluate_counted :=
             lacking v lacking_call at
           | _ -> borrow_counted v handle member at;
         let _ := match state = held_lent with
-          | true  -> drop_value v given at
+          | true  -> drop_value b v given at
           | false -> 0;
         result
       )
   )
 
+// Store the destructor declaration plus one above the block kind.
+// Every handle, including an upgraded one, reaches this same duty.
 let make_counted :=
-  | (v : bytes) (kind payload at : u32) : u32 -> match true with
+  | (b v : bytes) (kind payload action at : u32) : u32 -> match true with
     | _ when run_halted v -> 0
     | _ when value_kind v payload = value_loan -> lacking v lacking_loan at
     | _ when opposite (admits_height v (value_height v payload + 1)) -> (
       let _ := exceeded v exceeded_depth at;
-      drop_value v payload at
+      drop_value b v payload at
     )
     | _ when opposite (request_slot v at) -> (
-      let _ := drop_value v payload at;
+      let _ := destroy_payload b v payload action at;
       0
     )
     | _ -> (
       let provider := load_word v 72;
-      let block    := new_value v kind payload 1 0 at;
+      let block    := new_value v (kind + action * 65536) payload 1 0 at;
       let resource := make_resource v at;
       let _        := count_box v provider 1;
       new_value v value_strong block provider resource at
@@ -134,7 +146,7 @@ let retain_counted :=
 // Retire the payload before its destructor runs. A surviving weak
 // handle keeps only the block and can no longer acquire a strong one.
 let release_counted :=
-  | (v : bytes) (handle at : u32) : u32 -> (
+  | (b v : bytes) (handle at : u32) : u32 -> (
     let block   := value_first v handle;
     let kind    := value_kind  v handle;
     let counter := counter_at block kind;
@@ -150,7 +162,7 @@ let release_counted :=
           | _ -> (
             let payload := value_first v block;
             let _       := store_word v (block + 4) 0;
-            drop_value v payload at
+            destroy_payload b v payload (load_word v block / 65536) at
           );
         match true with
           | _ when 0 < value_second v block -> 0
@@ -163,3 +175,44 @@ let release_counted :=
           )
       )
   )
+
+// The checker verified the receiver in this module. A local named
+// drop cannot shadow the registered function.
+let payload_drop :=
+  | (b v : bytes) (name i at : u32) : u32 -> match true with
+    | _ when i = run_declaration_count v -> lacking v lacking_call at
+    | _ when counted_destructor b name (run_declaration_name v i)
+        (run_declaration_value v i) -> i + 1
+    | _ -> payload_drop b v name (i + 1) at
+
+// The receiver belongs to the call from here. Its ordinary frame drops
+// any fields left by the body. Preserve a failure already unwinding.
+let destroy_payload :=
+  | (b v : bytes) (payload action at : u32) : u32 -> match action with
+    | 0 -> drop_value b v payload at
+    | _ when run_failed v -> 0
+    | _ -> (
+      let failure := raised v;
+      let offset  := raised_offset v;
+      let last    := load_word v run_last;
+      let open    := load_word v run_open_node;
+      let _       := resume v;
+      let _       := match run_enter v at with
+        | false -> 0
+        | true  -> (
+          let index    := action - 1;
+          let base     := run_binding_count v;
+          let clause   := first_child b (run_declaration_value v index);
+          let _        := bind_value v 0 payload held_owner at;
+          let selected := passing_clause b v index base 0 clause clause;
+          let _        := match selected with
+            | 0 -> release b v base at
+            | _ -> enter_frame b v index base 0 (clause_body b selected) 0 0;
+          run_leave v 0
+        );
+      let _ := store_word v run_last last;
+      let _ := store_word v run_open_node open;
+      match failure with
+        | 0 -> 0
+        | _ -> raise v failure offset
+    )

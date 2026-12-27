@@ -19,15 +19,15 @@ let failure_word :=
 
 // box e, arena n and alloc p with their argument's value.
 let made_storage :=
-  | (v : bytes) (word value at : u32) : u32 -> match word with
+  | (b v : bytes) (word value at : u32) : u32 -> match word with
     | 41 when value_kind v value = value_provider ->
       plain_value v value_handler value at
     | 45 -> match request_slot v at with
       | false -> (
-        let _ := drop_value v value at;
+        let _ := drop_value b v value at;
         0
       )
-      | true  -> fill_box v value (load_word v 72) at
+      | true  -> fill_box b v value (load_word v 72) at
     | 48 when value_kind v value = value_u32 -> make_arena v (value_first v value) at
     | _                                      -> lacking v lacking_call at
 
@@ -47,11 +47,11 @@ let make_arena :=
 // counts the boxes it holds, so that it finds one that outlives it. A box is
 // a level of a value, see value_height.
 let fill_box :=
-  | (v : bytes) (payload provider at : u32) : u32 ->
+  | (b v : bytes) (payload provider at : u32) : u32 ->
     match admits_height v (value_height v payload + 1) with
       | false -> (
         let _ := exceeded v exceeded_depth at;
-        drop_value v payload at
+        drop_value b v payload at
       )
       | true  -> (
         let resource := make_resource v at;
@@ -113,19 +113,19 @@ let initialize_box :=
       | _ when run_halted v    -> 0
       | _ when opposite single -> lacking v lacking_call at
       | _ when value_kind v payload = value_loan -> lacking v lacking_loan at
-      | _                                        -> fill_box v payload provider at
+      | _                                        -> fill_box b v payload provider at
   )
 
 // Destroy the payload of a box, then return its slot, as chapter 26 orders
 // them. The drop of the box itself is recorded with the second.
 let drop_box :=
-  | (v : bytes) (value at : u32) : u32 -> (
+  | (b v : bytes) (value at : u32) : u32 -> (
     let resource := value_third v value;
     let live     := resource_state v resource = resource_live;
     let _        := match live with
       | true  -> set_resource v resource resource_dropped
       | false -> broken v broken_dropped at;
-    let _ := drop_value v (value_first v value) at;
+    let _ := drop_value b v (value_first v value) at;
     match live with
       | false -> 0
       | true  -> (

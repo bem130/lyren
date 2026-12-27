@@ -28,15 +28,19 @@ let mark_cleanup_head :=
   | (b e : bytes) (node head : u32) : u32 -> (
     let _ := mark_head b e head;
     match node_fact b node with
-      | _ when node_fact b node = cleanup_vector -> match vector_head b e head with
+      | _ when node_fact b node = cleanup_counted ->
+        match counts_owners b e head with
+          | true  -> 0
+          | false -> unsupported e missing_destructor (node_start b head)
+      | _ when node_fact b node = cleanup_vector  -> match vector_head b e head with
         | true  -> 0
         | false -> unsupported e missing_destructor (node_start b head)
-      | _ when node_fact b node = cleanup_exit   -> match true with
+      | _ when node_fact b node = cleanup_exit    -> match true with
         | _ when 0 < find_local b e head ->
           unsupported e missing_effect_set (node_start b head)
         | _ when is_lost (operation_entry b e head) -> 0
         | _ -> unsupported e missing_effect_set (node_start b head)
-      | _                                        -> 0
+      | _                                         -> 0
   )
 
 // The elements of the sequence. Return the type of the last one.

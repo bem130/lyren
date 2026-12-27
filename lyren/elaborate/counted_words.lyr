@@ -10,6 +10,19 @@ let type_arc    := 76
 
 let weak_offset := 3
 
+let counted_construction :=
+  | (b : bytes) (value : u32) : bool -> match node_kind b value = tree_apply with
+    | false -> false
+    | true  -> node_fact b value = cleanup_value
+
+// A checked cleanup has one declared receiver in its defining module.
+// The planner marked the direct construction and this function together.
+let counted_destructor :=
+  | (b : bytes) (owner name value : u32) : bool -> match true with
+    | _ when opposite (node_kind b value = tree_clauses) -> false
+    | _ when opposite (node_fact b value = cleanup_type) -> false
+    | _ -> name_module b owner = name_module b name
+
 let counted_family :=
   | (b : bytes) (atom : u32) : u32 -> (
     let name := uncoded_name b atom;

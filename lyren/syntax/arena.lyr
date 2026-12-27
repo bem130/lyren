@@ -200,6 +200,9 @@ let cleanup_slot := 0
 // pop has a zero-width label with this fact, never a source name.
 let cleanup_vector := 13
 
+// A direct constructor transfers its cleanup to rc.new or arc.new.
+let cleanup_counted := 14
+
 // Two places of (x, y) := e; share storage, see lyren/elaborate/together.lyr.
 let places_overlap := 1
 

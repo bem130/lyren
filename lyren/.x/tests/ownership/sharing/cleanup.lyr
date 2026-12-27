@@ -1,0 +1,155 @@
+// MEM.SHARE - chapters 21 and 26. Counted blocks own the receiver until
+// the last strong release. A failed request owns it only during cleanup.
+
+let final_clone := (
+  id := "MEM.SHARE.107",
+  source := raw """
+    let token := new u64
+
+    let drop : token -> () / log :=
+      | (token n) -> log "closed ${n}"
+
+    let main :=
+      | () -> (
+        let x := arc.new (token (u64 4294967303));
+        let w := arc.downgrade x;
+        let y := arc.clone x;
+        log "opened";
+        y;
+        log "last";
+        x;
+        match arc.upgrade w with | some _ -> log "live" | none -> log "dead"
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("opened", "last", "closed 4294967303", "dead"),
+    drops := ("drop", "main"),
+    destroys := ("token", "arc"),
+    native := pass,
+  ),
+)
+
+// The placement cases counted_refused and counted_unwind check the
+// native traces including the arena events around the call.
+let refused_block := (
+  id := "MEM.SHARE.108",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log :=
+      | _ -> log "closed"
+
+    let main :=
+      | () -> match with attempt (
+        with (alloc (arena 0)) (let x := rc.new (token 7); x; ())
+      ) with | ok _ -> true | err _ -> false
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("closed",),
+    drops := ("drop",),
+    destroys := ("token",),
+  ),
+)
+
+let unwind_block := (
+  id := "MEM.SHARE.109",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | _ -> log "closed"
+
+    let main :=
+      | () -> match with attempt (
+        with (alloc (arena 1)) (
+          let x := rc.new (token 7);
+          log "opened";
+          let y := box (u32 0);
+          y;
+          x;
+          ()
+        )
+      ) with | ok _ -> false | err _ -> (log "caught"; true)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("opened", "closed", "caught"),
+    drops := ("drop", "main"),
+    destroys := ("token", "rc"),
+  ),
+)
+
+let remaining_fields := (
+  id := "MEM.SHARE.110",
+  source := raw """
+    let token := (n : box u32, other : box u32)
+
+    let drop : token -> () / log :=
+      | _ -> log "closed"
+
+    let main :=
+      | () -> (
+        let x := arc.new (token (n := box (u32 7), other := box (u32 4)));
+        x;
+        u32 1
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("closed",),
+    drops := ("drop", "drop", "drop", "main"),
+    destroys := ("token", "box", "box", "arc"),
+    native := pass,
+  ),
+)
+
+let worker_receiver := (
+  id := "MEM.SHARE.111",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () := | _ -> ()
+
+    let main :=
+      | () -> with (scope 2) (
+        let x := arc.new (token 7);
+        let w := arc.downgrade x;
+        let t := fork (future (x; u32 1));
+        let a := t.await;
+        (a, match arc.upgrade w with | some _ -> false | none -> true)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(1, true)",
+    drops := ("drop", "main"),
+    destroys := ("token", "arc"),
+    native := pass,
+  ),
+)
+
+let missing_cleanup_effect := (
+  id := "MEM.SHARE.112",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | _ -> log "closed"
+
+    let main : () -> u32 / alloc, fail oom :=
+      | () -> (let x := rc.new (token 7); x; u32 1)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 5, text := ": ()"),
+    message := "The last release can log through the declared destructor.",
+  ),
+)

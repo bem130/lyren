@@ -57,7 +57,13 @@ Each of these changes makes the suite fail:
 - Calls for all elements: placed calls `octet_signed`.
 - A drop that forgets the slot: reuse prints `main failed with oom`.
 - [counted.lyr](counted.lyr) checks immediate release under a box, slot reuse
-  after the final weak release and local execution for a boxed payload.
+  after the final weak release and local execution for two layers of boxes.
+- [count_cleanup.lyr](count_cleanup.lyr) retires a nested handle before
+  the child tries to upgrade it, with and without a spare worker. It also
+  checks a single boxed payload.
+- [count_drop.lyr](count_drop.lyr) moves the final owner of a receiver
+  with a declared destructor to a child. The replay checks that the
+  generator allows its frame to leave.
 - [shared_counts.lyr](shared_counts.lyr) races a weak upgrade against final
   release. After both joins no strong handle may remain. The program also
   checks a live and a dead payload separately and transfers two strong handles

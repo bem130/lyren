@@ -18,6 +18,57 @@ let env.s0.mem.(bytes)
 // A destructor that breaks its contract.
 let rule_destructor := 19
 
+// A counted payload can die in a different frame. A pure destructor
+// may travel. For log, keep the entire lifetime inside the entry body
+// until effect rows also describe transfers to other functions.
+let check_counted_cleanup :=
+  | (b e : bytes) (owner at i : u32) : u32 -> match true with
+    | _ when owner = 0               -> unsupported e missing_destructor at
+    | _ when i = declaration_count e -> unsupported e missing_destructor at
+    | _ when opposite (in_module b e (declaration_name e i) (owner - 1)) ->
+      check_counted_cleanup b e owner at (i + 1)
+    | _ when opposite (drop_word b (declaration_name e i)) ->
+      check_counted_cleanup b e owner at (i + 1)
+    | _ -> (
+      let ty := resolve e (check_declaration b e i);
+      match true with
+        | _ when elaborate_failed e -> 0
+        | _ when opposite (type_kind e ty = type_arrow) ->
+          unsupported e missing_destructor at
+        | _ when opposite (destroyed_index e (resolve e (type_first e ty)) = owner) ->
+          unsupported e missing_destructor at
+        | _ when type_effects e ty = 0 -> 0
+        | _ when opposite (type_effects e ty = effect_log) ->
+          unsupported e missing_destructor at
+        | _ when local_cleanup_body b e -> add_effect_word e effect_log
+        | _                             -> unsupported e missing_destructor at
+    )
+
+let local_cleanup_body :=
+  | (b e : bytes) : bool -> (
+    let entry := load_word e elaborate_decl_now % raised_loan;
+    match entry with
+      | 0 -> false
+      | _ when opposite (names_entry b (declaration_name e (entry - 1)))    -> false
+      | _ when node_kind b (declaration_value e (entry - 1)) = tree_clauses ->
+        only_entry_and_drop b syntax_node_base 0
+      | _                                                                   -> false
+  )
+
+// Every match (kind 17) contributes one arm matrix. Discount those
+// matrices. The two remaining functions must be main and its drop.
+let only_entry_and_drop :=
+  | (b : bytes) (node clauses : u32) : bool -> match true with
+    | _ when node = load_word b 20 -> clauses = 2
+    | _ when node_kind b node = tree_clauses ->
+      only_entry_and_drop b (node + 20) (clauses + 1)
+    | _ when node_kind b node = 17 ->
+      only_entry_and_drop b (node + 20) (clauses - 1)
+    | _ when node_kind b node = tree_name -> match true with
+      | _ when word_code b node = word_future -> false
+      | _ -> only_entry_and_drop b (node + 20) clauses
+    | _                                   -> only_entry_and_drop b (node + 20) clauses
+
 let check_destructors :=
   | (b e : bytes) (index : u32) : u32 -> match true with
     | _ when index = declaration_count e -> 0

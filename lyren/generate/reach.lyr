@@ -27,7 +27,9 @@ let reach_found_base  := 25616
 
 let reach_mark_base   := 33808
 
-let reach_size        := 66568
+let reach_counted     := 66568
+
+let reach_size        := 66572
 
 // The calls of the program that a level of the walk needs at most.
 let reach_calls := 16
@@ -43,9 +45,30 @@ let reach_from_main :=
     let _     := reach_main r b first;
     let _     := match load_word r 8 with
       | 0 -> give_up r
-      | _ -> walk_found r b;
+      | _ -> (
+        let _ := walk_found r b;
+        match load_word r reach_counted with
+          | 0 -> 0
+          | _ -> (
+            let _ := reach_cleanup r b first;
+            walk_found r b
+          )
+      );
     r
   )
+
+// A counted construction calls its destructor through the block, so
+// main need not mention drop. Walk the body and its dependencies too.
+let reach_cleanup :=
+  | (r b : bytes) (node : u32) : u32 -> match node with
+    | 0 -> 0
+    | _ -> (
+      let value := declared_part b (bound_name b node);
+      let _     := match node_kind b value with
+        | 12 when node_fact b value = cleanup_type -> take_declaration r node
+        | _                                        -> 0;
+      reach_cleanup r b (next_sibling b node)
+    )
 
 // Whether a node is part of what main needs.
 let main_needs :=
@@ -150,6 +173,9 @@ let walk_named :=
     | _ when slack () < reach_calls -> give_up r
     | _ -> (
       let _ := put (r, reach_mark node, 1);
+      let _ := match node_kind b node with
+        | 7 when node_fact b node = cleanup_counted -> store_word r reach_counted 1
+        | _                                         -> 0;
       let _ := match node_kind b node with
         | 1 -> find_named r b (denoted_name b node)
         | _ -> walk_named r b (first_child b node);

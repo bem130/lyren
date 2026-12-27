@@ -45,7 +45,7 @@ let run_stages :=
     let _ := match request = request_tree with
       | true  -> stages_into_tree b v first last
       | false -> 0;
-    let _ := drop_value v (raised v) (raised_offset v);
+    let _ := drop_value b v (raised v) (raised_offset v);
     let _ := match first with
       | 0 -> 0
       | _ -> check_leaks v 0 (node_start b first);

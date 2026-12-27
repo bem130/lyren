@@ -49,7 +49,7 @@ let write_inside :=
         let _    := follow_arrays v value;
         exchange_element b v array row kept at
       )
-      | _                                        -> fill_row v array row value at
+      | _                                        -> fill_row b v array row value at
   )
 
 // What a path leads to, and its indices as a chain with the last one first.
