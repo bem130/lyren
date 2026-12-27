@@ -2,12 +2,12 @@ array_arm passed
 array_attempt passed
 array_bounds passed
 array_box_cancel passed
-array_box_exchange passed
+array_box_exchange passed in parts
 array_box_failure passed
 array_box_option passed
 array_box_tail passed
 array_box_temporary passed
-array_box_whole passed
+array_box_whole passed in parts
 array_copies passed
 array_element rejected type at true
 array_ends passed
