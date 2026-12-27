@@ -2,11 +2,10 @@
 
 How the [reference evaluator](README.md) moves, lends and drops values.
 
-Only a value of a `new` type, a [box](storage.md), a record with a field that owns
-something, or an option that holds one of these, is a resource and moves. Every other
-value is shared by all of its uses, so a record of numbers copies and is never
-destroyed. Whether a record copies shows in what it holds here and in its type in the
-checker, which so refuses more programs than a run does.
+Owners such as a value of a `new` type, a [box](storage.md) or a counted
+handle move. A record of numbers copies and is never destroyed. Whether a
+record copies shows in what it holds here and in its type in the checker,
+which so refuses more programs than a run does.
 Each call has a frame of bindings. An owner drops what it still holds when its
 frame ends, in reverse order of acquisition, and a view never does.
 
@@ -119,6 +118,11 @@ frame ends, in reverse order of acquisition, and a view never does.
 - A clause value or a future captures the places it may use where it is
   made, as [functions](../.x/spec/28-computation.md#functions) retain
   places. See [captures](README.md#captures).
+- A [counted handle](../elaborate/sharing.md#borrowing-the-payload) lends
+  the live payload through `rc.view` or `arc.view`. The evaluator returns a
+  shared loan of the value in the block. Dropping the view releases no
+  handle. The last strong release drops the payload, even when a weak
+  handle still keeps the block.
 - A cell moves like a resource and dropping it drops its contents.
   `cell.set` lends the cell, replaces the contents in place, so every
   loan sees the write, and drops the old contents in the running call. A

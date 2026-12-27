@@ -21,12 +21,14 @@ let counted_member := (
   | clones_handle
   | makes_weak
   | tries_strong
+  | views_payload
   | no_count
 )
 
 let counted_member_of :=
   | (b : bytes) (atom : u32) : counted_member -> match true with
-    | _ when label_is b atom 3 (packed 110 101 119 0) 0    -> makes_strong
+    | _ when label_is b atom 3 (packed 110 101 119 0) 0 -> makes_strong
+    | _ when view_label b atom -> views_payload
     | _ when label_is b atom 5 (packed 99 108 111 110) 101 -> clones_handle
     | _ when label_is b atom 7 (packed 117 112 103 114) (packed 97 100 101 0)   ->
       tries_strong
@@ -36,6 +38,9 @@ let counted_member_of :=
         | false -> no_count
     | _ -> no_count
 
+let view_label :=
+  | (b : bytes) (atom : u32) : bool -> label_is b atom 4 (packed 118 105 101 119) 0
+
 // All operations except new borrow their input and keep the same slot.
 let borrows_handle :=
   | (member : counted_member) : bool -> match member with
@@ -43,4 +48,5 @@ let borrows_handle :=
     | clones_handle -> true
     | makes_weak    -> true
     | tries_strong  -> true
+    | views_payload -> true
     | no_count      -> false

@@ -412,6 +412,7 @@ ownership/sharing/guards.lyr
 ownership/sharing/handles.lyr
 ownership/sharing/mutexes.lyr
 ownership/sharing/transfers.lyr
+ownership/sharing/views.lyr
 ownership/sharing/workers.lyr
 ownership/text/fixed.lyr
 ownership/text/literals.lyr

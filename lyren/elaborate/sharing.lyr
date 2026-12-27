@@ -106,9 +106,18 @@ let counts_owners :=
         | _ -> find_local b e atom + find_declaration b e atom = 0
     )
 
-// new consumes the payload. The other operations may fail before an
-// increment. Clone returns the same kind as its input. Solve that type
-// once, then check which family it belongs to.
+// A view gives a loan of a place. The call itself checks the owner.
+let views_owner :=
+  | (b e : bytes) (node : u32) : bool -> (
+    let head := first_child b node;
+    match true with
+      | _ when opposite (node_kind b node = tree_apply) -> false
+      | _ when opposite (counts_owners b e head)        -> false
+      | _ -> view_label b (first_child b head)
+  )
+
+// new consumes the payload. Clone returns the same kind as its input.
+// Solve that type once, then check which family it belongs to.
 let handle_operation :=
   | (e : bytes) (family at : u32) (member : counted_member) : u32 ->
     match member with
@@ -119,7 +128,20 @@ let handle_operation :=
       )
       | makes_weak    -> changes_count e family at false
       | tries_strong  -> changes_count e family at true
+      | views_payload -> payload_view e family at
       | no_count -> unsupported e missing_expression at
+
+// Both references name the same region. A view borrows this particular
+// strong handle and leaves the count unchanged.
+let payload_view :=
+  | (e : bytes) (family at : u32) : u32 -> (
+    let part   := fresh_meta e at;
+    let strong := new_type e family part 0 0 at;
+    let region := fresh_region e;
+    let input  := new_type e type_ref strong region 0 at;
+    let result := new_type e type_ref part   region 0 at;
+    new_type e type_arrow input result 0 at
+  )
 
 let changes_count :=
   | (e : bytes) (family at : u32) (upgrade : bool) : u32 -> (
@@ -173,6 +195,11 @@ let counted_call :=
         | _ -> reject_rule e rule_type (node_start b argument)
       | makes_weak    -> 0
       | tries_strong  -> 0
+      // A temporary lent for the call ends before the view can be used.
+      | views_payload -> match true with
+        | _ when elaborate_failed e           -> 0
+        | _ when 0 < place_owner b e argument -> 0
+        | _ -> unsupported e missing_region (node_start b argument)
       | no_count -> 0;
     result
   )

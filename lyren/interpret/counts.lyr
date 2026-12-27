@@ -94,6 +94,12 @@ let borrow_counted :=
       | makes_weak    -> match kind = value_strong with
         | true  -> retain_counted v handle value_weak at
         | false -> lacking v lacking_call at
+      | views_payload -> match kind = value_strong with
+        | true  -> (
+          let block := value_first v handle;
+          plain_value v value_loan (value_first v block) at
+        )
+        | false -> lacking v lacking_call at
       | tries_strong  -> match true with
         | _ when opposite (kind = value_weak)              -> lacking v lacking_call at
         | _ when value_second v (value_first v handle) = 0 -> shared_value shared_none

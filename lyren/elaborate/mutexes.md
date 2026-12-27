@@ -52,7 +52,9 @@ whoever has one could write any two numbers.
 ## Guards
 
 - A guard has the loan of its mutex, so the mutex can neither end nor move before it.
-  The mutex has to be in a place, and not a value that is made for the call.
+  A [payload view](sharing.md#borrowing-the-payload) lends such a place.
+  In `mutex.try_lock (arc.view x)` the guard keeps the loan of `x` until it
+  ends. A temporary mutex made for the call has no such owner.
 - It never copies. No write and no `mem.swap` replaces it.
 - No task, future or function value captures one, no type parameter stands for one, and
   no declared record or sum holds one. Their types would not show it.

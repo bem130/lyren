@@ -9,7 +9,7 @@ still wins. See [chapter 21](../.x/spec/21-resources.md#sharing-and-asynchronous
 
 `rc.new x` and `arc.new x` take ownership of `x` and request one slot from the
 current provider. Their row includes `alloc, fail oom`. A failed request
-drops the input. The [other three operations](counted_words.lyr) borrow
+drops the input. The [three count operations](counted_words.lyr) borrow
 one handle, change its count state and may fail with `out_of_range`.
 
 | Operation | Input | Result |
@@ -34,6 +34,25 @@ The evaluator schedules one worker. An upgrade cannot suspend between the
 zero test and the increment. The [fork and cancellation
 cases](../.x/tests/ownership/sharing/counts.lyr) exercise ownership at task
 boundaries. They do not test simultaneous access on different processors.
+
+## Borrowing the payload
+
+`rc.view` has type `ref {r} (rc a) -> ref {r} a`. For `arc.view` the
+input is `ref {r} (arc a)`. The result borrows the payload through that
+strong handle. A view leaves both counts unchanged. Upgrade a weak
+handle first and take the view in the `some` arm.
+
+The [view cases](../.x/tests/ownership/sharing/views.lyr) follow the
+loan through a second handle, a mutex guard and a child task. In
+MEM.SHARE.086 the parent lends an atomic cell to its child. It can
+drop the owner after `p.await`. Moving that drop before the await
+is an ownership error in MEM.SHARE.099.
+
+The view preserves the payload type, including refinements. In
+MEM.SHARE.087 a child writes 8 through an `arc` holding an atomic
+cell of numbers below 9. Its parent reads 8 through another handle.
+The same store of 9 is a type error in MEM.SHARE.102. MEM.SHARE.088
+checks an update through a mutex whose two numbers must sum to eight.
 
 ## Transfer
 
@@ -80,8 +99,10 @@ no execution claim.
 ## Not yet
 
 The native generator still needs counted owners, including an atomic
-decision between an `arc` upgrade and final release. Borrowed payload
-views and invoking a user-declared destructor inside a counted payload
-remain unsupported. [Mutexes](mutexes.md) support try_lock and whole-value
+decision between an `arc` upgrade and final release. Views require a
+local place, including an input or a projection. A view of a temporary
+such as `rc.view (rc.clone x)` is unsupported. Invoking a user-declared
+destructor inside a counted payload remains unsupported.
+[Mutexes](mutexes.md) support try_lock and whole-value
 writes in the evaluator. Reader-writer lock acquisition and recovery
 remain open.
