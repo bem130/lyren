@@ -300,7 +300,8 @@ let is_apart : bytes -> u32 -> u32 -> u32 -> u32 :=
       is_apart b at right (k + 1)
     )
 
-// End an object. Its owner knows how large it is, and the state has to have all of it.
+// End an object. Its owner knows how large it is, and the state has to have all of it to
+// write. Two such grants never share a byte, so then nobody else has one, under any name.
 let {pub} free : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b set v owning -> (
     let id := owned_sets.owner_object b owning;
@@ -332,7 +333,20 @@ let has_whole : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
     | 0 -> false
     | _ -> match owned_sets.begins b v id with
       | false -> false
-      | true  -> look b set id 0 span any_mode = granted
+      | true  -> look b set id 0 span writes = granted
+
+// The set without the object of an owner, if that has no bytes.
+let {pub} without_empty : bytes -> u32 -> u32 -> u32 :=
+  | b set owning -> (
+    let length := owned_sets.owner_size b owning;
+    match owned_facts.prove_eq b 0 length with
+      | false -> set
+      | true  -> (
+        let _ := owned_sets.open b owned_space.first_set;
+        let _ := others b set (owned_sets.owner_object b owning) 0;
+        owned_sets.close b owned_space.first_set
+      )
+  )
 
 let others : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b set id k -> match k < owned_sets.count b set with

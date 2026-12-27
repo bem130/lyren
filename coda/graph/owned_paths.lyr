@@ -448,7 +448,7 @@ let bring_state : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
     | true  -> (
       let _ := hand_on b m from k;
       let (sums, sets) := owned_space.begin b;
-      let _ := owned_lists.asked b type owned_space.taken 0
+      let _ := owned_lists.asked b type owned_space.taken 0 0
         |> must_be b (owned_sets.state_of b from);
       owned_space.forget b sums sets
     )

@@ -145,41 +145,110 @@ let {pub} told : bytes -> u32 -> u32 -> u32 -> u32 :=
   )
 
 // Those that a state has to have, each range as it is listed. Two of them can only have a
-// byte in common if both read.
-let {pub} asked : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b type values inputs -> (
+// byte in common if both have the mode `shared`. That is `reads` for the inputs of a callee
+// and 0, which no range has, for any other list. Whoever gets such a list takes two names
+// for two objects.
+let {pub} asked : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b type values inputs shared -> (
     let _ := build b type values inputs false;
-    let _ := none_twice b owned_space.third_set 0;
+    let _ := none_twice b owned_space.third_set shared 0;
     owned_sets.keep b owned_space.third_set
   )
 
-let none_twice : bytes -> u32 -> u32 -> u32 :=
-  | b set k -> match k < owned_sets.count b set with
+let none_twice : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b set shared k -> match k < owned_sets.count b set with
     | false -> 0
     | true  -> (
       let _ := owned_space.spend b (owned_sets.count b set / 8 + 1);
-      let _ := not_again b set k (k + 1);
-      none_twice b set (k + 1)
+      let _ := not_again b set shared k (k + 1);
+      none_twice b set shared (k + 1)
     )
 
-let not_again : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b set k other -> match other < owned_sets.count b set with
+let not_again : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b set shared k other -> match other < owned_sets.count b set with
     | false -> 0
     | true  -> (
       let left  := owned_sets.item set k;
       let right := owned_sets.item set other;
-      let _     := match both_read b left right with
+      let _     := match both_have b left right shared with
         | true  -> 0
         | false -> match is_apart b left right with
           | true  -> 0
           | false -> refuse b 6;
-      not_again b set k (other + 1)
+      not_again b set shared k (other + 1)
     )
 
-let both_read : bytes -> u32 -> u32 -> bool :=
-  | b left right -> match owned_sets.grant_mode b left = owned_types.reads with
+let both_have : bytes -> u32 -> u32 -> u32 -> bool :=
+  | b left right mode -> match owned_sets.grant_mode b left = mode with
     | false -> false
-    | true  -> owned_sets.grant_mode b right = owned_types.reads
+    | true  -> owned_sets.grant_mode b right = mode
+
+// Hold a list of a callee to what comes back, where two of its ranges have a byte in common.
+// Two names may read the same bytes only while the callee runs. So each of them has to come
+// back whole, and under its own name. Else one could still be in use, or gone.
+let {pub} both_back : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b set type args gives made k -> match k < owned_sets.count b set with
+    | false -> 0
+    | true  -> (
+      let _    := owned_space.spend b (owned_sets.count b set / 8 + 1);
+      let back := match is_shared b set k 0 with
+        | false -> true
+        | true  -> comes_back b (grant type k) args gives made 0;
+      let _ := match back with
+        | true  -> 0
+        | false -> refuse b 6;
+      both_back b set type args gives made (k + 1)
+    )
+
+let is_shared : bytes -> u32 -> u32 -> u32 -> bool :=
+  | b set k other -> match other < owned_sets.count b set with
+    | false -> false
+    | true  -> (
+      let this  := owned_sets.item set k;
+      let next  := owned_sets.item set other;
+      let apart := match other = k with
+        | true  -> true
+        | false -> is_apart b this next;
+      match apart with
+        | false -> true
+        | true  -> is_shared b set k (other + 1)
+    )
+
+let grant : u32 -> u32 -> u32 :=
+  | at k -> at + 4 + 24 * k
+
+// Whether a list of results has a range of the inputs, or one around it, at the same input.
+let comes_back : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> bool :=
+  | b at args gives made k -> match gives with
+    | 0 -> false
+    | _ -> match k < cells.load b (gives + 2) with
+      | false -> false
+      | true  -> match is_back b at args (grant gives k) made with
+        | true  -> true
+        | false -> comes_back b at args gives made (k + 1)
+
+let is_back : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
+  | b at args back made -> match is_input_of b back at with
+    | false -> false
+    | true  -> (
+      let (from_fits, from)   := amount b (at + 4)    args args;
+      let (to_fits, to)       := amount b (at + 12)   args args;
+      let (start_fits, start) := amount b (back + 4)  made args;
+      let (end_fits, end)     := amount b (back + 12) made args;
+      match both from_fits to_fits |> both start_fits |> both end_fits with
+        | false -> false
+        | true  -> match owned_facts.prove_le b start from with
+          | false -> false
+          | true  -> owned_facts.prove_le b to end
+    )
+
+// Whether a range of the results that is read is at the place of one of the inputs.
+let is_input_of : bytes -> u32 -> u32 -> bool :=
+  | b back at -> match cells.load b back = 1 with
+    | false -> false
+    | true  -> match cells.load b (back + 2) = cells.load b (at + 2) with
+      | false -> false
+      | true  -> cells.load b (back + 20) = owned_types.reads
 
 // Whether two grants have no byte in common.
 let {pub} is_apart : bytes -> u32 -> u32 -> bool :=

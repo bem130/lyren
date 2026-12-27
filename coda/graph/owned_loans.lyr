@@ -10,7 +10,7 @@ let env.package.graph.owned_space
 
 let env.package.graph.owned_sums
 
-let env.package.graph.owned_types.(by_slot, reads)
+let env.package.graph.owned_types.(by_slot, reads, record)
 
 let env.package.graph.owned_sets
 
@@ -30,10 +30,33 @@ let {pub} call : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b inputs args results made home -> (
     let _ := pointers b inputs args 0;
     let _ := owners b inputs args 0;
+    let _ := demands b inputs args 0;
     let _ := simple b results made home 0;
     let _ := owned b results made args 0;
     let n := states b inputs args results made 0 0;
     others b results made args n
+  )
+
+// All that a callee asks for has to be there before anything counts that its results say. It
+// reads and writes first and only then returns, if it returns at all.
+let demands : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b list args k -> match k < cells.load b list with
+    | false -> 0
+    | true  -> (
+      let type := type_at b list k;
+      let _    := match owned_lists.is_state b type with
+        | false -> 0
+        | true  -> demand b type (nth b args k) args;
+      demands b list args (k + 1)
+    )
+
+let demand : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b type v args -> (
+    let (sums, sets) := owned_space.begin b;
+    let from := owned_sets.state_of b v;
+    let list := owned_lists.asked b type args args reads;
+    let _    := has b from list 0;
+    owned_space.forget b sums sets
   )
 
 let pointers : bytes -> u32 -> u32 -> u32 -> u32 :=
@@ -107,7 +130,7 @@ let states : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
           | false -> states b list args results made (k + 1) n
           | true  -> (
             let _ := state_in b results 0 n
-              |> lend b type (nth b args k) args results made;
+              |> lend b list type (nth b args k) args results made;
             states b list args results made (k + 1) (n + 1)
           )
       )
@@ -122,14 +145,18 @@ let state_in : bytes -> u32 -> u32 -> u32 -> u32 :=
         | 0 -> k
         | _ -> state_in b list (k + 1) (n - 1)
 
-let lend : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b type v args results made k -> (
+let lend : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b inputs type v args results made k -> (
     let from := owned_sets.state_of b v;
-    let list := owned_lists.asked b type args args;
-    let _    := has b from list 0;
+    let list := owned_lists.asked b type args args reads;
+    let back := match k < cells.load b results with
+      | false -> 0
+      | true  -> type_at b results k |> record b;
+    let _ := owned_lists.both_back b list (record b type) args back made 0;
     match k < cells.load b results with
       | false -> (
-        let left := remainder b from list owned_sets.none 0;
+        let left := remainder b from list owned_sets.none 0
+          |> without_empty b inputs args 0;
         match owned_sets.count b left with
           | 0 -> 0
           | _ -> refuse b 6
@@ -137,13 +164,25 @@ let lend : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
       | true  -> (
         let gets  := owned_lists.told b (type_at b results k) made args;
         let whole := come_back b list gets;
-        let left  := remainder b from list whole 0;
+        let left  := remainder b from list whole 0 |> without_empty b inputs args 0;
         let _     := owned_sets.load b owned_space.first_set left;
         let _     := new_ones b gets whole 0;
         owned_sets.close b owned_space.first_set
           |> owned_sets.set_state b (nth b made k)
       )
   )
+
+// An object of 0 bytes goes with its owner. Its mark in a state is no range that a list could
+// take along, and the caller could not give it back.
+let without_empty : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b inputs args k set -> match k < cells.load b inputs with
+    | false -> set
+    | true  -> (
+      let next := match type_at b inputs k |> owned_lists.is_owner b with
+        | false -> set
+        | true  -> nth b args k |> owned_grants.without_empty b set;
+      without_empty b inputs args (k + 1) next
+    )
 
 let has : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b from list k -> match k < owned_sets.count b list with
@@ -293,7 +332,7 @@ let give_back : bytes -> u32 -> u32 -> u32 -> u32 :=
       | true  -> refuse b 16
       | false -> (
         let (sums, sets) := owned_space.begin b;
-        let list := owned_lists.asked b type values 0;
+        let list := owned_lists.asked b type values 0 0;
         let _    := match owned_lists.exactly b set list false with
           | true  -> 0
           | false -> refuse b 6;

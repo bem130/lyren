@@ -28,7 +28,7 @@ let main : u32 -> u32 :=
     let _     := in_child dir "eval_refuse"    eval_refuses;
     let _     := in_child dir "eval_unchecked" runtime_traps;
     let _     := in_child dir "draw" drawer;
-    let _     := every_drawn dir first_drawn last_drawn 0;
+    let _     := every_drawn dir first_drawn last_drawn 0 0;
     let _     := in_child dir "mutant_linear" bad_linear;
     let _     := in_child dir "mutant_alias"  bad_alias;
     let _     := in_child dir "mutant_events" bad_events;
@@ -484,10 +484,10 @@ let expect_trap : bytes -> bytes -> bytes -> bytes -> u32 :=
     observe_file dir exe input 0 "trap\n"
   )
 
-// Modules that draw.lyr writes. The verifier may refuse each of them. But one that it accepts
-// has to run in the evaluator without a verifier, which looks at every access itself. Among
-// these numbers is a module for each rule of a call, a join and a tail call that shows if
-// the verifier leaves that rule out.
+// Modules that draw.lyr writes. Both verifiers may refuse each of them. But one that is
+// accepted has to run in the evaluator without a verifier, which looks at every access
+// itself. Among these numbers is a module for each rule of a call, a join and a tail call
+// that shows if a verifier leaves that rule out.
 let first_drawn := 2800
 
 let last_drawn  := 3899
@@ -500,39 +500,55 @@ let build_drawer : bytes -> u32 :=
     build_tool dir paths "draw"
   )
 
-let every_drawn : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | dir seed last accepted -> match last < seed with
+let every_drawn : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | dir seed last own graph -> match last < seed with
     | true  -> (
-      let _ := report accepted " drawn modules were accepted, and none trapped\n";
-      require (last - first_drawn < 6 * accepted) "too few drawn modules were accepted\n"
+      let _ := report own " drawn modules were accepted by the standalone verifier,\n";
+      let _ := report graph " by the one of the graph, and none trapped\n";
+      let _ := enough_drawn own;
+      enough_drawn graph
     )
     | false -> (
       let pid  := checked (host_fork 0) "drawn module fork";
       let code := match pid with
         | 0 -> judge_drawn dir seed |> process_exit
         | _ -> exit_code pid (digits seed);
-      match code with
-        | 10 -> every_drawn dir (seed + 1) last accepted
-        | 11 -> every_drawn dir (seed + 1) last (accepted + 1)
-        | _  -> unexpected (digits seed) " drawn module " code
+      match code - 10 with
+        | _ when code - 10 < 4 ->
+          every_drawn dir (seed + 1) last (own + code % 2) (graph + (code - 10) / 2)
+        | _                    -> unexpected (digits seed) " drawn module " code
     )
 
-// The code is 10 if the module is refused, and 11 if it is accepted and runs until its fuel
-// is gone. No drawn module has a trap of its own that it can reach.
+let enough_drawn : u32 -> u32 :=
+  | accepted ->
+    require (last_drawn - first_drawn < 6 * accepted) "too few drawn modules were accepted\n"
+
+// The code is 10, 1 more if the standalone verifier accepts the module and 2 more if that of
+// the graph does. If one of them does, it has to run until its fuel is gone. No drawn module
+// has a trap of its own that it can reach.
 let judge_drawn : bytes -> u32 -> u32 :=
   | dir seed -> (
-    let module  := drawn dir seed;
-    let verdict := append_bytes dir "drawn.verdict";
-    match status_of dir "own_verify" module verdict with
-      | 0 -> (
+    let module := drawn dir seed;
+    let own    := accepts dir "own_verify" module;
+    let graph  := accepts dir "check.real" module;
+    match own + graph with
+      | 0 -> 10
+      | _ -> (
         let request := with_request dir "2000 main 12" module;
         let exe     := append_bytes dir "eval_unchecked";
         let _       := observe_file dir exe request 0 "inconclusive fuel\n";
-        11
+        10 + own + 2 * graph
       )
+  )
+
+let accepts : bytes -> bytes -> bytes -> u32 :=
+  | dir tool module -> (
+    let verdict := append_bytes dir "drawn.verdict";
+    match status_of dir tool module verdict with
+      | 0 -> 1
       | _ -> (
         let _ := require (0 < size (load verdict)) "a drawn module got no verdict\n";
-        10
+        0
       )
   )
 

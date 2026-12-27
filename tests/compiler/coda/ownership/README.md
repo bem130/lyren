@@ -69,10 +69,10 @@ NAME | MODULE | REQUEST | ANSWER
 
 [draw.lyr](draw.lyr) writes 1100 modules, each from a number. `main` has two objects and
 calls a function whose inputs, body and results are drawn. A simple model steers the draw,
-which believes that two names are two objects. So about a fifth of the modules are
-accepted, and many of the others are nearly right. Each accepted one runs in
-`eval_unchecked`, the evaluator without its verifier. No drawn module can reach a `trap` of
-its own, so one that traps shows a hole in the verifier. The number in the message is the
+which believes that two names are two objects. So each verifier accepts about a fifth of
+the modules, and many of the others are nearly right. An accepted one runs in
+`eval_unchecked`, the evaluator without its verifier. No drawn module can reach a `trap`
+of its own, so one that traps shows a hole in a verifier. The number in the message is the
 input of `draw.lyr` for that module.
 
 The suite also confirms that `//coda/ownership:evaluate` refuses invalid F2

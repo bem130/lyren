@@ -38,8 +38,12 @@ to a block bring the same. For a block with several edges this means:
 | `state` with a list | What the list says. Each edge has to bring exactly that | F6 |
 | `state` | The same grants from each edge, of objects and with bounds that the block sees | F6 |
 
-- Two ranges of one list can only have a byte in common if both read. If it is not known
-  that they have none, the answer is F6.
+- Two ranges of one list have no byte in common, and if that is not known, the answer is
+  F6. Only the inputs of a call may name bytes twice, both to read, and then each has to
+  come back whole [under its own name](../.x/spec/memory.md#two-names-for-the-same-bytes).
+- All that the states of a call are asked for is shown before anything counts that its
+  results say.
+- `free` needs grants to write for the whole object. Otherwise the answer is F15.
 - A `split` and a write need to know on which side of the range each other one lies. If
   that is open, the answer is F12.
 - A tail call is a call with a return behind it, so the results of both are compared.
@@ -50,21 +54,22 @@ to a block bring the same. For a block with several edges this means:
   until [types.md](../.x/spec/types.md) has a rule for such references. Both are held to the
   rules of the graph above.
 
-Each of these refuses modules that the standalone verifier accepts. `loop_pointer`,
-`join_two_unlisted`, `alloc_owner_size`, `split_unknown`, `tail_gives_less` and others in
-[rules.txt](../../tests/compiler/coda/ownership/rules.txt) show why: a program could read
-or free what is not there.
+The standalone verifier says `unsupported profile` for some modules that these rules can
+judge, such as `loop_pointer`, `join_two_unlisted`, `split_unknown` and `tail_gives_less` in
+[rules.txt](../../tests/compiler/coda/ownership/rules.txt). The rows there show what would go
+wrong without each rule: a program could read or free what is not there.
 
 ## Limits
 
 A look at a grant, a fact, a freed object or an instruction is one more unit of the
 [work](README.md#refusals) for a module. A question about a bound looks at all facts that
 hold there, at least twice. A function has at most 32,768 sums, 65,536 facts and 8,192
-objects, and a state 256 ranges. More than that is `unsupported size`. The tables stand behind those
-of all other tools, so `verify` takes 13 MiB.
+objects, and a state 256 ranges. More than that is `unsupported size`. The tables stand
+behind those of all other tools, so `verify` takes 13 MiB.
 
 An export can take and give the types of F2. The tables of
-[suite 82](../../tests/compiler/coda/ownership/README.md) compare both verifiers.
+[suite 82](../../tests/compiler/coda/ownership/README.md) compare both verifiers, and each
+of its drawn modules that one of them accepts has to run without a trap.
 
 ## Files
 
