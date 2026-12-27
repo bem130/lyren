@@ -1,0 +1,28 @@
+// attack: the twin of arenas_turn_stationary: use a terminating call inside s
+// source: own
+// expect: value 1
+
+let one : box u32 -> u32 :=
+  | (box n) -> n
+
+let both :=
+  | (r : provider) (s : provider) -> (
+    with (alloc r) (box (u32 1)),
+    with (alloc s) (box (u32 2))
+  )
+
+let go : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom, diverge :=
+  | n r s -> match n with
+    | 0 -> both r s
+    | _ -> go (n - 0) s r
+
+let main :=
+  | () -> (
+    let r    := arena 4;
+    let kept := (
+      let s := arena 4;
+      let (a, _) := go 0 r s;
+      one a
+    );
+    kept
+  )

@@ -233,12 +233,17 @@ Each function gives a box of the arena `r` and one of `s`. One box leaves
 | call_changing_stride | Subtracting two from 2 takes just one step. | rejected region at the arena `s` |
 | call_exits | Counting from 2 to 1 puts the second box in `r`. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_exits_inner | The first box still needs `s` at 1. | rejected region at the arena `s` |
+| call_guarded | The guard first succeeds at 1, after one exchange. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_guarded_inner | The first box needs `s` when the guard holds. | rejected region at the arena `s` |
+| call_guarded_mutual | Only `back` can stop at 2. Its exit reverses the boxes. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_mutual | Only `turn` swaps. It runs twice in three steps. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_mutual_inner | In two steps `turn` swaps just once. | rejected region at the arena `s` |
 | call_mutual_stop | From 4, `turn` skips 3 and `back` reverses the boxes at 1. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_stride | Subtracting two from 4 twice restores the order. | `r+1 s+2 s-2 r-1`, then `value 1` |
+| call_stride_skip | The steps from 5 to 3 to 1 skip the exit at 4. | `r+1 s+2 s-2 r-1`, then `value 1` |
+| call_stride_skip_inner | The second box still needs `s` at 1. | rejected region at the arena `s` |
 
 The checker follows the [providers of the returned boxes](../../../lyren/elaborate/regions.md#boxes-returned-in-a-product).
 The generator uses the per-word masks of the selected call. Both accept
-the safe cases above. The checker rejects the escaping boxes at the
-use of `a`, except for call_changing_stride. There it reports
-`unsupported region` and the generator keeps both orders.
+the safe cases above. The checker rejects escaping boxes at the use
+of `a`. The generator reports the arena `s` that would close too soon.

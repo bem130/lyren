@@ -88,11 +88,11 @@ product still needs every arena its boxes reach, even in a nested pair.
 
 The [arm selection](literal_arms.lyr) follows a literal argument to the
 input of a single clause. It tries numeral and wildcard patterns in order
-and can decide a guard of the form `5 < n` on the same input. One `let`
-can bind boxes before the match or name its result. Unifying the arms
-can erase a provider from their common type, so the checker keeps each
-original box type and substitutes the caller's providers for the chosen
-arm alone. See the [cases](../.x/tests/ownership/allocation/matches.lyr).
+and decides guards comparing that input with a word literal by `<` or
+`=` in either order. One `let` can bind boxes before the match or name its
+result. Unifying the arms can erase a provider from their common type,
+so the checker keeps each original box type and substitutes the caller's
+providers for the chosen arm alone. See the [cases](../.x/tests/ownership/allocation/matches.lyr).
 
 The selected arm can [call a helper](../.x/tests/ownership/allocation/arm_calls.lyr).
 For example, if `both r s` allocates one box in each input in order, the
@@ -114,28 +114,41 @@ providers, in any order. Its body matches the word directly. In
 `turn n r s` returns `both r s` at zero and calls `turn (n - 1) s r`
 otherwise. Only odd counts reverse the order.
 
-With [several literal exits](../.x/tests/ownership/allocation/exits.lyr),
+With [several literal exits](../.x/tests/ownership/allocation/exits.lyr) and unit steps,
 the first one reached from `n` is the largest value `k` at most `n`,
 regardless of the order of the arms. The step runs `n - k` times.
 For example, with exits at 0 and 1, starting at 2 exchanges the
 providers just once. [The second box](../../tests/compiler/placement/values/call_exits.lyr)
 can leave the inner arena. The first cannot.
 
+With a [fixed positive decrement](../.x/tests/ownership/allocation/strides.lyr)
+`d`, the call visits `n`, `n - d` and so on. A literal exit at `k` is
+reachable before wrapping only if `k` is at most `n` and `d` divides
+`n - k`. For example, [starting at 5](../../tests/compiler/placement/values/call_stride_skip.lyr)
+and subtracting two skips 4 and reaches 1 in two steps.
+
+A [guarded exit](../.x/tests/ownership/allocation/guard_exits.lyr) can
+match a range of words. Use the first step in that range. If several
+arms match on that step, the first in source order wins. A guard on a
+literal pattern must hold at that literal too.
+
 Two functions can [call each other](../.x/tests/ownership/allocation/mutual.lyr).
 The first sees only exits an even number of steps away, the second
 only those an odd number away. Each step can exchange the providers or
-keep their order. Four steps restore the original order, so the checker
-and generator need only the distance modulo four. They use the arm
-and input positions of the function that reaches the nearest exit.
+keep their order. Four steps restore the original order. Once the checker
+and generator find the earliest exit, the step count modulo four gives
+the provider order at that exit.
 
-Each function must have unguarded literal exits including zero, then
-a wildcard calling the next function with the word decreased by one
-in the same position and each provider passed once. A
-[guard](../../tests/soundness/ownership/arenas_turn_guarded.lyr) or
-[a different decrement](../../tests/soundness/ownership/arenas_turn_stride.lyr)
-prevents this inference. An unknown count suffices only for a direct
-self call that [keeps the order](../../tests/soundness/ownership/arenas_turn_stable_twin.lyr)
-with zero as its only exit.
+In each function the exits must cover zero. The final unguarded wildcard
+calls the next function with the counter in the same position, the same
+positive literal decrement and each provider passed once. With a
+[computed guard bound](../../tests/soundness/ownership/arenas_turn_opaque.lyr),
+[different decrements](../../tests/soundness/ownership/arenas_turn_unequal.lyr)
+or [no exit before wrapping](../../tests/soundness/ownership/arenas_turn_skipped.lyr),
+the checker cannot use this path. An unknown count suffices only for a
+direct self call that [keeps the order](../../tests/soundness/ownership/arenas_turn_stable_twin.lyr)
+with a single exit. This reasoning about returned boxes is separate
+from the [termination check](../.x/spec/08-recursion.md).
 
 These rules need a known source for every box and a payload that keeps
 no storage. A local callee or an undecided choice of order still
