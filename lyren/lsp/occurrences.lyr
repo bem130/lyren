@@ -34,7 +34,7 @@ let kind_declaration := 18
 let main :=
   | (_ : u32) -> (
     let request := read 0;
-    let b       := alloc syntax_arena_size;
+    let b       := alloc spelled_tree_size;
     match request with
       | 68 -> query_reply b request
       | 76 -> query_reply b request

@@ -78,7 +78,7 @@ start with `lyren/syntax/arena.lyr`, [tree.lyr](tree.lyr) and the first six of t
    by the head of its input.
 10. [literals.lyr](literals.lyr) decides which numerals a scalar type holds.
 11. [scope.lyr](scope.lyr) keeps the stack of locals and finds locals and
-    declarations.
+    declarations by the rows of [spellings.lyr](spellings.lyr).
 12. [flow.lyr](flow.lyr) joins what became of each name where the paths of
     match arms, `∧`, `∨` and failures meet.
 13. [loan_types.lyr](loan_types.lyr) reads from the type of a callee which
@@ -192,8 +192,8 @@ proofs of a unit and gives it the verdict `internal` if they are in doubt.
 [predicates.lyr](predicates.lyr) what a refinement tells of a value. After masks.lyr
 come these.
 
-1. [scope.lyr](scope.lyr), the eleventh file above, finds the declaration that a
-   name in a layout query refers to.
+1. [scope.lyr](scope.lyr) and spellings.lyr, the eleventh of the list above, find the
+   declaration that a name in a layout query refers to.
 2. [report.lyr](report.lyr) prints a verdict.
 3. [residues.lyr](residues.lyr) decides whether two numerals have one value.
 4. [escapes.lyr](escapes.lyr) reads what a text literal denotes or, when it

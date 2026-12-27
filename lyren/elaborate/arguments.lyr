@@ -338,7 +338,7 @@ let constructor_clause :=
           | true  -> 0
           | false -> push_binding b e name own;
         let made := type_of_tree b e body;
-        let _    := pop_bindings e mark;
+        let _    := pop_bindings b e mark;
         new_type e type_function own made 0 at
       )
   )

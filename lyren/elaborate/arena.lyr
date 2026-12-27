@@ -126,9 +126,8 @@ let elaborate_packed_place := 104600
 
 let elaborate_packed_field := 104604
 
-// Two name slots and one saved slot per binding, in five bytes. The 1,024
-// slots start empty in a fresh arena. See local_row and link_binding.
-let elaborate_local_base := 104608
+// What each binding keeps of the one that it hides, see hidden_row.
+let elaborate_hidden_base := 104608
 
 // How many open types that the uses of a local share have met another type in
 // the declaration being checked, see numerals.lyr.
@@ -228,12 +227,15 @@ let elaborate_decl_now    := 46324
 
 let elaborate_scope_floor := 46328
 
-// The type records stand behind all other tables, and a byte for each last.
+// The type records stand behind all other tables. Two tables with a byte for each come
+// last: the latest walk that saw it, and whether it names no vector, see vectors.lyr.
 let elaborate_type_base  := 153984
 
 let elaborate_walk_base  := 416128
 
-let elaborate_arena_size := 432512
+let elaborate_plain_base := 432512
+
+let elaborate_arena_size := 448900
 
 // The greatest word, which no element of an array has as its index.
 let most_word := 4294967295

@@ -590,7 +590,7 @@ let env.memory := 8
 let main :=
   | (_ : u32) -> (
     let request := read 0;
-    let b       := alloc syntax_arena_size;
+    let b       := alloc spelled_tree_size;
     let e       := alloc settle_arena_size;
     let _       := elaborate_reset e;
     let header  := read_table header_size header_size;

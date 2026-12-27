@@ -8,7 +8,7 @@
 
 let main :=
   | (_ : u32) -> (
-    let b := alloc syntax_arena_size;
+    let b := alloc spelled_tree_size;
     let e := alloc marked_arena_size;
     let o := alloc out_arena_size;
     let f := alloc inst_arena_total;

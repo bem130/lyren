@@ -363,7 +363,7 @@ let free_of :=
     0 < free_within e ty what 0 free_levels free_types
 
 // What is left of the budget after a type without a loan, or zero. inside is
-// the sum whose payloads are being read, counted from one.
+// the sum whose payloads are being read, counted from one. Frequent kinds stand first.
 let free_within :=
   | (e : bytes) (ty : u32) (what : sought) (inside depth budget : u32) : u32 -> (
     let t    := resolve e ty;
@@ -384,6 +384,9 @@ let free_within :=
       | 42 when 0 < inside         -> left
       | _ when stores_nothing e t what -> left
       | _ when stays_bound e t what    -> 0
+      | 43 -> free_sum e t what inside depth left
+      | 42 -> free_letter e t what left
+      | 11 -> free_letter e t what left
       | 33 -> free_both e t what inside depth left
       | 44 -> free_both e t what inside depth left
       | 48 -> free_both e t what inside depth left
@@ -409,7 +412,6 @@ let free_within :=
       | 18 -> free_holder e t what inside depth left
       | 28 -> free_holder e t what inside depth left
       | 51 -> free_holder e t what inside depth left
-      | 43 -> free_sum    e t what inside depth left
       | _  -> free_letter e t what left
   )
 

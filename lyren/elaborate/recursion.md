@@ -12,7 +12,7 @@ returns a stream, is productive. It checks the
 to the checker only once the filter accepts it. The list
 [groups.files](groups.files) names its files: `lyren/syntax/arena.lyr`,
 `tree.lyr`, `words.lyr`, `print.lyr`, `arena.lyr`, `nodes.lyr`,
-`scope.lyr` and `report.lyr`, which give it the checker's declaration
+`spellings.lyr`, `scope.lyr` and `report.lyr`, which give it the checker's declaration
 table, scope rules, limits and verdicts without any type, then these
 files, [recursion.lyr](recursion.lyr) for the order of the passes and
 [grouping.lyr](grouping.lyr) for the entry of the filter. The walk tells

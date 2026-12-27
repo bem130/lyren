@@ -485,23 +485,19 @@ let stated_extent :=
 // instantiates: options, loans, arrows, futures, cells, slices, boxes,
 // vectors, results, raw pointers, products, arrays, applied parameters and
 // polymorphic types.
-// Nominal types, records and explicit layouts are closed.
+// Nominal types, records and explicit layouts are closed. Neighbours share a
+// comparison, since every walk over types asks this.
 let holds_part :=
   | (kind : u32) : bool -> match kind with
-    | 7  -> true
-    | 8  -> true
-    | 9  -> true
-    | 10 -> true
-    | 14 -> true
-    | 15 -> true
-    | 28 -> true
-    | 29 -> true
-    | 30 -> true
-    | 33 -> true
-    | 34 -> true
-    | 35 -> true
-    | 43 -> true
-    | 44 -> true
+    | _ when kind < 7      -> false
+    | _ when kind < 11     -> true
+    | _ when kind < 14     -> false
+    | _ when kind < 16     -> true
+    | _ when kind < 28     -> false
+    | _ when kind < 31     -> true
+    | _ when kind - 33 < 3 -> true
+    | _ when kind < 43     -> false
+    | _ when kind < 45     -> true
     | 46 -> true
     | 48 -> true
     | 52 -> true

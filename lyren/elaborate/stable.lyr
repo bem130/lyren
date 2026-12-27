@@ -117,8 +117,8 @@ let clear_bit :=
 
 // Leave a scope with its bindings and their places.
 let leave_scope :=
-  | (e g : bytes) (mark : u32) : u32 -> (
-    let _ := pop_bindings e mark;
+  | (b e g : bytes) (mark : u32) : u32 -> (
+    let _ := pop_bindings b e mark;
     release_places e g
   )
 

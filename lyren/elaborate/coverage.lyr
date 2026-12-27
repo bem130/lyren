@@ -86,10 +86,10 @@ let distinct_numerals :=
   | (b e : bytes) (clause base : u32) (named : bool) : u32 -> match clause with
     | 0 -> (
       let count := binding_count e - base;
-      let _     := pop_bindings e base;
+      let _     := pop_bindings b e base;
       count
     )
-    | _ when elaborate_failed e -> pop_bindings e base
+    | _ when elaborate_failed e -> pop_bindings b e base
     | _ -> (
       let patterns := first_child b clause;
       let guarded  := node_kind b (next_sibling b patterns) = tree_guard;

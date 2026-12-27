@@ -142,7 +142,7 @@ let interface_clauses :=
       let _        := match node_kind b slot = tree_result with
         | true  -> walk b e g slot
         | false -> 0;
-      let _ := pop_bindings e mark;
+      let _ := pop_bindings b e mark;
       interface_clauses b e g (next_sibling b clause)
     )
 
@@ -198,7 +198,7 @@ let read_interface :=
       | _ when 0 < signature            -> 0
       | _ when form = form_function     -> interface_clauses b e g (first_child b value)
       | _                               -> 0;
-    let _ := pop_bindings e mark;
+    let _ := pop_bindings b e mark;
     store_word g 28 pass_references
   )
 

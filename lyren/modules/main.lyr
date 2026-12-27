@@ -4,7 +4,7 @@
 
 let main :=
   | (_ : u32) -> (
-    let b     := alloc syntax_arena_size;
+    let b     := alloc spelled_tree_size;
     let e     := alloc marked_arena_size;
     let o     := alloc output_size;
     let _     := elaborate_reset e;
@@ -331,7 +331,7 @@ let say_function :=
     let _ := store_word o 4 2;
     let _ := say_return b e o (clause_body b clause) arrow;
     let _ := store_word o 4 0;
-    let _ := pop_bindings e 0;
+    let _ := pop_bindings b e 0;
     put_byte o 10
   )
 

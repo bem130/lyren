@@ -26,7 +26,7 @@ let print_finding :=
 let main :=
   | (_ : u32) -> (
     let request := read 0;
-    let b       := alloc syntax_arena_size;
+    let b       := alloc spelled_tree_size;
     let e       := alloc elaborate_shared;
     let g       := alloc group_arena_size;
     match request with

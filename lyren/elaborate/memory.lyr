@@ -1,3 +1,4 @@
-// The arenas of the tree, of the checker and of the marks take almost one MiB. This
-// file comes first in the checker, since C0 reads the size before any declaration.
+// The arenas of the tree, of the spellings, of the checker and of the marks take 2,003,504
+// bytes. This file comes first in the checker, since C0 reads the size before any
+// declaration.
 let env.memory := 2

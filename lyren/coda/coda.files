@@ -6,6 +6,7 @@ lyren/syntax/text.lyr
 lyren/syntax/fragments.lyr
 lyren/elaborate/marks.lyr
 lyren/elaborate/marked.lyr
+lyren/elaborate/spellings.lyr
 lyren/elaborate/scope.lyr
 lyren/elaborate/report.lyr
 lyren/compiler/layout/extents.lyr

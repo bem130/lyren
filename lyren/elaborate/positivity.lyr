@@ -210,7 +210,7 @@ let positive_body :=
     let found  := match clause with
       | 0 -> strictly_positive b e g value target
       | _ -> strictly_positive b e g (clause_body b clause) target;
-    let _ := pop_bindings e mark;
+    let _ := pop_bindings b e mark;
     let _ := store_word e 20 floor;
     found
   )
@@ -445,7 +445,7 @@ let summarize :=
         positive_alternatives b e g (first_child b (sum_inside b body)) target
       | _ when form = form_record -> positive_fields b e g (record_first b value) target
       | _                         -> strictly_positive b e g body target;
-    let _ := pop_bindings e mark;
+    let _ := pop_bindings b e mark;
     let _ := store_word e 20 floor;
     found = 0
   )
@@ -506,7 +506,7 @@ let check_member :=
       | 5 -> positive_record b e g value target
       | 6 -> strictly_positive b e g (next_sibling b (first_child b value)) target
       | _ -> 0;
-    let _ := pop_bindings e mark;
+    let _ := pop_bindings b e mark;
     let _ := store_word e 20 floor;
     match found with
       | 0 -> 0

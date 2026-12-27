@@ -403,7 +403,7 @@ let finish_clause_erasure :=
   | (b e : bytes) (clause mark : u32) : u32 -> (
     let _ := record_zeros b e clause mark;
     let _ := clear_binding_erasure e mark (binding_count e);
-    pop_bindings e mark
+    pop_bindings b e mark
   )
 
 let record_zeros :=

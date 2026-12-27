@@ -47,14 +47,14 @@ reads the input behind all the others. The group filter must accept it, and
 with one local more it must end with `limit bindings`.
 
 Four more functions each bind 255 pairs of locals, `v09973` and `v37200`,
-whose values read the input `v00096`. All three names start at
-[slot 790](../../../lyren/elaborate/limits.md#local-names). A nested block
+whose values read the input `v00096`. All three names share a
+[bucket](../../../lyren/elaborate/limits.md#local-names). A nested block
 shadows the input with a boolean at binding 512. The match reads the
 boolean and its arms need the three integers back. Both the group filter
 and the checker must accept the unit.
 
 When `f` first calls `g`, the checker still has the input `p1210` of `f`
-on the stack. The input of `g`, `p3250`, starts at the same slot, zero.
+on the stack. The input of `g`, `p8434`, shares its bucket.
 The reference to `p1210` in `g` must give `rejected scope@81`.
 
 Two functions calling one another with the same input give a loop in each
@@ -208,10 +208,11 @@ Each of these changes made the replay fail.
   400 locals on the group filter runs out of native fuel without a
   verdict, `recursion-groups exit 1`.
 - Keeping a chain of all bindings in each of 256 buckets exhausted
-  native fuel on the four functions on Apple silicon. Clearing a slot
-  on every pop gave `rejected scope@13402` on that unit. Ignoring the
-  scope floor or treating the first occupied slot as a match accepted
-  the hidden input in `g`.
+  native fuel on the four functions on Apple silicon. Forgetting the
+  binding that a newer one hides gave `rejected scope@13402` on that
+  unit, and losing the other spellings of a bucket `rejected scope@86`.
+  Ignoring the scope floor or taking the first row of a bucket for every
+  spelling accepted the hidden input in `g`.
 - Searching all prior graphs linearly ran out of native fuel before the
   last ring on Apple silicon. Charging a full scan even for a match gave
   `limit calls@4`. Charging no comparisons let all 33 rings pass.

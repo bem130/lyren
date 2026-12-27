@@ -329,7 +329,7 @@ let walk_arms :=
         | _ when takes_all b e g first ->
           note_condition b e g (first_child b after) false
         | _                            -> 0;
-      let _ := leave_scope e g mark;
+      let _ := leave_scope b e g mark;
       let _ := end_arm g;
       walk_arms b e g (next_sibling b arm) subject returned
     )

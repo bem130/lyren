@@ -542,7 +542,7 @@ let read_calls :=
           let _ := carry_place g value 1;
           walk b e g value
         );
-      let _ := pop_bindings e mark;
+      let _ := pop_bindings b e mark;
       read_calls b e g (i + 1) stop
     )
 

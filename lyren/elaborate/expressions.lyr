@@ -154,7 +154,7 @@ let rest_scope :=
     let _ := end_duties e mark at;
     let _ := drop_stale e mark (binding_count e);
     let _ := drop_names e mark (binding_count e) (current_scope e) at;
-    let _ := pop_bindings e mark;
+    let _ := pop_bindings b e mark;
     let _ := end_value e base held_by_value (opposite (loan_free e ty));
     match elaborate_failed e with
       | true  -> 0

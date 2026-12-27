@@ -285,7 +285,7 @@ let walk_bound :=
   | (b e g : bytes) (ty : u32) : u32 -> (
     let mark := binding_count e;
     let _    := walk_result b e g (bind_binders b e g ty);
-    pop_bindings e mark
+    pop_bindings b e mark
   )
 
 // Bring the names of the binders that start a type in scope and return the
@@ -512,7 +512,7 @@ let type_family :=
     let family     := match parameters with
       | true  -> denotes_type b e g (clause_body b clause)
       | false -> false;
-    let _ := pop_bindings e mark;
+    let _ := pop_bindings b e mark;
     family
   )
 

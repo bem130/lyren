@@ -98,7 +98,7 @@ let product_type :=
           let _     := set_local_index e idx param;
           let (start, on) := with_component e first last ty 0 at;
           let made := product_type b e next start on;
-          let _    := pop_bindings e idx;
+          let _    := pop_bindings b e idx;
           made
         )
         | false -> (

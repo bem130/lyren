@@ -85,8 +85,9 @@ at most eight constants, and one further away is `unsupported expression`. A
 walk through 118 of them trapped without a verdict, and since each step
 searches a name, many divisions by a long chain ran out of native fuel.
 
-The arena takes 432,512 bytes beside the syntax arena, and that of the
-settling filter 682,380. On Apple silicon a 54,776-byte unit of 400
+The arena takes 448,900 bytes beside the syntax arena and the 397,228 bytes of
+the [spellings](#local-names) behind that. The arena of the settling filter
+takes 682,380. On Apple silicon a 54,776-byte unit of 400
 functions, each matching an option with a guarded arm, took 0.48 s of user
 time to read, parse and check in one process. Parsing alone took 0.30 s.
 Before declaration names were hashed, the same unit ran out of native fuel
@@ -94,23 +95,55 @@ after 1.2 s.
 
 ## Local names
 
-The [stack of locals](scope.lyr) indexes the newest binding of each
-spelling in 1,024 slots. The high ten bits of the mixed source sum choose
-the first slot. The next nine choose an odd stride, relatively prime to
-1,024. At most 512 slots are occupied, so a lookup reaches a match or an
-empty slot in at most 513 probes. A match compares the spelling and a
-lookup sees the binding only if it lies within the current scope.
+A check looks most names up several times. [spellings.lyr](spellings.lyr) gives each
+spelling a row of eight bytes and each node a word for the row of its name, so only the
+first lookup of a node reads its text. The rows whose source sums agree in their low ten
+bits are in one of 1,024 buckets. A first lookup walks through its bucket, and each row
+that it leaves behind takes a step. The tables stand behind the syntax arena.
 
-Each push saves the slot and its old binding. A pop restores both in
-constant time. Restoring an empty slot leaves no hole in a search path
-since every binding added after that slot filled has already left.
-Two slots and one saved pair take five bytes per binding, 2,560 in all.
+The row has the number of the newest binding with this spelling, and a
+[lookup](scope.lyr) sees it only if it lies within the current scope. It also has what
+the last search among the declarations found and for which module. That stays true, since
+no name is looked up before all declarations are there.
 
-The old 256 chains replaced a walk through every binding. For 300 locals
-each reading the input they cut the checker from 558 to 77 million B0
-instructions and the group filter from 2,899 to 126 million. But when all
-the names landed in one chain, each read could still pass every shadowed
-binding. Four functions with alternating names in
-[suite 43](../../tests/compiler/recursion/) exhausted the group filter's
-native fuel on Apple silicon. Each function now needs only three slots
-for those names and the input.
+Each push saves the row and the binding that it hides in four bytes of its own. A pop
+restores the row in constant time.
+
+Three designs came before. A walk through every binding was the first, and 256 chains of
+bindings the second. For 300 locals each reading the input they cut the checker from 558
+to 77 million B0 instructions and the group filter from 2,899 to 126 million. But when
+all the names landed in one chain, each read could still pass every shadowed binding.
+Four functions with alternating names in [suite 43](../../tests/compiler/recursion/)
+exhausted the group filter's native fuel on Apple silicon. The third held the newest
+binding of each spelling in 1,024 slots and found it by double hashing, but every lookup
+added up the text of the name again.
+
+## Cost of a check
+
+Four changes in December 2026 made a check shorter. They change no answer, except that a
+unit which just ended with `limit steps` can fit now.
+
+- The rows of the spellings above.
+- The question whether the type of a function [names a vector](vectors.lyr) walked into
+  the same types at each use. A walk that finds none, no unknown and no sum that is still
+  being read now marks what it met, and no later walk looks into it.
+- The [end of a declaration](numerals.lyr) takes up to eight types in one step to find
+  those of numerals and of texts.
+- [holds_part](types.lyr), which every walk over types asks, and
+  [free_within](loan_types.lyr) compare a kind with fewer numbers.
+
+| Unit | Instructions before | after | Time before | after |
+| --- | ---: | ---: | ---: | ---: |
+| A map with 2,000 keys | 45.7 million | 36.6 million | 5.74 ms | 4.98 ms |
+| `split` of a text | 7.2 million | 6.8 million | 1.38 ms | 1.34 ms |
+| 40 of the slowest units here | 1,942 million | 1,752 million | 276 ms | 252 ms |
+
+The times are the shortest of 150 runs, for the 40 units together of 30 each, on a cloud
+machine with an Intel Xeon of 2.1 GHz. When this was repeated, the map gained between 9
+and 16 % and the 40 units 7 to 9 %. What `split` gains is less than the runs differ.
+
+`lyr build` for a program asked the checker twice, once for its image and once for the
+image with the marks. It now [asks for the marks alone](../cli/next.lyr), which stand
+behind the same image. With all of this a build of the map takes 61.5 ms of processor
+time in place of 70.2. The two runs were side by side before, so on the clock it only
+went from 56.0 to 54.6 ms, which is about what two runs of the same tools differ by.

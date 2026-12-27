@@ -268,7 +268,7 @@ let say_numbered_arms :=
     let _ := say_expression b e o (clause_body b arm);
     let _ := outdent o;
     let _ := put_byte o 41;
-    let _ := pop_bindings e count;
+    let _ := pop_bindings b e count;
     match later with
       | 0 -> 0
       | _ -> say_numbered_arms b e o node value t later (number + 1) arms at

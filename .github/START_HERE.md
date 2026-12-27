@@ -75,10 +75,10 @@ reaches `limit calls@75624` after 96 rings of ten two-input functions.
 When changing the order of graph meetings, check the first call site
 in the two-function loop and the limits for one to four inputs.
 
-The [local name table](../lyren/elaborate/limits.md#local-names) shares
-five bytes per binding between two slots and a saved pair. Suite 43 checks
-colliding names, restoring a shadowed input at binding 512 and hiding a
-caller's input when checking a later declaration.
+The [names of the checker](../lyren/elaborate/limits.md#local-names) are found by a row
+for each spelling, which also keeps the newest binding and the declaration. Suite 43
+checks colliding names, restoring a shadowed input at binding 512 and hiding a caller's
+input when checking a later declaration.
 
 The [generator](../lyren/generate/limits.md#local-names) uses the last
 push into a bucket as an upper bound on a local search. Keep the scope

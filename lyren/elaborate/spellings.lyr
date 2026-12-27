@@ -1,0 +1,65 @@
+// Locals and declarations are found by the spelling of a name, and a check looks most
+// names up several times. So each spelling that was looked up has a row, and each node a
+// word for the row of its name, both behind the tree. Only the first lookup of a node
+// reads its text.
+//
+// A row takes two words: the number of a node with this spelling and in the upper half
+// the number of the next row of the same bucket, or zero, then what scope.lyr keeps of
+// the spelling. Row zero is that of a node outside the tree. A filter that joins this
+// file takes spelled_tree_size bytes for its tree.
+let spelled_base    := syntax_arena_size
+
+let spelled_heads   := spelled_base + syntax_node_limit * 4
+
+let spelled_buckets := 1024
+
+// How many rows there are beside row zero.
+let spelled_count     := spelled_heads + spelled_buckets * 4
+
+let spelled_rows      := spelled_count + 4
+
+let spelled_tree_size := spelled_rows + syntax_node_limit * 8 + 8
+
+let spelled_row :=
+  | (number : u32) : u32 -> spelled_rows + number * 8
+
+// The row of the spelling of a name.
+let spelling :=
+  | (b e : bytes) (name : u32) : u32 -> (
+    let number := (name - syntax_node_base) / 20;
+    let known  := match number < syntax_node_limit with
+      | true  -> load_word b (spelled_base + number * 4)
+      | false -> spelled_rows;
+    match known with
+      | 0 -> (
+        let sum := source_sum b (node_start b name) (node_end b name) 0;
+        let at  := spelled_heads + sum % spelled_buckets * 4;
+        let row := row_in_bucket b e name (load_word b at) at;
+        let _   := store_word b (spelled_base + number * 4) row;
+        row
+      )
+      | _ -> known
+  )
+
+// Look for the spelling in the rows of a bucket from this number on. A new row becomes
+// the first one. An answer to a step limit is no row that counts.
+let row_in_bucket :=
+  | (b e : bytes) (name number head : u32) : u32 -> (
+    let row   := spelled_row number;
+    let word  := load_word b row;
+    let other := syntax_node_base + word % 65536 * 20;
+    match number with
+      | 0 -> (
+        let made := load_word b spelled_count + 1;
+        let _    := store_word b spelled_count made;
+        let node := (name - syntax_node_base) / 20;
+        let next := load_word b head * 65536;
+        let _    := store_word b (spelled_row made) (node + next);
+        let _    := store_word b head made;
+        spelled_row made
+      )
+      | _ when same_name b name other -> row
+      | _ when elaborate_step e (node_start b name) ->
+        row_in_bucket b e name (word / 65536) head
+      | _                                           -> spelled_rows
+  )

@@ -387,7 +387,7 @@ let say_block :=
     let _     := say_steps b e o (first_child b node);
     let _     := outdent o;
     let _     := line o ")";
-    pop_bindings e count
+    pop_bindings b e count
   )
 
 let say_steps :=

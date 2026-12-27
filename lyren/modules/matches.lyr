@@ -220,7 +220,7 @@ let say_opened :=
         say o "; "
       );
     let _ := say_expression b e o (clause_body b arm);
-    pop_bindings e count
+    pop_bindings b e count
   )
 
 // A name that takes the whole subject is one more name for it.
@@ -266,7 +266,7 @@ let say_optional :=
     let _ := name_whole b e o (arm_head b none) node;
     let _ := say_body b e o none;
     let _ := outdent o;
-    pop_bindings e count
+    pop_bindings b e count
   )
 
 // The first arm for some or none, given by its code.
@@ -306,7 +306,7 @@ let say_truths :=
       | 0 -> unsupported e missing_pattern at
       | _ -> name_whole b e o (arm_head b second) node;
     let _ := say_body b e o second;
-    pop_bindings e count
+    pop_bindings b e count
   )
 
 // The arms of a number, or of a bool that has guards. S0 ends such a match with _, which
@@ -334,7 +334,7 @@ let say_guarded :=
           say_expression b e o (first_child b guard)
         );
       let _ := say_body b e o arm;
-      let _ := pop_bindings e count;
+      let _ := pop_bindings b e count;
       say_guarded b e o node (next_sibling b arm) at
     )
 
@@ -348,7 +348,7 @@ let say_variants :=
     let _       := say_named b e o (declaration_name e constructor) at;
     let _       := say_payload b e o node arm (0 < payload) at;
     let _       := say_body b e o arm;
-    let _       := pop_bindings e count;
+    let _       := pop_bindings b e count;
     match later with
       | 0 -> 0
       | _ -> say_variants b e o node t later arms at
@@ -409,7 +409,7 @@ let say_tested :=
     let _ := say_return b e o (clause_body b arm) failing;
     let _ := outdent o;
     let _ := put_byte o 41;
-    let _ := pop_bindings e count;
+    let _ := pop_bindings b e count;
     match ends with
       | true  -> 0
       | false -> match later with
@@ -438,5 +438,5 @@ let say_guard :=
     let _     := say_opens b e o pattern node at;
     let _     := say_expression b e o (first_child b guard);
     let _     := put_byte o 41;
-    pop_bindings e count
+    pop_bindings b e count
   )

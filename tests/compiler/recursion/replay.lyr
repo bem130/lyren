@@ -406,7 +406,7 @@ let locals_verdict :=
     case_require "many locals" line (same_bytes start expected) "another verdict"
   )
 
-// All three spellings start at slot 790. The last binding shadows the
+// All three spellings share a bucket. The last binding shadows the
 // input with a bool. The arm after the block must see the u32 again.
 let write_collisions :=
   | (fd i : u32) (lines tail : bytes) : u32 -> match i with
@@ -437,12 +437,12 @@ let collision_verdict :=
   )
 
 // Checking g on its first use leaves f's input below the scope floor.
-// Its name starts at slot zero, as does the different name of g's input.
+// Its name shares a bucket with the different name of g's input.
 let hidden_local :=
   | (dir buffer said : bytes) : u32 -> (
     let path  := append_bytes dir "recursion-hidden.lyr";
     let f     := "let f :=\n  | (p1210 : u32) : u32 -> g p1210\n\n";
-    let g     := "let g :=\n  | (p3250 : u32) : u32 -> p1210\n";
+    let g     := "let g :=\n  | (p8434 : u32) : u32 -> p1210\n";
     let _     := save path (append_bytes f g);
     let image := program_image dir buffer path;
     let line  := checked_line dir buffer said "hidden local" image (grouped "");

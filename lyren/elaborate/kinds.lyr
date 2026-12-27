@@ -460,7 +460,7 @@ let number_walk :=
     let walk := load_word e elaborate_walks % 255 + 1;
     let _    := store_word e elaborate_walks walk;
     let _    := match walk with
-      | 1 -> clear_words e elaborate_walk_base elaborate_arena_size
+      | 1 -> clear_words e elaborate_walk_base elaborate_plain_base
       | _ -> 0;
     walk
   )

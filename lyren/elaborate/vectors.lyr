@@ -236,20 +236,39 @@ let keeps_plain :=
 // The first word of a question about elements, which is no type.
 let asks_elements := 4294967295
 
+// Nonzero once a walk met a part that may still change: an unknown, solved or not, since a
+// trial takes solutions back, or a sum that is being declared.
+let elements_open   := elaborate_arena_size - 4
+
+let keeps_plainness := 0
+
 // The type of a generic function may name a vector of what a parameter stands for, or
 // f a, where f may be vector. Only the end of the declaration around a use tells them,
 // see answer_types. A vector that only the type of the use has was asked about where the
 // program made it.
 let ask_elements :=
-  | (e : bytes) (declared used at : u32) : u32 ->
+  | (e : bytes) (declared used at : u32) : u32 -> (
+    let _ := store_word e elements_open 0;
     match names_elements e declared (number_walk e) with
-      | false -> 0
       | true  -> add_question e asks_elements used at
+      | false -> match load_word e elements_open with
+        | 0 -> (
+          let _ := names_elements e declared keeps_plainness;
+          0
+        )
+        | _ -> 0
+  )
 
 // Whether a type names a vector, or f a, also in what a sum or a record holds. A type
 // may have one part in many places, and the walk with this number looks into each once.
+// A walk that found nothing and no part that may still change goes again under the number
+// keeps_plainness. It marks each type that it meets, and no later walk looks into one.
+// The marks stay true, since arenas.lyr takes back only types that no use has met.
 let names_elements :=
   | (e : bytes) (ty walk : u32) : bool -> (
+    let _ := match type_kind e ty with
+      | 11 -> store_word e elements_open 1
+      | _  -> 0;
     let t    := resolve e ty;
     let kind := type_kind e t;
     let part := match true with
@@ -260,13 +279,26 @@ let names_elements :=
       | _ when kind = type_vector  -> true
       | _ when kind = type_applied -> true
       | _ when waits e t           -> true
-      | _ when seen e t walk       -> false
+      | _ when met_plain e t walk  -> false
       | _ when elements_held e t walk -> true
       | _ when part = 0               -> false
       | _ when elements_beside e part walk  -> true
       | _ when opposite (holds_second kind) -> false
       | _ when elaborate_step e 0           -> names_elements e (type_second e t) walk
       | _                                   -> true
+  )
+
+let met_plain :=
+  | (e : bytes) (t walk : u32) : bool -> (
+    let place := elaborate_plain_base + (t - elaborate_type_base) / 16;
+    match get (e, place) with
+      | 0 -> match walk with
+        | 0 -> (
+          let _ := put (e, place, 1);
+          false
+        )
+        | _ -> seen e t walk
+      | _ -> true
   )
 
 let elements_beside :=
@@ -278,12 +310,16 @@ let elements_beside :=
       named
     )
 
-// The same for the fields of a record and what a declared sum holds.
+// The same for the fields of a record and what a declared sum holds, which may still be
+// read.
 let elements_held :=
   | (e : bytes) (t walk : u32) : bool -> match type_kind e t with
     | 16 -> elements_in_fields e (type_first e t) walk
     | 43 -> (
       let index := type_second e t;
+      let _     := match declaration_state e index with
+        | 2 -> 0
+        | _ -> store_word e elements_open 1;
       match family_record e index with
         | true  -> elements_in_fields e (declared_first e index) walk
         | false -> elements_in_payloads e index (first_constructor e index) walk

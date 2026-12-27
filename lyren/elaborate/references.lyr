@@ -372,7 +372,7 @@ let walk_levels :=
 // and each part of a product the size of the value's part in its position.
 let walk_sequence :=
   | (b e g : bytes) (element mark returned : u32) : u32 -> match element with
-    | 0 -> leave_scope e g mark
+    | 0 -> leave_scope b e g mark
     | _ -> (
       let patterns := first_child b element;
       let next     := next_sibling b element;
@@ -455,7 +455,7 @@ let walk_clauses :=
       let _ := place_stage b e g list clause;
       let _ := bind_inputs b e g (first_child b patterns) first;
       let _ := walk_guarded b e g (next_sibling b patterns);
-      let _ := leave_scope e g mark;
+      let _ := leave_scope b e g mark;
       let _ := keep_facts g facts;
       walk_clauses b e g list (next_sibling b clause)
     )
@@ -550,7 +550,7 @@ let walk_payload :=
     let _     := match parts = payload with
       | true  -> 0
       | false -> walk_parts b e g (next_sibling b payload);
-    pop_bindings e mark
+    pop_bindings b e mark
   )
 
 let walk_parts :=
@@ -634,7 +634,7 @@ let read_references :=
       | 5 -> walk_record b e g value
       | 7 -> 0
       | _ -> walk b e g value;
-    let _ := pop_bindings e mark;
+    let _ := pop_bindings b e mark;
     set_row_word g index 12 (load_word g 0)
   )
 

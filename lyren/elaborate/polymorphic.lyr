@@ -59,7 +59,7 @@ let polymorphic_type :=
     let bound := binding_count e;
     let body  := type_of_tree b e written;
     let named := bound < binding_count e;
-    let _     := pop_bindings e mark;
+    let _     := pop_bindings b e mark;
     let at    := node_start b node;
     match true with
       | _ when elaborate_failed e -> 0

@@ -155,19 +155,36 @@ let numeral_walk := (
   | take_default
 )
 
+// Most types are of no numeral, so a step passes up to eight of them.
 let each_numeral :=
-  | (b e : bytes) (t : u32) (walk : numeral_walk) : u32 -> match true with
-    | _ when t = load_word e 12            -> 0
-    | _ when opposite (elaborate_step e 0) -> 0
-    | _ -> (
-      let _ := match type_kind e t with
-        | 50 -> match type_first e t with
-          | 0 -> still_open b e t walk
-          | _ -> solved_numeral b e t walk
-        | 18 -> close_literal b e t walk
-        | _  -> 0;
-      each_numeral b e (t + 16) walk
-    )
+  | (b e : bytes) (t : u32) (walk : numeral_walk) : u32 -> (
+    let last := load_word e 12;
+    let stop := match last - t < 128 with
+      | true  -> last
+      | false -> t + 128;
+    let next := next_numeral e t stop;
+    match true with
+      | _ when t = last -> 0
+      | _ when opposite (elaborate_step e 0) -> 0
+      | _ when next = stop -> each_numeral b e stop walk
+      | _ -> (
+        let _ := match type_kind e next with
+          | 18 -> close_literal b e next walk
+          | _  -> match type_first e next with
+            | 0 -> still_open b e next walk
+            | _ -> solved_numeral b e next walk;
+        each_numeral b e (next + 16) walk
+      )
+  )
+
+// The first type of a numeral or of a text from t on, or stop.
+let next_numeral :=
+  | (e : bytes) (t stop : u32) : u32 -> match t = stop with
+    | true  -> stop
+    | false -> match type_kind e t with
+      | 50 -> t
+      | 18 -> t
+      | _  -> next_numeral e (t + 16) stop
 
 // A name fixes the type of a text, and so does the end of a declaration.
 let close_literal :=

@@ -66,7 +66,7 @@ let check_predicate :=
           | true  -> 0
           | false -> reject_rule e rule_type (node_start b pattern);
         let _ := check_claim b e body;
-        pop_bindings e mark
+        pop_bindings b e mark
       )
   )
 
