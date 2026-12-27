@@ -116,16 +116,14 @@ let each_part :
     )
 ```
 
-The file is closed when the function comes back, also with an `err`, and when it has no
-room, since `open` catches `oom` and fails with it again. What closing it answers is not
-told: all that was read is there. The function has the file on loan, so the checker lets
+The file closes when the function returns, even with an `err`, when it raises
+a failure and when its task is cancelled. The [recorded run](../../../tests/next/scan/cleanup.run)
+checks that the close precedes the next open. The answer of `close_file` is
+discarded. The function has the file on loan, so the checker lets
 nothing use it later, see [outlives.lyr](../../../tests/next/scan/outlives.lyr).
 [closed.lyr](../../../tests/next/scan/closed.lyr) opens more files than a process may have
 at once.
 
-- **Another failure closes nothing.** If the function fails with one of its own, as in
-  `/ fail missing_name`, or if a `race` drops the task inside of it, the file stays open
-  until the program ends. Give such a cause as the answer.
 - **A number is no proof.** `opened 5` stands for whatever file has that number, as with
   a [connection](tcp.md#what-this-version-does-not-do).
 - **A program that starts meanwhile** has the open file too, as one that C starts.

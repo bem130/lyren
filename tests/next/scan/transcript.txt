@@ -40,6 +40,26 @@ it is a directory
 there is no such file
 value ()
 [0]
+$ exec --host cleanup.run cleanup.lyr
+failed 7
+no room
+opened
+won 2
+value ()
+[0]
+$ exec --host rejected.run cleanup.lyr
+there is no such file
+there is no such file
+won 0
+value ()
+[0]
+$ exec --native cleanup.lyr
+failed 7
+no room
+opened
+won 2
+value ()
+[0]
 $ exec --native closed.lyr
 3000, 30000, 300000
 value ()

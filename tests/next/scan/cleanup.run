@@ -1,0 +1,6 @@
+open_file "cleanup.lyr" = ok 3
+close_file 3 = err 5
+open_file "cleanup.lyr" = ok 3
+close_file 3 = ok ()
+open_file "cleanup.lyr" = ok 3
+close_file 3 = ok ()
