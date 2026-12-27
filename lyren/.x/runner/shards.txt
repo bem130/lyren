@@ -317,6 +317,7 @@ operations/unicode/units.lyr
 ownership/allocation/callbacks.lyr
 ownership/allocation/escapes.lyr
 ownership/allocation/owners.lyr
+ownership/allocation/products.lyr
 ownership/allocation/storage.lyr
 ownership/allocation/values.lyr
 ownership/allocation/vector_appends.lyr

@@ -1,0 +1,19 @@
+// attack: the other box lives on the heap but the returned one needs near
+// source: own
+// expect: rejected region
+
+let turn : (box u32, box u32) -> (box u32, box u32) :=
+  | (a, b) -> (b, a)
+
+let main :=
+  | () -> (
+    let kept := (
+      let near := arena 4;
+      let x := with (alloc near) (box (u32 3));
+      let y := box (u32 7);
+      let (left, right) := turn (x, y);
+      right
+    );
+    let box n := kept;
+    n
+  )

@@ -1,6 +1,6 @@
 // attack: a function puts the box of the arena behind the one that may leave
 // source: own
-// expect: unsupported region
+// expect: rejected region
 
 let turn : (box u32, box u32) -> (box u32, box u32) :=
   | (a, b) -> (b, a)

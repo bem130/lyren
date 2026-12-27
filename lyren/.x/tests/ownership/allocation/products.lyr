@@ -1,0 +1,292 @@
+// MEM.ALLOC - chapter 25, Regions and checking. A call can return its
+// inputs in a different order. Only y may leave near. Discard the other
+// box inside the sequence, or return both to test the whole result.
+
+let second_out := (
+  id := "MEM.ALLOC.324",
+  source := raw """
+    let turn : (box u32, box u32) -> (box u32, box u32) :=
+      | (a, b) -> (b, a)
+
+    let main :=
+      | () -> (
+        let far := arena 4;
+        let kept := (
+          let near := arena 4;
+          let x := with (alloc near) (box (u32 3));
+          let y := with (alloc far) (box (u32 7));
+          let (left, right) := turn (x, y);
+          right
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := region,
+    at := (line := 12, text := "right"),
+    message := "The result still holds the box allocated in near.",
+  ),
+)
+
+let first_kept := (
+  id := "MEM.ALLOC.325",
+  source := raw """
+    let turn : (box u32, box u32) -> (box u32, box u32) :=
+      | (a, b) -> (b, a)
+
+    let main :=
+      | () -> (
+        let far := arena 4;
+        let kept := (
+          let near := arena 4;
+          let x := with (alloc near) (box (u32 3));
+          let y := with (alloc far) (box (u32 7));
+          let (left, right) := turn (x, y);
+          left
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "7",
+    drops := ("main", "main"),
+    destroys := ("box", "box"),
+    native := pass,
+  ),
+)
+
+let first_out := (
+  id := "MEM.ALLOC.326",
+  source := raw """
+    let turn : (box u32, box u32) -> (box u32, box u32) :=
+      | (a, b) -> (a, b)
+
+    let main :=
+      | () -> (
+        let far := arena 4;
+        let kept := (
+          let near := arena 4;
+          let x := with (alloc near) (box (u32 3));
+          let y := with (alloc far) (box (u32 7));
+          let pair := (x, y);
+          let (left, right) := turn pair;
+          left
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := region,
+    at := (line := 13, text := "left"),
+    message := "The result still holds the box allocated in near.",
+  ),
+)
+
+let second_kept := (
+  id := "MEM.ALLOC.327",
+  source := raw """
+    let turn : (box u32, box u32) -> (box u32, box u32) :=
+      | (a, b) -> (a, b)
+
+    let main :=
+      | () -> (
+        let far := arena 4;
+        let kept := (
+          let near := arena 4;
+          let x := with (alloc near) (box (u32 3));
+          let y := with (alloc far) (box (u32 7));
+          let pair := (x, y);
+          let (left, right) := turn pair;
+          right
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "7",
+    drops := ("main", "main"),
+    destroys := ("box", "box"),
+    native := pass,
+  ),
+)
+
+let both_out := (
+  id := "MEM.ALLOC.328",
+  source := raw """
+    let turn : (box u32, box u32) -> (box u32, box u32) :=
+      | (a, b) -> (b, a)
+
+    let main :=
+      | () -> (
+        let far := arena 4;
+        let kept := (
+          let near := arena 4;
+          let x := with (alloc near) (box (u32 3));
+          let y := with (alloc far) (box (u32 7));
+          turn (x, y)
+        );
+        let (box n, _) := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := region,
+    at := (line := 11, text := "turn"),
+    message := "The result still holds the box allocated in near.",
+  ),
+)
+
+let twice_kept := (
+  id := "MEM.ALLOC.329",
+  source := raw """
+    let turn : (box u32, box u32) -> (box u32, box u32) :=
+      | (a, b) -> (b, a)
+
+    let main :=
+      | () -> (
+        let far := arena 4;
+        let kept := (
+          let near := arena 4;
+          let x := with (alloc near) (box (u32 3));
+          let y := with (alloc far) (box (u32 7));
+          let (left, right) := turn (turn (x, y));
+          right
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "7",
+    drops := ("main", "main"),
+    destroys := ("box", "box"),
+    native := pass,
+  ),
+)
+
+let twice_out := (
+  id := "MEM.ALLOC.330",
+  source := raw """
+    let turn : (box u32, box u32) -> (box u32, box u32) :=
+      | (a, b) -> (b, a)
+
+    let main :=
+      | () -> (
+        let far := arena 4;
+        let kept := (
+          let near := arena 4;
+          let x := with (alloc near) (box (u32 3));
+          let y := with (alloc far) (box (u32 7));
+          let (left, right) := turn (turn (x, y));
+          left
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := region,
+    at := (line := 12, text := "left"),
+    message := "The result still holds the box allocated in near.",
+  ),
+)
+
+let inline_kept := (
+  id := "MEM.ALLOC.331",
+  source := raw """
+    let turn : (box u32, box u32) -> (box u32, box u32) :=
+      | (a, b) -> (b, a)
+
+    let main :=
+      | () -> (
+        let far := arena 4;
+        let kept := (
+          let near := arena 4;
+          let (left, right) := turn (
+            with (alloc near) (box (u32 3)),
+            with (alloc far) (box (u32 7))
+          );
+          left
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "7",
+    drops := ("main", "main"),
+    destroys := ("box", "box"),
+    native := pass,
+  ),
+)
+
+let inline_out := (
+  id := "MEM.ALLOC.332",
+  source := raw """
+    let turn : (box u32, box u32) -> (box u32, box u32) :=
+      | (a, b) -> (b, a)
+
+    let main :=
+      | () -> (
+        let far := arena 4;
+        let kept := (
+          let near := arena 4;
+          let (left, right) := turn (
+            with (alloc near) (box (u32 3)),
+            with (alloc far) (box (u32 7))
+          );
+          right
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := region,
+    at := (line := 13, text := "right"),
+    message := "The result still holds the box allocated in near.",
+  ),
+)

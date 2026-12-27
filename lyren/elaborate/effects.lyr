@@ -424,7 +424,8 @@ let handled_scope :
 // A scope where a type is expected, which its body may meet, see scope_body.
 let scope_against : bytes -> bytes -> u32 -> u32 -> u32 -> bool :=
   | b e node expected how -> match descend_by e 6 (node_start b node) with
-      | true  -> unify e expected (ascend_by e 6 (synth_scope b e node how expected))
+      | true  -> ascend_by e 6 (synth_scope b e node how expected)
+        |> note_placed e node (resolve e expected) |> unify e expected
       | false -> false
 
 // The body checks against the type expected of its value, or gives its own

@@ -4,7 +4,7 @@ What the [checker](README.md) asks of arenas, beside the
 [other rules](rules.md). A box or a [vector](vectors.md) may not outlive the
 arena that serves it, as
 [regions and checking](../.x/spec/25-placement.md#regions-and-checking)
-asks. What this page says of a box holds for a vector too. Six files follow an
+asks. Most rules apply to both boxes and vectors. These files follow an
 arena through the values that keep it.
 
 - [regions.lyr](regions.lyr) records in the type of a box or a vector the
@@ -14,6 +14,8 @@ arena through the values that keep it.
   its kind.
 - [owners.lyr](owners.lyr) says what becomes of that arena where the value
   goes: into a name, a call, an arm, a clause value or a signature.
+- [product_regions.lyr](product_regions.lyr) follows the boxes that a
+  [direct call returns in a product](#boxes-returned-in-a-product).
 - [storage.lyr](storage.lyr) checks the scopes of a handler `alloc p`,
   [writes.lyr](writes.lyr) the writes and the calls, and
   [raises.lyr](raises.lyr) the failures.
@@ -62,6 +64,26 @@ that leaves the local arena:
 - A call gives a type parameter one type, and a parameter that stands for `box`
   one region. So `pick old new` for `pick : f a -> f a -> f a` gives a box of the
   arena that ends first, see [higher kinds](declarations.md#higher-kinds).
+
+## Boxes returned in a product
+
+For `turn (x, y)` where `turn` has one clause `| (a, b) -> (b, a)`,
+the first box keeps the arena of `y` and the second keeps that of `x`.
+If only `x` needs the local arena, take the pair apart inside the scope.
+The first box can leave on its own. Returning both boxes and discarding
+the second after the scope would be too late.
+
+The checker follows each returned name to its input binder, then reads the
+corresponding argument's type. A literal product, a local that owns the
+product and a nested call can all supply those types. An allocation scope
+that is checked against a parameter keeps the actual box region on its
+node. Each call builds its own result type. See the
+[examples and controls](../.x/tests/ownership/allocation/products.lyr).
+
+This rule covers a direct call with one product input and a product of
+names as its body. Each component that can keep storage must be a box
+whose payload keeps none. A local function, alternative bodies or an
+uncertain source still require the conservative check below.
 
 ## What is unsupported
 

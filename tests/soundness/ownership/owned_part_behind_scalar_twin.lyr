@@ -1,0 +1,20 @@
+// attack: the outer box survives the call beside the scalar
+// source: own
+// expect: value 7
+
+let turn : (box u32, box u32, u32) -> (box u32, box u32, u32) :=
+  | (a, b, c) -> (b, a, c)
+
+let main :=
+  | () -> (
+    let far := arena 4;
+    let kept := (
+      let near := arena 4;
+      let x := with (alloc near) (box (u32 3));
+      let y := with (alloc far) (box (u32 7));
+      let (left, right, _) := turn (x, y, 3);
+      left
+    );
+    let box n := kept;
+    n
+  )

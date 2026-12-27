@@ -1,0 +1,171 @@
+// A direct call may just rearrange boxes. Follow the checked bindings of
+// the names it returns, never the order of equal types or their spellings.
+// Zero means the ordinary approximation in call_result still applies.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+
+// When checking against a parameter, the node initially records only
+// the expected type. Keep the actual regions on an allocation scope or
+// nested call so an enclosing call can use them without evaluating it again.
+let note_placed : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | e node target ty -> match true with
+    | _ when load_word e region_seen = 0 -> ty
+    | _ when elaborate_failed e          -> ty
+    | _ -> match type_kind e target with
+      | 44 -> note_arenas e node ty type_product
+      | 29 -> note_arenas e node ty type_box
+      | _  -> ty
+
+let note_arenas : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | e node ty kind -> match true with
+    | _ when opposite (type_kind e (resolve e ty) = kind) -> ty
+    | _ when arena_of e ty = 0 -> ty
+    | _                        -> mark_type e node ty
+
+let returned_product : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b e head argument ty -> (
+    let result := resolve e ty;
+    let word   := load_word e region_given;
+    match true with
+      | _ when opposite (type_kind e result = type_product) -> 0
+      | _ when word = 0 -> 0
+      | _ when opposite (word = arena_ending word)     -> 0
+      | _ when opposite (node_kind b head = tree_name) -> 0
+      | _ when argument = 0                -> 0
+      | _ when 0 < next_sibling b argument -> 0
+      | _ -> (
+        let index := load_half e (mark_row head + 2) - declared_mark - 1;
+        match index < declaration_count e with
+          | false -> 0
+          | true  -> (
+            let clause := only_clause b (declaration_value e index);
+            product_clause b e clause (unwrapped b argument) result (node_start b head)
+          )
+      )
+  )
+
+let product_clause : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b e clause argument result at -> match clause with
+    | 0 -> 0
+    | _ -> (
+      let patterns := first_child b clause;
+      let input    := explicit_from b (first_child b patterns);
+      let tuple    := unwrapped b input;
+      let values   := unwrapped b (clause_body b clause);
+      match true with
+        | _ when input = 0                -> 0
+        | _ when 0 < next_sibling b input -> 0
+        | _ when opposite (node_kind b tuple = tree_tuple)  -> 0
+        | _ when opposite (node_kind b values = tree_tuple) -> 0
+        | _ -> product_outputs b e (first_child b tuple) argument
+          (first_child b values) result at
+    )
+
+// The output type supplies the labels and payload types. Rebuild it only
+// when every component has a known source. Never edit the signature.
+let product_outputs : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b e inputs argument item result at -> match true with
+    | _ when item = 0               -> 0
+    | _ when result = 0             -> 0
+    | _ when opposite (branch e at) -> 0
+    | _ -> (
+      let name   := unwrapped b (component_value b item);
+      let part   := resolve e (type_first e result);
+      let output := forwarded_part b e inputs argument name part at;
+      let next   := next_sibling b item;
+      let rest   := type_second e result;
+      let made   := match true with
+        | _ when output = 0      -> 0
+        | _ when next + rest = 0 -> rebuilt e result (noted_word e result) output 0 at
+        | _ -> match product_outputs b e inputs argument next rest at with
+          | 0    -> 0
+          | tail -> rebuilt e result (noted_word e result) output tail at;
+      ascend e made
+    )
+
+// A scalar carries no storage. For a box keep the checked payload type
+// and substitute just the region of the source slot. A nested owner
+// would also need its own origin.
+let forwarded_part : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b e inputs argument name part at -> match true with
+    | _ when opposite (node_kind b name = tree_name) -> 0
+    | _ when opposite (can_keep e part)              -> part
+    | _ when opposite (type_kind e part = type_box)  -> 0
+    | _ when can_keep e (type_first e part)          -> 0
+    | _ -> match product_source b e inputs argument name with
+      | 0      -> 0
+      | source -> with_region e part (type_second e source) at
+
+// A literal tuple was checked component by component against the input.
+// A named tuple or a nested call carries its components in its own type.
+let product_source : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b e inputs argument name -> (
+    let mark := load_half e (mark_row name + 2);
+    match true with
+      | _ when mark = 0                 -> 0
+      | _ when declared_mark < mark + 1 -> 0
+      | _ -> (
+        let binder := syntax_node_base + (mark - 1) * 20;
+        match node_kind b argument with
+          | 9 -> supplied_part b e inputs binder (first_child b argument) 0
+          | 1 -> supplied_part b e inputs binder 0 (noted_type e argument)
+          | 7 -> supplied_part b e inputs binder 0 (noted_type e argument)
+          | _ -> 0
+      )
+  )
+
+let supplied_part : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b e input binder item product -> match true with
+    | _ when input = 0 -> 0
+    | _ when opposite (elaborate_step e 0) -> 0
+    | _ when 0 < item    -> match component_value b input = binder with
+      | true  -> (
+        let value := unwrapped b (component_value b item);
+        let ty    := noted_type e value;
+        match node_kind b value with
+          | 1  -> input_box e ty (local_type b e value = ty)
+          | 28 -> input_box e ty false
+          | 7  -> input_box e ty false
+          | _  -> 0
+      )
+      | false -> supplied_part b e (next_sibling b input) binder (next_sibling b item) 0
+    | _ when product = 0 -> 0
+    | _ when opposite (type_kind e product = type_product) -> 0
+    | _ when component_value b input = binder ->
+      input_box e (resolve e (type_first e product)) false
+    | _ -> supplied_part b e (next_sibling b input) binder 0 (type_second e product)
+
+// A name with no region of its own, such as a heap box, brings no
+// local storage. An expected type with no region proves nothing.
+let input_box : bytes -> u32 -> bool -> u32 :=
+  | e ty named -> match true with
+    | _ when ty = 0 -> 0
+    | _ when opposite (type_kind e ty = type_box) -> 0
+    | _ -> (
+      let region := type_second e ty;
+      match true with
+        | _ when can_keep e (type_first e ty) -> 0
+        | _ when region = 0 -> match named with
+          | true  -> ty
+          | false -> 0
+        | _ when region < elaborate_type_base                -> 0
+        | _ when opposite (type_kind e region = type_region) -> 0
+        | _ when region_end e region = 0 -> 0
+        | _                              -> ty
+    )
+
+// A whole product escapes even if its caller will discard the short-lived
+// component. At least one actual box must prove the dependency.
+let product_needs : bytes -> u32 -> u32 -> bool :=
+  | e product end -> match true with
+    | _ when product = 0 -> false
+    | _ when opposite (type_kind e product = type_product) -> false
+    | _ when opposite (elaborate_step e 0)                 -> false
+    | _ -> (
+      let part := resolve e (type_first e product);
+      match input_box e part false with
+        | 0 -> product_needs e (type_second e product) end
+        | _ when region_end e (type_second e part) = end -> true
+        | _ -> product_needs e (type_second e product) end
+    )

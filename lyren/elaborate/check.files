@@ -109,6 +109,7 @@ lyren/elaborate/storage.lyr
 lyren/elaborate/writes.lyr
 lyren/elaborate/arenas.lyr
 lyren/elaborate/owners.lyr
+lyren/elaborate/product_regions.lyr
 lyren/elaborate/raises.lyr
 lyren/elaborate/caught_loans.lyr
 lyren/elaborate/constants.lyr

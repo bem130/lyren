@@ -410,7 +410,7 @@ let check_against : bytes -> bytes -> u32 -> u32 -> u32 -> bool :=
       | _ when ends_lent b e inner kind          -> check_lent b e node expected
       | _ when demands_part b e inner target how -> check_part b e inner target how
       | 7 when descend_by e 6 (node_start b inner) ->
-        ascend_by e 6 (synth_apply b e inner expected)
+        ascend_by e 6 (synth_apply b e inner expected) |> note_placed e inner target
         |> left_refinement e inner how |> meets_expected e expected
       | _ when kind = type_ref -> check_ref_target b e node target how
       | _                      -> check_other b e node expected target how
