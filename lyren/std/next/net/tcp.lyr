@@ -1,9 +1,8 @@
 // env.std.net.tcp: connections over TCP, with addresses of IPv4 as numbers.
 //
-// This is a first version. A connection is the number that the system gives it, and a
-// function takes what the program does with it: listen and connect close it once that
-// function comes back, so no program forgets that. The final form is an owned value
-// that closes itself, as TcpStream of Rust, see tcp.md.
+// Each successful acquisition registers a close before calling the function.
+// The number belongs to this scope even when the function fails or its task
+// loses a race. See tcp.md for the proposed owned form.
 //
 // What waits for another program has the effect async, so the other tasks run then.
 //
@@ -35,8 +34,8 @@ let {pub} listen :
   | host port body -> match open_port host port with
     | err cause -> err (named cause)
     | ok number -> (
+      let _      := with defer (drop_peer number);
       let answer := body (listening number);
-      let _      := drop_peer number;
       ok answer
     )
 
@@ -52,9 +51,9 @@ let {pub} port_of : listener -> result u32 io_error / net :=
 
 let read_port : u32 -> result u32 u32 / net
 
-// Wait for the next caller, and close the connection once the function comes back. Its
-// row names state, which a vector for read_into has: a function that waits takes no other
-// function that hides state behind the letter e.
+// Wait for the next caller and lend the connection to the function. Its
+// row names state for the vector of read_into. A function that waits takes
+// no other function that hides state behind the letter e.
 let {pub} accept :
   listener -> (stream -> a / (state, e)) ->
     result a io_error / (async, net, state, e) :=
@@ -66,12 +65,12 @@ let take_peer : u32 -> result u32 u32 / async, net
 
 let served : u32 -> (stream -> a / (state, e)) -> result a io_error / (net, state, e) :=
   | peer body -> (
+    let _      := with defer (drop_peer peer);
     let answer := body (connected peer);
-    let _      := drop_peer peer;
     ok answer
   )
 
-// Call a port, and close the connection once the function comes back.
+// Call a port and lend the connection to the function.
 let {pub} connect :
   ref string -> u32 -> (stream -> a / (state, e)) ->
     result a io_error / (async, net, state, e) :=

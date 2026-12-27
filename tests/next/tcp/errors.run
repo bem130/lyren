@@ -1,0 +1,6 @@
+open_port "127.0.0.256" 0 = err 22
+open_port "127.0.0.1" 0 = ok 3
+read_port 3 = ok 4000
+open_port "127.0.0.1" 4000 = err 98
+drop_peer 3 = ok ()
+call_peer "127.0.0.1" 4000 = err 111

@@ -1,0 +1,17 @@
+open_port "127.0.0.1" 0 = ok 3
+read_port 3 = ok 4000
+drop_peer 3 = ok ()
+open_port "127.0.0.1" 4000 = ok 4
+drop_peer 4 = ok ()
+open_port "127.0.0.1" 4000 = ok 5
+read_port 5 = ok 4000
+drop_peer 5 = ok ()
+open_port "127.0.0.1" 0 = ok 3
+read_port 3 = ok 4000
+drop_peer 3 = ok ()
+open_port "127.0.0.1" 4000 = ok 4
+take_peer 4 = err 104
+drop_peer 4 = ok ()
+open_port "127.0.0.1" 4000 = ok 5
+read_port 5 = ok 4000
+drop_peer 5 = ok ()

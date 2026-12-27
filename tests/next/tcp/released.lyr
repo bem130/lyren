@@ -1,0 +1,27 @@
+let env.std.net.tcp
+let env.std.host.(reason)
+
+let number :=
+  | (at : tcp.listener) -> match tcp.port_of at with
+    | ok port -> port
+    | err _   -> 0
+
+let try_again :=
+  | (port : u32) -> match tcp.listen "127.0.0.1" port number with
+    | err cause -> log (reason cause)
+    | ok actual -> match decide_bool (actual = port) with
+      | true  -> log "released"
+      | false -> log "unexpected port"
+
+let stop : tcp.listener -> u32 / net, fail u32 :=
+  | at -> fail (number at)
+
+let main :=
+  | () -> (
+    match tcp.listen "127.0.0.1" 0 number with
+      | err cause -> log (reason cause)
+      | ok port   -> try_again port;
+    match with attempt (tcp.listen "127.0.0.1" 0 stop) with
+      | ok _     -> log "unexpected return"
+      | err port -> try_again port
+  )

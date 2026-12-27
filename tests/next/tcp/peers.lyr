@@ -1,0 +1,23 @@
+// A client can connect before the listener takes it from the queue.
+let env.std.net.tcp
+
+let stop : tcp.stream -> u32 / fail u8 :=
+  | _ -> fail (u8 7)
+
+let number :=
+  | (at : tcp.listener) -> match tcp.port_of at with
+    | ok port -> port
+    | err _   -> 0
+
+let main :=
+  | () -> tcp.listen "127.0.0.1" 0 (
+    | at -> (
+      let port     := number at;
+      let called   := with attempt (tcp.connect "127.0.0.1" port stop);
+      let accepted := match called with
+        | err _ -> with attempt (tcp.accept at stop)
+        | ok _  -> called;
+      let later := number at;
+      (called, accepted, decide_bool (later = port))
+    )
+  )
