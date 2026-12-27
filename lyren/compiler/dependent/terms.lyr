@@ -76,24 +76,21 @@ let copy_locals : bytes -> u32 -> u32 -> u32 -> u32 :=
 // binder nor a later one can supply it. A name must have type usage.
 // Levels are always erased.
 let {super} usage_of : bytes -> u32 -> u32 -> bool -> u32 :=
-  | b env written schema -> (
-    let annotated := first b written;
-    let pos       := arena.at_pos b annotated;
-    match tag_of b written with
-      | 33 when schema -> arena.reject b 48 pos
-      | 33 -> match tag_of b annotated with
-        | 2 -> annotated
+  | b env written schema -> match tag_of b written with
+    | 33 -> (
+      let annotated := first b written;
+      match tag_of b annotated with
+        | _ when schema -> arena.reject_at b 48 annotated
+        | 2             -> annotated
         | _ -> (
-          let entry := resolve b env annotated;
+          let local := lookup b env 0 annotated;
+          let entry := resolved b annotated local;
           match tag_of b (second b entry) with
             | 35 -> first b entry
-            | _  -> arena.reject b 48 pos
+            | _  -> arena.reject_at b 48 annotated
         )
-      | _  -> 0
-  )
-
-let resolve : bytes -> u32 -> u32 -> u32 :=
-  | b env id -> resolved b id (lookup b env 0 id)
+    )
+    | _  -> 0
 
 // Complete a lookup whose local part is already known.
 let {super} resolved : bytes -> u32 -> u32 -> u32 :=

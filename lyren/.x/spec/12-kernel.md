@@ -563,9 +563,9 @@ induction over both numbers and no rule.
 For [clause inputs](04-typed-clauses.md#usage-annotations), even from a signature,
 the kernel requires zero uses for `@ 0`, one for `@ 1` and the same parameter for `@ q`.
 Order proofs have no value to consume. [Runtime uses](../../compiler/dependent/trusted.md#source-demand)
-must agree with counts and lookups. The kernel checks binder extensions, the active
-scope at synthesis, local results, selected visits, argument products and the multiplier
-on return from each context. An [inferred zero](../../compiler/dependent/trusted.md#inferred-erasure)
+must agree with counts and lookups. The kernel checks [written quantities](../../compiler/dependent/trusted.md#written-quantities),
+scope extensions, active scope at synthesis, local results, selected visits, argument
+products and restored multipliers. An [inferred zero](../../compiler/dependent/trusted.md#inferred-erasure)
 requires an unannotated input without demand. Common inputs must agree on erasure.
 
 The kernel also checks the normal body t of each clause, even one used up by

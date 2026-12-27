@@ -8,7 +8,7 @@ let env.package.dependent.kernel.(distinct_heads)
 let env.package.dependent.kernel_sums.(head_of)
 let env.package.dependent.kernel_uses.(enter_binding, enter_levels, switch_scope)
 let env.package.dependent.kernel_uses.(
-  require_visit, verify_scope, visit_argument, visit_children
+  require_visit, verify_scope, verify_written, visit_argument, visit_children
 )
 let env.package.dependent.numbers
 let env.package.dependent.pairs
@@ -481,6 +481,7 @@ let bound : bytes -> u32 -> u32 -> u32 -> bool -> u32 -> u32 -> u32 -> u32 :=
     let domain   := first b entry;
     let key      := node b 1 0 0 usage id;
     let implicit := arena.mark_braces b key (arena.braces b term);
+    let _        := verify_written b env term key;
     let fact     := terms.remember b id domain;
     let value    := substitution.parameter b key domain;
     let local    := match kind with

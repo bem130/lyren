@@ -1,5 +1,5 @@
 // Change scopes and visits during elaboration, then test inferred
-// erasure where the normal form can hide a use.
+// erasure and the link from written quantities to keys.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.io.(write)
@@ -8,13 +8,20 @@ let env.package.dependent.arena
 let env.package.dependent.arena.(first, mark_braces, node, second, third)
 let env.package.dependent.check.(infer)
 let env.package.dependent.kernel_uses.(enter_binding, enter_levels, switch_scope)
-let env.package.dependent.kernel_uses.(verify_scope, visit_argument, visit_children)
-let env.package.dependent.terms.(inserted_locals, level, typed)
+let env.package.dependent.kernel_uses.(
+  verify_scope, verify_written, visit_argument, visit_children
+)
+let env.package.dependent.terms.(globals, inserted_locals, level, typed)
 let env.package.dependent.uses
 let env.package.dependent.tests.mutations.(copy_specimen, source_local)
 
 let {super} copy_case : bytes -> u32 -> u32 :=
   | b id -> match id with
+    | _ when 61 < id -> (
+      let head := "let main := | (q r : usage) (x @ (0) y @ 1 z : nat) ";
+      let tail := "(f : forall (v @ q : nat) -> nat) -> y * 0";
+      copy_specimen b tail (copy_specimen b head 0 0) 0
+    )
     | _ when 25 < id -> copy_specimen b (erasure_case id) 0 0
     | _ -> (
       let sum :=
@@ -25,6 +32,7 @@ let {super} copy_case : bytes -> u32 -> u32 :=
 
 let {super} tamper : bytes -> u32 -> u32 -> u32 :=
   | b id entry -> match id with
+    | _ when 61 < id -> change_written b id (first b entry)
     | _ when 25 < id -> change_erasure b id entry
     | _              -> change_scope   b id entry
 
@@ -198,3 +206,69 @@ let copied_flags : bytes -> u32 -> u32 -> u32 :=
       | _  -> 0;
     arena.verify_flags b old key
   )
+
+// The declaration precedes its name. Read its parsed binders again,
+// comparing them with the resulting keys after y * 0 has reduced.
+let change_written : bytes -> u32 -> u32 -> u32 :=
+  | b id value -> (
+    let owner  := arena.load32 b (globals b 2534366);
+    let clause := first b (second b (first b owner - 20));
+    let x      := third b (third b clause);
+    let y      := third b x;
+    let z      := third b y;
+    let zero   := third b (third b value);
+    let one    := third b zero;
+    let plain  := first b (third b one);
+    match id with
+      | 62 -> verify_written b 0 x (first b zero)
+      | 63 -> verify_written b 0 x plain
+      | 64 -> verify_written b 0 y (first b one)
+      | 65 -> verify_written b 0 y plain
+      | 66 -> verify_written b 0 x (first b zero)
+      | 67 -> verify_written b 0 x (first b one)
+      | 68 -> verify_written b 0 z plain
+      | 69 -> verify_written b 0 z (first b zero)
+      | _  -> (
+        let v := first b (second b (third b (third b one)));
+        match id < 80 with
+          | true  -> change_quantity b id value (second b (third b z)) v
+          | false -> copied_usage b id (first b zero) (first b one) plain v
+      )
+  )
+
+// The domain of f contains a separate occurrence of the name q.
+// Both q and r are usage parameters. Only the nearest q may supply v.
+let change_quantity : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b id value term left -> (
+    let q      := first b value;
+    let r      := first b (third b value);
+    let name   := third b q;
+    let outer  := node b 18 0 name (source_local b q) 0;
+    let both   := node b 18 0 (third b r) (source_local b r) outer;
+    let shadow := node b 18 0 name (source_local b r) outer;
+    let wrong  := node b 18 0 name (typed b q (node b 34 0 0 0 0)) outer;
+    let right  := node b 1 0 0 r (first b term);
+    match id with
+      | 71 -> verify_written b both   term right
+      | 72 -> verify_written b shadow term right
+      | 73 -> verify_written b shadow term left
+      | 75 -> verify_written b wrong  term left
+      | 77 -> verify_written b both term (node b 1 0 0 0 (first b term))
+      | 79 -> verify_written b 0    term left
+      | _  -> verify_written b both term left
+  )
+
+// Substitution can rename a quantity parameter. It cannot change a
+// numeral, introduce a usage on z or remove the usage from any key.
+let copied_usage : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b id zero one plain named -> match id with
+    | 80 -> arena.fresh_key b one  (second b one)
+    | 81 -> arena.fresh_key b one  (second b zero)
+    | 82 -> arena.fresh_key b zero (second b zero)
+    | 83 -> arena.fresh_key b zero (second b one)
+    | 84 -> arena.fresh_key b plain 0
+    | 85 -> arena.fresh_key b plain (second b zero)
+    | 86 -> arena.fresh_key b zero  (second b zero)
+    | 87 -> arena.fresh_key b zero 0
+    | 88 -> arena.fresh_key b named (arena.fresh_key b (second b named) 0)
+    | _  -> arena.fresh_key b named 0

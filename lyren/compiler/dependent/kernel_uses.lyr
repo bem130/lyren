@@ -32,6 +32,33 @@ let {super} enter_binding : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
     switch_scope b env cell
   )
 
+// A count can agree with a key that lost its annotation. Read the
+// binder again before extending the scope. A pair stores a label in
+// the same field and an untyped clause input inherits its signature.
+let {super} verify_written : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b env term key -> (
+    let written := second b term;
+    let usage   := second b key;
+    match tag_of b written with
+      | 33 when usage = 0 -> arena.reject b 38 0
+      | 33 -> (
+        let quantity := first b written;
+        match tag_of b quantity with
+          | 2 when usage = quantity -> 0
+          | 1 -> (
+            let entry := nearest b env quantity;
+            match tag_of b (second b entry) with
+              | 35 when first b entry = usage -> 0
+              | _                             -> arena.reject b 38 0
+          )
+          | _ -> arena.reject b 38 0
+      )
+      | 0  -> 0
+      | _ when usage = 0          -> 0
+      | _ when tag_of b term = 46 -> 0
+      | _                         -> arena.reject b 38 0
+  )
+
 // A lookup cannot find a binder left out of the chain. Compare the
 // new cell with the source binder and the scope before the extension.
 // An unnamed arrow needs no cell. A level wraps its key in a level value.
