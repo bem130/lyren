@@ -1,0 +1,20 @@
+// attack: the twin of stepped_state_outside, whose condition compares states behind a constant
+// source: own
+// expect: value 4
+
+let phase := (
+  | idle
+  | running
+)
+
+let job   := refine (phase, u32) (| (s, n) -> (n < limit) ∧ (s = idle))
+
+let small := refine u32 (| n -> n < 9)
+
+let limit : small := 5
+
+let count : job -> u32 :=
+  | (_, n) -> n
+
+let main :=
+  | () -> count (idle, 4)
