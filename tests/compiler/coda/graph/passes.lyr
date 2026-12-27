@@ -31,7 +31,7 @@ let main : u32 -> u32 :=
     let _      := report passes " requests got their answers from the passes\n";
     let scales := every_line dir (graph_file "scaled.txt") scaled;
     let _      := require (scales = 6) "scaled comparison cases";
-    let _      := run_unchanged dir;
+    let _      := in_child dir "suite_51" replayed;
     let _      := show "the runs of suite 51 end as before the passes\n";
     let costs  := every_line dir (graph_file "steps.txt") counted;
     let _      := report costs " runs took the stated steps before and after them\n";
@@ -47,21 +47,6 @@ let main : u32 -> u32 :=
     let _      := every_seed dir "memory " roamed 1 20;
     let _      := every_seed dir "all "    roamed 1 20;
     show "60 imports changed the memory behind the passes as in front of them\n"
-  )
-
-let run_unchanged : bytes -> u32 :=
-  | dir -> (
-    let _ := every_line dir (graph_file "runs.txt")       unchanged;
-    let _ := every_line dir (graph_file "actions.txt")    unchanged;
-    let _ := every_line dir (graph_file "sends.txt")      unchanged;
-    let _ := every_line dir (graph_file "flat.txt")       unchanged;
-    let _ := every_line dir (graph_file "data.txt")       unchanged;
-    let _ := every_line dir (graph_file "floats.txt")     unchanged;
-    let _ := every_line dir (graph_file "references.txt") unchanged;
-    let _ := every_line dir (graph_file "atomics.txt")    unchanged;
-    let _ := every_line dir (graph_file "threads.txt")    unchanged;
-    let _ := every_line dir (graph_file "vectors.txt")    unchanged;
-    every_line dir (graph_file "features.txt")   unchanged
   )
 
 let make_mistakes : bytes -> u32 :=
@@ -87,6 +72,7 @@ let task := (
   | priced
   | rewritten
   | scaled
+  | replayed
   | unchanged
   | counted
   | swept
@@ -115,6 +101,7 @@ let answer_line : bytes -> bytes -> task -> u32 :=
     | priced    -> checked_work   dir
     | rewritten -> rewrite_line dir line
     | scaled    -> scale_line dir line
+    | replayed  -> run_unchanged dir
     | unchanged -> keep_line dir line
     | counted   -> step_line dir line
     | swept     -> sweep_line dir line
@@ -133,6 +120,23 @@ let answer_line : bytes -> bytes -> task -> u32 :=
     | paid      -> leave_rest dir line
     | generated -> compare_line dir line
     | roamed    -> roam_line dir line
+
+// Let the eleven tables of suite 51 leave the arena together. Otherwise
+// little_work inherits them alongside the optimizer source and its answer.
+let run_unchanged : bytes -> u32 :=
+  | dir -> (
+    let _ := every_line dir (graph_file "runs.txt")       unchanged;
+    let _ := every_line dir (graph_file "actions.txt")    unchanged;
+    let _ := every_line dir (graph_file "sends.txt")      unchanged;
+    let _ := every_line dir (graph_file "flat.txt")       unchanged;
+    let _ := every_line dir (graph_file "data.txt")       unchanged;
+    let _ := every_line dir (graph_file "floats.txt")     unchanged;
+    let _ := every_line dir (graph_file "references.txt") unchanged;
+    let _ := every_line dir (graph_file "atomics.txt")    unchanged;
+    let _ := every_line dir (graph_file "threads.txt")    unchanged;
+    let _ := every_line dir (graph_file "vectors.txt")    unchanged;
+    every_line dir (graph_file "features.txt")   unchanged
+  )
 
 // The size limit applies only to keeping blocks. The verifier still
 // has to reject a return of a value that odd does not define.
