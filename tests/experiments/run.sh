@@ -91,12 +91,60 @@ window() {
   done
 }
 
-if [[ $# == 0 ]]; then set -- {4071..4072}; fi
+reject_proof() {
+  local status=0
+  "$lyr" check --dependent "$1" > "$1.log" 2>&1 || status=$?
+  test "$status" = 1
+  grep -Fq "error[$2]" "$1.log"
+}
+
+mutate() {
+  local src=lyren/std/proof/numbers.lyr
+  # Keep the prefix up through the proof of remainder_below.
+  sed '/^let quotient_most /,$d' "$src" > "$d/original.lyr"
+  grep -q '^let remainder_below .*remainder n k < k := opaque' "$d/original.lyr"
+  "$lyr" check --dependent "$d/original.lyr"
+  local law statement
+  for law in stronger weaker successor quotient ill; do
+    case $law in
+      stronger) statement='remainder n k + 1 < k' ;;
+      weaker) statement='remainder n k ≤ k' ;;
+      successor) statement='remainder n k + 1 ≤ k' ;;
+      quotient) statement='remainder n k < k + quotient n 8' ;;
+      ill) statement='remainder n < k' ;;
+    esac
+    sed "/^let remainder_below /s/remainder n k < k/$statement/" \
+      "$d/original.lyr" > "$d/$law.lyr"
+    case $law in
+      stronger) reject_proof "$d/$law.lyr" E38 ;;
+      ill) reject_proof "$d/$law.lyr" E37 ;;
+      *) "$lyr" check --dependent "$d/$law.lyr" ;;
+    esac
+  done
+  cat > "$d/equivalent.lyr" <<'LAW'
+let forward := | (r k : nat) (h : r < k) : r + 1 ≤ k -> h
+
+let backward := | (r k : nat) (h : r + 1 ≤ k) : r < k -> h
+LAW
+  "$lyr" check --dependent "$d/equivalent.lyr"
+  build remainders
+  "$d/remainders" > "$d/witnesses-4073"
+  diff -u - "$d/witnesses-4073" <<'EXPECTED'
+weaker 0 1 1
+successor no witness
+quotient no witness
+extended 8 1 1
+EXPECTED
+  cat "$d/witnesses-4073"
+}
+
+if [[ $# == 0 ]]; then set -- {4071..4073}; fi
 for issue in "$@"; do
   echo "Running #$issue"
   case "$issue" in
     4071) search ;;
     4072) window ;;
+    4073) mutate ;;
     *) echo "Unknown experiment $issue" >&2; exit 2 ;;
   esac
   echo "PASS #$issue"

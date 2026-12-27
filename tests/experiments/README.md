@@ -35,3 +35,18 @@ the input in M and J. Verify all nine modules. Compare eight executions
 per graph, including wrap boundaries. At `x = n = 0` and flag 1, both bad
 proposals change 0 to 1. An inconclusive run stops the experiment.
 The byte sweep alone cannot establish a theorem for 32 bits.
+
+## [4073](https://github.com/ubugeeei-prod/lyren/issues/4073) · Mutation of a library law
+
+Keep the actual `remainder_below` implementation and proof from
+[numbers.lyr](../../lyren/std/proof/numbers.lyr). Change only its statement.
+The checker refuses `r + 1 < k` (E38) and the ill-typed partial application
+(E37). Three variants survive. [remainders.lyr](remainders.lyr) compares
+allowed triples (dividend, divisor, proposed remainder) with `r < k`.
+This tests the bound alone, independent of the division equation.
+
+- `r ≤ k` admits (0, 1, 1).
+- `r + 1 ≤ k` is equivalent. The dependent checker checks both implications.
+- `r < k + quotient n 8` stays unresolved over n from 0 to 7, k from 1
+  to 8 and r from 0 to 8. Including n = 8 exposes (8, 1, 1).
+  Absence of a bounded witness alone cannot establish equivalence.
