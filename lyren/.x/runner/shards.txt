@@ -325,6 +325,7 @@ operations/unicode/proofs.lyr
 operations/unicode/ranges.lyr
 operations/unicode/units.lyr
 ownership/allocation/arm_calls.lyr
+ownership/allocation/arm_guards.lyr
 ownership/allocation/callbacks.lyr
 ownership/allocation/escapes.lyr
 ownership/allocation/exits.lyr
@@ -338,6 +339,7 @@ ownership/allocation/requests.lyr
 ownership/allocation/storage.lyr
 ownership/allocation/strides.lyr
 ownership/allocation/turns.lyr
+ownership/allocation/unequal.lyr
 ownership/allocation/values.lyr
 ownership/allocation/vector_appends.lyr
 ownership/allocation/vector_bounds.lyr

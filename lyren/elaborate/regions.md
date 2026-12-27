@@ -88,8 +88,8 @@ product still needs every arena its boxes reach, even in a nested pair.
 
 The [arm selection](literal_arms.lyr) follows a literal argument to the
 input of a single clause. It tries numeral and wildcard patterns in order
-and decides guards comparing that input with a word literal by `<` or
-`=` in either order. One `let` can bind boxes before the match or name its
+and decides guards comparing that input with a constant by `<` or `=`
+in either order. One `let` can bind boxes before the match or name its
 result. Unifying the arms can erase a provider from their common type,
 so the checker keeps each original box type and substitutes the caller's
 providers for the chosen arm alone. See the [cases](../.x/tests/ownership/allocation/matches.lyr).
@@ -132,6 +132,16 @@ match a range of words. Use the first step in that range. If several
 arms match on that step, the first in source order wins. A guard on a
 literal pattern must hold at that literal too.
 
+In a [guard expression](../.x/tests/ownership/allocation/arm_guards.lyr)
+the checker and generator evaluate sums, differences and products of
+word literals. They can also add or subtract constants on either side
+of the counter. The result has the form `n + c` or `c - n`. Undoing the
+addition or subtraction on the bounds gives the range for `n`. The
+range can cross zero because [unsigned arithmetic wraps](../.x/spec/14-data.md#arithmetic).
+For instance, `n + 1 < 2` holds at 4294967295 and 0. A comparison with
+[a different input](../../tests/soundness/ownership/arenas_swapped_signed_guard.lyr)
+does not establish a range for this counter.
+
 Two functions can [call each other](../.x/tests/ownership/allocation/mutual.lyr).
 The first sees only exits an even number of steps away, the second
 only those an odd number away. Each step can exchange the providers or
@@ -139,13 +149,20 @@ keep their order. Four steps restore the original order. Once the checker
 and generator find the earliest exit, the step count modulo four gives
 the provider order at that exit.
 
+With [different decrements](../.x/tests/ownership/allocation/unequal.lyr)
+`a` and `b`, the two functions start at `n` and `n - a`. Each return
+to the same function subtracts `a + b`. For example, with 2 and 3
+[the first function](../../tests/compiler/placement/values/call_unequal_stop.lyr)
+sees 11 and 6 while the second sees 9 and 4. When the sum exceeds the
+largest word, each function can be visited at most once before wrapping.
+
 In each function the exits must cover zero. The final unguarded wildcard
-calls the next function with the counter in the same position, the same
-positive literal decrement and each provider passed once. With a
-[computed guard bound](../../tests/soundness/ownership/arenas_turn_opaque.lyr),
-[different decrements](../../tests/soundness/ownership/arenas_turn_unequal.lyr)
-or [no exit before wrapping](../../tests/soundness/ownership/arenas_turn_skipped.lyr),
-the checker cannot use this path. An unknown count suffices only for a
+calls the next function with the counter in the same position, a positive
+literal decrement and each provider passed once. The checker keeps the
+conservative result if it cannot decide a guard, as with
+[a product involving the counter](../../tests/soundness/ownership/arenas_turn_scaled.lyr),
+or finds [no exit before wrapping](../../tests/soundness/ownership/arenas_turn_unequal_skip.lyr).
+An unknown count suffices only for a
 direct self call that [keeps the order](../../tests/soundness/ownership/arenas_turn_stable_twin.lyr)
 with a single exit. This reasoning about returned boxes is separate
 from the [termination check](../.x/spec/08-recursion.md).

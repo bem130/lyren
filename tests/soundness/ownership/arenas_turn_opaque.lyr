@@ -1,6 +1,6 @@
 // attack: the guard compares against a computed threshold
 // source: own
-// expect: unsupported region
+// expect: rejected region
 
 let one : box u32 -> u32 :=
   | (box n) -> n

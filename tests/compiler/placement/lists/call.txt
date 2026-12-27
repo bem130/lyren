@@ -1,3 +1,6 @@
+call_arithmetic passed
+call_arithmetic_inner rejected region at s
+call_arithmetic_wrap passed
 call_arms passed
 call_chain passed
 call_changing passed
@@ -24,4 +27,7 @@ call_stride_skip_inner rejected region at s
 call_swapped passed
 call_template passed
 call_turns passed
+call_unequal passed
+call_unequal_inner rejected region at s
+call_unequal_stop passed
 call_unreached passed

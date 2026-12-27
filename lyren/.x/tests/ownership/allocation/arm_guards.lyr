@@ -1,0 +1,642 @@
+// MEM.ALLOC - chapter 25, Regions and checking.
+// Word expressions wrap. The first matching guard selects the boxes.
+
+let constant_inner := (
+  id := "MEM.ALLOC.470",
+  law := "R013",
+  source := raw """
+    let both :=
+      | (r : provider) (s : provider) -> (
+        with (alloc r) (box (u32 1)),
+        with (alloc s) (box (u32 2))
+      )
+
+    let turn : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+      | n r s -> match n with
+        | 0 -> both r s
+        | _ when n < (3 * 2) - 4 -> both r s
+        | _                      -> turn (n - 1) s r
+
+    let main :=
+      | () -> (
+        let r    := arena 4;
+        let kept := (
+          let s := arena 4;
+          let (a, _) := turn 2 r s;
+          a
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := region,
+    at := (line := 19, text := "a"),
+    message := "The result still holds the box allocated in s.",
+  ),
+)
+
+let constant_outer := (
+  id := "MEM.ALLOC.471",
+  law := "R013",
+  source := raw """
+    let both :=
+      | (r : provider) (s : provider) -> (
+        with (alloc r) (box (u32 1)),
+        with (alloc s) (box (u32 2))
+      )
+
+    let turn : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+      | n r s -> match n with
+        | 0 -> both r s
+        | _ when n < (3 * 2) - 4 -> both r s
+        | _                      -> turn (n - 1) s r
+
+    let main :=
+      | () -> (
+        let r    := arena 4;
+        let kept := (
+          let s := arena 4;
+          let (_, a) := turn 2 r s;
+          a
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "2",
+    drops := ("main", "main"),
+    destroys := ("box", "box"),
+    native := pass,
+  ),
+)
+
+let offset_inner := (
+  id := "MEM.ALLOC.472",
+  law := "R013",
+  source := raw """
+    let both :=
+      | (r : provider) (s : provider) -> (
+        with (alloc r) (box (u32 1)),
+        with (alloc s) (box (u32 2))
+      )
+
+    let turn : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+      | n r s -> match n with
+        | 0                -> both r s
+        | _ when n + 1 < 3 -> both r s
+        | _                -> turn (n - 1) s r
+
+    let main :=
+      | () -> (
+        let r    := arena 4;
+        let kept := (
+          let s := arena 4;
+          let (a, _) := turn 2 r s;
+          a
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := region,
+    at := (line := 19, text := "a"),
+    message := "The result still holds the box allocated in s.",
+  ),
+)
+
+let offset_outer := (
+  id := "MEM.ALLOC.473",
+  law := "R013",
+  source := raw """
+    let both :=
+      | (r : provider) (s : provider) -> (
+        with (alloc r) (box (u32 1)),
+        with (alloc s) (box (u32 2))
+      )
+
+    let turn : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+      | n r s -> match n with
+        | 0                -> both r s
+        | _ when n + 1 < 3 -> both r s
+        | _                -> turn (n - 1) s r
+
+    let main :=
+      | () -> (
+        let r    := arena 4;
+        let kept := (
+          let s := arena 4;
+          let (_, a) := turn 2 r s;
+          a
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "2",
+    drops := ("main", "main"),
+    destroys := ("box", "box"),
+    native := pass,
+  ),
+)
+
+let reflection_inner := (
+  id := "MEM.ALLOC.474",
+  law := "R013",
+  source := raw """
+    let both :=
+      | (r : provider) (s : provider) -> (
+        with (alloc r) (box (u32 1)),
+        with (alloc s) (box (u32 2))
+      )
+
+    let turn : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+      | n r s -> match n with
+        | 0                -> both r s
+        | _ when 4 - n = 3 -> both r s
+        | _                -> turn (n - 1) s r
+
+    let main :=
+      | () -> (
+        let r    := arena 4;
+        let kept := (
+          let s := arena 4;
+          let (a, _) := turn 2 r s;
+          a
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := region,
+    at := (line := 19, text := "a"),
+    message := "The result still holds the box allocated in s.",
+  ),
+)
+
+let reflection_outer := (
+  id := "MEM.ALLOC.475",
+  law := "R013",
+  source := raw """
+    let both :=
+      | (r : provider) (s : provider) -> (
+        with (alloc r) (box (u32 1)),
+        with (alloc s) (box (u32 2))
+      )
+
+    let turn : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+      | n r s -> match n with
+        | 0                -> both r s
+        | _ when 4 - n = 3 -> both r s
+        | _                -> turn (n - 1) s r
+
+    let main :=
+      | () -> (
+        let r    := arena 4;
+        let kept := (
+          let s := arena 4;
+          let (_, a) := turn 2 r s;
+          a
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "2",
+    drops := ("main", "main"),
+    destroys := ("box", "box"),
+    native := pass,
+  ),
+)
+
+let constant_left_outer := (
+  id := "MEM.ALLOC.476",
+  law := "R013",
+  source := raw """
+    let both :=
+      | (r : provider) (s : provider) -> (
+        with (alloc r) (box (u32 1)),
+        with (alloc s) (box (u32 2))
+      )
+
+    let turn : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+      | n r s -> match n with
+        | 0 -> both r s
+        | _ when 2 * 2 = 1 + n -> both r s
+        | _                    -> turn (n - 1) s r
+
+    let main :=
+      | () -> (
+        let r    := arena 4;
+        let kept := (
+          let s := arena 4;
+          let (a, _) := turn 3 r s;
+          a
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "1",
+    drops := ("main", "main"),
+    destroys := ("box", "box"),
+    native := pass,
+  ),
+)
+
+let constant_left_inner := (
+  id := "MEM.ALLOC.477",
+  law := "R013",
+  source := raw """
+    let both :=
+      | (r : provider) (s : provider) -> (
+        with (alloc r) (box (u32 1)),
+        with (alloc s) (box (u32 2))
+      )
+
+    let turn : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+      | n r s -> match n with
+        | 0 -> both r s
+        | _ when 2 * 2 = 1 + n -> both r s
+        | _                    -> turn (n - 1) s r
+
+    let main :=
+      | () -> (
+        let r    := arena 4;
+        let kept := (
+          let s := arena 4;
+          let (_, a) := turn 3 r s;
+          a
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := region,
+    at := (line := 19, text := "a"),
+    message := "The result still holds the box allocated in s.",
+  ),
+)
+
+let wrapped_inner := (
+  id := "MEM.ALLOC.478",
+  law := "R013",
+  source := raw """
+    let both :=
+      | (r : provider) (s : provider) -> (
+        with (alloc r) (box (u32 1)),
+        with (alloc s) (box (u32 2))
+      )
+
+    let turn : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+      | n r s -> match n with
+        | 0                -> both r s
+        | _ when n + 1 < 2 -> both s r
+        | _                -> turn (n - 1) s r
+
+    let main :=
+      | () -> (
+        let r    := arena 4;
+        let kept := (
+          let s := arena 4;
+          let (a, _) := turn 4294967295 r s;
+          a
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := region,
+    at := (line := 19, text := "a"),
+    message := "The result still holds the box allocated in s.",
+  ),
+)
+
+let wrapped_outer := (
+  id := "MEM.ALLOC.479",
+  law := "R013",
+  source := raw """
+    let both :=
+      | (r : provider) (s : provider) -> (
+        with (alloc r) (box (u32 1)),
+        with (alloc s) (box (u32 2))
+      )
+
+    let turn : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+      | n r s -> match n with
+        | 0                -> both r s
+        | _ when n + 1 < 2 -> both s r
+        | _                -> turn (n - 1) s r
+
+    let main :=
+      | () -> (
+        let r    := arena 4;
+        let kept := (
+          let s := arena 4;
+          let (_, a) := turn 4294967295 r s;
+          a
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "2",
+    drops := ("main", "main"),
+    destroys := ("box", "box"),
+    native := pass,
+  ),
+)
+
+let shift_down_inner := (
+  id := "MEM.ALLOC.480",
+  law := "R013",
+  source := raw """
+    let both :=
+      | (r : provider) (s : provider) -> (
+        with (alloc r) (box (u32 1)),
+        with (alloc s) (box (u32 2))
+      )
+
+    let turn : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+      | n r s -> match n with
+        | 0                -> both r s
+        | _ when n - 1 < 2 -> both r s
+        | _                -> turn (n - 1) s r
+
+    let main :=
+      | () -> (
+        let r    := arena 4;
+        let kept := (
+          let s := arena 4;
+          let (a, _) := turn 3 r s;
+          a
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := region,
+    at := (line := 19, text := "a"),
+    message := "The result still holds the box allocated in s.",
+  ),
+)
+
+let shift_down_outer := (
+  id := "MEM.ALLOC.481",
+  law := "R013",
+  source := raw """
+    let both :=
+      | (r : provider) (s : provider) -> (
+        with (alloc r) (box (u32 1)),
+        with (alloc s) (box (u32 2))
+      )
+
+    let turn : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+      | n r s -> match n with
+        | 0                -> both r s
+        | _ when n - 1 < 2 -> both r s
+        | _                -> turn (n - 1) s r
+
+    let main :=
+      | () -> (
+        let r    := arena 4;
+        let kept := (
+          let s := arena 4;
+          let (_, a) := turn 3 r s;
+          a
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "2",
+    drops := ("main", "main"),
+    destroys := ("box", "box"),
+    native := pass,
+  ),
+)
+
+let bound_wrap_outer := (
+  id := "MEM.ALLOC.482",
+  law := "R013",
+  source := raw """
+    let both :=
+      | (r : provider) (s : provider) -> (
+        with (alloc r) (box (u32 1)),
+        with (alloc s) (box (u32 2))
+      )
+
+    let turn : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+      | n r s -> match n with
+        | 0 -> both r s
+        | _ when n < 4294967295 + 3 -> both r s
+        | _                         -> turn (n - 1) s r
+
+    let main :=
+      | () -> (
+        let r    := arena 4;
+        let kept := (
+          let s := arena 4;
+          let (a, _) := turn 3 r s;
+          a
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "1",
+    drops := ("main", "main"),
+    destroys := ("box", "box"),
+    native := pass,
+  ),
+)
+
+let bound_wrap_inner := (
+  id := "MEM.ALLOC.483",
+  law := "R013",
+  source := raw """
+    let both :=
+      | (r : provider) (s : provider) -> (
+        with (alloc r) (box (u32 1)),
+        with (alloc s) (box (u32 2))
+      )
+
+    let turn : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+      | n r s -> match n with
+        | 0 -> both r s
+        | _ when n < 4294967295 + 3 -> both r s
+        | _                         -> turn (n - 1) s r
+
+    let main :=
+      | () -> (
+        let r    := arena 4;
+        let kept := (
+          let s := arena 4;
+          let (_, a) := turn 3 r s;
+          a
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := region,
+    at := (line := 19, text := "a"),
+    message := "The result still holds the box allocated in s.",
+  ),
+)
+
+let bound_subtract_outer := (
+  id := "MEM.ALLOC.484",
+  law := "R013",
+  source := raw """
+    let both :=
+      | (r : provider) (s : provider) -> (
+        with (alloc r) (box (u32 1)),
+        with (alloc s) (box (u32 2))
+      )
+
+    let turn : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+      | n r s -> match n with
+        | 0                -> both r s
+        | _ when n < 0 - 1 -> both r s
+        | _                -> turn (n - 1) s r
+
+    let main :=
+      | () -> (
+        let r    := arena 4;
+        let kept := (
+          let s := arena 4;
+          let (a, _) := turn 1 r s;
+          a
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "1",
+    drops := ("main", "main"),
+    destroys := ("box", "box"),
+    native := pass,
+  ),
+)
+
+let bound_subtract_inner := (
+  id := "MEM.ALLOC.485",
+  law := "R013",
+  source := raw """
+    let both :=
+      | (r : provider) (s : provider) -> (
+        with (alloc r) (box (u32 1)),
+        with (alloc s) (box (u32 2))
+      )
+
+    let turn : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+      | n r s -> match n with
+        | 0                -> both r s
+        | _ when n < 0 - 1 -> both r s
+        | _                -> turn (n - 1) s r
+
+    let main :=
+      | () -> (
+        let r    := arena 4;
+        let kept := (
+          let s := arena 4;
+          let (_, a) := turn 1 r s;
+          a
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := region,
+    at := (line := 19, text := "a"),
+    message := "The result still holds the box allocated in s.",
+  ),
+)

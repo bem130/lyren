@@ -227,6 +227,9 @@ Each function gives a box of the arena `r` and one of `s`. One box leaves
 | call_part | They come out of a part of a function. | the same |
 | call_crossed | The literal 0 selects the arm that calls `both r s`. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_crossed_inner | The literal 1 selects `both s r`. | rejected region at the arena `s` |
+| call_arithmetic | The computed bound is 2. The call stops at 1. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_arithmetic_inner | The first box still needs `s` at 1. | rejected region at the arena `s` |
+| call_arithmetic_wrap | Adding one to the largest word meets the guard immediately. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_changing | Two exchanges restore the order of the inputs. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_changing_odd | Three exchanges put the first box in `s`. | rejected region at the arena `s` |
 | call_changing_second | The second box after three exchanges belongs to `r`. | `s+1 r+2 s-1 r-2`, then `value 2` |
@@ -242,6 +245,9 @@ Each function gives a box of the arena `r` and one of `s`. One box leaves
 | call_stride | Subtracting two from 4 twice restores the order. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_stride_skip | The steps from 5 to 3 to 1 skip the exit at 4. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_stride_skip_inner | The second box still needs `s` at 1. | rejected region at the arena `s` |
+| call_unequal | The two steps from 3 to 2 to 0 swap just once. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_unequal_inner | That exchange puts the first box in `s`. | rejected region at the arena `s` |
+| call_unequal_stop | Only `back` sees 4. Its exit reverses the boxes. | `s+1 r+2 s-1 r-2`, then `value 2` |
 
 The checker follows the [providers of the returned boxes](../../../lyren/elaborate/regions.md#boxes-returned-in-a-product).
 The generator uses the per-word masks of the selected call. Both accept

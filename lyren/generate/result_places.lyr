@@ -345,3 +345,9 @@ let selector_wildcard : bytes -> u32 -> bool :=
 
 let selector_step : bytes -> u32 -> bool :=
   | g at -> generation_step g at
+
+let selector_descend : bytes -> u32 -> bool :=
+  | g at -> generation_descend g at
+
+let selector_ascend : bytes -> u32 :=
+  | g -> generation_ascend g 0

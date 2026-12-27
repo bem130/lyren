@@ -559,7 +559,9 @@ value. Status 1 means it failed and already dropped what it held.
   For a countdown, the number of calls before the first reachable exit
   determines whether to exchange the two provider bits before substituting
   the arguments. The shared [arm selection](../elaborate/literal_arms.lyr)
-  counts steps of the given size and tests guards in source order.
+  counts each function's visits using its starting word and the total
+  decrement per cycle. It tests guards in source order with wrapping
+  word arithmetic.
   If [another function](../../tests/compiler/placement/values/call_mutual_stop.lyr)
   returns the boxes, use its arm row only when all three input words
   have the same region marks in both functions. The ambient and shared

@@ -375,3 +375,9 @@ let selector_wildcard : bytes -> u32 -> bool :=
 
 let selector_step : bytes -> u32 -> bool :=
   | e at -> elaborate_step e at
+
+let selector_descend : bytes -> u32 -> bool :=
+  | e at -> descend e at
+
+let selector_ascend : bytes -> u32 :=
+  | e -> ascend e 0
