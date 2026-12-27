@@ -1,0 +1,146 @@
+// EFF.HANDLE - 28, Operations of a program, and 21, Effects and handlers: a function
+// states or infers what it requests, and the handler around its call answers.
+
+// twice has no result type and no row, so the checker infers u32 / ask. Its caller
+// chooses the answer, 7 * 3.
+let inferred_request := (
+  id := "EFF.HANDLE.156",
+  law := "R049",
+  source := raw """
+    let ask : () -> u32 / ask
+
+    let give : u32 -> (() -> a / (ask, e)) -> a / e :=
+      | n -> (
+        | (ask () k) -> k n
+        | x          -> x
+      )
+
+    let twice :=
+      | (n : u32) -> n * ask ()
+
+    let main : () -> u32 :=
+      | () -> with (give 7) (twice 3)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "21",
+    native := pass,
+  ),
+)
+
+// The same twice without an implementation. What it inferred reaches the pure main.
+let inferred_request_unanswered := (
+  id := "EFF.HANDLE.157",
+  law := "R049",
+  source := raw """
+    let ask : () -> u32 / ask
+
+    let twice :=
+      | (n : u32) -> n * ask ()
+
+    let main : () -> u32 :=
+      | () -> twice 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 6, text := ":"),
+    message := "twice requests ask, and nothing here answers it.",
+  ),
+)
+
+// f is made below one handler and called below another one. The request belongs to the
+// call, so the second handler answers: 2 and not 1.
+let answered_at_the_call := (
+  id := "EFF.HANDLE.158",
+  law := "R053",
+  source := raw """
+    let ask : () -> u32 / ask
+
+    let give : u32 -> (() -> a / (ask, e)) -> a / e :=
+      | n -> (
+        | (ask () k) -> k n
+        | x          -> x
+      )
+
+    let make : () -> (() -> u32 / ask) :=
+      | () -> (| () -> ask ())
+
+    let main : () -> u32 :=
+      | () -> (
+        let f := with (give 1) (make ());
+        with (give 2) (f ())
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "2",
+    native := pass,
+  ),
+)
+
+// s ends with open_text, after the function that it was lent to. A number may leave
+// that function.
+let lent_to_the_rest := (
+  id := "EFF.HANDLE.159",
+  law := "R012",
+  source := raw """
+    let open_text : (str -> a) -> a :=
+      | use -> (
+        let s := "a${1}";
+        use (string.view s)
+      )
+
+    let main :=
+      | () -> open_text (| t -> str.len t)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "2",
+    native := pass,
+  ),
+)
+
+// The rest of the computation gives the text back that the handler lent it.
+let escaping_from_the_rest := (
+  id := "EFF.HANDLE.160",
+  law := "R012",
+  source := raw """
+    let ask : () -> str / ask
+
+    let open_text : (() -> a / (ask, e)) -> a / e :=
+      | (ask () k) -> (
+        let s := "a${1}";
+        k (string.view s)
+      )
+      | x -> x
+
+    let main :=
+      | () -> str.len (with open_text (ask ()))
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := escaping_loan,
+    at := (line := 6, text := "k (string.view s)"),
+    message := "The rest may give the loan of s back.",
+  ),
+)

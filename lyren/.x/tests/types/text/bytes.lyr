@@ -5,6 +5,7 @@
 // \xff names one octet, which no UTF-8 sequence holds.
 let octet := (
   id := "TYP.BYTES.001",
+  law := "R208",
   source := raw """
     let main :=
       | () -> bytes "a\xff"
@@ -206,6 +207,7 @@ let number := (
 // \xHH names an octet by two hexadecimal digits, and g is none.
 let half_octet := (
   id := "TYP.BYTES.012",
+  law := "R208",
   source := raw """
     let main :=
       | () -> bytes "a\xfg"

@@ -527,6 +527,7 @@ let typed_values := (
 // The input name shadows x only inside each call.
 let macro_call_scope := (
   id := "EFF.STAGE.068",
+  law := "R245",
   source := raw """
     let twice := macro (| (x : u32) : u32 -> x + x)
 

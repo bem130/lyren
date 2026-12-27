@@ -1,0 +1,45 @@
+// TYP.STR - 14, Quotation and interpolation: which bytes a literal gives.
+
+// A raw literal keeps the backslash of a regular expression, 92, so the text has three
+// bytes.
+let pattern_text := (
+  id := "TYP.STR.022",
+  law := "R219",
+  source := raw """
+    let main :=
+      | () -> (raw "\d+", str.len (raw "\d+"), str.get 0 (raw "\d+"))
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(\"\\\\d+\", 3, some 92)",
+    native := pass,
+  ),
+)
+
+// What stands between two holes comes once, and nothing comes before or after them.
+let separator := (
+  id := "TYP.STR.023",
+  law := "R224",
+  source := raw """
+    let join : str -> str -> string :=
+      | a b -> "${a}/${b}"
+
+    let main :=
+      | () -> join "左" "右"
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "\"左/右\"",
+    native := pass,
+  ),
+)

@@ -118,6 +118,7 @@ let taken := (
 // A theorem of another module is a constant of its type here too.
 let closed := (
   id := "PRF.MOD.006",
+  law := "R059",
   source := raw """
     let {pub} four : nat := opaque 4
 
@@ -179,5 +180,26 @@ let foreign := (
     rule := unbound_name,
     at := (line := 3, text := "four"),
     message := "No module declares four.",
+  ),
+)
+
+// The nearest source to PRF.MOD.006. The module may use four, as long as nothing needs
+// its value.
+let opaque_by_name := (
+  id := "PRF.MOD.009",
+  law := "R059",
+  source := raw """
+    let {pub} four : nat := opaque 4
+
+    let env.module := env.std.count
+
+    let env.std.count.(four)
+
+    let known : 1 + four = four + 1 := refl
+    """,
+  check := (
+    status := pass,
+    checker := dependent,
+    verdict := accept,
   ),
 )

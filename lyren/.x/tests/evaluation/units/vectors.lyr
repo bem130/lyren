@@ -122,9 +122,11 @@ let growth_spends := (
   ),
 )
 
-// A refused push gives back the element and leaves the vector as it was.
+// A refused push gives back the element and leaves the vector as it was. The arena has
+// one slot, so the length stays 1.
 let refused := (
   id := "RUN.STORE.019",
+  law := "R186",
   source := raw """
     let r := arena 1
 

@@ -4,6 +4,7 @@
 // The reader of the chapter. The nearest handler answers each request.
 let given := (
   id := "EFF.HANDLE.013",
+  law := "R051",
   source := raw """
     let ask : () -> u32 / ask
 
@@ -133,6 +134,7 @@ let ordered := (
 // A clause runs outside its own handler, so prefix asks the next one.
 let delegated := (
   id := "EFF.HANDLE.017",
+  law := "R052",
   source := raw """
     let tell : u32 -> u32 / tell
 

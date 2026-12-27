@@ -1,0 +1,59 @@
+// TYP.IDENT - 10, Binding and identity, and chapter 14: each new is a type of its own,
+// so a unit of measure is one.
+
+// A sum of two lengths is a length.
+let one_unit := (
+  id := "TYP.IDENT.031",
+  law := "R115",
+  source := raw """
+    let metres := new u32
+
+    let seconds := new u32
+
+    let add : metres -> metres -> metres :=
+      | (metres a) (metres b) -> metres (a + b)
+
+    let main :=
+      | () -> (
+        let metres n := add (metres 1) (metres 2);
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "3",
+    drops := ("add", "add", "main"),
+    destroys := ("metres", "metres", "metres"),
+    native := pass,
+  ),
+)
+
+// Both hold a u32, but a time is no length.
+let two_units := (
+  id := "TYP.IDENT.032",
+  law := "R115",
+  source := raw """
+    let metres := new u32
+
+    let seconds := new u32
+
+    let add : metres -> metres -> metres :=
+      | (metres a) (metres b) -> metres (a + b)
+
+    let main :=
+      | () -> add (metres 1) (seconds 2)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 9, text := "(seconds 2)"),
+    message := "A length and a time have no sum.",
+  ),
+)

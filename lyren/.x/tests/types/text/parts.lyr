@@ -168,9 +168,10 @@ let order_of_arguments := (
 )
 
 // A text that holes made has the bytes that it prints. 4294967295 has ten digits, -128
-// has four and -9223372036854775808 has twenty.
+// has four and -9223372036854775808 has twenty. The parts end before s does.
 let built_text := (
   id := "TYP.STR.007",
+  law := "R197",
   source := raw """
     let main :=
       | () ->
@@ -246,6 +247,7 @@ let grown_apart := (
 // A part keeps the loan of its text, so it does not outlive an owned one.
 let part_after_owner := (
   id := "TYP.STR.009",
+  law := "R197",
   source := raw """
     let main :=
       | () ->
@@ -322,6 +324,7 @@ let byte_order := (
 // either side. The two spellings of an accented letter are not equal.
 let same_bytes := (
   id := "TYP.STR.013",
+  law := "R200",
   source := raw """
     let kind : str -> u32 :=
       | word -> match 0 with
@@ -445,9 +448,11 @@ let text_clauses := (
   ),
 )
 
-// Octets become a text once all of them are read, and a text gives its octets.
+// Octets become a text once all of them are read, and a text gives its octets. The last
+// scalar of ab\xe2\x82 is not complete, so no text ends there.
 let checked_octets := (
   id := "TYP.STR.018",
+  law := "R196",
   source := raw """
     let size :=
       | (read : result str u32) : result u32 u32 -> match read with

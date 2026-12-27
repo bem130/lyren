@@ -60,6 +60,7 @@ effects/failure/texts.lyr
 effects/failure/values.lyr
 effects/handlers/after.lyr
 effects/handlers/answers.lyr
+effects/handlers/callers.lyr
 effects/handlers/entries.lyr
 effects/handlers/exits.lyr
 effects/handlers/host.lyr
@@ -93,6 +94,7 @@ effects/rows/signatures.lyr
 effects/rows/solved.lyr
 effects/rows/written.lyr
 effects/staging/composed.lyr
+effects/staging/expansions.lyr
 effects/staging/phases.lyr
 effects/staging/told_types.lyr
 effects/staging/values.lyr
@@ -116,6 +118,7 @@ evaluation/numbers/fixed.lyr
 evaluation/numbers/float_bits.lyr
 evaluation/numbers/float_operators.lyr
 evaluation/numbers/float_relations.lyr
+evaluation/numbers/float_sums.lyr
 evaluation/numbers/float_types.lyr
 evaluation/numbers/fused.lyr
 evaluation/numbers/narrowing.lyr
@@ -194,6 +197,7 @@ evaluation/units/vectors.lyr
 evidence/functions/eta.lyr
 evidence/functions/utilities.lyr
 evidence/numbers/laws.lyr
+evidence/numbers/lemmas.lyr
 evidence/numbers/orders.lyr
 evidence/numbers/programs.lyr
 evidence/numbers/terms.lyr
@@ -231,6 +235,7 @@ inference/domains/names.lyr
 inference/domains/values.lyr
 inference/evidence/selection.lyr
 inference/indices/affine.lyr
+inference/indices/products.lyr
 inference/indices/retention.lyr
 inference/indices/squares.lyr
 inference/indices/symbolic.lyr
@@ -340,6 +345,7 @@ ownership/borrows/beside.lyr
 ownership/borrows/bodies.lyr
 ownership/borrows/changed.lyr
 ownership/borrows/chosen.lyr
+ownership/borrows/disjoint.lyr
 ownership/borrows/drops.lyr
 ownership/borrows/elements.lyr
 ownership/borrows/fields.lyr
@@ -379,6 +385,7 @@ ownership/owners/exits.lyr
 ownership/owners/generic_elements.lyr
 ownership/owners/handed.lyr
 ownership/owners/leaving.lyr
+ownership/owners/obligations.lyr
 ownership/owners/read_elements.lyr
 ownership/owners/refilled.lyr
 ownership/owners/refilled_around.lyr
@@ -417,6 +424,7 @@ ownership/sharing/guards.lyr
 ownership/sharing/handles.lyr
 ownership/sharing/joins.lyr
 ownership/sharing/mutexes.lyr
+ownership/sharing/products.lyr
 ownership/sharing/races.lyr
 ownership/sharing/readers.lyr
 ownership/sharing/recovery.lyr
@@ -440,6 +448,7 @@ syntax/literals/blocks.lyr
 syntax/literals/bounds.lyr
 syntax/literals/fin.lyr
 syntax/literals/holes.lyr
+syntax/operators/tokens.lyr
 types/arithmetic/conversions.lyr
 types/arithmetic/runtime.lyr
 types/arrays/copies.lyr
@@ -475,6 +484,7 @@ types/erasure/inputs.lyr
 types/erasure/interfaces.lyr
 types/identity/openings.lyr
 types/identity/origins.lyr
+types/identity/quantities.lyr
 types/identity/unit.lyr
 types/indices/closed.lyr
 types/indices/inputs.lyr
@@ -521,6 +531,7 @@ types/stability/measures.lyr
 types/stability/parts.lyr
 types/terms/steps.lyr
 types/text/bytes.lyr
+types/text/literals.lyr
 types/text/parts.lyr
 types/usage/annotations.lyr
 types/usage/counted.lyr

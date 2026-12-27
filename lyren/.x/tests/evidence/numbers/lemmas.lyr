@@ -1,0 +1,54 @@
+// PRF.NUMBER - 12, Numbers, and 10, Proof boundary: a law that is proved is a theorem
+// to name and no new rule of conversion.
+
+// The second theorem states the same and names the first one as its proof.
+let named_lemma := (
+  id := "PRF.NUMBER.082",
+  law := "R060",
+  source := raw """
+    let twice : nat -> nat := elim (| (n : nat) -> nat) 0 (| (n s : nat) -> s + 2)
+
+    let twice_law := opaque
+      | (n : nat) : twice n = 2 * n ->
+        elim (| (n : nat) -> twice n = 2 * n) refl (
+          | (n : nat) (h : twice n = 2 * n) ->
+            elim (| (z : nat) (q : twice n = z) -> twice n + 2 = z + 2) refl h
+        ) n
+
+    let again :=
+      | (n : nat) : twice n = 2 * n -> twice_law n
+    """,
+  check := (
+    status := pass,
+    checker := dependent,
+    verdict := accept,
+  ),
+)
+
+// The law is proved two lines above, but refl still compares by conversion alone, which
+// does not compute twice n.
+let lemma_is_no_rule := (
+  id := "PRF.NUMBER.083",
+  law := "R060",
+  source := raw """
+    let twice : nat -> nat := elim (| (n : nat) -> nat) 0 (| (n s : nat) -> s + 2)
+
+    let twice_law := opaque
+      | (n : nat) : twice n = 2 * n ->
+        elim (| (n : nat) -> twice n = 2 * n) refl (
+          | (n : nat) (h : twice n = 2 * n) ->
+            elim (| (z : nat) (q : twice n = z) -> twice n + 2 = z + 2) refl h
+        ) n
+
+    let again :=
+      | (n : nat) : twice n = 2 * n -> refl
+    """,
+  check := (
+    status := pass,
+    checker := dependent,
+    verdict := reject,
+    rule := endpoint_mismatch,
+    at := (line := 11, text := "refl"),
+    message := "twice_law is a theorem and no rule of conversion.",
+  ),
+)

@@ -27,15 +27,13 @@ reproduces the three expression cases and answers `unsupported` for the
 six module IDs. No stage checks a module case for its rule:
 
 - The [dependent checker](../../../compiler/dependent/), asked with `D`,
-  accepts P10a. It rejects R190 and P10b with E36 at `u32`, because it
-  reads `42u32` as a numeral applied to an argument, so the
-  [compiler adapter](../../../../tests/corpus/README.md#compiler-adapter)
-  counts a rejection that the suffix rule did not make. It stops at the
+  accepts P10a. It rejects R190 and P10b with E31 at `42u32`, by the suffix
+  rule, as SYN.OP.018 observes in the next dialect. It stops at the
   unknown name `comptime` (E32) in P05a and at `()` or `| ->` (E31) in
   the other three sources.
 - The next-dialect group filter answers `unsupported tree@0` for every
   `let x = e`. It accepts `let x := 42`, yet leaves `let x := 42u32`
-  unsupported too, so no stage rejects a token suffix yet.
+  unsupported too. Its parser keeps the suffix in one error token.
 
 The staging fixtures call `random ()` with nothing in scope. Chapter 19
 draws entropy only through `random.entropy` from an explicit source, so

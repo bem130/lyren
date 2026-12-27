@@ -31,6 +31,7 @@ let newest_first := (
 // clause computes before stays before.
 let work_on_some_paths := (
   id := "EFF.HANDLE.076",
+  law := "R050",
   source := raw """
     let ask : u32 -> u32 / ask
 
@@ -357,6 +358,7 @@ let work_on_results := (
 // The first use of the rest took what the computation holds.
 let rest_used_again := (
   id := "EFF.HANDLE.085",
+  law := "R050",
   source := raw """
     let ask : u32 -> u32 / ask
 
