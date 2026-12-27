@@ -57,18 +57,19 @@ certificate must be rejected by the kernel.
 ## From a source input to a proof frame
 
 Both replays [read the same translation](../../../lyren/audit/README.md#what-it-cannot-see).
-[translation.lyr](translation.lyr) checks three more programs for
+[translation.lyr](translation.lyr) checks four more programs for
 [#4070](https://github.com/ubugeeei-prod/lyren/issues/4070), following the distinction
 between reformulation and proof checking in [LeanCSP](https://arxiv.org/abs/2607.28459).
 It takes the same frames that passed kernel replay. A missing or extra frame fails
-the test. For each frame it evaluates the natural terms, assumptions and goal on
-all 256 input bytes without calling the prover.
+the test. Without calling the prover, it evaluates the natural terms, assumptions
+and goal on all 256 byte values or all 65,536 pairs of bytes.
 
 | Program | What the suite checks |
 | --- | --- |
 | `reads` | The sum fits a byte and is below four in the first arm. The wrapped index is below four in the second. |
 | `signed_read` | The signed input is nonnegative and below four. |
 | `narrow` | The input and its successor fit in 16 bits. The successor fits in eight. |
+| `pack` | The divisor is positive and the shift count is below eight. |
 
 Every input reaching a check must satisfy all its premises. Extra inputs may
 satisfy them too. For instance, the last frame of `reads` has a variable for
@@ -78,14 +79,22 @@ The test also compares the goal alone with the expected arithmetic comparison
 on all inputs, even those outside the guard. For the first arm this uses the
 exact sum whose representability is a separate obligation.
 
-Three controls attach valid proofs to the wrong checks. For `xs[i + 1]` under
+Three controls attach valid proofs to the wrong array checks. For `xs[i + 1]` under
 `i < 4`, a premise of `i < 3` loses input 3 and a bound of 256 admits index 4.
-Reusing the first arm's proof in the second loses input 255. This is a finite
-check of these one-variable translations. It gives no general proof about
-the [prover](../../../lyren/prove/README.md#machine-numbers-and-exact-ones).
+Reusing the first arm's proof in the second loses input 255.
+
+In `pack`, the guard `s < d && d < 9` admits 36 pairs for `(div 255 d) >> s`.
+The division frame declares `d` then `s`. The shift frame declares `s` then `d`.
+The test binds the inputs in each frame's order and rejects missing or extra
+variables. Three more controls use these same proofs. At `d = 1, s = 0`,
+using `s` as the divisor changes the goal and swapping the shift bindings
+excludes a reachable input. Allowing a shift by eight changes the goal at
+`d = 0, s = 8`, outside the guard. The test checks the preconditions without
+executing the division or shift. It gives no general proof about the
+[prover](../../../lyren/prove/README.md#machine-numbers-and-exact-ones).
 
 Run the [native replay](../native/README.md#run-chosen-suites) with
-`--only "73" 4`. Look for `8 obligations on 256 inputs each, 3 controls caught`.
+`--only "73" 4`. Look for `8 goals on 256 inputs, 2 on 65536 pairs, 6 controls caught`.
 
 ## Add a mistake
 

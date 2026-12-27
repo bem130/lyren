@@ -1,5 +1,5 @@
 // A proof checks the goal that the prover sent. Compare that goal and
-// its premises with the source on every input of three small programs.
+// its premises with the source on every input of four small programs.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(alloc, bytes, get4, put4)
@@ -43,6 +43,23 @@ let narrow : [bytes] := [
   "let main : () -> u8 := | () -> next 254\n",
 ]
 
+// The same guard proves that d is positive and s is below the width.
+let pack : [bytes] := [
+  "let pack : u8 -> u8 -> u8 :=\n",
+  "  | d s when s < d && d < 9 -> (div 255 d) >> s\n",
+  "  | _ _ -> 0\n",
+  "\n",
+  "let main : () -> u8 := | () -> pack 8 7\n",
+]
+
+let pack_check := (
+  | divisor
+  | shift_count
+  | wrong_divisor
+  | swapped_count
+  | loose_count
+)
+
 // One obligation per confirmed frame, in source order.
 let obligation := (
   | exact_sum
@@ -55,6 +72,7 @@ let obligation := (
   | fits_byte
   | loose_index
   | stale_index
+  | pair pack_check
 )
 
 let {super} check : bytes -> u32 :=
@@ -87,7 +105,21 @@ let compare_programs : bytes -> u32 :=
     let _ := match inspect indices 1 stale_index with
       | lost i -> require (i = 255) "unexpected input at the wrapped read"
       | _      -> fail "expected the stale guard to exclude input 255";
-    show "translation: 8 obligations on 256 inputs each, 3 controls caught\n"
+    let packed := program dir "pack" pack [pair divisor, pair shift_count];
+    // At d = 1, s = 0 the arm runs. The proof of 0 < d cannot discharge
+    // a division by s. Reversing the shift frame's bindings loses the arm.
+    let _ := match inspect packed 0 (pair wrong_divisor) with
+      | different i -> require (i = 1) "unexpected wrong divisor witness"
+      | _           -> fail "expected a wrong divisor at d=1 s=0";
+    let _ := match inspect packed 1 (pair swapped_count) with
+      | lost i -> require (i = 1) "unexpected shift binding witness"
+      | _      -> fail "expected swapped shift bindings to exclude d=1 s=0";
+    // An inclusive limit differs only outside the guard. The first such
+    // pair is d = 0, s = 8. The low byte of each input is d.
+    let _ := match inspect packed 1 (pair loose_count) with
+      | different i -> require (i = 8 * 256) "unexpected shift limit witness"
+      | _           -> fail "expected a loose shift limit at d=0 s=8";
+    show "translation: 8 goals on 256 inputs, 2 on 65536 pairs, 6 controls caught\n"
   )
 
 let comparison := (
@@ -111,99 +143,125 @@ let compare : bytes -> bytes -> u32 -> u32 -> [obligation] -> u32 :=
       let _     := require (index < count) (concat [label, " is missing"]);
       let _     := match inspect frames index what with
         | agrees      -> 0
-        | lost i      -> fail (concat [label, " excludes input ", digits i])
-        | different i -> fail (concat [label, " goal differs at input ", digits i]);
+        | lost i      -> fail (concat [label, " excludes input ",  input_name what i])
+        | different i -> fail (concat [label, " goal differs at ", input_name what i]);
       compare name frames count (index + 1) rest
     )
 
+let input_name : obligation -> u32 -> bytes :=
+  | what i -> match what with
+    | pair _ -> concat ["d=", digits (i % 256), " s=", digits (i / 256)]
+    | _      -> digits i
+
 let inspect : bytes -> u32 -> obligation -> comparison :=
   | frames index what -> (
-    let at  := frame_offset frames 0 index;
-    let end := at + 4 + get4 (frames, at) * 4;
-    let _   := require (at + 15 < end) "short translation frame";
-    let _   := require (get4 (frames, at + 4)  = 1) "expected signature";
-    let _   := require (get4 (frames, at + 8)  = 1) "expected signature 1";
-    let _   := require (get4 (frames, at + 12) = 9) "expected version 9";
+    let at    := frame_offset frames 0 index;
+    let end   := at + 4 + get4 (frames, at) * 4;
+    let _     := require (at + 15 < end) "short translation frame";
+    let _     := require (get4 (frames, at + 4)  = 1) "expected signature";
+    let _     := require (get4 (frames, at + 8)  = 1) "expected signature 1";
+    let _     := require (get4 (frames, at + 12) = 9) "expected version 9";
+    let count := match what with
+      | pair _ -> 65536
+      | _      -> 256;
     // At most one term per command word. Reuse the table across inputs.
-    sweep frames (at + 16) end (alloc (end - at)) what 0
+    sweep frames (at + 16) end (alloc (end - at)) what count 0
   )
 
-let sweep : bytes -> u32 -> u32 -> bytes -> obligation -> u32 -> comparison :=
-  | frames start end terms what i -> match i with
-    | 256 -> agrees
-    | _   -> (
-      let (value, reaches, expected) := source what i;
-      let (facts, goal) := evaluate frames start end terms 0 value true;
+let sweep : bytes -> u32 -> u32 -> bytes -> obligation -> u32 -> u32 -> comparison :=
+  | frames start end terms what count i -> match count - i with
+    | 0 -> agrees
+    | _ -> (
+      let (values, reaches, expected) := source what i;
+      let (facts, goal) := evaluate frames start end terms 0 values true;
       let covered := match reaches with
         | true  -> facts
         | false -> true;
       match covered with
         | false -> lost i
         | true  -> match bit goal = bit expected with
-          | true  -> sweep frames start end terms what (i + 1)
+          | true  -> sweep frames start end terms what count (i + 1)
           | false -> different i
     )
 
-// For input bits i, give the value of the one session variable, whether
+// For input bits i, give the variables in session declaration order, whether
 // control reaches the check, and the comparison before assuming the guard.
 // The exact index uses mathematical addition after the no-wrap check.
 // In the second arm only i = 255 reaches the read. Its variable denotes j.
 // The prover may forget that j came from an addition. For i8 the variable
 // is the signed value plus 128, so the two halves of the byte trade places.
-let source : obligation -> u32 -> (u32, bool, bool) :=
+let source : obligation -> u32 -> ([u32], bool, bool) :=
   | what i -> match what with
-    | exact_sum     -> (i, i < 3, i < 255)
-    | exact_index   -> (i, i < 3, i < 3)
-    | wrapped_index -> ((i + 1) % 256, i = 255, (i + 1) % 256 < 4)
-    | nonnegative   -> ((i + 128) % 256, i < 4, i < 128)
-    | signed_index  -> ((i + 128) % 256, i < 4, signed_below_four i)
-    | fits_wide     -> (i, i < 255, i < 65536)
-    | wide_sum      -> (i, i < 255, i + 1 < 65536)
-    | fits_byte     -> (i, i < 255, i + 1 < 256)
-    | loose_index   -> (i, i < 4, i < 3)
-    | stale_index   -> (i, i = 255, (i + 1) % 256 < 4)
+    | exact_sum     -> ([i], i < 3, i < 255)
+    | exact_index   -> ([i], i < 3, i < 3)
+    | wrapped_index -> ([(i + 1) % 256], i = 255, (i + 1) % 256 < 4)
+    | nonnegative   -> ([(i + 128) % 256], i < 4, i < 128)
+    | signed_index  -> ([(i + 128) % 256], i < 4, signed_below_four i)
+    | fits_wide     -> ([i], i < 255, i < 65536)
+    | wide_sum      -> ([i], i < 255, i + 1 < 65536)
+    | fits_byte     -> ([i], i < 255, i + 1 < 256)
+    | loose_index   -> ([i], i < 4, i < 3)
+    | stale_index   -> ([i], i = 255, (i + 1) % 256 < 4)
+    | pair rule     -> pack_source rule (i % 256) (i / 256)
+
+// The divisor frame declares d first. The shift frame declares s first.
+// Compute the two preconditions without performing either partial operation.
+let pack_source : pack_check -> u32 -> u32 -> ([u32], bool, bool) :=
+  | rule d s -> (
+    let reaches := match s < d with
+      | true  -> d < 9
+      | false -> false;
+    match rule with
+      | divisor       -> ([d, s], reaches, 0 < d)
+      | shift_count   -> ([s, d], reaches, s < 8)
+      | wrong_divisor -> ([d, s], reaches, 0 < s)
+      | swapped_count -> ([d, s], reaches, s < 8)
+      | loose_count   -> ([s, d], reaches, s < 9)
+  )
 
 let signed_below_four : u32 -> bool :=
   | i -> match 127 < i with
     | true  -> true
     | false -> i < 4
 
-// Only the one-variable natural fragment used above. The kernel already
-// checked term sorts, references and the certificate. Evaluate declarations
-// in order, with 0 and 1 for propositions. No lookup calls the prover.
+// The kernel already checked term sorts, references and the certificate.
+// Evaluate the natural fragment in declaration order, with 0 and 1 for
+// propositions. Allocate diagnostics only on failure since every pair
+// evaluates every command. No lookup calls the prover.
 let evaluate :
-  bytes -> u32 -> u32 -> bytes -> u32 -> u32 -> bool -> (bool, bool) :=
-  | b at end terms n value facts -> (
-    let _  := require (at + 11 < end) "missing translation goal";
+  bytes -> u32 -> u32 -> bytes -> u32 -> [u32] -> bool -> (bool, bool) :=
+  | b at end terms n values facts -> (
+    let _ := match at + 11 < end with
+      | true  -> 0
+      | false -> fail "missing translation goal";
     let op := get4 (b, at);
     let x  := get4 (b, at + 4);
     let y  := get4 (b, at + 8);
     match op with
-      | 12 -> (
-        let _ := require (value = used) "missing translation variable";
-        (facts, get4 (terms, x * 4) = 1)
-      )
+      | 12 -> match values with
+        | []       -> (facts, get4 (terms, x * 4) = 1)
+        | [_, .._] -> (let _ := fail "missing translation variable"; (false, false))
       | 8  -> (
         let holds := match facts with
           | false -> false
           | true  -> get4 (terms, y * 4) = 1;
-        evaluate b (at + 12) end terms n value holds
+        evaluate b (at + 12) end terms n values holds
       )
-      | 2  -> (
-        let _ := require (x = 1) "expected a natural variable";
-        let _ := require (value < 256) "multiple translation variables";
-        let _ := put4 (terms, n * 4, value);
-        evaluate b (at + 8) end terms (n + 1) used facts
-      )
+      | 2  -> match values with
+        | [] -> (let _ := fail "extra translation variable"; (false, false))
+        | [value, ..rest] -> (
+          let _ := natural_sort x;
+          let _ := put4 (terms, n * 4, value);
+          evaluate b (at + 8) end terms (n + 1) rest facts
+        )
       | _  -> (
         let result := match op with
-          | 3 -> (
-            let _ := require (x = 1) "expected a natural constant";
-            y
-          )
+          | 3 -> (let _ := natural_sort x; y)
           | 4 -> (
-            let _     := require (x = 1) "expected natural addition";
-            let _     := require (at + 15 < end) "short translation sum";
+            let _ := natural_sort x;
+            let _ := match at + 15 < end with
+              | true  -> 0
+              | false -> fail "short translation sum";
             let z     := get4 (b, at + 12);
             let left  := get4 (terms, y * 4);
             let right := get4 (terms, z * 4);
@@ -220,11 +278,13 @@ let evaluate :
         let next := match op with
           | 4 -> at + 16
           | _ -> at + 12;
-        evaluate b next end terms (n + 1) value facts
+        evaluate b next end terms (n + 1) values facts
       )
   )
 
-let used := 256
+let natural_sort : u32 -> u32 :=
+  | 1 -> 0
+  | _ -> fail "expected a natural sort in the translation"
 
 let bit : bool -> u32 :=
   | yes -> match yes with
