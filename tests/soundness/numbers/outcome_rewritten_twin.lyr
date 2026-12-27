@@ -1,0 +1,21 @@
+// attack: the twin of outcome_rewritten, the number is in range
+// source: own
+// expect: value 3
+
+let few := refine u32 (| n -> n < 4)
+
+let take : few -> u32 :=
+  | n -> n
+
+let main :=
+  | () -> (
+    let r := mut (some (u32 1));
+    match r with
+      | none   -> 0
+      | some _ -> (
+        r := none;
+        match r with
+          | none   -> take 3
+          | some _ -> 1
+      )
+  )

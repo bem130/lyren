@@ -138,7 +138,8 @@ let never : bytes -> u32 :=
   )
 
 // What the clauses from one on say of a value that no clause before it matches. A known
-// state leaves only the clauses for it.
+// state leaves only the clauses for it. Any other clause is an implication, as the
+// solver has no words for a conjunction inside of a disjunction.
 let read_cases : bytes -> bytes -> bytes -> u32 -> u32 -> u32 :=
   | b e p clause value -> match true with
     | _ when slack () < reading_calls -> steps.add_unread p
@@ -150,11 +151,18 @@ let read_cases : bytes -> bytes -> bytes -> u32 -> u32 -> u32 :=
         | 1 -> read_cases b e p (next_sibling b clause) value
         | 2 -> read_value b e p (next_sibling b inputs)
         | _ -> (
-          let said   := read_value b e p (next_sibling b inputs) |> both_told p fits;
+          let said   := read_value b e p (next_sibling b inputs);
           let others := read_cases b e p (next_sibling b clause) value;
-          both_told p (steps.deny p fits) others |> steps.add_either p said
+          let here   := either_told p (steps.deny p fits) said;
+          both_told p here (either_told p fits others)
         )
     )
+
+let either_told : bytes -> u32 -> u32 -> u32 :=
+  | p left right -> match steps.told p right with
+    | 1 -> left
+    | 2 -> right
+    | _ -> steps.add_either p left right
 
 let both_told : bytes -> u32 -> u32 -> u32 :=
   | p left right -> match steps.told p left with

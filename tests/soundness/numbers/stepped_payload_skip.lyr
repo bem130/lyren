@@ -1,6 +1,6 @@
 // attack: a write leaves out a count that the clauses for one state ask for
 // source: own
-// expect: refused
+// expect: rejected type
 
 let job := (
   | idle

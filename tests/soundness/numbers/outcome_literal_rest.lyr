@@ -1,0 +1,17 @@
+// attack: an arm for one number of an option counts as one for all of them
+// source: own
+// expect: refused
+
+let few := refine u32 (| n -> n < 4)
+
+let take : few -> u32 :=
+  | n -> n
+
+let go : option u32 -> u32 :=
+  | r -> match r with
+    | some 1 -> 1
+    | none   -> 0
+    | some n -> take 9
+
+let main :=
+  | () -> go (some 5)

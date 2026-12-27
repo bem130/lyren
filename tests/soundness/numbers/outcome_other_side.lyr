@@ -1,0 +1,15 @@
+// attack: the bound of what ok holds counts for what err holds
+// source: own
+// expect: refused
+
+let few := refine u32 (| n -> n < 4)
+
+let take : few -> u32 :=
+  | n -> n
+
+let pick : result few u32 -> u32 :=
+  | ok n  -> take n
+  | err k -> take k
+
+let main :=
+  | () -> pick (err 9)

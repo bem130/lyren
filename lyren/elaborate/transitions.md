@@ -15,8 +15,9 @@ let start : mut machine -> () / state :=
     | _ -> ()
 ```
 
-With `2` in the place of `1` the write is `rejected type`. Without the `match` it is
-`unsupported expression`, since a phase of 3 may be there and nothing proves the step.
+With `2` in the place of `1` the write is `rejected type`: no value that may be there allows
+it. Without the `match` it is `unsupported expression`, since some allow it and others do
+not. The same holds behind a lock and in an arm for a state with a payload.
 Nothing tests either condition when the program runs. The place needs no thread beside it. A local, an input `mut t`, a
 field, an [atomic cell](atomics.md) and the contents of a [mutex](mutexes.md) follow the
 same rule.
@@ -91,8 +92,8 @@ let advance : mut machine -> () / state :=
 ```
 
 The first clause that matches decides, so the last one forbids every other step. Clauses
-that leave a value out are an error. `running (n + 2)` in the second arm is
-`unsupported expression`, as nothing proves that step.
+that leave a value out are an error. `m.now := done` in the first arm is
+`rejected type`, as no clause allows that step.
 
 In an arm for `running n` the condition for that state holds for `n`, so `n` can enter
 another type whose condition follows from it. A name for a payload never changes. Write
@@ -120,6 +121,9 @@ transition where the state stays in a place that is written: behind a loan, in a
 shared by threads.
 
 ## Rules
+
+State the type of a new cell, as in `let m : mutex phase := mutex.new first`. Without it
+the cell holds the carrier, and no write there owes a step.
 
 A value enters the type by the first condition alone, also as the first value of a place. A
 write needs a proof of both. A write of the value that is there already is a step too, so
@@ -192,8 +196,6 @@ A `mut phase` is no `mut u32`, and neither is it a loan of another refinement.
 
 - A payload that is no integer, such as a text or an owned value, and one with labels. A
   sum with type parameters.
-- `rejected type` for most steps from a state that was read. The conditions of the other
-  states are facts that the search leaves out, so it refutes nothing there.
 - An atomic cell of a sum. Its states are numbers, which may have names, as
   `let idle : u32 := 0`. A constant that is written `u32 0` is not read by the prover.
 - The value that a local starts with, but for the case above. Read the place before the
@@ -201,6 +203,4 @@ A `mut phase` is no `mut u32`, and neither is it a loan of another refinement.
 - A write in a function value to a place that it captured.
 - A phase that `rc` or `arc` holds itself. `arc (mutex phase)` and `arc (atomic phase)`
   follow the rules above.
-- Native code for a refinement of a product. The [generator](../generate/README.md) takes
-  one of a number or of a sum, with or without a second condition.
 - A step that the prover does not find, such as `1` behind the guard `s < 1`. Match on `0`.

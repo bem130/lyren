@@ -1,6 +1,6 @@
 // attack: a step under the lock takes one away and gives it to nobody
 // source: own
-// expect: refused
+// expect: rejected type
 
 let ledger := refine (
   u32,
