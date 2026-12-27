@@ -1,0 +1,123 @@
+// EFF.HOST - chapters 26 and 29. A synchronous close runs before the
+// caller can use the answer, the failure or the winner of a race.
+
+// The callback may raise either failure. Its extra words survive the close.
+let original_outcome := (
+  id := "EFF.HOST.075",
+  source := raw """
+    let drop_peer : u32 -> result () u32 / net
+
+    let kept : u32 -> (() -> a / e) -> a / (net, e) :=
+      | number body -> with (defer (drop_peer number)) (body ())
+
+    let answer : u32 -> (u32, bool) / fail (u32, bool), fail u8 :=
+      | 0 -> fail (u32 7, true)
+      | 1 -> fail (u8 9)
+      | n -> (n, false)
+
+    let run :=
+      | (n : u32) ->
+        with (attempt (u32, bool)) (with (attempt u8) (kept (n + 3) (| () -> answer n)))
+
+    let main :=
+      | () -> (run 0, run 1, run 2)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    host := raw """
+      drop_peer 3 = err 5
+      drop_peer 4 = ok ()
+      drop_peer 5 = ok ()
+      """,
+    value := "(err (7, true), ok (err 9), ok (ok (2, false)))",
+    native := pass,
+  ),
+)
+
+// A cancelled child has an owner in flight. Its result is never published.
+let cancelled_pair := (
+  id := "EFF.HOST.076",
+  law := "R022",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let pair_peers : () -> result (u32, u32) u32 / net
+
+    let read_port : u32 -> result u32 u32 / net
+
+    let drop_peer : u32 -> result () u32 / net
+
+    let kept : u32 -> (() -> a / e) -> a / (net, e) :=
+      | number body -> with (defer (drop_peer number)) (body ())
+
+    let hold : () -> box u32 / async, alloc, fail oom :=
+      | () -> (
+        let owned := box (u32 7);
+        give_turn ();
+        owned
+      )
+
+    let receive :=
+      | () -> match pair_peers () with
+        | err _ -> u32 0
+        | ok (first, second) -> (
+          let (box value) := kept first (| () -> kept second hold);
+          value
+        )
+
+    let main :=
+      | () -> (
+        let won := (race (future (receive ()), future (u32 2))).await;
+        (won, read_port 4, receive (), receive ())
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    host := raw """
+      pair_peers () = ok (4, 8)
+      drop_peer 8 = err 5
+      drop_peer 4 = ok ()
+      read_port 4 = err 9
+      pair_peers () = ok (4, 8)
+      drop_peer 8 = ok ()
+      drop_peer 4 = ok ()
+      pair_peers () = err 24
+      """,
+    value := "(2, err 9, 7, 0)",
+    drops := ("hold", "receive"),
+    destroys := ("box", "box"),
+    native := pass,
+  ),
+)
+
+// Selecting a close still requires its effect.
+let missing_net := (
+  id := "EFF.HOST.077",
+  source := raw """
+    let drop_peer : u32 -> result () u32 / net
+
+    let work : u32 -> () / async :=
+      | number -> with (defer (drop_peer number)) (())
+
+    let main :=
+      | () -> work 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 4, text := "drop_peer"),
+    message := "Closing the descriptor requires net.",
+  ),
+)

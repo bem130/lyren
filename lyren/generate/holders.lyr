@@ -256,15 +256,19 @@ let payload_cleanup : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
 let payload_action : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | g b name words i at -> match true with
     | _ when i = declared_count g -> lacking g lacking_input at
-    | _ when counted_destructor b name (declared_name g i) (declared_value g i) -> (
-      let action := custom_row + i * 64 + words;
-      let _      := function_type g b i at;
-      let _      := note_call g i at;
-      let _      := mark_callee g i;
-      let _      := note_use g (helper_kept * 262144 + action);
-      action
-    )
+    | _ when counted_destructor b name (declared_name g i) (declared_value g i) ->
+      custom_action g b i words at
     | _ -> payload_action g b name words (i + 1) at
+
+let custom_action : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | g b index words at -> (
+    let action := custom_row + index * 64 + words;
+    let _      := function_type g b index at;
+    let _      := note_call g index at;
+    let _      := mark_callee g index;
+    let _      := note_use g (helper_kept * 262144 + action);
+    action
+  )
 
 let emit_custom_drop : bytes -> bytes -> u32 -> u32 :=
   | g b action -> (

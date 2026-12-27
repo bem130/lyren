@@ -309,7 +309,21 @@ return can still use a field restored after the pause. See the
 [scoped field](../../tests/soundness/ownership/cancel_scoped_field_twin.lyr)
 and [nested cleanup](../../tests/soundness/ownership/cancel_field_refill_twin.lyr).
 
-The checker reports unsupported `effects` in these cases, see
+There is a simpler case for closing a descriptor. A direct `drop_peer n`
+or `close_file n` on an immutable local `u32` needs only a copy of the
+number. The checker resolves the operation, checks the call and charges
+its effect to the enclosing row. The rest keeps its entire row, even when
+only a callback knows which failures it can raise. The host closes
+synchronously. Its `result` is discarded. A [handler](handlers.md) can
+answer the request. Its clause must resume, and a clause that pauses
+is still unsupported in native code. The
+[native unwind stack](../generate/turns.md#children-that-pause) runs the
+close without converting the outcome to a `result`. See
+[EFF.HOST.075–077](../.x/tests/effects/host/cleanup.lyr).
+
+Other work, including a call through a local of the same name or one with
+a computed argument, still uses the two attempts. For such work the
+checker reports unsupported `effects` in these cases, see
 [kept_work.lyr](kept_work.lyr):
 
 | What | Why |

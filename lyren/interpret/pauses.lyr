@@ -311,14 +311,12 @@ let cancel_rest : bytes -> bytes -> u32 -> u32 :=
     | _ when protected_rest b binding = 0 -> 0
     | _ when run_failed v                 -> 0
     | _ -> (
-      let work    := next_sibling b binding;
-      let scope   := next_sibling b (first_child b work);
       let failure := raised v;
       let at      := raised_offset v;
       let tasks   := load_word v run_open_tasks;
       let _       := resume v;
       let _       := store_word v run_open_tasks 0;
-      let _       := evaluate b v (scope_body_of b scope) take_consume;
+      let _       := evaluate b v (deferred_group b binding) take_consume;
       let _       := store_word v run_open_tasks tasks;
       match failure with
         | 0 -> 0

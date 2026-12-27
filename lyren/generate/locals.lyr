@@ -15,12 +15,56 @@ let lower_sequence : bytes -> bytes -> u32 -> bool -> (u32, u32) :=
     let mark  := local_count g;
     let entry := unwind_count g;
     let start := levels_taken g;
-    let (ty, operand) := lower_steps g b first place entry start trailing;
+    let (ty, operand) := match register_release g b first with
+      | 0    -> lower_steps g b first place entry start trailing
+      | body -> lower g b body;
     let _ := drop_down g (unwind_count g) entry (node_start b first);
     let _ := store_word g 20 mark;
     let _ := store_word g 28 entry;
     (ty, operand)
   )
+
+let unwind_release_row := 25
+
+let emit_release_row : bytes -> u32 -> u32 :=
+  | g block -> (
+    let _ := emit_text g "destroy_row m ";
+    emit_variable g block
+  )
+
+// As for a declared destructor, destroy_row calls the function with
+// the pending failure and further result words put aside. The unwind
+// stack also reaches exits for which there is no result to inspect.
+let register_release : bytes -> bytes -> u32 -> u32 :=
+  | g b binding -> match protected_rest b binding with
+    | 0     -> 0
+    | scope -> (
+      let group := deferred_group b binding;
+      let call  := unwrapped b (first_child b (first_child b group));
+      let head  := closing_head b call;
+      match true with
+        | _ when head = 0                -> 0
+        | _ when 0 < find_local g b head -> 0
+        | _ -> match find_declared g b head with
+          | 0 -> 0
+          | found when closes_descriptor b (operation_head g b (found - 1)) ->
+            keep_descriptor g b (found - 1) (next_sibling b head) scope
+          | _                                                               -> 0
+    )
+
+let keep_descriptor : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | g b index arg scope -> match find_local g b arg with
+    | 0 -> 0
+    | slot when local_mutable g (slot - 1) -> 0
+    | slot when local_type g (slot - 1) = type_word -> (
+      let at     := node_start b arg;
+      let action := custom_action g b index 1 at;
+      let (_, number) := lower g b arg;
+      let block := stage_cleanup_block g b number type_word action at;
+      let _     := push_unwind g unwind_release_row block at;
+      next_sibling b (first_child b scope)
+    )
+    | _                                             -> 0
 
 // Drop what is still live from entry down to the floor, newest first, as the end of a
 // scope does, see emit_undo.

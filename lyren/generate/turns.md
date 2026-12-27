@@ -90,6 +90,15 @@ In the parent, an await or a turn can reveal a failing child. Its scope's
 failure flag also passes the cleanup before leaving the parent. See
 [RUN.UNIT.331–342](../.x/tests/evaluation/units/cancellation.lyr).
 
+For a direct close on a fixed descriptor, [locals.lyr](locals.lyr)
+puts the number and the resolved function on the unwind stack. The
+ordinary [destructor call](runtime_counts.lyr) preserves the pending
+failure and the remaining words of a result. It calls the declaration,
+so a handler for the operation still runs. A pause keeps the entry live.
+A return, an escaping request, a failure or cancellation runs it once,
+as [EFF.HOST.075 and 076](../.x/tests/effects/host/cleanup.lyr) check.
+No synthetic result needs an owner on the cancelled path.
+
 ## Tasks that wait for the host
 
 [`pass_time`](../elaborate/host.md) submits a request and pauses. The request is a block
