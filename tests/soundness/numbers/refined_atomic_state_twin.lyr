@@ -1,0 +1,21 @@
+// attack: the twin of refined_atomic_state, which leaves another one
+// source: own
+// expect: value 2
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let busy := refine phase (| s -> (s = running) ∨ (s = done))
+
+let main :=
+  | () -> (
+    let c : atomic busy := atomic.new running;
+    let _ := atomic.swap c done acq_rel;
+    match atomic.load c acquire with
+      | idle    -> 0
+      | running -> 1
+      | done    -> u32 2
+  )

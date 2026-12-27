@@ -134,7 +134,7 @@ let keep_refined : bytes -> bytes -> bytes -> u32 -> u32 -> u32 :=
     let _       := read_value b e p cell;
     let given   := read_value b e p operand;
     let _       := steps.open_block p;
-    let old     := steps.add_free p form;
+    let old     := carrier_of e ty |> some_number e p;
     let _       := state_predicate b e p ty old |> steps.hold p;
     let _       := match is_stepped e ty with
       | true  -> ask_kept b e p head old given

@@ -1,0 +1,139 @@
+// MEM.ATOMIC - 22, Operations: an atomic cell of a sum whose constructors have no
+// payload. The cell takes load, store, swap and the comparisons.
+
+// Each operation gives the state that the cell held before.
+let stored_states := (
+  id := "MEM.ATOMIC.104",
+  source := raw """
+    let phase := (
+      | idle
+      | running
+      | done
+    )
+
+    let main : () -> (phase, phase, phase) / sync :=
+      | () -> (
+        let c     := atomic.new idle;
+        let first := atomic.load c relaxed;
+        let _     := atomic.store c running release;
+        let old   := atomic.swap c done acq_rel;
+        (first, old, atomic.load c acquire)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(idle, running, done)", native := pass),
+)
+
+// A comparison writes where the cell holds the expected state, and nowhere else.
+let compared_states := (
+  id := "MEM.ATOMIC.105",
+  source := raw """
+    let phase := (
+      | idle
+      | running
+      | done
+    )
+
+    let main : () -> (result phase phase, result phase phase, phase) / sync :=
+      | () -> (
+        let c     := atomic.new idle;
+        let wrote := atomic.compare_exchange c idle running acq_rel acquire;
+        let kept  := atomic.compare_exchange_weak c idle done seq_cst relaxed;
+        (wrote, kept, atomic.load c relaxed)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(ok idle, err running, running)",
+    native := pass,
+  ),
+)
+
+// The relation of a refinement allows this step, so one of two starts takes it.
+let stepped_states := (
+  id := "MEM.ATOMIC.106",
+  source := raw """
+    let phase := (
+      | idle
+      | running
+      | done
+    )
+
+    let run := refine phase (| s -> true) (
+      | old new ->
+        ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done))
+    )
+
+    let start : ref (atomic run) -> bool / sync :=
+      | c -> match atomic.compare_exchange c idle running acq_rel relaxed with
+        | ok _  -> true
+        | err _ -> false
+
+    let main : () -> (bool, bool) / sync :=
+      | () -> (
+        let c : atomic run := atomic.new idle;
+        let won := start c;
+        (won, start c)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(true, false)", native := pass),
+)
+
+// No arithmetic joins two states.
+let added_states := (
+  id := "MEM.ATOMIC.107",
+  source := raw """
+    let phase := (
+      | idle
+      | running
+      | done
+    )
+
+    let main : () -> phase / sync :=
+      | () -> (
+        let c := atomic.new idle;
+        atomic.fetch_add c running seq_cst
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 10, text := "atomic.fetch_add"),
+    message := "A state is no number.",
+  ),
+)
+
+// The states of another sum are no contents of this cell.
+let other_states := (
+  id := "MEM.ATOMIC.108",
+  source := raw """
+    let phase := (
+      | idle
+      | running
+      | done
+    )
+
+    let side := (
+      | left
+      | right
+    )
+
+    let main : () -> () / sync :=
+      | () -> (
+        let c := atomic.new idle;
+        atomic.store c left seq_cst
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 15, text := "left"),
+    message := "The cell holds a phase and left is a side.",
+  ),
+)

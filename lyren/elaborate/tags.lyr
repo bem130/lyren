@@ -21,6 +21,13 @@ let state_count : bytes -> u32 -> u32 :=
       | _ -> count_states e index (first_constructor e index) 0
   )
 
+// What an atomic cell may hold: an integer with a cell, or a state. A state is one
+// number that nobody computes with, see atomics.md.
+let atomic_contents : bytes -> u32 -> bool :=
+  | e t -> match atomic_width e t with
+    | true  -> true
+    | false -> 0 < state_count e t
+
 let count_states : bytes -> u32 -> u32 -> u32 -> u32 :=
   | e index constructor before ->
     match type_kind e (declaration_type e constructor) = type_sum with

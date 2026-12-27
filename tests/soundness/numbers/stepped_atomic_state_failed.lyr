@@ -1,0 +1,34 @@
+// attack: the state that a failed comparison gives is taken for one that may end
+// source: own
+// expect: refused
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (
+  | s -> true
+) (| old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done)))
+
+let told : run -> u32 :=
+  | p -> match p with
+    | idle    -> 0
+    | running -> 1
+    | done    -> 2
+
+let twice : ref (atomic run) -> () / sync :=
+  | c -> match atomic.compare_exchange c running done acq_rel acquire with
+    | ok _ -> ()
+    | err found -> (
+      let _ := atomic.compare_exchange c found done acq_rel relaxed;
+      ()
+    )
+
+let main :=
+  | () -> (
+    let c : atomic run := atomic.new idle;
+    let _ := twice c;
+    told (atomic.load c acquire)
+  )

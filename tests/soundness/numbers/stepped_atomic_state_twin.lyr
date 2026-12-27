@@ -1,0 +1,26 @@
+// attack: the twin of stepped_atomic_state, which takes the next state
+// source: own
+// expect: value 1
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (
+  | s -> true
+) (| old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done)))
+
+let told : run -> u32 :=
+  | p -> match p with
+    | idle    -> 0
+    | running -> 1
+    | done    -> 2
+
+let main :=
+  | () -> (
+    let c : atomic run := atomic.new idle;
+    let _ := atomic.compare_exchange c idle running acq_rel relaxed;
+    told (atomic.load c acquire)
+  )

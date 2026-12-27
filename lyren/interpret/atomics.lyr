@@ -6,8 +6,9 @@ let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
 
-// The value of an atomic cell, which holds its number. An operation replaces the
-// number in place, so every loan of the cell sees it.
+// The value of an atomic cell, which holds its number or its state, the value of a
+// constructor without a payload. An operation replaces it in place, so every loan of the
+// cell sees it.
 let value_atomic := 40
 
 // Whether a head is a member of the prelude's atomic, as the checker reads it.
@@ -100,8 +101,9 @@ let atomic_operand : bytes -> bytes -> u32 -> u32 -> (u32, u32) :=
 let new_atomic : bytes -> u32 -> u32 -> u32 :=
   | v number at -> match value_kind v number with
     | _ when run_halted v -> 0
-    | 2 -> plain_value v value_atomic number at
-    | _ -> lacking v lacking_expression at
+    | 2  -> plain_value v value_atomic number at
+    | 22 -> plain_value v value_atomic number at
+    | _  -> lacking v lacking_expression at
 
 // The cell that an operand lends.
 let atomic_place : bytes -> u32 -> u32 -> u32 :=
@@ -124,34 +126,49 @@ let store_atomic : bytes -> u32 -> u32 -> u32 -> u32 :=
       | _ -> settled_operand v operand scalar at;
     match value_kind v operand with
       | _ when run_halted v -> 0
-      | 2 -> (
-        let _ := store_word v (cell + 4) operand;
-        shared_value shared_unit
-      )
-      | _ -> lacking v lacking_expression at
+      | 2  -> put_contents v cell operand
+      | 22 -> put_contents v cell operand
+      | _  -> lacking v lacking_expression at
   )
 
-// Write the desired number if the cell holds the expected one, and give the old number
-// under ok or error. The weak form may fail for equal numbers and never does so here.
+let put_contents : bytes -> u32 -> u32 -> u32 :=
+  | v cell operand -> (
+    let _ := store_word v (cell + 4) operand;
+    shared_value shared_unit
+  )
+
+// Whether two contents of one cell are the same, after both numbers have their width.
+let same_contents : bytes -> u32 -> u32 -> u32 -> bool :=
+  | v old expected at -> match value_kind v old with
+    | 22 -> value_first v old = value_first v expected
+    | _  -> (
+      let width := match value_second v old with
+        | 0 -> value_second v expected
+        | _ -> value_second v old;
+      let _ := settled_operand v old width at;
+      let _ := match run_halted v with
+        | true  -> 0
+        | false -> settled_operand v expected width at;
+      match run_halted v with
+        | true  -> false
+        | false -> same_number v old expected
+    )
+
+// Write the desired contents if the cell holds the expected ones, and give the old ones
+// under ok or error. The weak form may fail for equal ones and never does so here.
 let compare_cell : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b v cell expected desired at -> (
-    let old   := value_first v cell;
-    let width := match value_second v old with
-      | 0 -> value_second v expected
-      | _ -> value_second v old;
-    let _ := settled_operand v old width at;
-    let _ := match run_halted v with
-      | true  -> 0
-      | false -> settled_operand v expected width at;
+    let old  := value_first v cell;
+    let same := same_contents v old expected at;
     match true with
       | _ when run_halted v -> 0
-      | _ when same_number v old expected -> (
+      | _ when same -> (
         let _ := store_atomic v cell desired at;
         match run_halted v with
           | true  -> 0
           | false -> made_result b v word_ok old at
       )
-      | _                                 -> made_result b v word_err old at
+      | _           -> made_result b v word_err old at
   )
 
 // Replace the number of a cell and give the one before it. A swap only stores.

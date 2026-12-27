@@ -333,6 +333,7 @@ ownership/atomics/exchanges.lyr
 ownership/atomics/fences.lyr
 ownership/atomics/orders.lyr
 ownership/atomics/pairs.lyr
+ownership/atomics/states.lyr
 ownership/atomics/updates.lyr
 ownership/borrows/alone.lyr
 ownership/borrows/beside.lyr

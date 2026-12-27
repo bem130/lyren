@@ -1,0 +1,26 @@
+// attack: a store replaces a state that nobody compared
+// source: own
+// expect: refused
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (
+  | s -> true
+) (| old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done)))
+
+let told : run -> u32 :=
+  | p -> match p with
+    | idle    -> 0
+    | running -> 1
+    | done    -> 2
+
+let main :=
+  | () -> (
+    let c : atomic run := atomic.new idle;
+    let _ := atomic.store c running release;
+    told (atomic.load c acquire)
+  )
