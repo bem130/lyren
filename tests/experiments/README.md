@@ -20,3 +20,18 @@ When two records compare equal, exchanging their tags is legal for
 is useful for `dedup` (keep the first tag of a run) and `retain`
 (preserve the order of the selected items). Those two extensions are
 not part of the sweep.
+
+## [4072](https://github.com/ubugeeei-prod/lyren/issues/4072) · Window validation
+
+[window.lyr](window.lyr) emits a five-block graph and the proposed replacement
+of `x + 3 < n` by 1. Remove each required true edge in turn and search for a
+path to the use. In G both tests dominate. M branches on a flag instead of
+`3 < n`. In J the flag can bypass that test and join the other path.
+Separately, over all byte pairs, `x < n - 3` admits 759 counterexamples to
+the replacement without the guard and zero with it.
+
+The actual 32-bit `ranges` output must match the proposed graph in G and
+the input in M and J. Verify all nine modules. Compare eight executions
+per graph, including wrap boundaries. At `x = n = 0` and flag 1, both bad
+proposals change 0 to 1. An inconclusive run stops the experiment.
+The byte sweep alone cannot establish a theorem for 32 bits.
