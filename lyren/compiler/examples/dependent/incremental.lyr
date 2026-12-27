@@ -1,0 +1,99 @@
+// Count each rule with any witnesses once. If the cached total is correct,
+// changing one count gives the same answer as counting the table again.
+// The full report in .x/laws.lyr also distinguishes sides and stages.
+let table : type 0 := (
+  | empty
+  | row (nat, table)
+)
+
+let if_zero : nat -> nat -> nat -> nat :=
+  | n zero more -> elim (| (k : nat) -> nat) zero (| (k r : nat) -> more) n
+
+let shown : nat -> nat :=
+  | n -> if_zero n 0 1
+
+let total : table -> nat :=
+  | rows -> elim (| (t : table) -> nat) 0 (| x r -> shown x.0 + r) rows
+
+let pred : nat -> nat :=
+  | n -> elim (| (k : nat) -> nat) 0 (| k r -> k) n
+
+// A first witness adds a rule and the loss of the last one takes it away. Any
+// other change of a row leaves the total as it is.
+let update : nat -> nat -> nat -> nat :=
+  | cache old new ->
+    if_zero old (if_zero new cache (cache + 1)) (if_zero new (pred cache) cache)
+
+// A rule that keeps a witness still counts, even when it loses one of two.
+let first : ∀ (cache n : nat) -> update cache 0 (n + 1) = cache + 1 :=
+  | cache n -> refl
+
+let kept : ∀ (cache n m : nat) -> update cache (n + 1) (m + 1) = cache :=
+  | cache n m -> refl
+
+let last : ∀ (cache n : nat) -> update (cache + 1) (n + 1) 0 = cache :=
+  | cache n -> refl
+
+let around : table -> nat -> table -> table :=
+  | before x after ->
+    elim (| (t : table) -> table) (row (x, after)) (| y r -> row (y.0, r)) before
+
+let trans : ∀ {x y : nat} -> x = y -> ∀ {z : nat} -> y = z -> x = z :=
+  | h k -> elim (| (w : nat) (q : y = w) -> x = w) h k
+
+let cong : ∀ (f : nat -> nat) {x y : nat} -> x = y -> f x = f y :=
+  | f h -> elim (| (z : nat) (q : x = z) -> f x = f z) refl h
+
+// Induction on the prefix isolates the contribution of the edited row.
+let apart :
+  ∀ (before after : table) (x : nat) ->
+    shown x + (total before + total after) = total (around before x after) :=
+  | before after x ->
+    elim (
+      | (t : table) -> shown x + (total t + total after) = total (around t x after)
+    ) refl (| y r -> cong (| k -> shown y.0 + k) r) before
+
+// The unchanged rows contribute rest. When the last witness goes, pred
+// always receives rest + 1.
+let replaced :
+  ∀ (rest old new : nat) -> update (shown old + rest) old new = shown new + rest :=
+  | rest old new ->
+    elim (| (o : nat) -> update (shown o + rest) o new = shown new + rest) (
+      elim (| (n : nat) -> update rest 0 n = shown n + rest) refl (| n k -> refl) new
+    ) (
+      | o h ->
+        elim (
+          | (n : nat) -> update (rest + 1) (o + 1) n = shown n + rest
+        ) refl (| n k -> refl) new
+    ) old
+
+let incremental :
+  ∀ (before after : table) (old new cache : nat) ->
+    total (around before old after) = cache ->
+    update cache old new = total (around before new after) :=
+  | before after old new cache correct ->
+    elim (
+      | (c : nat) (q : shown old + (total before + total after) = c) ->
+        update c old new = total (around before new after)
+    ) (
+      apart before after new |> trans (replaced (total before + total after) old new)
+    ) (trans (apart before after old) correct)
+
+let rules : table := row (2, row (1, row (0, empty)))
+
+let cached : total rules = 2 := refl
+
+let fewer : table := row (1, row (1, row (0, empty)))
+
+let still_two : update 2 2 1 = total fewer := cached
+  |> incremental empty (row (1, row (0, empty))) 2 1 2
+
+let one_left : table := row (2, row (0, row (0, empty)))
+
+let now_one : update 2 1 0 = total one_left := cached
+  |> incremental (row (2, empty)) (row (0, empty)) 1 0 2
+
+let all_three : table := row (2, row (1, row (1, empty)))
+
+let now_three : update 2 0 1 = total all_three := cached
+  |> incremental (row (2, row (1, empty))) empty 0 1 2
