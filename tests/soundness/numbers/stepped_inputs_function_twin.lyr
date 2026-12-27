@@ -1,0 +1,44 @@
+// attack: the twin of stepped_inputs_function, which runs none
+// source: own
+// expect: value (1, 0)
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (| s -> true) (
+  | old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done))
+)
+
+let pair := (
+  left  : run,
+  right : run
+)
+
+let code : run -> u32 :=
+  | idle    -> 0
+  | running -> 1
+  | done    -> 2
+
+let turn : mut run -> () / state :=
+  | q -> match q with
+    | idle -> (
+      q := running;
+    )
+    | _    -> ()
+
+let go : mut run -> (() -> () / state) -> () / state :=
+  | a f -> match a with
+    | idle -> (
+      a := running;
+    )
+    | _    -> ()
+
+let main :=
+  | () -> (
+    let m := mut (pair (left := idle, right := idle));
+    go m.left (| () -> ());
+    (code m.left, code m.right)
+  )

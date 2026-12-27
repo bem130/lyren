@@ -5,8 +5,9 @@
 //
 // Whatever this file does not know forgets all places: a name that may change and stands
 // anywhere else, a function, and parts that may run later or in another order. Two names
-// may stand for one place, as a pattern takes the loan that it matches. Nobody tells here
-// whether they do, so a write leaves only what is known of other parts of the same local.
+// may stand for one place, as a pattern takes the loan that it matches. So a write leaves
+// only what is known of other parts of the same local. But two exclusive loans that one
+// clause takes as its inputs never lead to one place, as no call can lend it twice.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
@@ -25,7 +26,10 @@ let kept_count  := 83568
 
 let kept_places := 84176
 
-let most_kept   := 40
+let most_kept   := 39
+
+// The first input of the clause that is read, or zero.
+let clause_inputs := 86048
 
 // While it is nonzero nothing is remembered.
 let current_apart := 83580
@@ -125,6 +129,17 @@ let same_part : bytes -> u32 -> u32 -> bool :=
       | true  -> word_value b one = word_value b other
       | false -> same_name b one other
 
+// Whether a write to the place leaves what a row says.
+let stays_known : bytes -> bytes -> u32 -> (u32, u32) -> bool :=
+  | b e row place -> (
+    let (meaning, _) := place;
+    match other_field b e row place with
+      | true  -> true
+      | false -> match meaning * load_word e row with
+        | 0 -> false
+        | _ -> lent_apart b e meaning (load_word e row)
+  )
+
 let other_field : bytes -> bytes -> u32 -> (u32, u32) -> bool :=
   | b e row place -> (
     let (meaning, field) := place;
@@ -185,7 +200,7 @@ let keep_fields : bytes -> bytes -> (u32, u32) -> u32 -> u32 :=
     | false -> 0
     | true  -> (
       let row := table_row current_places i;
-      let _   := match other_field b e row place with
+      let _   := match stays_known b e row place with
         | true  -> 0
         | false -> store_word e row 0;
       keep_fields b e place (i + 1)
@@ -228,7 +243,7 @@ let use_name : bytes -> bytes -> u32 -> u32 :=
     match true with
       | _ when meaning = 0 -> 0
       | _ when opposite (meaning < declared_meaning) -> 0
-      | _ when opposite (steady b e binder)          -> forget_current e
+      | _ when opposite (steady b e binder)          -> keep_fields b e (meaning, 0) 0
       | _ when gives_integer b e binder              -> 0
       | _ when type_kind e (marked_type b e binder) = type_bool -> 0
       | _                                                       -> forget_current e
@@ -364,10 +379,11 @@ let join_current : bytes -> u32 -> u32 :=
     drop_kept e kept
   )
 
+// What enter_apart gives, leave_apart takes: the inputs and whether nothing is remembered.
 let enter_apart : bytes -> u32 :=
   | e -> (
     let _      := forget_current e;
-    let around := load_word e current_apart;
+    let around := load_word e current_apart + load_word e clause_inputs * 2;
     let _      := store_word e current_apart 1;
     around
   )
@@ -375,8 +391,41 @@ let enter_apart : bytes -> u32 :=
 let leave_apart : bytes -> u32 -> u32 :=
   | e around -> (
     let _ := forget_current e;
-    store_word e current_apart around
+    let _ := store_word e clause_inputs (around / 2);
+    store_word e current_apart (around % 2)
   )
+
+// The clause of a function, in which places are remembered again.
+let enter_clause : bytes -> bytes -> u32 -> u32 :=
+  | b e clause -> (
+    let inputs := match node_kind b clause with
+      | 13 -> first_child b (first_child b clause)
+      | _  -> 0;
+    let _ := store_word e clause_inputs inputs;
+    store_word e current_apart 0
+  )
+
+// Whether two locals are inputs of that clause, and exclusive loans.
+let lent_apart : bytes -> bytes -> u32 -> u32 -> bool :=
+  | b e one other -> match one = other with
+    | true  -> false
+    | false -> match exclusive_input b e one (load_word e clause_inputs) with
+      | true  -> exclusive_input b e other (load_word e clause_inputs)
+      | false -> false
+
+let exclusive_input : bytes -> bytes -> u32 -> u32 -> bool :=
+  | b e meaning input -> match input with
+    | 0 -> false
+    | _ when named_input b input = syntax_node_base + (meaning - 1) * 20 ->
+      type_kind e (stated_type b e (named_input b input)) = type_exclusive
+    | _ -> exclusive_input b e meaning (next_sibling b input)
+
+let named_input : bytes -> u32 -> u32 :=
+  | b input -> match pattern_ascription b input with
+    | 0      -> unwrapped b input
+    | stated -> unwrapped b (first_child b stated)
+
+let type_exclusive := 9
 
 // The type of the number in a place, if it says which one may follow, or zero. A read
 // through an exclusive loan may have the mark of what it gives, so the binder tells too.

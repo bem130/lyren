@@ -594,7 +594,7 @@ let read_functions : bytes -> bytes -> bytes -> u32 -> u32 :=
     | _ -> (
       let _      := forget_lengths e p;
       let around := enter_apart e;
-      let _      := store_word e current_apart 0;
+      let _      := enter_clause b e clause;
       let _      := steps.open_block p;
       let _      := match node_kind b clause with
         | 13 -> (
