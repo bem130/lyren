@@ -57,6 +57,7 @@ the module header that gives its import path.
 | [color.lyr](color.lyr) | `env.std.color`, see [colors](color.md) |
 | [state.lyr](state.lyr), [reader.lyr](reader.lyr) and [writer.lyr](writer.lyr) | `env.std.state`, `env.std.reader` and `env.std.writer`, see [state, readers and writers](handlers.md) |
 | [testing.lyr](testing.lyr) | `env.std.testing`, see [tests](testing.md) |
+| [testing/sample.lyr](testing/sample.lyr) and [testing/bench.lyr](testing/bench.lyr) | `env.std.testing.sample` and `env.std.testing.bench`, see [samples](sample.md) and [benchmarks](bench.md) |
 
 `let env.std.sized.(len)` needs no file, since the stages have the
 [general `len`](../../elaborate/slices.md#general-length).

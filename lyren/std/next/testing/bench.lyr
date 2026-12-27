@@ -1,0 +1,138 @@
+// env.std.testing.bench: how long one run of a function takes, see bench.md.
+//
+// A clock tells little about one short run. So a round is so many runs that it takes
+// some milliseconds, and the time of a run is that of a round divided by them. Something
+// else on the machine only ever makes a round longer, so the shortest one says most, and
+// the one in the middle how much came between.
+let env.std.fmt
+let env.std.host.(now)
+let env.std.vector
+
+// The time of one run in picoseconds: in the shortest round and in the middle one, and
+// how many rounds there were of how many runs.
+let {pub} timing := (
+  lowest : u64,
+  median : u64,
+  rounds : u32,
+  runs   : u32,
+)
+
+// In nanoseconds: how long a round is at least, and all rounds together.
+let round_length : u64 := 5000000
+
+let whole_length : u64 := 300000000
+
+let least_rounds : u32 := 5
+
+let most_rounds : u32 := 60
+
+// Measure a function and write a line about it: the time of a run in the shortest round
+// and in the middle one, how many rounds there were of how many runs, and the title.
+let {pub} run : string -> (u32 -> u64 / e) -> () / log, clock, alloc, diverge, e :=
+  | title body -> (
+    let t      := measure body;
+    let lowest := fmt.right 7 (shown t.lowest);
+    let median := fmt.right 7 (shown t.median);
+    log "${lowest} (${median})  ${t.rounds} x ${t.runs}  ${title}"
+  )
+
+// The function takes the number of the run and gives a number that depends on all that
+// it did. The sum of those has a use here, so nothing of the work is left out.
+let {pub} measure : (u32 -> u64 / e) -> timing / clock, alloc, diverge, e :=
+  | body -> (
+    let runs    := enough 1 body;
+    let storage := arena 200;
+    let times   := mut (vector.empty_in storage ());
+    let _       := more 0 runs body times;
+    let rounds  := vector.len times;
+    timing (
+      lowest := time_at 0 times,
+      median := time_at (div rounds 2) times,
+      rounds := rounds,
+      runs   := runs,
+    )
+  )
+
+// How many runs make a round. Rounds of more and more runs tell it, and what the
+// function has to do only once is done by then.
+let enough : u32 -> (u32 -> u64 / e) -> u32 / clock, diverge, e :=
+  | runs body -> match round runs body with
+    | time when time < round_length ∧ runs < most_runs -> (
+      let wanted := div (round_length * 5 * u64 runs) (time * 4 + 1) + 1;
+      enough (next_count runs wanted) body
+    )
+    | _                                                -> runs
+
+let most_runs : u32 := 1000000000
+
+// A short round tells little, so the next one has ten times as many runs at most.
+let next_count : u32 -> u64 -> u32 :=
+  | runs wanted when 100000000 < runs       -> most_runs
+  | runs wanted when wanted < u64 runs * 10 -> u32 (wanted & 0xffffffff)
+  | runs _ -> runs * 10
+
+// Go on with rounds until enough time has passed or there are enough of them.
+let more :
+  u64 -> u32 -> (u32 -> u64 / e) -> mut {r} (vector u64) ->
+    () / clock, alloc, diverge, state r, e :=
+  | passed runs body times when wants passed (vector.len times) -> (
+    let time := round runs body;
+    let _    := vector.push (of_one (u64 runs) time) times;
+    let last := vector.len times - 1;
+    sink (last - 1) last times;
+    more (passed + time) runs body times
+  )
+  | _ _ _ _ -> ()
+
+let of_one : u64 -> u64 -> u64 :=
+  | runs time when 0 < runs -> div (time * 1000) runs
+  | _ time -> time * 1000
+
+let wants : u64 -> u32 -> bool :=
+  | _ rounds when rounds < least_rounds -> true
+  | passed rounds when passed < whole_length ∧ rounds < most_rounds -> true
+  | _ _ -> false
+
+// The nanoseconds of so many runs. No clock shows the sum of what they give, and the
+// compiler does not know that.
+let round : u32 -> (u32 -> u64 / e) -> u64 / clock, diverge, e :=
+  | runs body -> (
+    let start := now ();
+    let sum   := work 0 runs 0 body;
+    let end   := now ();
+    match sum with
+      | n when n = start -> end - start + 1
+      | _                -> end - start
+  )
+
+let work : u32 -> u32 -> u64 -> (u32 -> u64 / e) -> u64 / diverge, e :=
+  | n runs sum body when n < runs -> work (n + 1) runs (sum + body n) body
+  | _ _ sum _ -> sum
+
+// Move the time at the place j in front of the longer ones, the first of which is at the
+// place i before it. No place is before 0, where i - 1 is a large number.
+let sink : u32 -> u32 -> mut {r} (vector u64) -> () / state r, diverge :=
+  | i j times when i < j ∧ j < vector.len times ∧ times[j] < times[i] -> (
+    mem.swap times[i] times[j];
+    sink (i - 1) i times
+  )
+  | _ _ _ -> ()
+
+let time_at : u32 -> ref (vector u64) -> u64 :=
+  | i times when i < vector.len times -> times[i]
+  | _ _ -> 0
+
+// Picoseconds with three digits and a unit. The digits behind them are cut off.
+let {pub} shown : u64 -> string :=
+  | n when n < 1000000       -> "${digits (div n 10)} ns"
+  | n when n < 1000000000    -> "${digits (div n 10000)} µs"
+  | n when n < 1000000000000 -> "${digits (div n 10000000)} ms"
+  | n -> "${digits (div n 10000000000)} s"
+
+// A count of hundredths.
+let digits : u64 -> string :=
+  | n when n < 1000  -> "${div n 100}.${fmt.zeros 2 "${mod n 100}"}"
+  | n when n < 10000 -> "${div n 100}.${div (mod n 100) 10}"
+  | n                -> "${div n 100}"
+
+let env.module := env.std.testing.bench

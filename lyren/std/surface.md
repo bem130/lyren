@@ -268,7 +268,8 @@ The database module is the interface only. Drivers are packages.
 
 | Module | Takes over | Today | Needs | Effect | Size |
 | --- | --- | --- | --- | --- | --- |
-| `testing` | `assert.h`, Go `testing`, `testing/quick`, `testing/synctest` | Next dialect: [cases, expectations and a report](next/testing.md). Tool: [test runner](../test/README.md), [fuzzer](../fuzz/README.md) | `closures`, `dictionaries` | log | large |
+| `testing` | `assert.h`, Go `testing`, `testing/synctest` | Next dialect: [cases, expectations and a report](next/testing.md). Tool: [test runner](../test/README.md), [fuzzer](../fuzz/README.md) | `closures`, `dictionaries` | log | large |
+| `testing.bench` | Go `testing.B`, `testing.Benchmark` | Next dialect: [runs, their median and a line for each](next/bench.md) | `services` | clock | small |
 | `testing.fake` | Go `testing/fstest`, `testing/iotest`, `testing/slogtest`, `net/http/httptest` | None | `services`, `io`, `fs`, `net.http` modules | none | medium |
 | `log` | `syslog.h`, Go `log`, `log/slog`, `log/syslog` | Prelude: [`log`](../elaborate/fragment.md) | `dictionaries`, `services` for the system log | log | medium |
 | `metrics` | Go `expvar`, `runtime/metrics` | None | `pointers`, `fmt` module | sync | small |
@@ -401,7 +402,7 @@ features in bold have landed. `base` is in progress.
 | 6 | `iter`, `cmp`, `default`, `hash`, all of `error`, then `fold`, `focus`, `algebra`, `path` | **`dictionaries`**, then **`effects`** for `focus` and **`proofs`** for the laws | A pipeline as in [chapter 43](../.x/spec/43-operations.md#one-traversal-protocol) collects eight names |
 | 7 | `slice.sort`, `deque`, `heap`, `list`, `map`, `set`, `intern`, `rc` | nothing new | The S0 cases of each container pass for two item types |
 | 8 | `num`, `num.u8` to `num.i64`, `num.decimal`, `parse`, `fmt` for integers and texts, `text.scan`, `text.lines`, `parser`, `random` | nothing new | A program reads numbers from a text and prints their sum |
-| 9 | `io`, `testing`, `testing.sample`, `text.layout`, `checksum`, `encoding`, `encoding.binary`, `encoding.hex`, `encoding.base64`, `encoding.pem`, `encoding.csv`, `encoding.html`, `encoding.json` for untyped values, `net.address`, `net.url`, `text.pattern`, `text.table`, `text.utf16`, `flags` | nothing new | The library tests itself with `testing` |
+| 9 | `io`, `testing`, `testing.sample`, `testing.bench`, `text.layout`, `checksum`, `encoding`, `encoding.binary`, `encoding.hex`, `encoding.base64`, `encoding.pem`, `encoding.csv`, `encoding.html`, `encoding.json` for untyped values, `net.address`, `net.url`, `text.pattern`, `text.table`, `text.utf16`, `flags` | nothing new | The library tests itself with `testing` |
 | 10 | `process`, `fs`, `fs.path`, `fs.glob`, `fs.lock`, `time`, `time.calendar`, `time.zone`, `random.entropy`, `uuid`, `log`, `terminal`, `os`, `os.user`, `process.usage`, `testing.fake` for files and streams | **`services`** | A file copy that reports every failure, and the same program refused for a target without files |
 | 11 | `regex`, `text.unicode`, `text.suffix`, `encoding.xml`, `encoding.asn1`, `encoding.charset`, `net.line`, `encoding.mime`, `compress`, `archive`, `image`, `debug.object`, `doc`, `build` | nothing new | A ZIP file made by another tool is read, and the other way round |
 | 12 | `num.f64`, `math`, `num.complex`, `num.big`, floats in `fmt` and `parse` | **`floats`**, **`exact`** | The [literal vectors](../.x/tests/bits.jsonl) agree at compile time and at run time |

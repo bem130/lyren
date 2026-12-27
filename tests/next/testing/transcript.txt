@@ -125,3 +125,13 @@ FAIL a sample tells all that happens
 that ran 4 times
 0 passed, 8 failed
 [1]
+$ exec --native timings.lyr
+ok a round has runs for 5 ms
+ok a long run is a round
+ok five rounds at least
+ok most rounds take longer
+ok units
+1.23 µs (1.23 µs)  48 x 5082  work
+ok a line
+6 passed
+[0]
