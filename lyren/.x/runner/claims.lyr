@@ -278,19 +278,20 @@ let read_check : case_reader -> check_claim :=
 // reader keeps after a line break in the same text, as in value 2 and
 // drops main on the next line. After them native := pass or pending claims
 // the same value of the program that lyren/generate writes for the unit,
-// run natively. A unit that asks the host has its recorded run first, as in
-// host := raw """...""", which the reader keeps last.
+// run natively, and heap := "0" how many requests its heap served. A unit
+// that asks the host has its recorded run first, as in host := raw """...""",
+// which the reader keeps last.
 let run_claim := (
   | no_run
   | run_alone      (phase_status, bytes, bytes)
-  | run_and_native (phase_status, bytes, phase_status, bytes, bytes)
+  | run_and_native (phase_status, bytes, phase_status, bytes, bytes, bytes)
 )
 
 let record_of : run_claim -> bytes :=
   | ran -> match ran with
     | no_run -> ""
-    | run_alone (_, _, record)            -> record
-    | run_and_native (_, _, _, record, _) -> record
+    | run_alone (_, _, record)               -> record
+    | run_and_native (_, _, _, record, _, _) -> record
 
 let read_expected : case_reader -> bytes :=
   | r -> match ahead r "trace" with
@@ -353,8 +354,10 @@ let read_execute : case_reader -> run_claim :=
               let _ := reader_require r (occurs_at shown "trace " 0 0) "expected trace";
               reader_require r (buffer_list buffers 0) "expected buffer events"
             );
+          let heap := optional_text r "heap";
+          let _ := reader_require r (digits_end heap 0 = size heap) "expected a count";
           let _ := product_close r;
-          run_and_native (status, expected, native, record, buffers)
+          run_and_native (status, expected, native, record, buffers, heap)
         )
     )
 

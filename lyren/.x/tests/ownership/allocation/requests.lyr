@@ -1,0 +1,243 @@
+// MEM.ALLOC - chapters 21, 25 and 31. How often a program asks its heap for storage.
+// The claim heap := "0" of a native run counts these requests. A text that a program
+// builds lives in a table of its own there, so none of these cases has one.
+
+// The build has made the array, so the program that reads it starts with it.
+let static_array := (
+  id := "MEM.ALLOC.401",
+  law := "R041",
+  source := raw """
+    let triple : u32 -> u32 :=
+      | n -> 3 * n
+
+    let table : array u32 3 := comptime [triple 1, triple 2, triple 3]
+
+    let main :=
+      | () -> table[0] + table[2]
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "12", native := pass, heap := "0"),
+)
+
+// Three cells for the input and three for the result. The next case turns the result
+// round at its end and takes three more.
+let mapped_tail := (
+  id := "MEM.ALLOC.402",
+  law := "R045",
+  source := raw """
+    let list := (
+      | nil
+      | cons (u32, list)
+    )
+
+    let map : (u32 -> u32) -> list -> list / alloc, fail oom :=
+      | f nil            -> nil
+      | f (cons (x, xs)) -> cons (f x, map f xs)
+
+    let sum : ref list -> u32 :=
+      | nil            -> 0
+      | cons (x, rest) -> x + sum rest
+
+    let next : u32 -> u32 :=
+      | x -> x + 1
+
+    let main :=
+      | () -> (
+        let items := map next (cons (1, cons (2, cons (3, nil))));
+        sum items
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "9", native := pass, heap := "6"),
+)
+
+let mapped_twice := (
+  id := "MEM.ALLOC.403",
+  source := raw """
+    let list := (
+      | nil
+      | cons (u32, list)
+    )
+
+    let onto : list -> list -> list / alloc, fail oom :=
+      | nil made            -> made
+      | (cons (x, xs)) made -> onto xs (cons (x, made))
+
+    let map : (u32 -> u32) -> list -> list -> list / alloc, fail oom :=
+      | f nil made            -> onto made nil
+      | f (cons (x, xs)) made -> map f xs (cons (f x, made))
+
+    let sum : ref list -> u32 :=
+      | nil            -> 0
+      | cons (x, rest) -> x + sum rest
+
+    let next : u32 -> u32 :=
+      | x -> x + 1
+
+    let main :=
+      | () -> (
+        let items := map next (cons (1, cons (2, cons (3, nil)))) nil;
+        sum items
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "9", native := pass, heap := "9"),
+)
+
+// apply takes the function with a in it at once, so nothing has to keep a.
+let immediate_function := (
+  id := "MEM.ALLOC.404",
+  law := "R151",
+  source := raw """
+    let apply : (u32 -> u32) -> u32 -> u32 :=
+      | f x -> f x
+
+    let main :=
+      | () -> (
+        let a := u32 40;
+        apply (| x -> x + a) 2
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "42", native := pass, heap := "0"),
+)
+
+// Both inputs are there, so the call makes no function that waits for the second one.
+let saturated_call := (
+  id := "MEM.ALLOC.405",
+  law := "R156",
+  source := raw """
+    let plus : u32 -> u32 -> u32 :=
+      | x y -> x + y
+
+    let main :=
+      | () -> (
+        let x := u32 3;
+        let y := u32 4;
+        plus x y
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "7", native := pass, heap := "0"),
+)
+
+let swapped_places := (
+  id := "MEM.ALLOC.406",
+  law := "R187",
+  source := raw """
+    let main :=
+      | () -> (
+        let x := mut (u64 1);
+        let y := mut (u64 2);
+        (x, y) := (y, x);
+        (x, y)
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "(2, 1)", native := pass, heap := "0"),
+)
+
+// A box is a request, and the array goes to it. The arena has no slot for the box, so
+// not even the first element is made.
+let array_in_place := (
+  id := "MEM.ALLOC.407",
+  law := "R015",
+  source := raw """
+    let none_left := arena 0
+
+    let part : u8 -> u8 / log :=
+      | n -> (
+        log "part ${n}";
+        n
+      )
+
+    let main :=
+      | () -> (
+        with attempt (with (alloc none_left) (box.init [part 1, part 2]));
+        3
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, trace := (), native := pending),
+)
+
+// box takes a whole array, so this one is made first and the request fails behind it.
+// The native run logs both parts too, but its line shows the failed request behind
+// them, which a claim of a trace does not admit.
+let array_moved := (
+  id := "MEM.ALLOC.408",
+  source := raw """
+    let none_left := arena 0
+
+    let part : u8 -> u8 / log :=
+      | n -> (
+        log "part ${n}";
+        n
+      )
+
+    let main :=
+      | () -> (
+        with attempt (with (alloc none_left) (box [part 1, part 2]));
+        3
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, trace := ("part 1", "part 2"), native := pending),
+)
+
+// Two boxes are two requests, also if the first one ends before the second one starts.
+let two_requests := (
+  id := "MEM.ALLOC.409",
+  source := raw """
+    let step : u32 -> () / alloc, fail oom :=
+      | n -> (
+        let held := box n;
+        ()
+      )
+
+    let main :=
+      | () -> (
+        step 8;
+        step 8;
+        0
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "0", native := pass, heap := "2"),
+)

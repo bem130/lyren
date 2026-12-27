@@ -22,9 +22,11 @@ let runs_required :
       | no_run -> ("", "")
       | run_alone (status, expected, _) ->
         (run_required id status expected b s run_end, "")
-      | run_and_native (status, expected, native, _, buffers) -> (
-        let run := run_required id status expected b s run_end;
-        (run, native_required id native expected buffers b (run_end + 1) native_end)
+      | run_and_native (status, expected, native, _, buffers, heap) -> (
+        let run  := run_required id status expected b s run_end;
+        let from := run_end + 1;
+        let _    := heap_required id native heap b from native_end;
+        (run, native_required id native expected buffers b from native_end)
       )
 
 // The source of a unit that asks the host goes to the runner with a zero octet and
@@ -135,6 +137,18 @@ let native_shows : bytes -> bytes -> bytes -> bytes -> u32 -> u32 -> bytes :=
     let _   := case_require id succeeded why;
     ", native pass"
   )
+
+// How many requests the heap served, if the case claims it, as in heap 0 success.
+let heap_required : bytes -> phase_status -> bytes -> bytes -> u32 -> u32 -> u32 :=
+  | id status heap b s e -> match status with
+    | pending -> 0
+    | passes  -> match size heap with
+      | 0 -> 0
+      | _ -> (
+        let served := check_join (check_join "heap " heap) " success";
+        let found  := find_text (slice_text b s e) served 0 < e - s;
+        case_require id found "the heap served another number of requests"
+      )
 
 // Logs and claimed buffer events are separate ordered streams. Heap
 // slots may occur beside either. Both streams must end before success.
