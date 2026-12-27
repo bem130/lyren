@@ -144,8 +144,8 @@ let dump_line : bytes -> bytes -> u32 :=
     wiped dir (part line 1) (part line 2) (part line 3)
   )
 
-// A module with owned memory, whose cells no tool shows. The verifier knows no more than the
-// rules of the graph, so a module that keeps them gets no verdict.
+// A module with owned memory, whose cells no tool shows. Behind them the verifier says
+// whether it is valid.
 let form_line : bytes -> bytes -> u32 :=
   | dir line -> (
     let bare  := owned_module dir line;
@@ -158,7 +158,9 @@ let form_line : bytes -> bytes -> u32 :=
       | true  -> 0
       | false -> wiped dir (part line 1) (part line 2) (part line 3);
     let tool := append_bytes dir "check";
-    append_bytes (part line 4) "\n" |> observe_file dir tool bare 1
+    match same (part line 4) "valid" with
+      | true  -> observe_file dir tool bare 0 (alloc 0)
+      | false -> append_bytes (part line 4) "\n" |> observe_file dir tool bare 1
   )
 
 // One of Wire v1 has a file in the suite of owned memory.

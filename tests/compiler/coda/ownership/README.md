@@ -1,6 +1,6 @@
 # F2 owned-memory verification, evaluation and lowering suite
 
-[Suite 82](replay.lyr) verifies the standalone F2 owned-memory verifier
+[Suite 82](replay.lyr) checks the standalone F2 owned-memory verifier
 ([`//coda/ownership:verify`](../../../../coda/ownership/README.md)), reference
 interpreter (`//coda/ownership:evaluate`) and Wire v1 lowerer
 (`//coda/ownership:lower`) against all fifteen scenarios `F2.01` through
@@ -19,9 +19,8 @@ NAME | MODULE | EXPECT_OWN | EXPECT_GRAPH
   (`valid` for exit status 0 with silent stdout, or an exact refusal line with
   exit status 1).
 - `EXPECT_GRAPH` is the exact answer of `coda/graph:verify`, which has the
-  [rules of the graph](../../../../coda/graph/owned.md) for owned memory
-  but not those of ownership. A module that keeps the former gets
-  `unsupported profile`, also where `EXPECT_OWN` is an `F` code.
+  [rules](../../../../coda/graph/owned.md) too. It only differs for the pairs
+  of `F2.15`, which are no module.
 - Every `valid` single-module case is also lowered by `//coda/ownership:lower`
   to Wire v1 JSON, verified by `//coda/graph:verify`, optimized by
   `//coda/graph:optimize` and re-verified. Invalid F2 modules are confirmed to
@@ -37,11 +36,12 @@ NAME | RESULTS | ARGS | BODY | END | MORE | EXPECT_OWN | EXPECT_GRAPH
 - The suite makes a function `f` of the first columns, whose first block has ARGS,
   BODY and END. MORE has the blocks behind it, and `-` stands for nothing.
 - `EXPECT_OWN` is `-` for a form that the standalone verifier does not know.
-- The two have to agree on each `P` and `G` code. An `F` code or `valid` is
-  `unsupported profile` for the graph.
+- The two have to agree on each `P` and `G` code.
+- The rows from `loop_pointer` to `tail_one_way` show where the graph can judge more than
+  the standalone verifier, whose answer is `unsupported profile` then. A program could read
+  or free what is not there without each of these rules.
 - The rows from `two_names_read` on are programs that would use memory that is gone or was
-  never written, each with a control beside it. The standalone verifier once accepted most
-  of them. `unsupported profile` in EXPECT_OWN is a module that it cannot follow.
+  never written, each with a control beside it.
 
 Each line of [runs.txt](runs.txt) has four columns:
 
@@ -69,10 +69,10 @@ NAME | MODULE | REQUEST | ANSWER
 
 [draw.lyr](draw.lyr) writes 1100 modules, each from a number. `main` has two objects and
 calls a function whose inputs, body and results are drawn. A simple model steers the draw,
-which believes that two names are two objects. So about a fifth of the modules are
-accepted, and many of the others are nearly right. Each accepted one runs in
-`eval_unchecked`, the evaluator without its verifier. No drawn module can reach a `trap` of
-its own, so one that traps shows a hole in the verifier. The number in the message is the
+which believes that two names are two objects. So each verifier accepts about a fifth of
+the modules, and many of the others are nearly right. An accepted one runs in
+`eval_unchecked`, the evaluator without its verifier. No drawn module can reach a `trap`
+of its own, so one that traps shows a hole in a verifier. The number in the message is the
 input of `draw.lyr` for that module.
 
 The suite also confirms that `//coda/ownership:evaluate` refuses invalid F2

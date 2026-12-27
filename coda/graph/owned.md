@@ -5,11 +5,12 @@
 
 `verify` reads the [types](../.x/spec/types.md#31-grants-in-a-type) and the
 [instructions and endings](../.x/spec/instructions.md) of the profile F2 in both formats.
-It holds them to the rules of the [graph](README.md#refusals) and to those below, and a
-fault gets its `P` or `G` code. The [rules of ownership](../.x/spec/memory.md) are still
-those of the [standalone verifier](../ownership/README.md). So a module that keeps all
-others gets `unsupported profile`, which is no verdict. Every other tool says that at the
-end of the module, and each one, `verify` too, at an import with a type of F2.
+It holds them to the rules of the [graph](README.md#refusals), to those below and to the
+[rules of ownership](../.x/spec/memory.md). A fault gets its `P`, `G` or `F` code. Every
+other tool still answers `unsupported profile` at the end of a module with F2, and each
+one, `verify` too, at an import with a type of it. That is no verdict.
+
+## Rules of the graph
 
 | Rule | Code |
 | --- | --- |
@@ -19,11 +20,56 @@ end of the module, and each one, `verify` too, at an import with a type of F2.
 | An edge of `alloc` or `invoke` gives its own values and then those that the ending makes | G2 or G3 |
 | `copy_in` and `copy_out` need the field `memory` | G7 |
 
-For the verifier, each grant in the type of a block's input is one more unit of the
-[work](README.md#refusals) for a module. Too much of it is `unsupported size`.
+## Rules of ownership
+
+These come behind the ones of the graph, function by function. The
+[codes](../.x/spec/verification.md) from `F3` to `F16` are those of the
+[standalone verifier](../ownership/README.md). A block is examined behind the one that
+dominates it, and one that nobody reaches is held to its own types.
+
+The [specification](../.x/spec/memory.md#5-splitting-merging-and-joins) says that all edges
+to a block bring the same. For a block with several edges this means:
+
+| Input | What the block knows | Otherwise |
+| --- | --- | --- |
+| Pointer | The object, if each edge brings the same value or the input itself. If not, it is a new object, of which only the lists of the block say something | |
+| `own` with a list | What the list says. Each edge has to bring an owner of that object with that size and end | F15 |
+| `own` | The object begins at the same pointer input for each edge, and has the same size and end | F6 |
+| `state` with a list | What the list says. Each edge has to bring exactly that | F6 |
+| `state` | The same grants from each edge, of objects and with bounds that the block sees | F6 |
+
+- Two ranges of one list have no byte in common, and if that is not known, the answer is
+  F6. Only the inputs of a call may name bytes twice, both to read, and then each has to
+  come back whole [under its own name](../.x/spec/memory.md#two-names-for-the-same-bytes).
+- All that the states of a call are asked for is shown before anything counts that its
+  results say.
+- `free` needs grants to write for the whole object. Otherwise the answer is F15.
+- A `split` and a write need to know on which side of the range each other one lies. If
+  that is open, the answer is F12.
+- A tail call is a call with a return behind it, so the results of both are compared.
+- What a `state` result has that belongs to no `state` input is what its list says.
+- A freed object that the block behind a join does not see is forgotten there.
+- `spawn` of a function that takes an owner or a state is `unsupported profile`.
+- `invoke_ref`, and `tail_ref` to a function with outcomes, are `unsupported profile` too,
+  until [types.md](../.x/spec/types.md) has a rule for such references. Both are held to the
+  rules of the graph above.
+
+The standalone verifier says `unsupported profile` for some modules that these rules can
+judge, such as `loop_pointer`, `join_two_unlisted`, `split_unknown` and `tail_gives_less` in
+[rules.txt](../../tests/compiler/coda/ownership/rules.txt). The rows there show what would go
+wrong without each rule: a program could read or free what is not there.
+
+## Limits
+
+A look at a grant, a fact, a freed object or an instruction is one more unit of the
+[work](README.md#refusals) for a module. A question about a bound looks at all facts that
+hold there, at least twice. A function has at most 32,768 sums, 65,536 facts and 8,192
+objects, and a state 256 ranges. More than that is `unsupported size`. The tables stand
+behind those of all other tools, so `verify` takes 13 MiB.
 
 An export can take and give the types of F2. The tables of
-[suite 82](../../tests/compiler/coda/ownership/README.md) compare both verifiers.
+[suite 82](../../tests/compiler/coda/ownership/README.md) compare both verifiers, and each
+of its drawn modules that one of them accepts has to run without a trap.
 
 ## Files
 
@@ -31,4 +77,10 @@ An export can take and give the types of F2. The tables of
 | --- | --- |
 | [owned_types.lyr](owned_types.lyr), [owned_code.lyr](owned_code.lyr) | The cells of the types, and of the instructions and endings |
 | [owned_text.lyr](owned_text.lyr), [owned_forms.lyr](owned_forms.lyr) | How they are read from Wire v1. Every tool has these |
-| [owned_check.lyr](owned_check.lyr) | The rules of the graph for them, in `verify` alone |
+| [owned_check.lyr](owned_check.lyr) | The rules of the graph for them. This file and those below are in `verify` alone |
+| [owned_rules.lyr](owned_rules.lyr) | The rules of ownership for each instruction and ending of a function |
+| [owned_paths.lyr](owned_paths.lyr), [owned_phis.lyr](owned_phis.lyr) | What holds where a block begins, what has to be used from there on, and which inputs are always the same value |
+| [owned_loans.lyr](owned_loans.lyr), [owned_lists.lyr](owned_lists.lyr) | What a call takes and gives back, and what the list in a type says |
+| [owned_grants.lyr](owned_grants.lyr), [owned_sets.lyr](owned_sets.lyr) | Accesses, `split`, `merge` and `free` in a set of grants, and the sets, objects, pointers and owners |
+| [owned_facts.lyr](owned_facts.lyr), [owned_sums.lyr](owned_sums.lyr), [owned_num.lyr](owned_num.lyr) | The [bounds](../.x/spec/memory.md#how-a-bound-is-shown): what is known about words, their sums, and signed numbers of 64 bits |
+| [owned_literals.lyr](owned_literals.lyr), [owned_space.lyr](owned_space.lyr) | Alignments, and where all tables stand |

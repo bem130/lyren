@@ -7,8 +7,9 @@
 //   trap        a record had no result
 //   exhausted   no unit was left for the next record
 //
-// This shares no code with the lifter or with Coda. It takes programs that reserve
-// up to eight MiB of memory and does not look for mistakes in an image. A record
+// This shares no code with the lifter or with Coda. It takes programs that use
+// up to eight MiB of the memory that they ask for, in pages of 64 KiB, and does not
+// look for mistakes in an image. A record
 // takes about 6,000 of its own instructions, so it asks for the budget of eleven
 // MiB.
 let env.memory := 11
@@ -27,11 +28,17 @@ let returns     := operands + 16384
 
 let written     := returns + 16384
 
-let image       := written + 4
+// For each page of the program one more than the number of the page here that has its
+// bytes, or 0. How many are taken stands behind them.
+let pages   := written + 4
 
-let records     := image + 4
+let taken   := pages + 4096
 
-let extent      := image + 1310724
+let image   := taken + 4
+
+let records := image + 4
+
+let extent  := image + 1310724
 
 let main : u32 -> u32 :=
   | _ -> (
@@ -146,14 +153,15 @@ let use : bytes -> u32 -> u32 -> u32 -> u32 -> (state, u32, u32, u32) :=
       | 9 when y = 0  -> trap 0
       | 13 when y = 0 -> after (target b i) (depth - 1) calls 0
       | 13            -> after next (depth - 1) calls 0
-      | 16 when y < memory b -> get (b, y) |> set_operand b depth 1
+      | 16 when y < memory b -> get (b, place b y) |> set_operand b depth 1
         |> after next depth calls
       | 16 -> trap 0
       | 17 -> (
         let x := operand_at b depth 2;
         match y with
-          | _ when 255 < y      -> trap 0
-          | _ when x < memory b -> put (b, x, y) |> after next (depth - 2) calls
+          | _ when 255 < y -> trap 0
+          | _ when x < memory b -> put (b, place b x, y)
+            |> after next (depth - 2) calls
           | _                   -> trap 0
       )
       | 19 when y < 256 -> (
@@ -176,6 +184,24 @@ let trap : u32 -> (state, u32, u32, u32) :=
 // The header says how many MiB the program has.
 let memory : bytes -> u32 :=
   | b -> get (b, image + 3) * 1048576
+
+// Where a byte of the program is. A program that needs more pages than there are stops
+// this one, which then stores a number that is no byte.
+let place : bytes -> u32 -> u32 :=
+  | b at -> (
+    let entry := pages + at / 65536;
+    let known := match get (b, entry) with
+      | 0 -> (
+        let next := get (b, taken) + 1;
+        let _    := match next with
+          | 129 -> put (b, entry, 256)
+          | _   -> put (b, taken, next);
+        let _ := put (b, entry, next);
+        next
+      )
+      | n -> n;
+    (known - 1) * 65536 + at % 65536
+  )
 
 // The operand that is so many below the top, which is 1 for the last one.
 let operand_at : bytes -> u32 -> u32 -> u32 :=

@@ -18,6 +18,7 @@ let main : u32 -> u32 :=
     let _     := report count " F2 cases verified, lowered to Wire v1 and checked\n";
     let rules := every_line dir (own_file "rules.txt") refused_alike;
     let _     := report rules " modules got the answers of both verifiers\n";
+    let _     := in_child dir "much" much_to_see;
     let runs  := every_line dir (own_file "runs.txt") evaluated;
     let _     := report runs " F2 runs matched evaluate and lowered Wire v1\n";
     let _     := in_child dir "lower_promote" promote_checks;
@@ -27,7 +28,7 @@ let main : u32 -> u32 :=
     let _     := in_child dir "eval_refuse"    eval_refuses;
     let _     := in_child dir "eval_unchecked" runtime_traps;
     let _     := in_child dir "draw" drawer;
-    let _     := every_drawn dir first_drawn last_drawn 0;
+    let _     := every_drawn dir first_drawn last_drawn 0 0;
     let _     := in_child dir "mutant_linear" bad_linear;
     let _     := in_child dir "mutant_alias"  bad_alias;
     let _     := in_child dir "mutant_events" bad_events;
@@ -39,6 +40,7 @@ let task := (
   | wire_ok
   | verified
   | refused_alike
+  | much_to_see
   | evaluated
   | promote_checks
   | wasm_checks
@@ -57,7 +59,8 @@ let answer_line : bytes -> bytes -> task -> u32 :=
     | wire_ok        -> check_wire_v1_baseline dir
     | verified       -> check_case dir line
     | refused_alike  -> check_rule dir line
-    | evaluated      -> check_run  dir line
+    | much_to_see    -> check_much dir
+    | evaluated      -> check_run dir line
     | promote_checks -> check_promotion      dir
     | wasm_checks    -> check_wasm_lowered   dir
     | native_checks  -> check_native_lowered dir
@@ -102,7 +105,9 @@ let check_wire_v1_baseline : bytes -> u32 :=
 // Each line is `NAME | MODULE | EXPECT_OWN | EXPECT_GRAPH`.
 // Verifies with own_verify, checks the answer of coda/graph:verify, and lowers every valid
 // single module through own_lower -> coda/graph:verify -> optimize -> verify
-// while confirming own_lower refuses invalid modules with exact diagnostics.
+// while confirming own_lower refuses invalid modules with exact diagnostics. `check.real`
+// is the verifier without the stand-in for both formats, since `convert` writes no module
+// with owned memory.
 let check_case : bytes -> bytes -> u32 :=
   | dir line -> (
     let name     := part line 1;
@@ -112,14 +117,13 @@ let check_case : bytes -> bytes -> u32 :=
     let graph    := append_bytes dir "check";
     let low      := append_bytes dir "own_lower";
     let _        := expect_verdict dir own path expected;
-    let _        := expect_verdict dir graph path (part line 3);
+    let _ := expect_verdict dir (append_bytes dir "check.real") path (part line 3);
     check_case_lower dir name path expected low graph
   )
 
 // Each line is `NAME | RESULTS | ARGS | BODY | END | MORE | EXPECT_OWN | EXPECT_GRAPH`: a
 // function with one block and what stands behind that, where `-` is nothing. EXPECT_OWN is
-// `-` for what the standalone verifier does not know. `check.real` is the verifier without
-// the stand-in for both formats, since `convert` writes no module with owned memory.
+// `-` for what the standalone verifier does not know.
 let check_rule : bytes -> bytes -> u32 :=
   | dir line -> (
     let path := append_bytes dir "rule.json";
@@ -136,6 +140,59 @@ let check_rule : bytes -> bytes -> u32 :=
       | _ -> expect_verdict dir (append_bytes dir "own_verify") path (part line 6);
     expect_verdict dir (append_bytes dir "check.real") path (part line 7)
   )
+
+// Each access looks for its bytes among all ranges of the state. If there are too many looks
+// for the budget of the verifier, it has to say so and not to run out of fuel.
+let check_much : bytes -> u32 :=
+  | dir -> (
+    let tool := append_bytes dir "check.real";
+    let path := append_bytes dir "much.json";
+    let _    := save_loads path 100;
+    let _    := expect_verdict dir tool path "valid";
+    let _    := save_loads path 6000;
+    expect_verdict dir tool path "unsupported size"
+  )
+
+// A function that reads the last one of 120 ranges so many times.
+let save_loads : bytes -> u32 -> u32 :=
+  | path count -> (
+    let fd := checked (open_file path 577 384) path;
+    let _ := put_text fd "{\"version\":1,\"exports\":[\"f\"],\"functions\":[{\"name\":";
+    let _ := put_text fd "\"f\",\"results\":[\"state\"],\"blocks\":[{\"args\":";
+    let _ := put_text fd "[[\"ptr\",8]";
+    let _ := put_text fd ",[\"state\"";
+    let _ := put_ranges fd 0;
+    let _ := put_text   fd "]],\"body\":[[\"const\",\"i64\",1904,0],[\"offset\",0,2]";
+    let _ := put_loads fd count 1 5;
+    let _ := put_text fd "],\"end\":[\"trap\"]}]}]}\n";
+    checked (host_close fd) path
+  )
+
+let put_text : u32 -> bytes -> u32 :=
+  | fd text -> write_part fd text 0 (size text)
+
+let put_ranges : u32 -> u32 -> u32 :=
+  | fd from -> match from with
+    | 1920 -> 0
+    | _    -> (
+      let _ := put_text fd ",[0,";
+      let _ := digits from |> put_text fd;
+      let _ := put_text fd ",";
+      let _ := digits (from + 8) |> put_text fd;
+      let _ := put_text fd ",\"r\"]";
+      put_ranges fd (from + 16)
+    )
+
+// A load gives a word and the next state.
+let put_loads : u32 -> u32 -> u32 -> u32 -> u32 :=
+  | fd left state next -> match left with
+    | 0 -> 0
+    | _ -> (
+      let _ := put_text fd ",[\"load_at\",\"i32\",4,3,";
+      let _ := digits state |> put_text fd;
+      let _ := put_text fd "]";
+      put_loads fd (left - 1) next (next + 2)
+    )
 
 let given : bytes -> u32 -> bytes :=
   | line k -> match same (part line k) "-" with
@@ -427,10 +484,10 @@ let expect_trap : bytes -> bytes -> bytes -> bytes -> u32 :=
     observe_file dir exe input 0 "trap\n"
   )
 
-// Modules that draw.lyr writes. The verifier may refuse each of them. But one that it accepts
-// has to run in the evaluator without a verifier, which looks at every access itself. Among
-// these numbers is a module for each rule of a call, a join and a tail call that shows if
-// the verifier leaves that rule out.
+// Modules that draw.lyr writes. Both verifiers may refuse each of them. But one that is
+// accepted has to run in the evaluator without a verifier, which looks at every access
+// itself. Among these numbers is a module for each rule of a call, a join and a tail call
+// that shows if a verifier leaves that rule out.
 let first_drawn := 2800
 
 let last_drawn  := 3899
@@ -443,39 +500,55 @@ let build_drawer : bytes -> u32 :=
     build_tool dir paths "draw"
   )
 
-let every_drawn : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | dir seed last accepted -> match last < seed with
+let every_drawn : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | dir seed last own graph -> match last < seed with
     | true  -> (
-      let _ := report accepted " drawn modules were accepted, and none trapped\n";
-      require (last - first_drawn < 6 * accepted) "too few drawn modules were accepted\n"
+      let _ := report own " drawn modules were accepted by the standalone verifier,\n";
+      let _ := report graph " by the one of the graph, and none trapped\n";
+      let _ := enough_drawn own;
+      enough_drawn graph
     )
     | false -> (
       let pid  := checked (host_fork 0) "drawn module fork";
       let code := match pid with
         | 0 -> judge_drawn dir seed |> process_exit
         | _ -> exit_code pid (digits seed);
-      match code with
-        | 10 -> every_drawn dir (seed + 1) last accepted
-        | 11 -> every_drawn dir (seed + 1) last (accepted + 1)
-        | _  -> unexpected (digits seed) " drawn module " code
+      match code - 10 with
+        | _ when code - 10 < 4 ->
+          every_drawn dir (seed + 1) last (own + code % 2) (graph + (code - 10) / 2)
+        | _                    -> unexpected (digits seed) " drawn module " code
     )
 
-// The code is 10 if the module is refused, and 11 if it is accepted and runs until its fuel
-// is gone. No drawn module has a trap of its own that it can reach.
+let enough_drawn : u32 -> u32 :=
+  | accepted ->
+    require (last_drawn - first_drawn < 6 * accepted) "too few drawn modules were accepted\n"
+
+// The code is 10, 1 more if the standalone verifier accepts the module and 2 more if that of
+// the graph does. If one of them does, it has to run until its fuel is gone. No drawn module
+// has a trap of its own that it can reach.
 let judge_drawn : bytes -> u32 -> u32 :=
   | dir seed -> (
-    let module  := drawn dir seed;
-    let verdict := append_bytes dir "drawn.verdict";
-    match status_of dir "own_verify" module verdict with
-      | 0 -> (
+    let module := drawn dir seed;
+    let own    := accepts dir "own_verify" module;
+    let graph  := accepts dir "check.real" module;
+    match own + graph with
+      | 0 -> 10
+      | _ -> (
         let request := with_request dir "2000 main 12" module;
         let exe     := append_bytes dir "eval_unchecked";
         let _       := observe_file dir exe request 0 "inconclusive fuel\n";
-        11
+        10 + own + 2 * graph
       )
+  )
+
+let accepts : bytes -> bytes -> bytes -> u32 :=
+  | dir tool module -> (
+    let verdict := append_bytes dir "drawn.verdict";
+    match status_of dir tool module verdict with
+      | 0 -> 1
       | _ -> (
         let _ := require (0 < size (load verdict)) "a drawn module got no verdict\n";
-        10
+        0
       )
   )
 

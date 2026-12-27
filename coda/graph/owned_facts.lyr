@@ -1,0 +1,483 @@
+// What is known about the order of two words, and how a bound follows from it. The rules are
+// in memory.md, section 4. A fact x - y <= c names two values or one and 0. The facts are a
+// list, and the last one names the one before it. So a branch keeps only the place where its
+// own begin.
+//
+//   x  y  low  high  before      two bytes for each of the values, which count from 1
+//
+// No word is negative and no i32 is above its width. That needs no fact.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.graph.owned_space
+
+let env.package.graph.cells
+
+let env.package.graph.homes
+
+let env.package.graph.owned_num
+
+let env.package.graph.owned_sums
+
+let {pub} forget : bytes -> u32 :=
+  | b -> cells.store4 b owned_space.last_fact 0
+
+let {pub} keep : bytes -> u32 :=
+  | b -> cells.load4 b owned_space.last_fact
+
+let {pub} go_back : bytes -> u32 -> u32 :=
+  | b n -> cells.store4 b owned_space.last_fact n
+
+let row : u32 -> u32 :=
+  | n -> owned_space.facts + 16 * n
+
+let before : bytes -> u32 -> u32 :=
+  | b n -> cells.load4 b (row n + 12)
+
+// Fact 0 is none.
+let {pub} reset : bytes -> u32 :=
+  | b -> (
+    let _ := owned_sums.reset b;
+    let _ := cells.store4 b owned_space.fact_count 1;
+    forget b
+  )
+
+let add_diff : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b x y cl ch -> match x = y with
+    | true  -> 0
+    | false -> match keep b |> is_known b (x + 65536 * y) cl ch with
+      | true  -> 0
+      | false -> (
+        let n := cells.load4 b owned_space.fact_count;
+        let _ := match n < owned_space.fact_room with
+          | true  -> 0
+          | false -> owned_space.too_large b;
+        let _ := cells.store4 b (row n) (x + 65536 * y);
+        let _ := cells.store4 b (row n + 4) cl;
+        let _ := cells.store4 b (row n + 8) ch;
+        let _ := cells.store4 b (row n + 12) (keep b);
+        let _ := cells.store4 b owned_space.fact_count (n + 1);
+        go_back b n
+      )
+
+// Whether a fact about the same two says at least as much.
+let is_known : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
+  | b both cl ch n -> match n with
+    | 0 -> false
+    | _ -> (
+      let _ := owned_space.spend b 1;
+      let r := row n;
+      match cells.load4 b r = both with
+        | false -> is_known b both cl ch (before b n)
+        | true  -> match owned_num.le_s (cells.load4 b (r + 4)) (cells.load4 b (r + 8))
+            cl ch with
+          | true  -> true
+          | false -> is_known b both cl ch (before b n)
+    )
+
+// Record e1 <= e2 as a difference constraint when expressible.
+let {pub} assume_le : bytes -> u32 -> u32 -> u32 :=
+  | b e1 e2 -> (
+    let (ok, diff) := owned_sums.expr_sub b e1 e2;
+    match ok with
+      | false -> 0
+      | true  -> assume_diff_le_zero b diff
+  )
+
+let assume_diff_le_zero : bytes -> u32 -> u32 :=
+  | b diff -> (
+    let n  := owned_sums.term_count b diff;
+    let a  := owned_sums.at diff;
+    let cl := cells.load4 b a;
+    let ch := cells.load4 b (a + 4);
+    let (okn, nl, nh) := owned_num.neg_s cl ch;
+    match okn with
+      | false -> 0
+      | true  -> match n with
+        | 1 -> assume_one_term  b diff nl nh
+        | 2 -> assume_two_terms b diff nl nh
+        | _ -> 0
+  )
+
+let assume_one_term : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b diff rl rh -> (
+    let t  := owned_sums.term_at diff 0;
+    let v  := cells.load4 b t;
+    let kl := cells.load4 b (t + 4);
+    let kh := cells.load4 b (t + 8);
+    match owned_num.is_neg kh with
+      | false -> match kh with
+        | 0 when 0 < kl -> (
+          let (ql, qh) := owned_num.div_floor_u32 rl rh kl;
+          add_diff b v 0 ql qh
+        )
+        | _             -> 0
+      | true  -> (
+        let (ok, pl, ph) := owned_num.neg_s kl kh;
+        assume_neg_single b v ok pl ph rl rh
+      )
+  )
+
+let assume_neg_single : bytes -> u32 -> bool -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b v ok pl ph rl rh -> match ok with
+    | false -> 0
+    | true  -> match ph with
+      | 0 -> (
+        let (ql, qh) := owned_num.div_floor_u32 rl rh pl;
+        add_diff b 0 v ql qh
+      )
+      | _ -> 0
+
+let assume_two_terms : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b diff rl rh -> (
+    let t0  := owned_sums.term_at diff 0;
+    let t1  := owned_sums.term_at diff 1;
+    let v0  := cells.load4 b t0;
+    let v1  := cells.load4 b t1;
+    let k0l := cells.load4 b (t0 + 4);
+    let k0h := cells.load4 b (t0 + 8);
+    let k1l := cells.load4 b (t1 + 4);
+    let k1h := cells.load4 b (t1 + 8);
+    let (ok, sl, sh) := owned_num.add_s k0l k0h k1l k1h;
+    match ok with
+      | false -> 0
+      | true  -> match owned_num.is_zero sl sh with
+        | true  -> assume_pair_dir b v0 v1 k0l k0h rl rh
+        | false -> 0
+  )
+
+let assume_pair_dir : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b v0 v1 k0l k0h rl rh -> match owned_num.is_neg k0h with
+    | false -> match k0h with
+      | 0 when 0 < k0l -> (
+        let (ql, qh) := owned_num.div_floor_u32 rl rh k0l;
+        add_diff b v0 v1 ql qh
+      )
+      | _              -> 0
+    | true  -> (
+      let (ok, pl, ph) := owned_num.neg_s k0l k0h;
+      assume_neg_pair b v0 v1 ok pl ph rl rh
+    )
+
+let assume_neg_pair : bytes -> u32 -> u32 -> bool -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b v0 v1 ok pl ph rl rh -> match ok with
+    | false -> 0
+    | true  -> match ph with
+      | 0 -> (
+        let (ql, qh) := owned_num.div_floor_u32 rl rh pl;
+        add_diff b v1 v0 ql qh
+      )
+      | _ -> 0
+
+// The least bound on the difference of two values that the facts give. A turn over the
+// facts may bring it down, and there are as many turns as the longest way without a circle
+// has steps. A bound from fewer turns or in a circle holds as well.
+let query_diff : bytes -> u32 -> u32 -> (bool, u32, u32) :=
+  | b src dst -> match src = dst with
+    | true  -> (true, 0, 0)
+    | false -> (
+      let n     := keep b;
+      let count := clean b n 0;
+      let _     := far b 0;
+      let _     := far b dst;
+      let _     := far b src;
+      let _     := come_down b src 0 0;
+      let _     := turns b n (count + 1);
+      let (low, high) := nearest b dst;
+      match high with
+        | 2147483648 -> (false, 0, 0)
+        | _          -> (true, low, high)
+    )
+
+// The distance of each value from the first one takes eight bytes. This high half
+// says that there is none. Only facts that contradict each other get as low, and to know
+// nothing is safe then.
+let none := 2147483648
+
+let distance : u32 -> u32 :=
+  | v -> owned_space.distances + 8 * v
+
+let far : bytes -> u32 -> u32 :=
+  | b v -> cells.store4 b (distance v + 4) none
+
+let clean : bytes -> u32 -> u32 -> u32 :=
+  | b n count -> match n with
+    | 0 -> (
+      let _ := owned_space.spend b (count + 1);
+      count
+    )
+    | _ -> (
+      let both := row n |> cells.load4 b;
+      let _    := far b (both % 65536);
+      let _    := far b (both / 65536);
+      clean b (before b n) (count + 1)
+    )
+
+let turns : bytes -> u32 -> u32 -> u32 :=
+  | b n left -> match left with
+    | 0 -> 0
+    | _ -> match over_facts b n 1 false with
+      | false -> 0
+      | true  -> turns b n (left - 1)
+
+let over_facts : bytes -> u32 -> u32 -> bool -> bool :=
+  | b n count changed -> match n with
+    | 0 -> (
+      let _ := owned_space.spend b count;
+      changed
+    )
+    | _ -> match over_fact b (row n) with
+      | true  -> over_facts b (before b n) (count + 1) true
+      | false -> over_facts b (before b n) (count + 1) changed
+
+// If x has a distance, y has none above that and c.
+let over_fact : bytes -> u32 -> bool :=
+  | b r -> (
+    let both := cells.load4 b r;
+    let (low, high) := nearest b (both % 65536);
+    match high with
+      | 2147483648 -> false
+      | _ -> (
+        let (ok, nl, nh) := owned_num.add_s low high (cells.load4 b (r + 4))
+          (cells.load4 b (r + 8));
+        match ok with
+          | false -> false
+          | true  -> come_down b (both / 65536) nl nh
+      )
+  )
+
+// The distance of a value. It is not above that of 0, since 0 - v <= 0 for every word v.
+let nearest : bytes -> u32 -> (u32, u32) :=
+  | b v -> (
+    let from := cells.load4 b (distance 0);
+    let zero := cells.load4 b (distance 0 + 4);
+    let low  := cells.load4 b (distance v);
+    let high := cells.load4 b (distance v + 4);
+    let less := match zero with
+      | 2147483648         -> false
+      | _ when high = none -> true
+      | _                  -> owned_num.lt_s from zero low high;
+    match less with
+      | true  -> (from, zero)
+      | false -> (low, high)
+  )
+
+// Take a lower distance for a value. For an i32 that says something about 0 too, since
+// v - 0 <= 2^32 - 1.
+let come_down : bytes -> u32 -> u32 -> u32 -> bool :=
+  | b v nl nh -> (
+    let at   := distance v;
+    let high := cells.load4 b (at + 4);
+    let less := match high with
+      | 2147483648 -> true
+      | _          -> owned_num.lt_s nl nh (cells.load4 b at) high;
+    match less with
+      | false -> false
+      | true  -> (
+        let _ := cells.store4 b at nl;
+        let _ := cells.store4 b (at + 4) nh;
+        let _ := match is_narrow b v with
+          | false -> false
+          | true  -> (
+            let (ok, zl, zh) := owned_num.add_s nl nh 4294967295 0;
+            match ok with
+              | false -> false
+              | true  -> come_down b 0 zl zh
+          );
+        true
+      )
+  )
+
+let is_narrow : bytes -> u32 -> bool :=
+  | b v -> match v - 1 < owned_space.made with
+    | false -> false
+    | true  -> homes.type b (v - 1) = 0
+
+// The sums that only a question needs are gone behind it.
+let {pub} prove_le : bytes -> u32 -> u32 -> bool :=
+  | b a_expr b_expr -> match owned_sums.expr_eq b a_expr b_expr with
+    | true  -> true
+    | false -> (
+      let _     := owned_space.spend b 1;
+      let count := cells.load4 b owned_space.sum_count;
+      let (ok, diff) := owned_sums.expr_sub b a_expr b_expr;
+      let holds := match ok with
+        | false -> false
+        | true  -> prove_le_zero b diff;
+      let _ := cells.store4 b owned_space.sum_count count;
+      holds
+    )
+
+let {pub} prove_lt : bytes -> u32 -> u32 -> bool :=
+  | b a_expr b_expr -> (
+    let count := cells.load4 b owned_space.sum_count;
+    let (ok, next) := owned_sums.make_const b 1 0 |> owned_sums.expr_add b a_expr;
+    let holds := match ok with
+      | false -> false
+      | true  -> prove_le b next b_expr;
+    let _ := cells.store4 b owned_space.sum_count count;
+    holds
+  )
+
+let {pub} prove_eq : bytes -> u32 -> u32 -> bool :=
+  | b a_expr b_expr -> match prove_le b a_expr b_expr with
+    | false -> false
+    | true  -> prove_le b b_expr a_expr
+
+let {pub} prove_i63 : bytes -> u32 -> bool :=
+  | b e -> match prove_le b 0 e with
+    | false -> false
+    | true  -> prove_le b e owned_sums.most
+
+let prove_le_zero : bytes -> u32 -> bool :=
+  | b diff -> (
+    let a  := owned_sums.at diff;
+    let cl := cells.load4 b a;
+    let ch := cells.load4 b (a + 4);
+    let n  := owned_sums.term_count b diff;
+    match n with
+      | 0 -> owned_num.le_s cl ch 0 0
+      | 1 -> prove_1_term  b diff cl ch
+      | 2 -> prove_2_terms b diff cl ch
+      | _ -> prove_3_terms b diff cl ch
+  )
+
+let prove_1_term : bytes -> u32 -> u32 -> u32 -> bool :=
+  | b diff cl ch -> (
+    let (ok, bl, bh) := bound_single b (owned_sums.term_at diff 0);
+    match ok with
+      | false -> false
+      | true  -> sum_le_zero cl ch bl bh
+  )
+
+let prove_2_terms : bytes -> u32 -> u32 -> u32 -> bool :=
+  | b diff cl ch -> (
+    let t0 := owned_sums.term_at diff 0;
+    let t1 := owned_sums.term_at diff 1;
+    match try_pair b t0 t1 cl ch with
+      | true  -> true
+      | false -> prove_2_independent b t0 t1 cl ch
+  )
+
+let prove_2_independent : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
+  | b t0 t1 cl ch -> (
+    let (ok0, l0, h0) := bound_single b t0;
+    let (ok1, l1, h1) := bound_single b t1;
+    match ok0 with
+      | false -> false
+      | true  -> match ok1 with
+        | false -> false
+        | true  -> (
+          let (ok, sl, sh) := owned_num.add_s l0 h0 l1 h1;
+          match ok with
+            | false -> false
+            | true  -> sum_le_zero cl ch sl sh
+        )
+  )
+
+let prove_3_terms : bytes -> u32 -> u32 -> u32 -> bool :=
+  | b diff cl ch -> (
+    let t0 := owned_sums.term_at diff 0;
+    let t1 := owned_sums.term_at diff 1;
+    let t2 := owned_sums.term_at diff 2;
+    match try_pair_plus_one b t0 t1 t2 cl ch with
+      | true  -> true
+      | false -> match try_pair_plus_one b t0 t2 t1 cl ch with
+        | true  -> true
+        | false -> try_pair_plus_one b t1 t2 t0 cl ch
+  )
+
+let try_pair_plus_one : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> bool :=
+  | b ta tb tc cl ch -> (
+    let (okp, pl, ph) := bound_pair b ta tb;
+    match okp with
+      | false -> false
+      | true  -> (
+        let (okc, rl, rh) := bound_single b tc;
+        match okc with
+          | false -> false
+          | true  -> (
+            let (ok, sl, sh) := owned_num.add_s pl ph rl rh;
+            match ok with
+              | false -> false
+              | true  -> sum_le_zero cl ch sl sh
+          )
+      )
+  )
+
+let try_pair : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
+  | b ta tb cl ch -> (
+    let (ok, pl, ph) := bound_pair b ta tb;
+    match ok with
+      | false -> false
+      | true  -> sum_le_zero cl ch pl ph
+  )
+
+let bound_pair : bytes -> u32 -> u32 -> (bool, u32, u32) :=
+  | b ta tb -> (
+    let va  := cells.load4 b ta;
+    let vb  := cells.load4 b tb;
+    let kal := cells.load4 b (ta + 4);
+    let kah := cells.load4 b (ta + 8);
+    let kbl := cells.load4 b (tb + 4);
+    let kbh := cells.load4 b (tb + 8);
+    let (ok, sl, sh) := owned_num.add_s kal kah kbl kbh;
+    match ok with
+      | false -> (false, 0, 0)
+      | true  -> match owned_num.is_zero sl sh with
+        | true  -> bound_opposite b va vb kal kah
+        | false -> (false, 0, 0)
+  )
+
+let bound_opposite : bytes -> u32 -> u32 -> u32 -> u32 -> (bool, u32, u32) :=
+  | b va vb kal kah -> match owned_num.is_neg kah with
+    | false -> (
+      let (found, dl, dh) := query_diff b va vb;
+      match found with
+        | false -> (false, 0, 0)
+        | true  -> owned_num.mul_s dl dh kal kah
+    )
+    | true  -> (
+      let (ok, pl, ph) := owned_num.neg_s kal kah;
+      match ok with
+        | false -> (false, 0, 0)
+        | true  -> (
+          let (found, dl, dh) := query_diff b vb va;
+          match found with
+            | false -> (false, 0, 0)
+            | true  -> owned_num.mul_s dl dh pl ph
+        )
+    )
+
+let bound_single : bytes -> u32 -> (bool, u32, u32) :=
+  | b t -> (
+    let v  := cells.load4 b t;
+    let kl := cells.load4 b (t + 4);
+    let kh := cells.load4 b (t + 8);
+    match owned_num.is_neg kh with
+      | false -> (
+        let (found, dl, dh) := query_diff b v 0;
+        match found with
+          | false -> (false, 0, 0)
+          | true  -> owned_num.mul_s dl dh kl kh
+      )
+      | true  -> (
+        let (ok, pl, ph) := owned_num.neg_s kl kh;
+        match ok with
+          | false -> (false, 0, 0)
+          | true  -> (
+            let (found, dl, dh) := query_diff b 0 v;
+            match found with
+              | false -> (false, 0, 0)
+              | true  -> owned_num.mul_s dl dh pl ph
+          )
+      )
+  )
+
+let sum_le_zero : u32 -> u32 -> u32 -> u32 -> bool :=
+  | cl ch bl bh -> (
+    let (ok, sl, sh) := owned_num.add_s cl ch bl bh;
+    match ok with
+      | false -> false
+      | true  -> owned_num.le_s sl sh 0 0
+  )
