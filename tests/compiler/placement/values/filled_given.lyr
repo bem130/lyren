@@ -1,0 +1,33 @@
+// A call gives a function to one that writes no input and hands none on. So the arrow
+// there takes the slot of a vector, although another function of the unit writes a whole
+// input.
+let r := arena 1000
+
+let turned : mut (vector u8) -> () / state :=
+  | xs -> (
+    xs := vector.empty_in r ();
+  )
+
+let given_to : (mut (vector u8) -> u32 / state) -> u32 / alloc, fail oom, state :=
+  | more -> (
+    let data := mut (vector.empty_in r ());
+    vector.push (u8 7) data;
+    more data + vector.len data
+  )
+
+let noted : mut (vector u8) -> u32 / state :=
+  | data -> (
+    vector.truncate 0 data;
+    3
+  )
+
+let added : u32 -> mut (vector u8) -> u32 / state :=
+  | n data -> noted data + n
+
+let main :=
+  | () -> (
+    let xs := mut (vector.empty_in r ());
+    vector.push (u8 1) xs;
+    turned xs;
+    (given_to noted, given_to (added 20), vector.len xs)
+  )

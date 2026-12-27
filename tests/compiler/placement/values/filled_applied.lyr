@@ -1,0 +1,25 @@
+// A function that lacks an argument is a value that writes the input that is still to
+// come. It fills no whole input, while another function of the unit does.
+let r := arena 64
+
+let turned : mut (vector u8) -> () / state :=
+  | xs -> (
+    xs := vector.empty_in r ();
+  )
+
+let put : u32 -> u32 -> mut (vector u8) -> u32 / alloc, state :=
+  | size n xs -> match vector.push (u8 7) xs with
+    | ok _  -> n + size
+    | err _ -> 0
+
+let until : (u32 -> mut (vector u8) -> u32 / e) -> mut (vector u8) -> u32 / e :=
+  | more xs -> more 3 xs
+
+let main :=
+  | () -> (
+    let xs    := mut (vector.empty_in r ());
+    let first := until (put 5) xs;
+    turned xs;
+    let second := until (put 9) xs;
+    (first, second, vector.len xs)
+  )

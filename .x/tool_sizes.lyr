@@ -40,7 +40,7 @@ let tool_sizes : u32 -> lowering -> u32 :=
 // where 4 were free below 928.
 // next_collect came within 2 KiB of its limit of
 // 160 KiB, and the search for functions that hand an input on, see
-// lyren/generate/places.lyr, takes 5. What plan says to a person instead of a number,
+// lyren/generate/fillers.lyr, takes 5. What plan says to a person instead of a number,
 // see lyren/build/plan/reports.lyr, takes 7. lsp_parse came within 6 KiB of its limit
 // of 224 KiB, and finding steps and constructors that lack their parentheses, see
 // lyren/syntax/ungrouped.md, takes 9. compile_wasi came within 5 KiB of its limit of
