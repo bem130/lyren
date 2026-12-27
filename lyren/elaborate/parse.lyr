@@ -304,8 +304,7 @@ let split_names : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
       )
   )
 
-// A name with a type of its own is an input, whatever its module imports
-// under that name.
+// A name with a type of its own is an input, whatever its module imports as it.
 let type_name : bytes -> u32 -> u32 -> u32 :=
   | b name ty -> (
     let _ := match node_fact b name = name_linked with
@@ -556,8 +555,8 @@ let write_image : bytes -> u32 -> u32 :=
     let _      := match repairs b with
       | 0 -> (
         let _ := link_fixities b root parsed;
-        let _ := expand_spreads b root syntax_node_base parsed;
         let _ := list_constructors b (first_child b root);
+        let _ := write_forms b root parsed;
         let _ := read_operations b root parsed (end + 1);
         let _ := mark_stages b parsed;
         let _ := open_rests b root syntax_node_base parsed 0;

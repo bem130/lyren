@@ -15,8 +15,10 @@ The parse filter builds a tree image for the checker. The files in
 [notation and typed macros](notation.md), links [modules](modules.md),
 joins [clauses by pattern](declarations.md) and resolves scopes,
 `comptime`, [operations](host.md) and [handlers](handlers.md).
-It also moves [text patterns](guards.md#text-patterns) into guards and opens the
-scopes of [destructors for locals and inputs](declarations.md#destructors).
+It also moves [text patterns](guards.md#text-patterns) into guards, writes
+[extractors](guards.md#extractors), chains of comparisons and
+[spreads](products.md#spreads) out and opens the scopes of
+[destructors for locals and inputs](declarations.md#destructors).
 
 The checker comes in two units, since one does not fit the wide
 compiler's limits with room for more rules. The first checks scopes,
@@ -549,7 +551,8 @@ hold a loan or a function, the obligation `sync`, written future types, a kept `
 a scope, a task in any value but a product, the regions of providers,
 randomness, usage annotations, linear values in parts, captures and awaits,
 [destructors](declarations.md#destructors) beyond locals and direct unary calls,
-updates of [products with labels](products.md) that no
+[extractors](guards.md#extractors) in the last arm, inside another pattern and from
+another module, updates of [products with labels](products.md) that no
 record declares, positional record arguments, spreads of a value whose
 [labels the source does not show](products.md#spreads), leading-dot projections
 as standalone stages or inferred from ordinary calls, labeled or

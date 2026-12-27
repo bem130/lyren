@@ -145,9 +145,9 @@ have the rules for [guards and patterns](guards.md) and for
   type have the order of their bytes, by
   [chapter 14](../.x/spec/14-data.md#operations-of-the-prelude), and a literal beside
   a `str` is a `str`. An order of truth values is unsupported, since no chapter gives
-  these operators one, and so is a chain such as `a < b < c`, which shares its middle
-  operand and stops at the first false comparison, by
-  [chapter 2](../.x/spec/02-language.md#operators-and-extension-scopes).
+  these operators one. A chain such as `a < b < c` runs `b` once and stops at the first
+  false comparison, by [chapter 2](../.x/spec/02-language.md#operators-and-extension-scopes).
+  The parse filter writes it as `a < b ∧ b < c`, see [chains.lyr](chains.lyr).
 - **Equality.** `x = y` is the type of the paths from `x` to `y`, by
   [chapter 10](../.x/spec/10-elaboration.md#binding-update-and-equality).
   This fragment reads it as the condition of a guard, see Guards, and in
