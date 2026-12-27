@@ -1,0 +1,45 @@
+// attack: the twin of stepped_lent_beside, which lends the field beside it
+// source: own
+// expect: value (1, 1)
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (| s -> true) (
+  | old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done))
+)
+
+let pair := (
+  left  : run,
+  right : run
+)
+
+let code : run -> u32 :=
+  | idle    -> 0
+  | running -> 1
+  | done    -> 2
+
+let turn : mut run -> () / state :=
+  | q -> match q with
+    | idle -> (
+      q := running;
+    )
+    | _    -> ()
+
+let go : mut pair -> () / state :=
+  | m -> match m.left with
+    | idle -> (
+      turn m.right;
+      m.left := running;
+    )
+    | _    -> ()
+
+let main :=
+  | () -> (
+    let m := mut (pair (left := idle, right := idle));
+    go m;
+    (code m.left, code m.right)
+  )

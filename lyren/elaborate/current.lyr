@@ -214,6 +214,37 @@ let use_name : bytes -> bytes -> u32 -> u32 :=
       | _                                                       -> forget_current e
   )
 
+// Whether an expression is a field that holds a number, a truth value or a state itself.
+let gives_field : bytes -> bytes -> u32 -> bool :=
+  | b e node -> match plain_field b e node with
+    | true  -> true
+    | false -> match load_word e stepped_made with
+      | 0 -> false
+      | _ -> (
+        let (meaning, _) := place_named b e node;
+        match meaning with
+          | 0 -> false
+          | _ -> 0 < stepped_in b e node
+      )
+
+// Any use of such a field but as an operand. A function may take its loan, and that loan
+// reaches no other field of the local.
+let use_field : bytes -> bytes -> u32 -> u32 :=
+  | b e node -> match load_word e stepped_made with
+    | 0 -> 0
+    | _ -> keep_fields b e (place_named b e node) 0
+
+// Whether a word of the prelude gives its argument in another type and runs nothing: an
+// integer type, some, ok, err, inl and inr.
+let wraps_value : bytes -> u32 -> bool :=
+  | b head -> match word_code b head with
+    | 1  -> true
+    | 6  -> true
+    | 18 -> true
+    | 28 -> true
+    | code when code - 33 < 7 -> true
+    | code -> result_word code
+
 // Keep what is known and return the number of its table, or zero for none. Each of them
 // goes with drop_kept, the last one first.
 let keep_current : bytes -> u32 :=
