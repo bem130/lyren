@@ -7,7 +7,7 @@ let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(alloc, bytes, size)
 
-let spelled_rows := 61
+let spelled_rows := 62
 
 let spelled_row : u32 -> (bytes, bytes) :=
   | row -> match row with
@@ -178,6 +178,8 @@ let refused_row : u32 -> (bytes, bytes) :=
     | 1 -> ("let target := missing\n", "rejected scope@14\n")
     | 2 -> ("let target := 4294967296\n", "unsupported expression@14\n")
     | 3 -> ("let target : u8 := true\n", "rejected type@11\n")
+    // Nothing tells what an array of no elements holds, and looking for it has an end.
+    | 4 -> ("let target : ref (slice u8) := []\n", "unsupported expression@31\n")
     | _ -> ("let target := (\n", "unsupported tree@0\n")
 
 let spelled_line : bytes -> bytes -> bytes -> bytes -> bytes -> bool :=
@@ -393,5 +395,5 @@ let spelled_types : bytes -> bytes -> bytes :=
     let _ := index_roles    dir buffer;
     let _ := matrix_roles dir buffer;
     let _ := dimension_roles dir buffer;
-    "37 types of target are spelled whole, and 24 units give a verdict alone\n"
+    "37 types of target are spelled whole, and 25 units give a verdict alone\n"
   )
