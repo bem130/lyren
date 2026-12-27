@@ -1,0 +1,251 @@
+// The laws of chapter 46 on searches, for each two of thirteen expressions and four texts.
+let env.core.arith.(div, rem)
+let env.core.bool.(bool, decide_bool, false, true)
+let env.core.effect.(diverge, fail, log, state)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, arena, mut)
+let env.core.num.(u32)
+let env.core.option.(none, option, some)
+let env.core.text.(str, string)
+let env.std.regex
+let env.std.regex.(hit, regex)
+let env.std.text.builder
+let env.std.text.builder.(builder)
+
+let r := arena 400000000
+
+let main :=
+  | () -> (
+    let (broken, all) := pairs 0 (0, 0);
+    log "${broken} of ${all} laws are broken"
+  )
+
+let pairs :
+  u32 -> (u32, u32) ->
+    (u32, u32) / alloc, fail oom, fail regex.problem, log, state, diverge :=
+  | n so_far when n < 169 -> pairs (n + 1) (texts 0 n so_far)
+  | _ so_far              -> so_far
+
+let texts :
+  u32 -> u32 -> (u32, u32) ->
+    (u32, u32) / alloc, fail oom, fail regex.problem, log, state, diverge :=
+  | t n so_far when t < 4 -> (
+    let a    := form (div n 13);
+    let b    := form (rem n 13);
+    let text := text_of (rem (n * 5 + t * 3) 11);
+    let one  := in_one a text so_far;
+    texts (t + 1) n (in_two a b text one)
+  )
+  | _ _ so_far -> so_far
+
+let form : u32 -> str :=
+  | 0  -> "a"
+  | 1  -> "[^a]"
+  | 2  -> "a*"
+  | 3  -> "(a|ab)"
+  | 4  -> "b+?"
+  | 5  -> "(?:ba?)+"
+  | 6  -> "\\b"
+  | 7  -> "$"
+  | 8  -> "é|"
+  | 9  -> "(b)?a"
+  | 10 -> "(?i)B"
+  | 11 -> "^a|b"
+  | _  -> ""
+
+let text_of : u32 -> str :=
+  | 0 -> ""
+  | 1 -> "a"
+  | 2 -> "ab"
+  | 3 -> "aab"
+  | 4 -> "ba baa"
+  | 5 -> "abcab"
+  | 6 -> "é"
+  | 7 -> "aéb-b"
+  | 8 -> "bbbb"
+  | 9 -> "xaBAb y"
+  | _ -> "aaaaaa"
+
+let law : str -> str -> str -> bool -> (u32, u32) -> (u32, u32) / log :=
+  | _ _ _ true (broken, all) -> (broken, all + 1)
+  | what form text false (broken, all) -> (
+    log "${what}: ${form} on ${text}";
+    (broken + 1, all + 1)
+  )
+
+let in_one :
+  str -> str -> (u32, u32) ->
+    (u32, u32) / alloc, fail oom, fail regex.problem, log, state, diverge :=
+  | a text so_far -> (
+    let x     := mut (regex.parse_in r a);
+    let first := regex.first text x;
+    let near  := law "first" a text (alike first (regex.next 0 text x)) so_far;
+    let is    := regex.occurs text x;
+    let one   := law "occurs" a text (agree is (is_some first)) near;
+    let every := each_next 0 a text x one;
+    let exact := "\\A(?:${a})\\z";
+    let edges := mut (regex.parse_in r (string.view exact));
+    let all   := regex.whole text x;
+    let two   := law "whole" a text (agree all (regex.occurs text edges)) every;
+    let page  := mut (builder.empty_in r);
+    regex.replace "$0" text x page;
+    let same := law "replace by itself" a text (equal (builder.view page) text) two;
+    let gone := mut (builder.empty_in r);
+    regex.replace "<$$>" text x gone;
+    let want := mut (builder.empty_in r);
+    with_marks 0 first text x want;
+    let kept  := builder.view want;
+    let three := law "replace" a text (equal (builder.view gone) kept) same;
+    let parts := regex.split (| (n : u32) (_ : str) -> n + 1) 0 text x;
+    let cuts  := regex.fold (cutting text) 1 text x;
+    let four  := law "split" a text (agree (decide_bool (parts = cuts)) true) three;
+    match first with
+      | none     -> four
+      | some hit -> (
+        let places := regex.groups_of hit text x;
+        law "group 0" a text (alike (regex.group 0 places) (some hit)) four
+      )
+  )
+
+// Every offset at which a character starts: next finds the first match that starts there or
+// behind, as here has it.
+let each_next :
+  u32 -> str -> str -> mut regex -> (u32, u32) ->
+    (u32, u32) / alloc, fail oom, log, state, diverge :=
+  | at a text x so_far when at ≤ str.len text -> (
+    let found := regex.next at text x;
+    let want  := first_here at text x;
+    let more  := law "next" a text (alike found want) so_far;
+    let rest  := match found with
+      | none     -> more
+      | some hit -> (
+        let after := regex.after hit text x;
+        law "after" a text (alike after (behind hit text x)) more
+      );
+    each_next (following at text) a text x rest
+  )
+  | _ _ _ _ so_far -> so_far
+
+let first_here :
+  u32 -> str -> mut regex -> option hit / alloc, fail oom, state, diverge :=
+  | at text x when at ≤ str.len text -> (
+    match regex.here at text x with
+      | none  -> first_here (following at text) text x
+      | found -> found
+  )
+  | _ _ _ -> none
+
+let behind : hit -> str -> mut regex -> option hit / alloc, fail oom, state, diverge :=
+  | (from := from, to := to) text x when from = to ->
+    first_here (following to text) text x
+  | (from := _, to := to) text x -> match first_here to text x with
+    | some (from := a, to := b) when (a = to) ∧ (b = to) ->
+      first_here (following to text) text x
+    | found -> found
+
+let following : u32 -> str -> u32 / diverge :=
+  | at text -> match str.get (at + 1) text with
+    | some byte when byte & 192 = 128 -> following (at + 1) text
+    | _                               -> at + 1
+
+let with_marks :
+  u32 -> option hit -> str -> mut regex -> mut builder ->
+    () / alloc, fail oom, state, diverge :=
+  | from none text _ page -> builder.add (between from (str.len text) text) page
+  | from (some hit) text x page -> (
+    builder.add (between from hit.from text) page;
+    builder.add "<$>" page;
+    with_marks hit.to (regex.after hit text x) text x page
+  )
+
+let between : u32 -> u32 -> str -> str :=
+  | from to text -> regex.part (hit (from := from, to := to)) text
+
+let cutting : str -> u32 -> hit -> u32 :=
+  | _ n (from := _, to := 0) -> n
+  | text n (from := from, to := to) when (from = to) ∧ (to = str.len text) -> n
+  | _ n _ -> n + 1
+
+let in_two :
+  str -> str -> str -> (u32, u32) ->
+    (u32, u32) / alloc, fail oom, fail regex.problem, log, state, diverge :=
+  | a b text so_far -> (
+    let x    := mut (regex.parse_in r a);
+    let y    := mut (regex.parse_in r b);
+    let both := "(?:${a})|(?:${b})";
+    let z    := mut (regex.parse_in r (string.view both));
+    let ways := each_way 0 (string.view both) text x y z so_far;
+    let all  := match regex.whole text x with
+      | true  -> true
+      | false -> regex.whole text y;
+    let one   := law "whole of |" a text (agree all (regex.whole text z)) ways;
+    let two   := alike_forms "+"     "(?:${a})+"     "(?:${a})(?:${a})*" text one;
+    let three := alike_forms "?"     "(?:${a})?"     "(?:${a})|"         text two;
+    let four  := alike_forms "??"    "(?:${a})??"    "|(?:${a})"         text three;
+    let five  := alike_forms "{2}"   "(?:${a}){2}"   "(?:${a})(?:${a})"  text four;
+    let six   := alike_forms "{1,}?" "(?:${a}){1,}?" "(?:${a})+?"        text five;
+    let page  := mut (builder.empty_in r);
+    regex.escape b page;
+    let plain := mut (regex.parse_in r (builder.view page));
+    let long  := "${a}${text}${b}${text}";
+    let found := regex.first (string.view long) plain;
+    let want  := place_of 0 b (string.view long);
+    law "escape" b (string.view long) (alike found want) six
+  )
+
+let alike_forms :
+  str -> string -> string -> str -> (u32, u32) ->
+    (u32, u32) / alloc, fail oom, fail regex.problem, log, state, diverge :=
+  | what one two text so_far -> (
+    let x    := mut (regex.parse_in r (string.view one));
+    let y    := mut (regex.parse_in r (string.view two));
+    let same := all_alike (regex.first text x) (regex.first text y) text x y;
+    law what (string.view one) text same so_far
+  )
+
+let all_alike :
+  option hit -> option hit -> str -> mut regex -> mut regex ->
+    bool / alloc, fail oom, state, diverge :=
+  | none none _ _ _ -> true
+  | (some a) (some b) text x y when (a.from = b.from) ∧ (a.to = b.to) ->
+    all_alike (regex.after a text x) (regex.after b text y) text x y
+  | _ _ _ _ _ -> false
+
+let each_way :
+  u32 -> str -> str -> mut regex -> mut regex -> mut regex -> (u32, u32) ->
+    (u32, u32) / alloc, fail oom, log, state, diverge :=
+  | at form text x y z so_far when at ≤ str.len text -> (
+    let want := match regex.here at text x with
+      | none  -> regex.here at text y
+      | found -> found;
+    let more := law "here of |" form text (alike (regex.here at text z) want) so_far;
+    each_way (following at text) form text x y z more
+  )
+  | _ _ _ _ _ _ so_far -> so_far
+
+// Where a text stands in another one for the first time.
+let place_of : u32 -> str -> str -> option hit / diverge :=
+  | at part text when at + str.len part ≤ str.len text -> (
+    let to := at + str.len part;
+    match equal (between at to text) part with
+      | true  -> some (hit (from := at, to := to))
+      | false -> place_of (at + 1) part text
+  )
+  | _ _ _ -> none
+
+let alike : option hit -> option hit -> bool :=
+  | none none         -> true
+  | (some a) (some b) -> decide_bool ((a.from = b.from) ∧ (a.to = b.to))
+  | _ _               -> false
+
+let is_some : option hit -> bool :=
+  | none -> false
+  | _    -> true
+
+let agree : bool -> bool -> bool :=
+  | true x      -> x
+  | false true  -> false
+  | false false -> true
+
+let equal : str -> str -> bool :=
+  | x y -> decide_bool (x = y)

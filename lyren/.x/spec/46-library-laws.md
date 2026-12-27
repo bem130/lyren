@@ -406,6 +406,37 @@ letters from a set of four, in pieces of one to three bytes. Two others show the
 [errors](../../../tests/next/scan/steps.lyr) and the
 [bytes that are no text](../../../tests/next/scan/files.lyr). None of them has a proof yet.
 
+## Searches with an expression
+
+`env.std.regex` finds the matches of an expression in a text t. a and b are expressions,
+`a|b`, `ab`, `a*` and the like the ones whose parts they are, each within `(?:` and `)`.
+s is an offset in t at which a character starts, or its end, and `behind h` where the search
+goes on after a hit h: its end, or one character on if h is empty.
+
+```text
+here s t x = the match of x that starts at s, or none
+next s t x = the first of here s t x, here s' t x, ... for the offsets from s on, or none
+first t x = next 0 t x
+after h t x = next (behind h) t x, but not an empty one at the end of h
+occurs t x = whether first t x is some
+here s t (a|b) = here s t a, or here s t b if that is none
+whole t (a|b) = whole t a or whole t b
+whole t a = occurs t (\Aa\z)
+a+ finds what aa* does, a? what a| does, a?? what |a does, and a{2} what aa does
+first t (escape u) = the first place of the text u in t
+fold f z t x visits first t x, then after h t x for each h before, until that is none
+split f z t x visits the parts between those, but for empty ones at the start and the end of t
+replace "$0" t x = t, and replace u t x = the same parts with u between them, if u has no $
+group 0 (groups_of h t x) = h
+```
+
+An offset at which no character starts counts as the next one that does. Where two ways
+lead to a match at the same place the first one wins, which `here` of `a|b` says. Go
+[finds the same](../../std/next/regex.md#how-it-is-tested).
+
+A [program](../../../tests/next/regex/laws.lyr) runs these laws for each two of thirteen
+expressions and four texts. None of them has a proof yet.
+
 ## Texts in place
 
 `env.std.text.builder` changes a text b in place. `view b` is the text so far, "" the empty

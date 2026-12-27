@@ -1,0 +1,109 @@
+// A machine keeps the states that it has made in a table. Here the table fills up and
+// starts anew, also while the groups of a long match need all of its states, and here the
+// numbers of the walks start anew.
+let env.core.arith.(rem)
+let env.core.array.(slice, vector)
+let env.core.bool.(true)
+let env.core.effect.(diverge, fail, log, state)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, arena, mut, ref)
+let env.core.num.(u32)
+let env.core.option.(none, option, some)
+let env.core.text.(str, string)
+let env.std.regex
+let env.std.regex.(hit, regex)
+let env.std.regex.flow
+let env.std.regex.states
+let env.std.regex.states.(machine)
+let env.std.regex.syntax
+let env.std.text.builder
+let env.std.text.builder.(builder)
+let env.std.vector
+
+let r := arena 400000000
+
+let main :=
+  | () -> (
+    let page := mut (builder.empty_in r);
+    letters 60000 7 page;
+    let text := builder.view page;
+    let x    := mut (regex.parse_in r "a[ab]{13}c");
+    let all  := regex.fold (| (n : u32) (_ : hit) -> n + 1) 0 text x;
+    log "${all} matches, and by hand ${by_hand 0 0 text}";
+    log "tables ${tables x}";
+    let y := mut (regex.parse_in r "(?:(a)|b|c)*?(c)([ab]{15})a[abc]*");
+    match regex.first text y with
+      | none     -> log "nothing"
+      | some hit -> (
+        let places := regex.groups_of hit text y;
+        log "${at 0 places} ${at 1 places} ${at 2 places} ${at 3 places}";
+        log "tables ${tables y}"
+      );
+    clock 4294967290;
+    clock 4294967295
+  )
+
+// How many tables an expression has had.
+let tables : ref regex -> u32 :=
+  | x when 0 < vector.len x.inside -> x.inside[0].machine.table.turns
+  | _                              -> 0
+
+let letters : u32 -> u32 -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | 0 _ _ -> ()
+  | n seed page -> (
+    let next := match rem (seed >> 12) 17 with
+      | 0            -> "c"
+      | x when x < 9 -> "a"
+      | _            -> "b";
+    builder.add next page;
+    letters (n - 1) (seed * 1664525 + 1013904223) page
+  )
+
+// How often a c comes fourteen letters behind an a with no other c between them. No two of
+// these overlap, since each one ends with the only c in it.
+let by_hand : u32 -> u32 -> str -> u32 / diverge :=
+  | from so_far text -> match next_c from text with
+    | none    -> so_far
+    | some at -> (
+      let more := match at - from with
+        | room when 13 < room -> (
+          match str.get (at - 14) text with
+            | some 0x61 -> so_far + 1
+            | _         -> so_far
+        )
+        | _                   -> so_far;
+      by_hand (at + 1) more text
+    )
+
+let next_c : u32 -> str -> option u32 / diverge :=
+  | at text -> match str.get at text with
+    | none      -> none
+    | some 0x63 -> some at
+    | some _    -> next_c (at + 1) text
+
+let at : u32 -> slice u32 -> string :=
+  | n places -> match regex.group n places with
+    | some (from := from, to := to) -> "${from}-${to}"
+    | none -> "none"
+
+// A machine whose next walk has this number and which has been in every step with number 1
+// before. A number that came again would find those marks.
+let clock : u32 -> () / alloc, fail oom, fail regex.problem, log, state, diverge :=
+  | time -> (
+    let t := syntax.read r "(?:a|b)*c";
+    let c := flow.compile r t;
+    let m := mut (states.machine_in r c);
+    mark 0 m;
+    m.time := time;
+    let first := states.end_from   true 0 (str.bytes "abxabc")  m;
+    let then  := states.end_from   true 0 (str.bytes "bbaaxcd") m;
+    let last  := states.start_from 0    6 (str.bytes "abxabc")  m;
+    log "${first} ${then} ${last}, now ${m.time}"
+  )
+
+let mark : u32 -> mut machine -> () / state, diverge :=
+  | n m when n < vector.len m.marks -> (
+    m.marks[n] := 1;
+    mark (n + 1) m
+  )
+  | _ _ -> ()
