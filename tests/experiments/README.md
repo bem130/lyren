@@ -7,7 +7,7 @@ the evidence directory under `.work` before starting. On failure inspect
 the inputs and logs there, then rerun with the failing issue number.
 The historical comparison in 4076 needs the commit indicated below.
 The experiments change no compiler policy or library implementation.
-Pass `tags` to run the longer vector experiment separately.
+Pass `tags` for the longer vector experiment or `sharing` for repeated premises.
 
 ## [4071](https://github.com/ubugeeei-prod/lyren/issues/4071) · Search contracts
 
@@ -149,6 +149,50 @@ helpers and comments in the second number. The [wide checker](../../lyren/compil
 has room for up to 191,557 records and 200 nested levels. E39 leaves
 the claim undecided. A shorter body need not save space during conversion.
 These are source sizes, not measurements of peak arena usage.
+
+### When sharing changes the verdict
+
+Run `bash tests/experiments/run.sh sharing` separately after boot. The
+runner builds two temporary copies of the adapter. Both print the number
+of source bytes written, including the prelude. One also uses
+[weights.lyr](weights.lyr) to combine consecutive references to the same
+rule 2 premise by adding their weights. Stop a group before unsigned
+overflow. The original adapter checks the boundary cases again without
+the counter. No change to the kernel or either replay is required.
+
+Start with x ≤ 1. At depth d, prove 2ᵈx ≤ 2ᵈ by citing the previous step
+twice. Each row below uses the same certificate in both builds.
+Only 00 from the two replays together with K from the kernel counts.
+
+| Depth | Replays | Original bytes and result | Grouped bytes and result |
+| --- | --- | --- | --- |
+| 6 | 00 | 3649 K | 1364 K |
+| 7 | 00 | 6165 fuel | 1400 K |
+| 9 | 00 | 21249 fuel | 1468 K |
+| 10 | 00 | 24000 U8 | 1506 K |
+| 11 | 00 | 24000 U8 | 1542 K |
+| 12 | 01 | 24000 U8 | 1578 K |
+| 13 | 01 | 24000 U8 | 1614 fuel |
+
+Fuel means the process spent its 20 billion steps. U8 here means the
+adapter filled its source buffer. At depth 12, the
+[second replay](../../lyren/audit/nodes.lyr) would need 8191 visits
+to traverse the expanded tree. It refuses at
+visit 4096. Grouping during printing leaves this traversal unchanged.
+At every depth from 1 to 13, lowering the bound by one or changing the
+first weight from 1 to 2 fails both replays and the grouped kernel check.
+The overflowing pair and 16 distinct facts produce unchanged output.
+
+For this family the producer can instead cite the initial fact once with
+weight 2ᵈ. At depth 12 this takes 1221 bytes and passes both replays
+and the kernel. All 31 powers from 2 to 2³¹ check, and all 31 lowered
+bounds fail. For depths 1 to 13 the runner compares the session through
+the goal byte for byte before checking the alternative certificates.
+
+Across 146 existing [solver scenarios](../solver/README.md), all 88
+phase B adapter results had identical sizes and verdicts in both builds.
+Prefer a direct weight when generating this family. The corpus gives no
+reason yet to add grouping to the production printer.
 
 ## [4077](https://github.com/ubugeeei-prod/lyren/issues/4077) · Reuse under changes of contract
 

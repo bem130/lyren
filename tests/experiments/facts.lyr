@@ -1,4 +1,4 @@
-// Emit one replay frame. A and W select the two rule examples.
+// Emit one replay frame. A and W select the two rule examples, D the DAG.
 // A two-digit count selects the reconstruction experiment.
 let env.core.bool.(false, true)
 let env.core.num.(u32)
@@ -7,6 +7,7 @@ let env.s0.io.(read, write)
 let main : u32 -> u32 :=
   | _ -> match read 0 with
     | 65    -> assumption (read 0 - 48) (read 0 - 48)
+    | 68    -> chain ((read 0 - 48) * 10 + (read 0 - 48)) (read 0)
     | 87    -> weighted (read 0 - 48) (read 0 - 48) (read 0 - 48)
     | digit -> many ((digit - 48) * 10 + (read 0 - 48))
 
@@ -108,14 +109,74 @@ let variables : u32 -> u32 -> u32 -> u32 :=
       variables count n (i + 1)
     )
 
-// This family only uses words below 65536.
+// D and a depth from 01 to 31 build a DAG. Starting with x <= 1,
+// each rule 2 node cites the previous node twice, with unit weights.
+// T is tight, F lowers the goal, W changes one weight and O overflows
+// a u32 sum. S and L state the same tight and lowered goals in one step.
+let chain : u32 -> u32 -> u32 :=
+  | depth mode -> match true with
+    | _ when depth = 0  -> write 256
+    | _ when 31 < depth -> write 256
+    | _ -> (
+      let scale := power depth;
+      let bound := match mode with
+        | 70 -> scale - 1
+        | 76 -> scale - 1
+        | _  -> scale;
+      let direct := match mode with
+        | 83 -> true
+        | 76 -> true
+        | _  -> false;
+      let (length, nodes) := match direct with
+        | true  -> (34, 2)
+        | false -> (16 + 20 * depth, depth + 1);
+      let _ := words [30 + length, 1, 1, 9, 3, 1, 1];
+      let _ := facts 1 0;
+      let _ := words [3, 1, scale, 5, 1, 3, 1, 3, 1, bound, 7, 4, 5];
+      let _ := words [12, 6, length, 1, 1, 9, nodes];
+      let _ := citations 1 0;
+      match direct with
+        | true  -> (
+          let _ := words [2, 1, 0, 1, scale, 12];
+          scaled scale bound
+        )
+        | false -> links 0 2 depth bound mode
+    )
+
+let power : u32 -> u32 :=
+  | n -> match n with
+    | 0 -> 1
+    | _ -> 2 * power (n - 1)
+
+let links : u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | i scale depth bound mode -> (
+    let last := i + 1 = depth;
+    let k    := match last with
+      | true  -> bound
+      | false -> scale;
+    let weight := match i with
+      | 0 -> match mode with
+        | 87 -> 2
+        | 79 -> 4294967295
+        | _  -> 1
+      | _ -> 1;
+    let _ := words [2, 2, i, i, 2, weight, 1, 12];
+    let _ := scaled scale k;
+    match last with
+      | true  -> 0
+      | false -> links (i + 1) (scale * 2) depth bound mode
+  )
+
+let scaled : u32 -> u32 -> u32 :=
+  | scale k -> words [7, 4, 1, 2, 1, scale, 1, 1, 0, 2, 1, k]
+
 let words : [u32] -> u32 :=
   | row -> match row with
     | [] -> 0
     | [x, ..xs] -> (
       let _ := write (x % 256);
-      let _ := write (x / 256);
-      let _ := write 0;
-      let _ := write 0;
+      let _ := write (x / 256   % 256);
+      let _ := write (x / 65536 % 256);
+      let _ := write (x / 16777216);
       words xs
     )
