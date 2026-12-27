@@ -26,6 +26,9 @@ at its colon, as [EFF.HOST.002](../.x/tests/effects/host/operations.lyr) shows.
 | `take_time` | `() -> (u32, u32) / clock` | Seconds and nanoseconds of a clock that never goes back |
 | `pour_file` | `ref string -> mut (vector u8) -> result u32 u32 / alloc, fs.read, state` | How many bytes a file has, which lie behind those of the vector then |
 | `pour_input` | `u32 -> mut (vector u8) -> result u32 u32 / alloc, io, state` | The same for the next bytes of the standard input, at most as many as the first input says and at most 65,536. 0 is the end |
+| `open_file` | `ref string -> result u32 u32 / fs.read` | Opens a file to read it, and gives the number that stands for it |
+| `pour_open` | `u32 -> u32 -> mut (vector u8) -> result u32 u32 / alloc, fs.read, state` | As `pour_input`, for the open file with the first number |
+| `close_file` | `u32 -> result () u32 / fs.read` | Closes the file, and the number may stand for another one later |
 | `pour_random` | `u32 -> mut (vector u8) -> result u32 u32 / alloc, random, state` | The same for as many bytes that nobody can guess as the first input says |
 | `take_text` | `ref string -> result string u32 / fs.read` | The text of a file, or `err 84` if it is no UTF-8 |
 | `take_facts` | `u32 -> ref string -> result (u32, u32, u32, u32, u32, u32) u32 / fs.read` | The mode, the nanoseconds of the last change, the size and the seconds of that change. The last two are two words each, the low one first. A first input of 1 goes along a link and 0 does not |
@@ -55,11 +58,14 @@ at its colon, as [EFF.HOST.002](../.x/tests/effects/host/operations.lyr) shows.
   must have the type and the effect of the table, one of the two for
   `run_command`, `pour_file` and `take_text`. So a program may declare an operation
   itself, but it cannot say that reading a file does something less.
-- `pour_file`, `pour_input` and `pour_random` change the vector as `vector.append` would.
+- `pour_file`, `pour_input`, `pour_open` and `pour_random` change the vector as
+  `vector.append` would.
   `err 12` says that its provider has no room for all of a file or for all that the
   program wants, and then none of the input is taken. After any `err` the vector has the
   bytes that it had. A recorded run has the bytes, as in
   `pour_input 9 = ok (bytes "hey")`.
+- Nothing closes a file that `open_file` opened but `close_file` and the end of the
+  program. A directory opens too, and `pour_open` then answers `err 21`.
 - `run_program` gets its words in one text, the path first, each with a NUL behind
   it, and the number of the words. If the text holds another number of them, a word
   has a NUL inside, and the answer is `err 22`.

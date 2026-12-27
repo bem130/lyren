@@ -19,7 +19,7 @@ its program stop the replay, and it prints how many runs passed.
 On Linux on x86-64 each program is built a second time [through
 Coda](../../../lyren/generate/program.md#through-coda) and has to do the same. The lifter
 has to refuse those that start programs or use workers. The suite fails if fewer than
-74 runs go through Coda. Raise the number in replay.lyr when new programs do.
+76 runs go through Coda. Raise the number in replay.lyr when new programs do.
 
 The generator writes each program twice, with request `P` and with `p`, which takes no
 [draft](../../../lyren/generate/drafts.lyr) of an earlier pass. The two have to be the

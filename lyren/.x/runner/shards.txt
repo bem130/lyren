@@ -74,6 +74,7 @@ effects/handlers/requests.lyr
 effects/handlers/values.lyr
 effects/host/answers.lyr
 effects/host/files.lyr
+effects/host/opened.lyr
 effects/host/operations.lyr
 effects/host/poured.lyr
 effects/host/waits.lyr

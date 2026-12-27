@@ -4,6 +4,9 @@
 let env.core.num.(u32)
 
 let host_operation := (
+  | op_open_file
+  | op_pour_open
+  | op_close_file
   | op_argument
   | op_pour_input
   | op_pour_file
@@ -49,6 +52,9 @@ let host_operation := (
 
 let asked_operation :=
   | (code : u32) : host_operation -> match code with
+    | 196 -> op_open_file
+    | 197 -> op_pour_open
+    | 198 -> op_close_file
     | 199 -> op_pair_peers
     | 200 -> op_argument
     | 201 -> op_pour_input

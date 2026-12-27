@@ -1,0 +1,139 @@
+// EFF.HOST - chapters 28 and 30: an open file gives its bytes piece by piece, and its
+// number stands for it until the program closes it.
+
+// Two files are open at once. Each answer of pour_open says how many bytes came, and 0
+// is the end of the file.
+let opened_kinds := (
+  id := "EFF.HOST.071",
+  source := raw """
+    let open_file : ref string -> result u32 u32 / fs.read
+
+    let pour_open :
+      u32 -> u32 -> mut (vector u8) -> result u32 u32 / alloc, fs.read, state
+
+    let close_file : u32 -> result () u32 / fs.read
+
+    let desk := arena 64
+
+    let main :
+      () ->
+        ((u32, u32, u32, u32), (result u32 u32, option u8)) / alloc, fs.read, state :=
+      | () -> (
+        let data  := mut (vector.empty_in desk ());
+        let left  := number (open_file "a.txt");
+        let right := number (open_file "b.txt");
+        let one   := number (pour_open left  4 data);
+        let two   := number (pour_open right 4 data);
+        let three := number (pour_open left  4 data);
+        let _     := close_file left;
+        let end   := pour_open right 4 data;
+        let four  := match close_file right with
+          | ok _      -> 0
+          | err cause -> cause;
+        ((one, two, three, four), (end, vector.pop data))
+      )
+
+    let number : result u32 u32 -> u32 :=
+      | ok n  -> n
+      | err n -> 1000 + n
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    host := raw """
+      open_file "a.txt" = ok 3
+      open_file "b.txt" = ok 4
+      pour_open 3 4 = ok (bytes "abcd")
+      pour_open 4 4 = ok (bytes "x")
+      pour_open 3 4 = ok (bytes "ef")
+      close_file 3 = ok ()
+      pour_open 4 4 = ok (bytes "")
+      close_file 4 = err 5
+      """,
+    value := "((4, 1, 2, 5), (ok 0, some 102))",
+    native := pass,
+  ),
+)
+
+// A file that is missing, one that cannot be read and a vector without room for all
+// that the program wants, which leaves its bytes as they are.
+let opened_errors := (
+  id := "EFF.HOST.072",
+  source := raw """
+    let open_file : ref string -> result u32 u32 / fs.read
+
+    let pour_open :
+      u32 -> u32 -> mut (vector u8) -> result u32 u32 / alloc, fs.read, state
+
+    let desk := arena 8
+
+    let main :
+      () ->
+        (result u32 u32, result u32 u32, result u32 u32, result u32 u32, u32) /
+          alloc, fs.read, state :=
+      | () -> (
+        let data   := mut (vector.empty_in desk ());
+        let gone   := open_file "absent.txt";
+        let piece  := pour_open 5 2 data;
+        let failed := pour_open 5 2 data;
+        let large  := pour_open 5 9 data;
+        (gone, piece, failed, large, vector.len data)
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    host := raw """
+      open_file "absent.txt" = err 2
+      pour_open 5 2 = ok (bytes "ab")
+      pour_open 5 2 = err 5
+      pour_open 5 9 = ok (bytes "abc")
+      """,
+    value := "(err 2, ok 2, err 5, err 12, 2)",
+    native := pass,
+  ),
+)
+
+let opened_without_effect := (
+  id := "EFF.HOST.073",
+  source := raw """
+    let open_file : ref string -> result u32 u32 / io
+
+    let main : () -> u32 :=
+      | () -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 1, text := ":"),
+    message := "open_file asks for a file, so its row names fs.read.",
+  ),
+)
+
+let closed_with_answer := (
+  id := "EFF.HOST.074",
+  source := raw """
+    let close_file : u32 -> result u32 u32 / fs.read
+
+    let main : () -> u32 :=
+      | () -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 1, text := "close_file"),
+    message := "A file that is closed gives no number back.",
+  ),
+)

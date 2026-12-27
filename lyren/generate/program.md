@@ -122,7 +122,7 @@ vector can take them in some seconds.
 behind the built texts, and the program gets a record of it.
 What it writes is written from there without a copy, so `cat` moves each byte once.
 The room of a text comes [back](runtime.md#room-of-texts) with the end of its owner.
-`pour_file`, `pour_input`, `pour_random` and `pour_peer` let
+`pour_file`, `pour_input`, `pour_open`, `pour_random` and `pour_peer` let
 the system write to the room of a vector, so nothing stays. Only while that is full, the
 next 64 KiB of a file go behind the built texts first, and from there to the vector.
 

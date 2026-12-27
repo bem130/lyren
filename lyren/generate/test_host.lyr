@@ -243,6 +243,29 @@ let host_pour_input :=
       | false -> pour_answer m "pour_input" vector 65536
   )
 
+let host_pour_open :=
+  | (m : bytes) (file wanted vector : u32) : (u32, u32) -> (
+    let _ := ask_with m "pour_open" file;
+    let _ := expect m " ";
+    let _ := expect_number m wanted;
+    let _ := begin_answer m "pour_open";
+    match wanted < 65536 with
+      | true  -> pour_answer m "pour_open" vector wanted
+      | false -> pour_answer m "pour_open" vector 65536
+  )
+
+let host_open_file :=
+  | (m : bytes) (path : u32) : (u32, u32) -> (
+    let _ := ask_path m "open_file" path;
+    read_result m "open_file" holds_number
+  )
+
+let host_close_file :=
+  | (m : bytes) (file : u32) : (u32, u32) -> (
+    let _ := ask_number m "close_file" file;
+    read_result m "close_file" holds_nothing
+  )
+
 let host_pour_random :=
   | (m : bytes) (count vector : u32) : (u32, u32) -> (
     let _ := ask_number m "pour_random" count;
