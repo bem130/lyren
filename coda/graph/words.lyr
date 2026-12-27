@@ -474,6 +474,24 @@ let {pub} form_of :=
     | 71                 -> joining
     | _                  -> formless
 
+// Most walks over code look for one form or two, and form_of takes several steps that a
+// processor cannot guess. Each of these questions is one step.
+let {pub} is_pair :=
+  | (op : u32) : bool -> op - 1 < 17
+
+let {pub} is_single :=
+  | (op : u32) : bool -> op - 18 < 3
+
+// A literal, a pair or a single.
+let {pub} is_plain :=
+  | (op : u32) : bool -> op < 21
+
+let {pub} is_call :=
+  | (op : u32) : bool -> op = 21
+
+let {pub} is_charge :=
+  | (op : u32) : bool -> op - 35 < 3
+
 // Write the table once, since each byte literal takes new storage. A word
 // is found by the hash that text.lyr takes of a string, through a table with
 // each word's number plus one.
@@ -513,34 +531,50 @@ let spread :=
     )
 
 // Most instructions of a module are read many times, so what depends only on the operation
-// stands in tables. They have 0 bytes and `asks` values for one that has to look further.
+// stands in tables, see places.lyr. They have 0 bytes and `asks` values for one that has to
+// look further.
 let measured :=
   | (b : bytes) (op words : u32) : u32 -> match op with
     | _ when op = first_type -> words
     | _ -> (
-      let _ := put (b, places.lengths + op, fixed_length op);
-      let _ := put (b, places.counts  + op, fixed_count  op);
-      let _ := put (b, places.gifts   + op, fixed_gift   op);
+      let _ := put (b, places.counts + op, fixed_count op);
+      let _ := put (b, places.lists  + op, last_list   op);
+      let _ := put (b, places.lengths + op, fixed_length op 0);
+      let _ := put (b, places.lengths + 256 + op, fixed_length op 4);
+      let _ := put (b, places.gifts + op, fixed_gift op 0);
+      let _ := put (b, places.gifts + 256 + op, fixed_gift op 1);
+      let _ := put (b, places.gifts + 512 + op, fixed_gift op 2);
+      let _ := put (b, places.gifts + 768 + op, fixed_gift op 3);
       measured b (op + 1) words
     )
 
 let {pub} asks := 255
 
 let fixed_length :=
-  | (op : u32) : u32 -> match form_of op with
-    | literal     -> 0
+  | (op more : u32) : u32 -> match form_of op with
+    | literal     -> 6 + more
     | pair        -> 6
     | single      -> 4
     | calling     -> 0
     | acting      -> 2 + 2 * taken op
     | charging    -> 6
     | on_floats   -> 2 + 2 * taken op
-    | referring   -> 6
+    | referring   -> 0
     | calling_ref -> 0
     | atomic      -> 4 + 2 * atomic_taken op
     | spawning    -> 0
     | joining     -> 4
     | formless    -> 0
+
+// How far behind an ending its last list is: what it returns, or hands on. A switch has
+// one for each edge, and the others have none.
+let last_list :=
+  | (op : u32) : u32 -> match op with
+    | 22 -> 2
+    | 23 -> 4
+    | 25 -> 4
+    | 64 -> 6
+    | _  -> 0
 
 let fixed_count :=
   | (op : u32) : u32 -> match form_of op with
@@ -558,17 +592,15 @@ let fixed_count :=
     | joining     -> 0
     | formless    -> 0
 
-// The type of the only value that an operation defines: one that is always the same, 4 for
-// that of its cell, 5 if there is no value, and `asks` if one has to look further.
-let {pub} own_type := 4
-
-let {pub} no_value := 5
+// The type of the only value that an operation on inputs of a type defines, 4 if there is no
+// value, and `asks` if one has to look further.
+let {pub} no_value := 4
 
 let fixed_gift :=
-  | (op : u32) : u32 -> match form_of op with
-    | literal  -> asks
+  | (op type : u32) : u32 -> match form_of op with
+    | literal  -> type
     | pair     -> match op with
-      | _ when op < first_comparison -> own_type
+      | _ when op < first_comparison -> type
       | _                            -> 0
     | single   -> 1 - single_type op
     | calling  -> asks
@@ -580,7 +612,7 @@ let fixed_gift :=
     | referring   -> asks
     | calling_ref -> asks
     | atomic      -> asks
-    | spawning    -> 0
+    | spawning    -> asks
     | joining     -> no_value
     | formless    -> no_value
 

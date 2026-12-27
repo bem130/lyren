@@ -100,6 +100,9 @@ let saved := stand.rest + 28
 // change it.
 let scratch := ranges.extent
 
+// A byte for each one of the line: the number of the pass whose word begins there.
+let numbers := scratch + most_code
+
 // What the output is.
 let output := (
   | new_module
@@ -109,7 +112,7 @@ let output := (
 
 let main :=
   | (_ : u32) -> (
-    let b     := alloc (scratch + most_code);
+    let b     := alloc (numbers + line_room);
     let last  := take b line |> request_end b;
     let first := after b line;
     let _     := name_passes b first last;
@@ -224,10 +227,14 @@ let after :=
 let name_passes :=
   | (b : bytes) (word last : u32) : u32 -> match word with
     | _ when word < last -> (
-      let _ := passes.named b word;
+      let _ := put (b, numbers + (word - line), passes.number_at b word);
       name_passes b (after b word) last
     )
     | _                  -> 0
+
+let named :=
+  | (b : bytes) (word : u32) : passes.pass ->
+    get (b, numbers + (word - line)) |> passes.numbered
 
 // The base price covers the general dominator algorithm. Small functions
 // usually take the short path in flow.analyse. Count only the cells and
@@ -305,7 +312,7 @@ let prepare :=
   | (b : bytes) (word behind : u32) : u32 -> match word with
     | _ when word = behind -> 0
     | _ -> (
-      let _ := passes.prepare b (passes.named b word) most_work;
+      let _ := passes.prepare b (named b word) most_work;
       prepare b (after b word) behind
     )
 
@@ -314,7 +321,7 @@ let prepare :=
 // A report has all functions of a pass together.
 let together :=
   | (b : bytes) (kind : output) (word last left : u32) : (u32, u32) -> (
-    let it   := passes.named b word;
+    let it   := named b word;
     let cost := passes.cost it * starts.total b;
     match left with
       | _ when left < cost -> (word, 0)
@@ -328,10 +335,10 @@ let with_next :=
   | (b : bytes) (it : passes.pass) (word last left cost : u32) : (u32, u32) ->
     match word with
       | _ when word = last -> (word, cost)
-      | _ -> match is_pair it (passes.named b word) with
+      | _ -> match is_pair it (named b word) with
         | false -> (word, cost)
         | true  -> (
-          let next := passes.named b word;
+          let next := named b word;
           let sum  := cost + passes.cost next * starts.total b;
           match left with
             | _ when left < sum -> (word, cost)
@@ -390,7 +397,7 @@ let functions :=
       let load := starts.effort b k;
       let f    := cells.load b at;
       let _    := leave_room b (starts.stop b - next) to;
-      match passes.stays b (passes.named b word) f with
+      match passes.stays b (named b word) f with
         | false -> (
           let _ := report b kind word f changed 1;
           functions b kind word behind (k + 1) to made sum
@@ -428,7 +435,7 @@ let outcome := (
 // Run the passes over function f. Return the places of its code and behind it then.
 let through :=
   | (b : bytes) (kind : output) (f word behind at next to : u32) : (u32, u32) ->
-    match passes.is_reading (passes.named b word) with
+    match passes.is_reading (named b word) with
       | false -> (at, next)
       | true  -> (
         let _ := look_at b at;
@@ -449,7 +456,7 @@ let run :=
     match word with
       | _ when word = behind -> (at, next)
       | _ -> (
-        let it := passes.named b word;
+        let it := named b word;
         let (how, count, end) := function b it at next to;
         let _    := report b kind word f how count;
         let rest := after b word;

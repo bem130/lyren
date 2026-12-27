@@ -66,11 +66,14 @@ let {pub} function :=
     )
 
 let calls :=
-  | (b : bytes) (at last found : u32) : u32 -> match at with
-    | _ when at = last -> found
-    | _ -> (
-      let more := match code.operation b at with
-        | 21 -> cells.load b (at + 2) |> names.mark b
-        | _  -> 0;
-      calls b (code.after b at) last (found + more)
-    )
+  | (b : bytes) (at last found : u32) : u32 -> (
+    let open := code.next_open b at;
+    match open with
+      | _ when open = last -> found
+      | _ -> (
+        let more := match code.operation b open with
+          | 21 -> cells.load b (open + 2) |> names.mark b
+          | _  -> 0;
+        calls b (code.after b open) last (found + more)
+      )
+  )

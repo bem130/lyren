@@ -97,12 +97,9 @@ let {pub} after_edge :=
 // The next instruction, or the same place at the end of a block.
 let {pub} after :=
   | (b : bytes) (at : u32) : u32 -> (
-    let op     := operation b at;
-    let length := get (b, places.lengths + op);
+    let length := get (b, places.lengths + cells.load b at % 512);
     match length with
-      | 0 -> match op with
-        | 0 -> at + 6 + type b at % 2 * 4
-        | _ -> after_more b at op
+      | 0 -> operation b at |> after_more b at
       | _ -> at + length
   )
 
@@ -112,6 +109,7 @@ let after_more :=
     | 21 -> after_list b (at + 4)
     | 70 -> after_list b (at + 4)
     | 63 -> after_list b (at + 6)
+    | 62 -> at + 6
     | _  -> at
 
 // How many values an instruction defines.
@@ -123,6 +121,17 @@ let {pub} defined :=
       | _                         -> count
   )
 
+// Both for a walk that counts values: the place of the next instruction, and the number of
+// the first value behind this one if its own begin with v.
+let {pub} step :=
+  | (b : bytes) (at v : u32) : (u32, u32) -> (
+    let cell   := cells.load b at;
+    let length := get (b, places.lengths + cell % 512);
+    match length with
+      | 0 -> (after_more b at (cell % 256), v + defined b at)
+      | _ -> (at + length, v + get (b, places.counts + cell % 256))
+  )
+
 // As many as the results of a `call`, or of a signature for a `call_ref`.
 let given :=
   | (b : bytes) (at : u32) : u32 -> match operation b at with
@@ -132,21 +141,40 @@ let given :=
 // The ending of the block whose instruction stands here.
 let {pub} ending :=
   | (b : bytes) (at : u32) : u32 -> (
-    let next := after b at;
+    let open := next_open b at;
+    let next := operation b open |> after_more b open;
     match next with
-      | _ when next = at -> at
-      | _                -> ending b next
+      | _ when next = open -> open
+      | _                  -> ending b next
+  )
+
+// The first instruction from here on that calls or names a function, or the ending. A walk
+// that looks for nothing else goes from one of them to the next.
+let {pub} next_open :=
+  | (b : bytes) (at : u32) : u32 -> (
+    let length := get (b, places.lengths + cells.load b at % 512);
+    match length with
+      | 0 -> at
+      | _ -> next_open b (at + length)
   )
 
 let {pub} after_ending :=
-  | (b : bytes) (at : u32) : u32 -> match finish b at with
-    | words.return   -> after_list b (at + 2)
-    | words.jump     -> after_edge b (at + 2)
-    | words.switch   -> after_cases b (at + 6) (cells.load b (at + 4))
-    | words.tail     -> after_list b (at + 4)
-    | words.trap     -> at + 2
-    | words.tail_ref -> after_list b (at + 6)
-    | words.endless  -> at
+  | (b : bytes) (at : u32) : u32 -> (
+    let op := operation b at;
+    match op with
+      | 24 -> after_cases b (at + 6) (cells.load b (at + 4))
+      | _  -> (
+        let list := get (b, places.lists + op);
+        match list with
+          | 0 -> behind_nothing b at
+          | _ -> after_list b (at + list)
+      )
+  )
+
+let behind_nothing :=
+  | (b : bytes) (at : u32) : u32 -> match operation b at with
+    | 26 -> at + 2
+    | _  -> at
 
 let after_cases :=
   | (b : bytes) (at left : u32) : u32 -> match left with
@@ -156,16 +184,20 @@ let after_cases :=
 // The edges of an ending in order: the place of one and how many are left
 // with it. The last edge of a switch has no literal in front.
 let {pub} first_edge :=
-  | (b : bytes) (at : u32) : (u32, u32) -> match operation b at with
-    | 23 -> (at + 2, 1)
-    | 24 -> (at + 10, cells.load b (at + 4) + 1)
-    | _  -> (0, 0)
+  | (b : bytes) (at : u32) : (u32, u32) -> (
+    let more := operation b at - 23;
+    match more < 2 with
+      | true  -> (at + 2 + 8 * more, 1 + more * cells.load b (at + 4))
+      | false -> (0, 0)
+  )
 
 let {pub} next_edge :=
-  | (b : bytes) (at left : u32) : (u32, u32) -> match left with
-    | 1 -> (0, 0)
-    | 2 -> (after_edge b at, 1)
-    | _ -> (after_edge b at + 4, left - 1)
+  | (b : bytes) (at left : u32) : (u32, u32) -> (
+    let literal := match 2 < left with
+      | true  -> 1
+      | false -> 0;
+    (after_edge b at + 4 * literal, left - 1)
+  )
 
 // The values that an instruction reads: the place of one or 0, then those from one place
 // up to another.

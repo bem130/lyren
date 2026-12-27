@@ -75,45 +75,53 @@ let effects :=
   | (b : bytes) (at last v waiting : u32) : u32 -> match at with
     | _ when at = last -> waiting
     | _ -> (
-      let more := match code.form b at with
-        | words.literal  -> waiting
-        | words.single   -> waiting
-        | words.pair     -> match at with
-          | _ when may_trap b at -> (
+      let op   := code.operation b at;
+      let more := match op with
+        | _ when op - 4 < 4 -> match may_trap b at with
+          | true  -> (
             let _ := stand.mark_live b v;
             need_all b (at + 2) (at + 6) waiting
           )
-          | _                    -> waiting
-        | words.calling  -> match cells.load b (at + 2) |> summary.is_pure_total b with
-          | true  -> waiting
-          | false -> need_list b (at + 4) waiting
-        | words.acting   -> match code.operation b at with
-          | 30 -> waiting
-          | _  -> (
-            let _ := keep b v (code.defined b at);
-            need_all b (at + 2) (code.after b at) waiting
-          )
-        | words.charging -> waiting
-        | words.on_floats   -> match at with
-          | _ when may_trap b at -> (
-            let _ := stand.mark_live b v;
-            need_all b (at + 2) (code.after b at) waiting
-          )
-          | _                    -> waiting
-        | words.referring   -> waiting
-        | words.calling_ref -> need b (at + 2) waiting |> need_list b (at + 6)
-        | words.atomic   -> (
-          let _ := keep b v (code.defined b at);
-          need_all b (at + 4) (code.after b at) waiting
-        )
-        | words.spawning -> (
-          let _ := keep b v 1;
-          need_list b (at + 4) waiting
-        )
-        | words.joining  -> need b (at + 2) waiting
-        | words.formless -> waiting;
-      effects b (code.after b at) last (v + code.defined b at) more
+          | false -> waiting
+        | _ when words.is_plain op -> waiting
+        | _                        -> effect b at v waiting;
+      let (next, behind) := code.step b at v;
+      effects b next last behind more
     )
+
+let effect :=
+  | (b : bytes) (at v waiting : u32) : u32 -> match code.form b at with
+    | words.literal  -> waiting
+    | words.single   -> waiting
+    | words.pair     -> waiting
+    | words.calling  -> match cells.load b (at + 2) |> summary.is_pure_total b with
+      | true  -> waiting
+      | false -> need_list b (at + 4) waiting
+    | words.acting   -> match code.operation b at with
+      | 30 -> waiting
+      | _  -> (
+        let _ := keep b v (code.defined b at);
+        need_all b (at + 2) (code.after b at) waiting
+      )
+    | words.charging -> waiting
+    | words.on_floats   -> match at with
+      | _ when may_trap b at -> (
+        let _ := stand.mark_live b v;
+        need_all b (at + 2) (code.after b at) waiting
+      )
+      | _                    -> waiting
+    | words.referring   -> waiting
+    | words.calling_ref -> need b (at + 2) waiting |> need_list b (at + 6)
+    | words.atomic   -> (
+      let _ := keep b v (code.defined b at);
+      need_all b (at + 4) (code.after b at) waiting
+    )
+    | words.spawning -> (
+      let _ := keep b v 1;
+      need_list b (at + 4) waiting
+    )
+    | words.joining  -> need b (at + 2) waiting
+    | words.formless -> waiting
 
 // The results of an instruction that stays in any case.
 let keep :=
@@ -235,22 +243,12 @@ let drop_in :=
   | (b : bytes) (at last v found : u32) : u32 -> match at with
     | _ when at = last -> found
     | _ -> (
-      let count := code.defined b at;
-      let more  := match code.form b at with
-        | words.calling     -> drop_call b at v count
-        | words.literal     -> 0
-        | words.pair        -> 0
-        | words.single      -> 0
-        | words.acting      -> drop_room b at v
-        | words.charging    -> 0
-        | words.on_floats   -> 0
-        | words.referring   -> 0
-        | words.calling_ref -> 0
-        | words.atomic      -> 0
-        | words.spawning    -> 0
-        | words.joining     -> 0
-        | words.formless    -> 0;
-      drop_in b (code.after b at) last (v + count) (found + more)
+      let (next, behind) := code.step b at v;
+      let more := match code.operation b at with
+        | 21 -> drop_call b at v (behind - v)
+        | 30 -> drop_room b at v
+        | _  -> 0;
+      drop_in b next last behind (found + more)
     )
 
 let drop_call :=

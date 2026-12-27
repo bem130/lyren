@@ -187,44 +187,51 @@ let instructions :=
   | (b : bytes) (n at last v state count found : u32) : u32 -> match at with
     | _ when at = last -> behind b n last state count found
     | _ -> (
-      let next := code.after b at;
-      let more := v + code.defined b at;
-      match code.form b at with
-        | words.literal     -> instructions b n next last more state count found
-        | words.pair        -> instructions b n next last more state count found
-        | words.single      -> instructions b n next last more state count found
-        | words.charging    -> instructions b n next last more state count found
-        | words.on_floats   -> instructions b n next last more state count found
-        | words.referring   -> instructions b n next last more state count found
-        | words.calling     -> changed b n next last more count found
-        | words.calling_ref -> changed b n next last more count found
-        | words.atomic      -> changed b n next last more count found
-        | words.spawning    -> changed b n next last more count found
-        | words.joining     -> changed b n next last more count found
-        | words.formless    -> changed b n next last more count found
-        | words.acting      -> match code.operation b at |> words.action_of with
-          | words.load8     -> load b n at last v state count found byte8
-          | words.load32    -> load b n at last v state count found wide32
-          | words.store8    -> (
-            let after := new_state b;
-            instructions b n next last more after (on_store8 b at after count) found
-          )
-          | words.store32   -> (
-            let after := new_state b;
-            instructions b n next last more after (on_store32 b at after count) found
-          )
-          | words.input     -> instructions b n next last more state count found
-          | words.room_left -> instructions b n next last more state count found
-          | words.check     -> instructions b n next last more state count found
-          | words.output    -> instructions b n next last more state count found
-          | words.sending   -> instructions b n next last more state count found
-          | words.stopping  -> instructions b n next last more state count found
-          | words.load16    -> instructions b n next last more state count found
-          | words.load64    -> instructions b n next last more state count found
-          | words.store16   -> changed b n next last more count found
-          | words.store64   -> changed b n next last more count found
-          | words.copying   -> changed b n next last more count found
-          | words.filling   -> changed b n next last more count found
+      let (next, more) := code.step b at v;
+      match code.operation b at |> words.is_plain with
+        | true  -> instructions b n next last more state count found
+        | false -> other b n at last v state count found
+    )
+
+let other :=
+  | (b : bytes) (n at last v state count found : u32) : u32 -> (
+    let (next, more) := code.step b at v;
+    match code.form b at with
+      | words.literal     -> instructions b n next last more state count found
+      | words.pair        -> instructions b n next last more state count found
+      | words.single      -> instructions b n next last more state count found
+      | words.charging    -> instructions b n next last more state count found
+      | words.on_floats   -> instructions b n next last more state count found
+      | words.referring   -> instructions b n next last more state count found
+      | words.calling     -> changed b n next last more count found
+      | words.calling_ref -> changed b n next last more count found
+      | words.atomic      -> changed b n next last more count found
+      | words.spawning    -> changed b n next last more count found
+      | words.joining     -> changed b n next last more count found
+      | words.formless    -> changed b n next last more count found
+      | words.acting -> match code.operation b at |> words.action_of with
+        | words.load8     -> load b n at last v state count found byte8
+        | words.load32    -> load b n at last v state count found wide32
+        | words.store8    -> (
+          let after := new_state b;
+          instructions b n next last more after (on_store8 b at after count) found
+        )
+        | words.store32   -> (
+          let after := new_state b;
+          instructions b n next last more after (on_store32 b at after count) found
+        )
+        | words.input     -> instructions b n next last more state count found
+        | words.room_left -> instructions b n next last more state count found
+        | words.check     -> instructions b n next last more state count found
+        | words.output    -> instructions b n next last more state count found
+        | words.sending   -> instructions b n next last more state count found
+        | words.stopping  -> instructions b n next last more state count found
+        | words.load16    -> instructions b n next last more state count found
+        | words.load64    -> instructions b n next last more state count found
+        | words.store16   -> changed b n next last more count found
+        | words.store64   -> changed b n next last more count found
+        | words.copying   -> changed b n next last more count found
+        | words.filling   -> changed b n next last more count found
     )
 
 // Go on with a memory of which nothing is known.

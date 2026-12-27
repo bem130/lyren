@@ -67,11 +67,11 @@ let blocks :=
 
 let body :=
   | (b : bytes) (at sum : u32) : (u32, u32) -> (
-    let next := code.after b at;
-    match next with
-      | _ when next = at -> (at, sum)
-      | _ -> match code.operation b at with
-        | 21 -> body b next (sum + code.defined b at)
-        | 63 -> body b next (sum + signatures.most_results b)
-        | _  -> body b next sum
+    let open := code.next_open b at;
+    let next := code.after     b open;
+    match code.operation b open with
+      | _ when next = open -> (open, sum)
+      | 21                 -> body b next (sum + code.defined b open)
+      | 63                 -> body b next (sum + signatures.most_results b)
+      | _                  -> body b next sum
   )

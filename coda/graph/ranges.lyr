@@ -174,24 +174,33 @@ let instructions :=
     | _ when at = last -> found
     | _ -> (
       let next := v + code.defined b at;
-      let more := match code.form b at with
-        | words.literal  -> literal b at v
-        | words.pair     -> match code.type b at with
+      let op   := code.operation b at;
+      let more := match op with
+        | _ when words.is_pair op -> match code.type b at with
           | 0 -> pair b at v
           | _ -> wide_pair b at v
-        | words.single   -> unknown b v next
-        | words.calling  -> unknown b v next
-        | words.acting   -> action b at v
-        | words.charging -> 0
-        | words.on_floats   -> unknown b v next
-        | words.referring   -> unknown b v next
-        | words.calling_ref -> unknown b v next
-        | words.atomic      -> unknown b v next
-        | words.spawning    -> unknown b v next
-        | words.joining     -> unknown b v next
-        | words.formless    -> 0;
+        | 0 -> literal b at v
+        | _ when words.is_call op   -> unknown b v next
+        | _ when words.is_charge op -> 0
+        | _                         -> other b at v next;
       instructions b (code.after b at) last next (found + more)
     )
+
+let other :=
+  | (b : bytes) (at v next : u32) : u32 -> match code.form b at with
+    | words.literal     -> 0
+    | words.pair        -> 0
+    | words.single      -> unknown b v next
+    | words.calling     -> unknown b v next
+    | words.acting      -> action b at v
+    | words.charging    -> 0
+    | words.on_floats   -> unknown b v next
+    | words.referring   -> unknown b v next
+    | words.calling_ref -> unknown b v next
+    | words.atomic      -> unknown b v next
+    | words.spawning    -> unknown b v next
+    | words.joining     -> unknown b v next
+    | words.formless    -> 0
 
 let literal :=
   | (b : bytes) (at v : u32) : u32 -> match code.type b at with

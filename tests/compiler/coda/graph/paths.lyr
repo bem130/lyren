@@ -9,6 +9,8 @@ let env.deps.coda.graph.places
 
 let env.deps.coda.graph.cells
 
+let env.deps.coda.graph.words
+
 let env.deps.coda.graph.text
 
 let env.deps.coda.graph.code
@@ -18,6 +20,7 @@ let env.deps.coda.graph.flow
 let main :=
   | (_ : u32) -> (
     let b      := alloc places.extent;
+    let _      := words.install b;
     let faults := fork b 3 4 + fork b 4 3;
     match graphs b 1 300 faults with
       | 0 -> 0

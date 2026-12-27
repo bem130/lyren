@@ -364,8 +364,7 @@ let ask :=
   | (b : bytes) (f at last v taken : u32) : u32 -> match at with
     | _ when at = last -> 0
     | _ -> (
-      let next := code.after b at;
-      let more := v + code.defined b at;
+      let (next, more) := code.step b at v;
       match code.operation b at with
         | 30 -> (
           let _ := match get (b, questions.seen + v) with

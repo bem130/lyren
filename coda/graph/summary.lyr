@@ -205,7 +205,10 @@ let scan_blocks :=
 let skip_body :=
   | (b : bytes) (at last v : u32) : u32 -> match at with
     | _ when at = last -> v
-    | _                -> skip_body b (code.after b at) last (v + code.defined b at)
+    | _ -> (
+      let (next, more) := code.step b at v;
+      skip_body b next last more
+    )
 
 let clear_nonzero :=
   | (b : bytes) (v stop : u32) : u32 -> match v with
@@ -219,51 +222,62 @@ let scan_body :=
   | (b : bytes) (f at last v : u32) : u32 -> match at with
     | _ when at = last -> v
     | _ -> (
-      let op  := code.operation b at;
-      let def := code.defined   b at;
-      let _   := match code.form b at with
-        | words.literal  -> put (b, nonzero + v, is_nonzero_literal b at)
-        | words.pair     -> (
+      let op := code.operation b at;
+      let (next, more) := code.step b at v;
+      let def := more - v;
+      let _   := match op with
+        | 0 -> put (b, nonzero + v, is_nonzero_literal b at)
+        | _ when words.is_plain op -> (
           let _ := put (b, nonzero + v, 0);
           check_pair b f op at
         )
-        | words.single   -> put (b, nonzero + v, 0)
-        | words.calling  -> (
+        | _ when words.is_call op  -> (
           let _ := clear_nonzero b v (v + def);
           cells.load b (at + 2) |> record_call b f
         )
-        | words.acting   -> (
-          let _ := clear_nonzero b v (v + def);
-          let _ := mark_action b f;
-          check_action b f op
-        )
-        | words.charging -> (
-          let _ := mark_action b f;
-          check_charge b f op
-        )
-        | words.on_floats   -> (
-          let _ := put (b, nonzero + v, 0);
-          match words.can_miss op with
-            | true  -> mark_trap b f
-            | false -> 0
-        )
-        | words.referring   -> put (b, nonzero + v, 0)
-        | words.calling_ref -> (
-          let _ := clear_nonzero b v (v + def);
-          mark_all b f
-        )
-        | words.atomic   -> (
-          let _ := clear_nonzero b v (v + def);
-          let _ := mark_action b f;
-          mark_trap b f
-        )
-        | words.spawning -> (
-          let _ := clear_nonzero b v (v + def);
-          mark_all b f
-        )
-        | words.joining  -> mark_all b f
-        | words.formless -> mark_all b f;
-      scan_body b f (code.after b at) last (v + def)
+        | _                        -> scan_other b f at v def;
+      scan_body b f next last more
+    )
+
+let scan_other :=
+  | (b : bytes) (f at v def : u32) : u32 -> (
+    let op := code.operation b at;
+    match code.form b at with
+      | words.literal  -> 0
+      | words.pair     -> 0
+      | words.single   -> 0
+      | words.calling  -> 0
+      | words.acting   -> (
+        let _ := clear_nonzero b v (v + def);
+        let _ := mark_action b f;
+        check_action b f op
+      )
+      | words.charging -> (
+        let _ := mark_action b f;
+        check_charge b f op
+      )
+      | words.on_floats   -> (
+        let _ := put (b, nonzero + v, 0);
+        match words.can_miss op with
+          | true  -> mark_trap b f
+          | false -> 0
+      )
+      | words.referring   -> put (b, nonzero + v, 0)
+      | words.calling_ref -> (
+        let _ := clear_nonzero b v (v + def);
+        mark_all b f
+      )
+      | words.atomic   -> (
+        let _ := clear_nonzero b v (v + def);
+        let _ := mark_action b f;
+        mark_trap b f
+      )
+      | words.spawning -> (
+        let _ := clear_nonzero b v (v + def);
+        mark_all b f
+      )
+      | words.joining  -> mark_all b f
+      | words.formless -> mark_all b f
     )
 
 let is_nonzero_literal :=

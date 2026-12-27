@@ -41,6 +41,7 @@ symbols](#profile-the-seed) to see its functions.
 | Peak RSS | GNU `time -f %M` | Needs a direct run. |
 | Wall time | `hyperfine -N` | Only on Linux x86-64 hardware. |
 | Cache misses | `cachegrind --cache-sim=yes` | A simulated cache. Label it as a model. |
+| Wrong guesses at branches | `cachegrind --branch-sim=yes` | A simple model that reports several times too many. Use it to find a place and [wall time](../../../.x/bench/optimizer.md#ways-that-a-processor-cannot-guess--2026-12-27) to judge a change. |
 
 ## Prepare the host
 

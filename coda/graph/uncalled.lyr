@@ -69,13 +69,14 @@ let blocks :=
     )
 
 let calls :=
-  | (b : bytes) (at last waiting : u32) : u32 -> match at with
-    | _ when at = last -> waiting
-    | _ -> (
-      let more := match code.operation b at with
-        | 21 -> cells.load b (at + 2) |> reach b waiting
-        | 62 -> cells.load b (at + 2) |> reach b waiting
-        | 70 -> cells.load b (at + 2) |> reach b waiting
-        | _  -> waiting;
-      calls b (code.after b at) last more
-    )
+  | (b : bytes) (at last waiting : u32) : u32 -> (
+    let open := code.next_open b at;
+    match open with
+      | _ when open = last -> waiting
+      | _ -> (
+        let more := match code.operation b open with
+          | 63 -> waiting
+          | _  -> cells.load b (open + 2) |> reach b waiting;
+        calls b (code.after b open) last more
+      )
+  )

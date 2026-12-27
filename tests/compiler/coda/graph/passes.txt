@@ -187,6 +187,7 @@ imports_given | foreign | ["call","around",1] => ["call","around",2] | report gi
 imports_control | foreign_local | - | report dead pure given | dead start 2; pure start 1; given peek 1; given start 2; given around 1; cells 91 80
 floats | inexact | - | all | = inexact_less
 floats_counted | inexact | - | report fold share hoist dead charges | share shared 2; dead idle 3; charges paid 1; cells 251 235
+floats_dead_counted | floats | - | report dead | dead slow 16; cells 701 656
 references_kept | references | - | write | = references
 references_passes | referred | - | write embed given uncalled share loads charges hoist pure dead | = referred_less
 references_counted | referred | - | report embed given uncalled share loads charges hoist pure dead | embed asked 2; embed crossed 1; embed both 1; uncalled asks 1; uncalled behind 1; uncalled nobody 1; uncalled never 1; share shared 1; loads stored 1; charges paid 1; dead unmade 1; cells 337 281

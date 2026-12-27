@@ -183,8 +183,7 @@ let place_of :=
 // front of it. The address is 0 if one of the two is not known.
 let last_store :=
   | (b : bytes) (v address n at : u32) : (u32, u32, u32) -> (
-    let next := code.after b at;
-    let more := v + code.defined b at;
+    let (next, more) := code.step b at v;
     match code.operation b at with
       | 0  -> (
         let _ := note b v at;
@@ -216,8 +215,7 @@ let last_store :=
 // The first load of an address in a block, before a store or a call, or 0.
 let first_load :=
   | (b : bytes) (address v at : u32) : u32 -> (
-    let next := code.after b at;
-    let more := v + code.defined b at;
+    let (next, more) := code.step b at v;
     match code.operation b at with
       | 0  -> (
         let _ := note b v at;
@@ -306,9 +304,8 @@ let gather_blocks :=
 
 let gather_calls :=
   | (b : bytes) (v at : u32) : (u32, u32) -> (
-    let next := code.after b at;
-    let more := v + code.defined b at;
-    let _    := forget b v more;
+    let (next, more) := code.step b at v;
+    let _ := forget b v more;
     match code.operation b at with
       | 0  -> (
         let _ := note b v at;

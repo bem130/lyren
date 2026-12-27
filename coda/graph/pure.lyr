@@ -69,22 +69,11 @@ let instructions :=
   | (b : bytes) (n at last v found : u32) : u32 -> match at with
     | _ when at = last -> found
     | _ -> (
-      let count := code.defined b at;
-      let more  := match code.form b at with
-        | words.calling     -> pure_call b n at v count
-        | words.literal     -> 0
-        | words.pair        -> 0
-        | words.single      -> 0
-        | words.acting      -> 0
-        | words.charging    -> 0
-        | words.on_floats   -> 0
-        | words.referring   -> 0
-        | words.calling_ref -> 0
-        | words.atomic      -> 0
-        | words.spawning    -> 0
-        | words.joining     -> 0
-        | words.formless    -> 0;
-      instructions b n (code.after b at) last (v + count) (found + more)
+      let (next, behind) := code.step b at v;
+      let more := match code.operation b at |> words.is_call with
+        | true  -> pure_call b n at v (behind - v)
+        | false -> 0;
+      instructions b n next last behind (found + more)
     )
 
 let pure_call :=

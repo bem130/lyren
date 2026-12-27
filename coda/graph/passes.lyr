@@ -122,35 +122,58 @@ let {pub} cost :=
 // passes that are dear for such modules, `loads` and `checks`, pay for the rest.
 let {pub} base_cost := 31
 
-// The pass whose word stands at a place.
-let {pub} named :=
-  | (b : bytes) (at : u32) : pass -> match at with
-    | _ when text.is_word b at "fold"     -> folding
-    | _ when text.is_word b at "ranges"   -> bounding
-    | _ when text.is_word b at "dead"     -> cleaning
-    | _ when text.is_word b at "share"    -> sharing
-    | _ when text.is_word b at "pure"     -> purifying
-    | _ when text.is_word b at "inputs"   -> binding
-    | _ when text.is_word b at "line"     -> straightening
-    | _ when text.is_word b at "charges"  -> charging
-    | _ when text.is_word b at "frames"   -> framing
-    | _ when text.is_word b at "once"     -> asking
-    | _ when text.is_word b at "loads"    -> forwarding
-    | _ when text.is_word b at "checks"   -> checking
-    | _ when text.is_word b at "hoist"    -> hoisting
-    | _ when text.is_word b at "thread"   -> threading
-    | _ when text.is_word b at "inline"   -> inlining
-    | _ when text.is_word b at "embed"    -> embedding
-    | _ when text.is_word b at "move"     -> moving
-    | _ when text.is_word b at "loop"     -> looping
-    | _ when text.is_word b at "jumps"    -> jumping
-    | _ when text.is_word b at "uncalled" -> dropping
-    | _ when text.is_word b at "given"    -> giving
-    | _ when text.is_word b at "halt"     -> halting
-    | _ -> (
-      let _ := text.stop "unknown pass";
-      folding
-    )
+// The number of the pass whose word stands at a place. A driver takes it once for each word,
+// since it asks for the pass at every function.
+let {pub} number_at :=
+  | (b : bytes) (at : u32) : u32 -> match at with
+    | _ when text.is_word b at "fold"     -> 0
+    | _ when text.is_word b at "ranges"   -> 1
+    | _ when text.is_word b at "dead"     -> 2
+    | _ when text.is_word b at "share"    -> 3
+    | _ when text.is_word b at "pure"     -> 4
+    | _ when text.is_word b at "inputs"   -> 5
+    | _ when text.is_word b at "line"     -> 6
+    | _ when text.is_word b at "charges"  -> 7
+    | _ when text.is_word b at "frames"   -> 8
+    | _ when text.is_word b at "once"     -> 9
+    | _ when text.is_word b at "loads"    -> 10
+    | _ when text.is_word b at "checks"   -> 11
+    | _ when text.is_word b at "hoist"    -> 12
+    | _ when text.is_word b at "thread"   -> 13
+    | _ when text.is_word b at "inline"   -> 14
+    | _ when text.is_word b at "embed"    -> 15
+    | _ when text.is_word b at "move"     -> 16
+    | _ when text.is_word b at "loop"     -> 17
+    | _ when text.is_word b at "jumps"    -> 18
+    | _ when text.is_word b at "uncalled" -> 19
+    | _ when text.is_word b at "given"    -> 20
+    | _ when text.is_word b at "halt"     -> 21
+    | _                                   -> text.stop "unknown pass"
+
+let {pub} numbered :=
+  | (n : u32) : pass -> match n with
+    | 0  -> folding
+    | 1  -> bounding
+    | 2  -> cleaning
+    | 3  -> sharing
+    | 4  -> purifying
+    | 5  -> binding
+    | 6  -> straightening
+    | 7  -> charging
+    | 8  -> framing
+    | 9  -> asking
+    | 10 -> forwarding
+    | 11 -> checking
+    | 12 -> hoisting
+    | 13 -> threading
+    | 14 -> inlining
+    | 15 -> embedding
+    | 16 -> moving
+    | 17 -> looping
+    | 18 -> jumping
+    | 19 -> dropping
+    | 20 -> giving
+    | _  -> halting
 
 // Look at all functions before any changes. In the usual order `thread` is the dearest of
 // the passes right behind `embed`, and most is what all passes of a run may cost. `checks`

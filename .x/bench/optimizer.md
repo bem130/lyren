@@ -433,6 +433,50 @@ those that surely have the room would take away more questions. An estimate gave
 fewer instructions for copies of small functions, which the numbers above turn into less than
 one percent of the time. So there is none.
 
+## Ways that a processor cannot guess · 2026-12-27
+
+The machine is the one above, and the compiler before is the one of `7c0fe5f0`. After the
+last two sections `optimize` took fewer instructions, but nearly as long as before. A
+virtual machine has no counters for wrong guesses, so a model of the predictor of a current
+processor, TAGE, read all branches of a run. It had 390,000 wrong guesses in 21.5 million
+branches for the program that splits text. That is about a sixth of the time. A fifth of
+them were in the function that steps to the next instruction, since a literal has two
+lengths and the others have one, and an eighth in the one that finds the form of an operation.
+
+- The [table of lengths](../../coda/graph/places.lyr) now takes the type with the operation, so
+  a literal is like any other. The one of types does the same.
+- A walk that counts values gets the next place and the next value with
+  [one question](../../coda/graph/code.lyr), `step`. One that only looks for calls goes to the
+  next instruction without a fixed length, `next_open`.
+- Where a walk treats most forms alike, it asks [whether it has one of
+  them](../../coda/graph/words.lyr), such as `is_pair`, in place of which form it has.
+- A driver finds the number of each pass once. It had compared the letters of its name at
+  every function.
+
+| | Before | After |
+| --- | ---: | ---: |
+| Wrong guesses of the model | 390,000 | 322,000 |
+| Branches | 21.5 million | 17.1 million |
+| Instructions of `optimize`, map | 232.0 million | 205.2 million |
+| Instructions of `optimize`, splits text | 91.0 million | 78.6 million |
+| Shortest of 60 runs, map | 32.5 ms | 29.5 ms |
+| Shortest of 60 runs, splits text | 15.0 ms | 13.3 ms |
+
+The host was slower on that day than in the sections above, so only the two columns compare.
+`x64_linux` takes 1.04 times fewer instructions and 4.86 ms in place of 5.01. All tools that
+build a program with a map take 1.06 times fewer together, and 1.09 for the one that splits
+text. No tool writes anything else than before: 505 modules of the tests went through each
+pass alone and through whole orders, and random ones ran before and after. The tools of the
+workspace have 11 KB more.
+
+One change did not pay. The question for what stands for a value has two common answers, the
+value itself and a literal. Both in one comparison made `optimize` two percent slower, since
+the caller has to tell them apart then.
+
+The step to the next instruction gained what the model had said, 0.38 ms for 0.43. The
+predictor of `valgrind --branch-sim=yes` is much simpler and reports three to four times as
+many wrong guesses as TAGE. What is left is spread out: no function has more than a tenth.
+
 ## Data for others · 2026-12-26
 
 The machine is the one above, and the compiler before is the one of `947ad9af`.

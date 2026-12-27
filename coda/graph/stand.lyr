@@ -442,33 +442,38 @@ let instructions :=
   | (b : bytes) (n at stop v : u32) : u32 -> match at with
     | _ when at = stop -> v
     | _ -> (
-      let index := (at - cells.load4 b start) / 2;
-      let type  := get (b, places.gifts + code.operation b at);
-      let next  := match type with
-        | _ when type = words.own_type -> define b n index (code.type b at) v
-        | _ when type < words.own_type -> define b n index type v
-        | _ when type = words.no_value -> v
-        | _ -> match code.operation b at with
-          | 0 -> literal b n index at v
-          | _ -> others b n index at v;
-      instructions b n (code.after b at) stop next
+      let cell := cells.load b at;
+      let type := get (b, places.gifts + cell % 1024);
+      match type with
+        | _ when type = words.no_value ->
+          instructions b n (at + get (b, places.lengths + cell % 512)) stop v
+        | _ when type < words.no_value -> (
+          let next := define b n (index_of b at) type v;
+          let _    := match cell % 256 with
+            | 0 -> code.high b at |> set_literal b v (cells.load4 b (at + 2))
+            | _ -> 0;
+          instructions b n (at + get (b, places.lengths + cell % 512)) stop next
+        )
+        | _ -> others b n (index_of b at) at v
+          |> instructions b n (code.after b at) stop
     )
 
-let literal :=
-  | (b : bytes) (n index at v : u32) : u32 -> (
-    let next := define b n index (code.type b at) v;
-    let _    := code.high b at |> set_literal b v (cells.load4 b (at + 2));
-    next
-  )
+let index_of :=
+  | (b : bytes) (at : u32) : u32 -> (at - cells.load4 b start) / 2
 
 // Values whose types stand in the instruction, in a function or in a signature.
 let others :=
-  | (b : bytes) (n index at v : u32) : u32 -> match code.form b at with
-    | words.literal     -> v
-    | words.calling     -> (
+  | (b : bytes) (n index at v : u32) : u32 -> match code.operation b at with
+    | 21 -> (
       let list := cells.load b (at + 2) |> names.code b |> code.results b;
       define_all b n (list + 2) (code.after_list b list) index v
     )
+    | _  -> rarer b n index at v
+
+let rarer :=
+  | (b : bytes) (n index at v : u32) : u32 -> match code.form b at with
+    | words.literal     -> v
+    | words.calling     -> v
     | words.on_floats   -> define b n index (code.result_type b at) v
     | words.referring   -> define b n index (code.signature   b at) v
     | words.calling_ref -> (
@@ -486,6 +491,6 @@ let others :=
     | words.single   -> v
     | words.acting   -> v
     | words.charging -> v
-    | words.spawning -> v
+    | words.spawning -> define b n index 0 v
     | words.joining  -> v
     | words.formless -> v

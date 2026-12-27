@@ -103,7 +103,8 @@ let find :=
         | 31 when cells.load b (at + 2) = known              -> at
         | 21 when names.values b (cells.load b (at + 2)) = 1 -> at
         | _                                                  -> place;
-      find b (code.after b at) last (v + code.defined b at) known here
+      let (next, behind) := code.step b at v;
+      find b next last behind known here
     )
 
 // Return how many blocks end earlier.

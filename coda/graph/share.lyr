@@ -75,22 +75,33 @@ let instructions :=
   | (b : bytes) (n at last v found : u32) : u32 -> match at with
     | _ when at = last -> found
     | _ -> (
-      let more := match code.form b at with
-        | words.literal     -> literal_hash b at |> value b n at v
-        | words.pair        -> pair_hash b at |> value b n at v
-        | words.single      -> operand b (at + 2) |> value b n at v
-        | words.calling     -> 0
-        | words.acting      -> 0
-        | words.charging    -> 0
-        | words.on_floats   -> value_hash b at |> value b n at v
-        | words.referring   -> cells.load b (at + 2) |> value b n at v
-        | words.calling_ref -> 0
-        | words.atomic      -> 0
-        | words.spawning    -> 0
-        | words.joining     -> 0
-        | words.formless    -> 0;
-      instructions b n (code.after b at) last (v + code.defined b at) (found + more)
+      let op   := code.operation b at;
+      let more := match op with
+        | _ when words.is_pair op -> pair_hash b at |> value b n at v
+        | 0 -> literal_hash b at |> value b n at v
+        | _ when words.is_plain op  -> operand b (at + 2) |> value b n at v
+        | _ when words.is_call op   -> 0
+        | _ when words.is_charge op -> 0
+        | _                         -> rarer b n at v;
+      let (next, behind) := code.step b at v;
+      instructions b n next last behind (found + more)
     )
+
+let rarer :=
+  | (b : bytes) (n at v : u32) : u32 -> match code.form b at with
+    | words.on_floats   -> value_hash b at |> value b n at v
+    | words.referring   -> cells.load b (at + 2) |> value b n at v
+    | words.literal     -> 0
+    | words.pair        -> 0
+    | words.single      -> 0
+    | words.calling     -> 0
+    | words.acting      -> 0
+    | words.charging    -> 0
+    | words.calling_ref -> 0
+    | words.atomic      -> 0
+    | words.spawning    -> 0
+    | words.joining     -> 0
+    | words.formless    -> 0
 
 let literal_hash :=
   | (b : bytes) (at : u32) : u32 -> cells.load4 b (at + 2) * 31 + code.high b at * 37

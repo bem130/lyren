@@ -117,31 +117,20 @@ let measure_blocks :=
 
 let measure_body :=
   | (b : bytes) (at : u32) : u32 -> (
-    let next := code.after b at;
-    match code.form b at with
-      | words.on_floats   -> measure_body b next
-      | words.referring   -> (
-        let _ := put (b, needed + cells.load b (at + 2), 1);
-        measure_body b next
-      )
-      | words.calling_ref -> measure_body b next
-      | words.atomic   -> measure_body b next
-      | words.spawning -> (
-        let _ := put (b, needed + cells.load b (at + 2), 1);
-        measure_body b next
-      )
-      | words.joining  -> measure_body b next
-      | words.formless -> at
-      | words.literal  -> measure_body b next
-      | words.pair     -> measure_body b next
-      | words.single   -> measure_body b next
-      | words.acting   -> measure_body b next
-      | words.charging -> measure_body b next
-      | words.calling  -> (
-        let place := cells.load b (at + 2) |> calls_of;
+    let open := code.next_open b at;
+    let next := code.after     b open;
+    match code.operation b open with
+      | _ when next = open -> open
+      | 21 -> (
+        let place := cells.load b (open + 2) |> calls_of;
         let _     := match cells.load b place with
           | 65535 -> 0
           | _     -> cells.store b place (cells.load b place + 1);
+        measure_body b next
+      )
+      | 63 -> measure_body b next
+      | _  -> (
+        let _ := put (b, needed + cells.load b (open + 2), 1);
         measure_body b next
       )
   )
@@ -271,23 +260,16 @@ let weigh :=
   | (b : bytes) (f at weight length : u32) : (u32, u32, u32) -> match weight with
     | _ when most_ever < weight -> (at, weight, length)
     | _ -> (
-      let next := code.after b at;
-      match code.form b at with
-        | words.on_floats   -> weigh b f next (weight + 1) (length + 1)
-        | words.referring   -> weigh b f next (weight + 1) (length + 1)
-        | words.calling_ref -> weigh b f next (weight + 1) (length + 1)
-        | words.atomic      -> weigh b f next (weight + 1) (length + 1)
-        | words.spawning    -> weigh b f next (weight + 1) (length + 1)
-        | words.joining     -> weigh b f next (weight + 1) (length + 1)
-        | words.formless    -> (at, weight, length)
-        | words.literal     -> weigh b f next weight (length + 1)
-        | words.charging    -> weigh b f next weight (length + 1)
-        | words.pair        -> weigh b f next (weight + 1) (length + 1)
-        | words.single      -> weigh b f next (weight + 1) (length + 1)
-        | words.acting      -> weigh b f next (weight + 1) (length + 1)
-        | words.calling -> match cells.load b (at + 2) with
+      let next := code.after     b at;
+      let op   := code.operation b at;
+      match op with
+        | 0 -> weigh b f next weight (length + 1)
+        | _ when words.is_charge op -> weigh b f next weight (length + 1)
+        | _ when next = at          -> (at, weight, length)
+        | _ when words.is_call op -> match cells.load b (at + 2) with
           | _ when cells.load b (at + 2) = f -> (at, most_ever + 1, length)
           | _                                -> weigh b f next (weight + 1) (length + 1)
+        | _                       -> weigh b f next (weight + 1) (length + 1)
     )
 
 // Where the ending of a block leads.
@@ -352,19 +334,22 @@ let blocks :=
     )
 
 let calls :=
-  | (b : bytes) (at last count load guests : u32) : (u32, u32, u32) -> match at with
-    | _ when at = last -> (count, load, guests)
-    | _ -> (
-      let next := code.after b at;
-      let f    := cells.load b (at + 2);
-      let some := match code.operation b at with
-        | 21 -> names.mark b f
-        | _  -> 0;
-      match some with
-        | 0 -> calls b next last count load guests
-        | _ -> guests + brought some
-          |> calls b next last (count + 1) (load + names.values b f)
-    )
+  | (b : bytes) (at last count load guests : u32) : (u32, u32, u32) -> (
+    let open := code.next_open b at;
+    match open with
+      | _ when open = last -> (count, load, guests)
+      | _ -> (
+        let next := code.after b open;
+        let f    := cells.load b (open + 2);
+        let some := match code.operation b open with
+          | 21 -> names.mark b f
+          | _  -> 0;
+        match some with
+          | 0 -> calls b next last count load guests
+          | _ -> guests + brought some
+            |> calls b next last (count + 1) (load + names.values b f)
+      )
+  )
 
 // The only block of a function becomes a part of the block with the call.
 let brought :=

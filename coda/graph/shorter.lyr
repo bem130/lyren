@@ -43,20 +43,9 @@ let pair_at :=
       | 0 -> 0
       | _ -> (
         let at := stand.definition b v;
-        match code.form b at with
-          | words.pair        -> at
-          | words.literal     -> 0
-          | words.single      -> 0
-          | words.calling     -> 0
-          | words.acting      -> 0
-          | words.charging    -> 0
-          | words.on_floats   -> 0
-          | words.referring   -> 0
-          | words.calling_ref -> 0
-          | words.atomic      -> 0
-          | words.spawning    -> 0
-          | words.joining     -> 0
-          | words.formless    -> 0
+        match code.operation b at |> words.is_pair with
+          | true  -> at
+          | false -> 0
       )
 
 let equal := words.first_comparison

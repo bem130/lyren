@@ -166,8 +166,7 @@ let ahead :=
   | (b : bytes) (n at last v taken there : u32) : u32 -> match at with
     | _ when at = last -> behind b n last taken there
     | _ -> (
-      let next := code.after b at;
-      let more := v + code.defined b at;
+      let (next, more) := code.step b at v;
       match code.form b at with
         | words.charging    -> charge b n at last v taken there
         | words.calling     -> (
@@ -180,7 +179,7 @@ let ahead :=
           let _ := settle b n taken;
           ahead b n next last more taken there
         )
-        | words.acting      -> match code.operation b at with
+        | words.acting  -> match code.operation b at with
           | 30 -> (
             let _ := question b n v taken there;
             ahead b n next last more taken there
@@ -438,8 +437,7 @@ let written :=
   | (b : bytes) (n at last v taken lost open found : u32) : u32 -> match at with
     | _ when at = last -> found + ending b n last taken lost open
     | _ -> (
-      let next := code.after b at;
-      let more := v + code.defined b at;
+      let (next, more) := code.step b at v;
       match code.form b at with
         | words.charging    -> change b n at last v taken lost open found
         | words.calling     -> match cells.load b (at + 2) |> depth.can_tell b with
@@ -452,13 +450,13 @@ let written :=
           let count := pay b at taken lost open;
           written b n next last more taken taken 0 (found + count)
         )
-        | words.acting      -> match code.operation b at with
+        | words.acting  -> match code.operation b at with
           | 30 -> (
             let (now, count) := ask b at v taken lost open;
             written b n next last more taken now 0 (found + count)
           )
           | _  -> written b n next last more taken lost open found
-        | words.pair        -> match questions.is_one b at with
+        | words.pair    -> match questions.is_one b at with
           | true  -> (
             let count := compare b at;
             written b n next last more taken lost open (found + count)

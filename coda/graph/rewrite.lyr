@@ -237,8 +237,9 @@ let passed_code :=
   | (b : bytes) (at last v to value : u32) : (u32, u32) -> match at with
     | _ when at = last -> (to, value)
     | _ -> (
-      let (end, more) := instruction b at v to value;
-      passed_code b (code.after b at) last (v + code.defined b at) end more
+      let (end, more)    := instruction b at v to value;
+      let (next, behind) := code.step b at v;
+      passed_code b next last behind end more
     )
 
 // Write a block with the ones that follow its jump. Return the place and
@@ -344,9 +345,10 @@ let code_of :=
     | _ -> (
       let start := in_front b at to;
       let (next, more) := instruction b at v start value;
+      let (behind, w)  := code.step b at v;
       match stand.is_cut b n at with
         | true  -> (cell b 26 next, more)
-        | false -> code_of b n (code.after b at) (v + code.defined b at) next more
+        | false -> code_of b n behind w next more
     )
 
 // The charge that a pass puts in front of an instruction or an ending.
@@ -386,8 +388,10 @@ let instruction :=
   | (b : bytes) (at v to value : u32) : (u32, u32) -> (
     let op := code.operation b at;
     match op with
-      | _ when op < 21 -> local_simple b at v to value
-      | _              -> rarer_instruction b at v to value
+      | _ when words.is_plain op  -> local_simple b at v to value
+      | _ when words.is_call op   -> call b at v to value
+      | _ when words.is_charge op -> charge b at to value
+      | _                         -> rarer_instruction b at v to value
   )
 
 let rarer_instruction :=
