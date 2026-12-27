@@ -43,12 +43,15 @@ let main : u32 -> u32 :=
     let _      := in_child dir "all | some ranges halt"  unpaid;
     let _      := in_child dir "bare | some bare ranges" unpaid;
     let _      := in_child dir "some ranges halt | unsupported size" unpaid;
-    let _      := every_seed dir "tame " generated 1 40;
-    let _      := every_seed dir "wild " generated 1 40;
-    let _      := show "80 generated modules ran the same way in four forms\n";
-    let _      := every_seed dir "args "   roamed 1 20;
-    let _      := every_seed dir "memory " roamed 1 20;
-    let _      := every_seed dir "all "    roamed 1 20;
+    let _      := in_child dir "fewer_functions" parted;
+    let parts  := every_line dir (graph_file "parts.txt") continued;
+    let _ := report parts " passes went over their functions in several requests\n";
+    let _ := every_seed dir "tame " generated 1 40;
+    let _ := every_seed dir "wild " generated 1 40;
+    let _ := show "80 generated modules ran the same way in four forms\n";
+    let _ := every_seed dir "args "   roamed 1 20;
+    let _ := every_seed dir "memory " roamed 1 20;
+    let _ := every_seed dir "all "    roamed 1 20;
     show "60 imports changed the memory behind the passes as in front of them\n"
   )
 
@@ -93,6 +96,8 @@ let task := (
   | forgotten
   | paid
   | unpaid
+  | parted
+  | continued
   | generated
   | roamed
 )
@@ -123,6 +128,9 @@ let answer_line : bytes -> bytes -> task -> u32 :=
     | forgotten -> notice_call dir line
     | paid      -> leave_rest dir line
     | unpaid    -> leave_first dir (part line 0) (part line 1)
+    | parted    ->
+      build_edited dir line "most_work := 72000000" "most_work := 60000"
+    | continued -> part_line dir line
     | generated -> compare_line dir line
     | roamed    -> roam_line dir line
 

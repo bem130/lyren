@@ -2,7 +2,13 @@ printed | sum | - | write | = sum
 nothing_to_do | sum | - | write fold dead fold dead | = sum
 some_fits | sum | - | some fold dead fold dead | = sum
 some_are_left | limit | v16384 | some inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs fold dead | < some dead
-some_is_too_much | limit | r70 | some inputs | ! unsupported size
+some_is_too_much | limit | r70 | some frames | ! unsupported size
+some_stops | limit | r70 | some inputs | < some 53 inputs
+some_goes_on | limit | r70 | some 53 inputs fold | < some 59 fold
+some_behind_all | rules | - | some 9999 fold | = rules
+some_in_the_middle | embedded | - | some 1 given | ! malformed request
+some_number_alone | sum | - | some 7 | ! malformed request
+some_long_number | sum | - | some 12345 fold | ! unknown pass
 all_fit | sum | - | all | = sum
 all_are_left | limit | r70 | all | < some halt inputs inline share thread line embed uncalled fold share thread line embed inline uncalled loads given fold share ranges dead line embed uncalled thread line loads embed inline move move uncalled jumps inputs share ranges dead thread frames given once loads fold share ranges checks line hoist seek charges dead
 all_gives_twice | summed | - | all | = summed_less
@@ -123,11 +129,21 @@ table | numbers | - | report fold dead | fold main 1560; dead main 2582; cells 1
 no_module | unknown | - | write fold | ! P8@126
 joined | hash | - | write inline inline loop uncalled | = hash_joined
 joined_counted | hash | - | report inline inline loop uncalled | inline mix 2; inline step 1; uncalled rotate 1; uncalled mix 1; cells 135 115
+charges_inlined | apart | c127 | report inline | inline f0 1; cells 401 782
+charges_stay | apart | c128 | report inline | cells 404 404
+sums_inlined | apart | t126 | report inline | inline f0 1; cells 401 782
+sums_stay | apart | t127 | report inline | cells 404 404
+sums_of_inputs_stay | apart | u31 | report inline | cells 121 121
+sums_of_inputs_inlined | apart | u30 | report inline | inline f0 1; cells 118 210
 exported | hash | ["hash"] => ["hash","rotate"] | report inline inline uncalled | inline mix 2; inline step 1; uncalled mix 1; cells 135 140
 unreached | hash | ["hash"] => ["mix"] | report uncalled | uncalled step 1; uncalled hash 1; cells 135 78
 recursive | moves | - | report inline uncalled | cells 158 158
 handed | handed | - | write given | = handed_less
 handed_counted | handed | - | report given | given begin 6; given relay 4; given sum 1; given count 2; given ping 2; given pong 2; given halves 1; given nobody 1; cells 313 318
+handed_many | apart | n171 | report given | > cells 90377 68745
+handed_links | apart | n172 | report given | > cells 90907 69275
+handed_most | apart | n256 | report given | > cells 135427 113795
+handed_too_many | apart | n257 | report given | cells 135957 135957
 handed_exported | handed | ["main"] => ["main","count"] | report given | given begin 4; given relay 1; given ping 2; given pong 2; given halves 1; cells 313 317
 handed_twice | handed | ["call","begin"]] => ["call","begin"],["call","begin"]] | report given | given begin 5; given relay 1; given count 2; given ping 2; given pong 2; given halves 1; cells 316 320
 handed_again | handed | ["call","sum",0,0] => ["call","begin"],["call","sum",0,0] | report given | given begin 5; given relay 1; given count 2; given ping 2; given pong 2; given halves 1; cells 316 320
@@ -153,14 +169,18 @@ halted | halted | - | write halt | = halted_less
 halted_counted | halted | - | report halt | halt guarded 1; halt reject 1; halt sometimes 1; halt nested 1; halt outer 1; halt waits 1; cells 303 276
 halted_again | halted_less | - | report halt | cells 276 276
 embedded_many | limit | k32 | report embed | cells 120167 120167
-embedded_all_fit | limit | z1083 | report embed | embed f66 60; embed f67 60; embed f68 60; embed f69 60; embed f70 60; embed f71 60; embed f72 60; embed f73 60; embed f74 60; embed f75 60; cells 30937 35137
-embedded_light_only | limit | z1084 | report embed | embed f66 30; embed f67 30; embed f68 30; embed f69 30; embed f70 30; embed f71 30; embed f72 30; embed f73 30; embed f74 30; embed f75 30; cells 30940 30940
-embedded_light_fits | limit | z7860 | report embed | embed f66 30; embed f67 30; embed f68 30; embed f69 30; embed f70 30; embed f71 30; embed f72 30; embed f73 30; embed f74 30; embed f75 30; cells 51268 51268
-embedded_none_fits | limit | z7861 | report embed | cells 51271 51271
+embedded_with_two | apart | k30 | report embed | embed f0 33; cells 60150 60637
+embedded_without_three | apart | k31 | report embed | embed f0 3; cells 60153 60160
+embedded_single | apart | m325 | report embed | embed f0 1; cells 1113 1149
+embedded_single_and_light | apart | m326 | report embed | embed f0 21; cells 1116 1272
+embedded_all_fit | limit | z54654 | report embed | embed f66 60; embed f67 60; embed f68 60; embed f69 60; embed f70 60; embed f71 60; embed f72 60; embed f73 60; embed f74 60; embed f75 60; embed f78 too large; cells 191650 195850
+embedded_light_only | limit | z54655 | report embed | embed f66 30; embed f67 30; embed f68 30; embed f69 30; embed f70 30; embed f71 30; embed f72 30; embed f73 30; embed f74 30; embed f75 30; embed f78 too large; cells 191653 191653
+embedded_light_fits | limit | z61431 | report embed | embed f66 30; embed f67 30; embed f68 30; embed f69 30; embed f70 30; embed f71 30; embed f72 30; embed f73 30; embed f74 30; embed f75 30; embed f78 too large; cells 211981 211981
+embedded_none_fits | limit | z61432 | report embed | embed f78 too large; cells 211984 211984
 embedded_measured | measured | - | write embed | = measured_calls
 embedded_few | measured | - | report embed | embed ten_of_light 10; embed six_of_sixteen 6; embed bounds 2; cells 1526 2436
 embedded_one_more | measured | ["call","sixteen",0], => ["call","sixteen",0],["call","sixteen",0], | report embed | embed ten_of_light 10; embed bounds 2; cells 1530 2194
-embedded_one_less | measured | ["call","eleven",4]],"end":["return",5] => ["add",4,4]],"end":["return",5] | report embed | embed ten_of_light 10; embed four_of_eleven 4; embed five_of_eleven 4; embed bounds 1; cells 1525 2319
+embedded_one_less | measured | ["call","eleven",4]],"end":["return",5] => ["add",4,4]],"end":["return",5] | report embed | embed ten_of_light 10; embed four_of_eleven 4; embed five_of_eleven 4; embed bounds 2; cells 1525 2397
 embedded_exported | measured | "exports":[ => "exports":["sixteen", | report embed | embed ten_of_light 10; embed bounds 2; cells 1526 2190
 embedded_tail | measured | "body":[["add",0,0]],"end":["return",1] => "body":[],"end":["tail","sixteen",0] | report embed | embed ten_of_light 10; embed bounds 2; cells 1524 2188
 embedded_referred | measured | ["add",0,0]],"end":["return",1] => ["ref","sixteen"]],"end":["return",0] | report embed | embed ten_of_light 10; embed bounds 2; cells 1526 2190
@@ -223,7 +243,7 @@ paired | paired | - | write inputs fold dead | = paired_less
 paired_prefix | paired_prefix | - | report inputs | inputs both 1; cells 60 113
 paired_no_word | paired_prefix | [1,1,3,6] => [1,1,3,2] | report inputs | cells 60 60
 paired_counted | paired | - | report inputs | inputs carried 1; inputs upper_first 1; inputs exchanged 2; inputs given_apart 1; inputs two_ways 1; inputs two_partners 1; cells 1068 1341
-small_unchanged | limit | m1150 | some inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs | < some inputs
+small_unchanged | limit | m1150 | some inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs | < some 655 inputs
 divmod_shared | divmod | - | report share | share unsigned 1; share signed 1; cells 109 115
 divmod_order | divmod | ["rem_s",0,1] => ["rem_s",1,0] | report share | share unsigned 1; cells 109 112
 triangle_found | triangle | - | report hoist | hoist triangle 1; cells 35 31

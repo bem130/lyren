@@ -146,6 +146,9 @@ let ownership_parts : u32 -> bytes :=
 let coda_parts : bytes -> bytes :=
   | cases -> append_bytes "native/table coda/suite " cases |> older
 
+let passes_parts : u32 -> bytes :=
+  | _ -> coda_parts "coda/graph/modules coda/graph/parts coda/graph/passes"
+
 // Those that start whole programs share more.
 let program_parts : bytes -> bytes :=
   | own -> (
@@ -239,7 +242,7 @@ let {super} members : u32 -> (bytes, bytes) :=
   | 49 -> ("", dependent_parts   "native/checker inference/replay")
   | 50 -> ("", profile_parts     0)
   | 51 -> ("", coda_parts        "coda/graph/modules coda/graph/runs")
-  | 52 -> ("", coda_parts        "coda/graph/modules coda/graph/passes")
+  | 52 -> ("", passes_parts      0)
   | 53 -> ("", "std/replay")
   | 54 -> ("", memory_parts 0)
   | 55 -> ("", coda_parts   "coda/graph/modules coda/machine/replay")

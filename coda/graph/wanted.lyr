@@ -107,12 +107,19 @@ let {pub} named : bytes -> u32 -> passes.pass :=
 let {pub} number : bytes -> u32 -> u32 :=
   | b word -> get (b, numbers + (word - line))
 
-// Write the line that asks for the passes from one word on, if any are left.
-let {pub} write_rest : bytes -> u32 -> u32 -> u32 :=
-  | b word last -> match word with
+// Write the line that asks for the passes from one word on, if any are left. The first of
+// them goes on behind so many functions.
+let {pub} write_rest : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b behind word last -> match word with
     | _ when word = last -> 0
     | _ -> (
       let _ := text.show "some ";
+      let _ := match behind with
+        | 0 -> 0
+        | _ -> (
+          let _ := text.decimal behind;
+          write 32
+        );
       letters b word (last - 1)
     )
 

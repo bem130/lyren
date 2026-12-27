@@ -437,18 +437,19 @@ Coda refuses lsp_check: program unsupported size
 #### A pass that is too much
 
 For a large filter one pass alone can be more than `optimize` takes in one
-[request](../../coda/graph/README.md#size-of-a-request). No pass needs another one to
-be right, so the boot, on Linux too, goes on without this one and says so each time it
-makes the filter:
+[request](../../coda/graph/README.md#size-of-a-request), if it cannot
+[stop halfway](../../coda/graph/groups.md#a-pass-in-several-requests). No pass needs
+another one to be right, so the boot, on Linux too, goes on without this one and says so
+each time it makes the filter:
 
 ```text
-Coda leaves ranges out of next_generate: unsupported size
+Coda leaves frames out of next_generate: unsupported size
 ```
 
-The filter does the same and is a little larger and slower. If the first pass of
-`all` is too much, none of them has run. Then the boot runs `write share` once, which
-merges repeated computations, and asks for `all` again. Only if this is not enough does
-it go on without the first pass. Any other refusal still stops Coda for this filter.
+The filter does the same and is a little larger and slower. If one function alone is too
+much for the first pass of `all`, no pass has run. Then the boot runs `write share` once,
+which merges repeated computations, and asks for `all` again. Only if this is not enough
+does it go on without the first pass. Any other refusal still stops Coda for this filter.
 [tool_sizes.lyr](../../.x/tool_sizes.lyr) still limits the size.
 
 If a tool does something wrong, find out first whether Coda is the reason. This

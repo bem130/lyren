@@ -1,0 +1,105 @@
+// How far the first pass of a request goes. One that asks nothing about the other
+// functions gives each function the same code whichever others it goes over. So it can stop
+// behind any of them, see passes.may_stop, and the next request goes on there.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes, get)
+let env.package.graph.cells
+
+let env.package.graph.stand
+
+let env.package.graph.starts
+
+// The number of functions at the front that the first pass left behind it, and how many it
+// has behind it once it stops, or 0 if it goes over all.
+let begun := stand.rest + 992
+
+let stops := stand.rest + 996
+
+// A module so large that a request takes less than this share of it goes without the pass.
+let most_requests := 4
+
+// Take the number in front of the first pass, if there is one, and return where the pass
+// is. No module has more functions than four digits can tell.
+let {pub} take : bytes -> u32 -> u32 :=
+  | b at -> take_digits b at 0 0
+
+let take_digits : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b at digits sum -> match get (b, at) with
+    | 32 when 0 < digits -> (
+      let _ := cells.store4 b begun sum;
+      at + 1
+    )
+    | _ when 3 < digits  -> at
+    | _ when get (b, at) - 48 < 10 ->
+      take_digits b (at + 1) (digits + 1) (sum * 10 + get (b, at) - 48)
+    | _                            -> at
+
+let {pub} behind : bytes -> u32 :=
+  | b -> cells.load4 b begun
+
+// The work of the functions that the first pass has yet to go over.
+let {pub} rest : bytes -> u32 :=
+  | b -> starts.total b - before b (behind b |> at_most (starts.count b)) 0
+
+let before : bytes -> u32 -> u32 -> u32 :=
+  | b k sum -> match k with
+    | 0 -> sum
+    | _ -> before b (k - 1) (sum + starts.effort b (k - 1))
+
+let at_most : u32 -> u32 -> u32 :=
+  | most n -> match most < n with
+    | true  -> most
+    | false -> n
+
+// Let the pass stop where so much work is done, and tell whether it gets anywhere.
+let {pub} choose : bytes -> u32 -> bool :=
+  | b work -> (
+    let k := reach b (behind b) work;
+    let _ := cells.store4 b stops k;
+    behind b < k
+  )
+
+let reach : bytes -> u32 -> u32 -> u32 :=
+  | b k work -> match k < starts.count b with
+    | false -> k
+    | true  -> match work < starts.effort b k with
+      | true  -> k
+      | false -> reach b (k + 1) (work - starts.effort b k)
+
+// Whether a new request gets on with the pass, by the work that fits it.
+let {pub} is_worth : bytes -> u32 -> bool :=
+  | b work -> starts.total b / most_requests < work
+
+// Whether function k has the pass now, behind it, or later.
+let {pub} turn := (
+  | has_now
+  | had_before
+  | has_later
+)
+
+let {pub} turn_of : bytes -> u32 -> turn :=
+  | b k -> match cells.load4 b stops with
+    | _ when k < behind b -> had_before
+    | 0 -> has_now
+    | _ when k < cells.load4 b stops -> has_now
+    | _                              -> has_later
+
+// The pass is behind all functions up to where it stopped, or behind every one.
+let {pub} finish : bytes -> u32 :=
+  | b -> (
+    let _ := cells.store4 b begun (cells.load4 b stops);
+    cells.store4 b stops 0
+  )
+
+// Go on behind a function that is too much for any request, and tell whether one is left.
+let {pub} skip : bytes -> bool :=
+  | b -> match behind b + 1 < starts.count b with
+    | true  -> (
+      let _ := cells.store4 b begun (behind b + 1);
+      true
+    )
+    | false -> (
+      let _ := cells.store4 b begun 0;
+      false
+    )

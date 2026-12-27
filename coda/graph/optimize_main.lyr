@@ -4,7 +4,8 @@
 //
 // All passes can be too much work for a large module. `some` in the place of `write` runs
 // as many as fit. If passes are left, the output is the request for them, with the module
-// as it is by then. So a module in the output means that nothing is left to do.
+// as it is by then. So a module in the output means that nothing is left to do. A pass
+// can also stop between two functions, see portion.lyr.
 //
 // A pass writes every function that it changes again, and the verifier checks the new code.
 // What it refuses is dropped, and the function stays as it was. So a wrong pass can give
@@ -51,6 +52,10 @@ let env.package.graph.passes
 
 let env.package.graph.wanted
 
+let env.package.graph.portion
+
+let env.package.graph.credit
+
 let env.package.graph.segments
 
 let env.package.graph.imports
@@ -60,14 +65,6 @@ let env.package.graph.signatures
 // A pass goes through each function, so the work of the module counts again for each
 // pass, as it is by then. This much fits the budget of a native tool.
 let most_work := 72000000
-
-// Estimates in the same units as passes.cost. For small functions leave
-// at least 23 of the base rate of 31, and at least half each pass rate.
-let small_limit := 4096
-
-let base_saving := 8
-
-let pass_saving := 12
 
 // What it costs to read and to print a byte of start data.
 let data_cost := 3
@@ -92,9 +89,6 @@ let span  := stand.rest + 16
 // The work for the function at hand after its last change.
 let effort := stand.rest + 36
 
-// Price reserved for rewriting and verifying functions that did not change.
-let saved := stand.rest + 28
-
 // A function goes back and forth between its new place and this one while several passes
 // change it.
 let scratch := shelf.extent
@@ -108,15 +102,22 @@ let output := (
 
 let main : u32 -> u32 :=
   | _ -> (
-    let b     := alloc wanted.extent;
-    let last  := wanted.take b;
-    let first := wanted.after b wanted.line;
-    let _     := wanted.name_passes b first last;
-    let kind  := match wanted.line with
+    let b    := alloc wanted.extent;
+    let last := wanted.take b;
+    let kind := match wanted.line with
       | _ when text.is_word b wanted.line "write"  -> new_module
       | _ when text.is_word b wanted.line "some"   -> next_request
       | _ when text.is_word b wanted.line "report" -> changes
       | _                                          -> no_output 0;
+    let asked := wanted.after b wanted.line;
+    let first := match kind with
+      | next_request -> portion.take b asked
+      | changes      -> asked
+      | new_module   -> asked;
+    let _ := wanted.name_passes b first last;
+    let _ := match portion.behind b with
+      | 0 -> 0
+      | _ -> must_stop b first last;
     let _    := segments.keep b;
     let _    := reader.module b;
     let _    := segments.must_fit b;
@@ -130,20 +131,22 @@ let main : u32 -> u32 :=
       | _                       -> most_work - base;
     let _ := match first with
       | _ when first = last -> check.module b
-      | _ when left < passes.cost (wanted.named b first) * starts.total b ->
-        check.module b
-      | _ when passes.is_reading (wanted.named b first) -> shelf.verify b most_code
+      | _ when passes.is_reading (wanted.named b first) ->
+        match fits b kind first left with
+          | true  -> shelf.verify b most_code
+          | false -> check.module b
       | _                                               -> check.module b;
     let spare := match kind with
-      | next_request -> small_work b (starts.count b) 0 * base_saving
+      | next_request -> credit.of_base b
       | changes      -> 0
       | new_module   -> 0;
-    let word := each b kind first last left spare;
-    let _    := match word with
-      | _ when word = last -> 0
+    let from := portion.behind b;
+    let done := each b kind first last left spare;
+    let word := match done with
+      | _ when done = last -> last
       | _ -> match kind with
         | new_module   -> too_much 0
-        | next_request -> must_go_on b first word
+        | next_request -> must_go_on b first from done left
         | changes      -> too_much 0;
     let at  := starts.first b;
     let end := starts.stop  b;
@@ -151,7 +154,7 @@ let main : u32 -> u32 :=
       | new_module   -> format.module b at end
       | next_request -> (
         let _ := format.prepare b at end;
-        let _ := wanted.write_rest b word last;
+        let _ := wanted.write_rest b (portion.behind b) word last;
         format.write_all b at end
       )
       | changes -> (
@@ -166,13 +169,37 @@ let main : u32 -> u32 :=
 let too_much : u32 -> u32 :=
   | _ -> text.stop "unsupported size"
 
-// The same request again would never end. For `all` the list of its passes is a new one,
-// so who asks can go on without the first of them.
-let must_go_on : bytes -> u32 -> u32 -> u32 :=
-  | b first word -> match word with
-    | _ when wanted.was_short b -> 0
-    | _ when word = first       -> too_much 0
-    | _                         -> 0
+// Whether the first pass fits, or a part of it that is worth a request.
+let fits : bytes -> output -> u32 -> u32 -> bool :=
+  | b kind word left -> (
+    let price := wanted.named b word |> passes.cost;
+    match left < price * starts.total b with
+      | false -> true
+      | true  -> match kind with
+        | next_request -> can_stop b word (left / price)
+        | changes      -> false
+        | new_module   -> false
+  )
+
+let can_stop : bytes -> u32 -> u32 -> bool :=
+  | b word amount -> match wanted.named b word |> passes.may_stop with
+    | true  -> portion.is_worth b amount
+    | false -> false
+
+// The same request again would never end. If it would, the pass leaves out the function
+// that is too much for it. For `all` the list of its passes is a new one, so who asks can
+// go on without the first of them.
+let must_go_on : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b first from word left -> match word with
+    | _ when first < word            -> word
+    | _ when from < portion.behind b -> word
+    | _ -> match fits b next_request word left with
+      | false -> match wanted.was_short b with
+        | true  -> word
+        | false -> too_much 0
+      | true  -> match portion.skip b with
+        | true  -> word
+        | false -> wanted.after b word
 
 let no_output : u32 -> output :=
   | _ -> (
@@ -180,27 +207,12 @@ let no_output : u32 -> output :=
     changes
   )
 
-// The base price covers the general dominator algorithm. Small functions
-// usually take the short path in flow.analyse. Count only the cells and
-// blocks of such functions, excluding large result lists and signatures.
-let small_work : bytes -> u32 -> u32 -> u32 :=
-  | b k sum -> match k with
-    | 0 -> sum
-    | _ -> (
-      let at   := starts.at b (k - 1);
-      let more := match small_limit < starts.effort b (k - 1) with
-        | true  -> 0
-        | false -> small b at (starts.after b (k - 1));
-      small_work b (k - 1) (sum + more)
-    )
-
-let small : bytes -> u32 -> u32 -> u32 :=
-  | b at next -> (
-    let blocks := code.blocks b at |> cells.load b;
-    match blocks < flow.most_quick with
-      | true  -> (next - at) / 2 + work.block_cost * blocks
-      | false -> 0
-  )
+// Only a pass that can stop behind a function can go on there.
+let must_stop : bytes -> u32 -> u32 -> u32 :=
+  | b first last -> match true with
+    | _ when first = last -> text.stop "malformed request"
+    | _ when passes.may_stop (wanted.named b first) -> 0
+    | _                                             -> text.stop "malformed request"
 
 // The first group must fit at full price. Give back the unused part of
 // the base price just once, after that group, so it cannot change which
@@ -211,32 +223,57 @@ let each : bytes -> output -> u32 -> u32 -> u32 -> u32 -> u32 :=
     | _ -> (
       let (behind, cost) := together b kind word last left;
       match behind with
-        | _ when behind = word -> word
+        | _ when behind = word -> match kind with
+          | next_request -> a_part b kind word left
+          | changes      -> word
+          | new_module   -> word
         | _ -> (
-          let at   := starts.first b;
-          let stop := starts.stop  b;
-          let to   := other b at;
-          let most := lesser (room b) (most_growth * (stop - at));
-          let _    := cells.store4 b limit (to + most);
-          let _    := prepare b word behind;
-          let _    := cells.store4 b saved 0;
-          let _    := functions b kind word behind 0 to 0 0;
-          let _    := starts.count b |> starts.place_names b;
-          let _    := match all_hold b with
-            | false -> (
-              let _ := refuse b kind word;
-              go_back b at stop
-            )
-            | true  -> stay_right b at stop;
-          let _      := passes.finish b;
-          let credit := match kind with
-            | next_request -> lesser (cost / 2) (cells.load4 b saved)
+          let _     := change b kind word behind;
+          let given := match kind with
+            | next_request -> credit.of_group b cost
             | changes      -> 0
             | new_module   -> 0;
-          let paid := cost - credit;
+          let paid := cost - given;
           each b kind behind last (left - paid + lesser spare paid) 0
         )
     )
+
+// Go over as many functions as fit with a pass that can stop. The next request does the
+// others. Return the pass itself.
+let a_part : bytes -> output -> u32 -> u32 -> u32 :=
+  | b kind word left -> (
+    let amount := left / passes.cost (wanted.named b word);
+    match can_stop b word amount with
+      | false -> word
+      | true  -> match portion.choose b amount with
+        | false -> word
+        | true  -> (
+          let _ := wanted.after b word |> change b kind word;
+          word
+        )
+  )
+
+// Run the passes from one word to another over the module.
+let change : bytes -> output -> u32 -> u32 -> u32 :=
+  | b kind word behind -> (
+    let at   := starts.first b;
+    let stop := starts.stop  b;
+    let to   := other b at;
+    let most := lesser (room b) (most_growth * (stop - at));
+    let _    := cells.store4 b limit (to + most);
+    let _    := prepare b word behind;
+    let _    := credit.forget b;
+    let _    := functions b kind word behind 0 to 0 0;
+    let _    := starts.count b |> starts.place_names b;
+    let _    := match all_hold b with
+      | false -> (
+        let _ := refuse b kind word;
+        go_back b at stop
+      )
+      | true  -> stay_right b at stop;
+    let _ := passes.finish b;
+    portion.finish b
+  )
 
 // If one function kept its code and the others cannot do so, all get theirs back.
 let stay_right : bytes -> u32 -> u32 -> u32 :=
@@ -267,7 +304,7 @@ let prepare : bytes -> u32 -> u32 -> u32 :=
 let together : bytes -> output -> u32 -> u32 -> u32 -> (u32, u32) :=
   | b kind word last left -> (
     let it   := wanted.named b word;
-    let cost := passes.cost it * starts.total b;
+    let cost := passes.cost it * portion.rest b;
     match left with
       | _ when left < cost -> (word, 0)
       | _ -> match kind with
@@ -347,7 +384,11 @@ let functions : bytes -> output -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32
           functions b kind word behind (k + 1) to made sum
         )
         | true  -> (
-          let (from, stop) := through b kind f word behind at next to;
+          let own := match portion.turn_of b k with
+            | portion.has_now    -> word
+            | portion.had_before -> wanted.after b word
+            | portion.has_later  -> behind;
+          let (from, stop) := through b kind f own behind at next to;
           let end := match from with
             | _ when from = to -> stop
             | _                -> cells.copy b from stop to;
@@ -500,7 +541,7 @@ let note_idle : bytes -> passes.pass -> u32 -> u32 -> u32 :=
 
 let keep_saving : bytes -> output -> passes.pass -> u32 -> u32 -> u32 :=
   | b kind it at next -> match kind with
-      | next_request -> save_work b it at next
+      | next_request -> credit.save b it at next
       | changes      -> 0
       | new_module   -> 0
 
@@ -555,19 +596,6 @@ let attempt : bytes -> u32 -> u32 -> u32 -> (outcome, u32, u32) :=
         )
       | places.overflows -> (too_large, count, to)
   )
-
-// Reserve the full price before a group starts. A pass that found nothing skipped both
-// rewrite.function and check.examine. Count that saving only for small functions and
-// never for a refused or oversized rewrite. A group gets back at most half its price,
-// so every pass still pays for its analysis and a request always makes progress.
-let save_work : bytes -> passes.pass -> u32 -> u32 -> u32 :=
-  | b it at next -> match next - at with
-      | _ when small_limit * 2 < next - at -> 0
-      | _ -> (
-        let units := small b at next;
-        let rate  := lesser pass_saving (passes.cost it / 2);
-        cells.load4 b saved + rate * units |> cells.store4 b saved
-      )
 
 // Only a report says what became of a function.
 let report : bytes -> output -> u32 -> u32 -> outcome -> u32 -> u32 :=

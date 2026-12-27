@@ -37,7 +37,7 @@ let heads := interface.stop
 // other function's input, and the caller's link before this one.
 let links      := heads + 2 * interface.row_room
 
-let link_room  := 32768
+let link_room  := 65536
 
 let link_count := links + 4 * link_room
 
@@ -49,6 +49,9 @@ let loaded := waiting + 4 * interface.row_room + 4
 
 // The function under examination.
 let start := loaded + 8
+
+// The room that a tool with these tables needs.
+let {pub} extent := start + 4
 
 // Two bytes for each value of the function: the cell of the instruction that gives a
 // known number, counted from the start, or 0.

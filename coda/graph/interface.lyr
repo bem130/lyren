@@ -10,18 +10,20 @@ let env.package.graph.cells
 
 let env.package.graph.stand
 
-// 1 while a pass takes inputs away. Other passes use the room of the tables.
+let env.package.graph.graft
+
+// 1 while a pass takes inputs away.
 let active    := stand.rest + 12
 
-let row_count := places.notes
+let row_count := graft.extent
 
 // Two bytes for each function: the row of its first input.
-let firsts := places.notes + 4
+let firsts := row_count + 4
 
 // Twelve bytes for each input: what the calls give, and the literal.
 let rows           := firsts + 2 * places.name_room
 
-let {pub} row_room := 8192
+let {pub} row_room := 32768
 
 // The first place behind the tables.
 let {pub} stop := rows + 12 * row_room

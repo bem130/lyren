@@ -206,15 +206,18 @@ let heaviest : bytes -> u32 -> u32 -> u32 :=
         | false -> heaviest b (weight + 1) (free - more)
     )
 
-// Take the marks of the functions that are heavier.
+// Take the marks of the functions that are heavier. One whose last calls go only moves, so
+// it takes no room from the others and stays.
 let forget : bytes -> u32 -> u32 -> u32 :=
   | b weight left -> match left with
     | 0 -> 0
     | _ -> (
       let f := starts.at b (left - 1) |> cells.load b;
       let _ := match weight < get (b, weights + f) with
-        | true  -> names.set_mark b f 0
-        | false -> 0;
+        | false -> 0
+        | true  -> match copies b f with
+          | 0 -> 0
+          | _ -> names.set_mark b f 0;
       forget b weight (left - 1)
     )
 
@@ -320,21 +323,51 @@ let forward : bytes -> u32 -> u32 -> u32 -> way :=
     )
     | _                            -> back
 
-// Return how many calls of a function go: all to light functions, or none if they
-// bring more work than is left or make the function too large.
+// Return how many calls of a function go: all to light functions, or none if they bring
+// more work than is left. If they make the function too large, only those to the functions
+// with the fewest blocks go: all up to the greatest number of blocks that fits together with
+// the lower ones. A function of one block always fits. It is often the place of a table, and
+// what comes later can do little with a function that does not know such numbers.
 let {pub} function : bytes -> u32 -> u32 :=
   | b reached -> (
     let (count, load, guests) := blocks b reached 0 0 0 0;
+    match most_grown < reached + guests with
+      | false -> take b count load
+      | true  -> (
+        let _    := clear b 1;
+        let _    := blocks b reached 0 0 0 0;
+        let room := match reached < most_grown with
+          | true  -> most_grown - reached
+          | false -> 0;
+        let _ := greatest b 1 room |> stand.admit_up_to b;
+        let (some, less, _) := blocks b reached 0 0 0 0;
+        take b some less
+      )
+  )
+
+let greatest : bytes -> u32 -> u32 -> u32 :=
+  | b mark left -> match mark with
+    | _ when mark = most_blocks -> mark
+    | _ -> (
+      let more := brought_by (mark + 1) |> cells.load4 b;
+      match left < more with
+        | true  -> mark
+        | false -> greatest b (mark + 1) (left - more)
+    )
+
+let take : bytes -> u32 -> u32 -> u32 :=
+  | b count load -> (
     let rest := cells.load4 b work_left;
-    match rest with
-      | _ when rest < load -> 0
-      | _ when most_grown < reached + guests -> 0
-      | _ -> (
+    match rest < load with
+      | true  -> 0
+      | false -> (
         let _ := cells.store4 b work_left (rest - load);
         count
       )
   )
 
+// Add up the calls that go, their work and their blocks. The table that had the work for
+// each weight has the blocks for each mark now.
 let blocks : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> (u32, u32, u32) :=
   | b reached k count load guests -> match k with
     | _ when k = reached -> (count, load, guests)
@@ -359,8 +392,11 @@ let calls : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> (u32, u32, u32) :=
           | _  -> 0;
         match some with
           | 0 -> calls b next last count load guests
-          | _ -> guests + brought some
-            |> calls b next last (count + 1) (load + names.values b f)
+          | _ -> (
+            let _ := brought some |> add b (brought_by some);
+            guests + brought some
+              |> calls b next last (count + 1) (load + names.values b f)
+          )
       )
   )
 

@@ -1,0 +1,37 @@
+// Where a pass goes over the functions of a module in several requests.
+let env.core.bool.(true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes, get)
+
+// The lines of parts.txt have the parts `NAME | MODULE | PASS | REQUESTS | ANSWER`. A
+// tool with less work for a request needs so many of them for the pass, at most nine. The
+// module has to be the one that a single request gives, where `ANSWER` is -, or it is the
+// report about what is left.
+let part_line : bytes -> bytes -> u32 :=
+  | dir line -> (
+    let input  := part line 1 |> module_path dir;
+    let pass   := part line 2;
+    let whole  := with_request dir (append_bytes "some " pass) input;
+    let answer := append_bytes dir "answer";
+    let _      := continue_line dir line whole answer (get (part line 3, 0) - 48) 1;
+    match get (part line 4, 0) with
+      | 45 -> observe_file dir (append_bytes dir "optimize") whole 0 (load answer)
+      | _  -> (
+        let rest := with_request dir (append_bytes "report " pass) answer;
+        observe_file dir (append_bytes dir "optimize") rest 0 (part line 4 |> lines_of)
+      )
+  )
+
+let continue_line : bytes -> bytes -> bytes -> bytes -> u32 -> u32 -> u32 :=
+  | dir line input answer wanted n -> (
+    let _    := run dir (append_bytes dir "fewer_functions") input answer 0;
+    let text := load answer;
+    match get (text, 0) with
+      | 123 -> require (n = wanted) line
+      | _   -> (
+        let _    := require (n < wanted) line;
+        let next := append_bytes dir "next";
+        let _    := save next text;
+        continue_line dir line next answer wanted (n + 1)
+      )
+  )

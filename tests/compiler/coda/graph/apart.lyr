@@ -7,6 +7,12 @@
 // With p, use many different pairs of callers and callees before the last call.
 // With r, the inputs change in reverse order, ending in a literal.
 // With s, each function has a switch with many edges back up a long path.
+// With n, so many functions with 128 inputs hand them on, each to the next one in three
+// calls, and f0 gives the first one a number for all. With c, f0 calls a function with one
+// literal and that many charges. With t, f1 also adds that literal to itself, and with u it
+// adds its input to it. With k, f0 calls a function of three blocks so many times,
+// one of two blocks twice and one of one block once. With m, it calls a light function 20
+// times and a heavy one once, in a module with so many charges more.
 let env.memory := 15
 
 let env.core.bool.(bool, false, true)
@@ -18,20 +24,32 @@ let main : u32 -> u32 :=
   | _ -> (
     let first := read 0;
     let count := match first with
+      | 99  -> number 0
       | 105 -> number 0
       | 106 -> number 0
+      | 107 -> number 0
+      | 109 -> number 0
+      | 110 -> number 0
       | 112 -> number 0
       | 113 -> number 0
       | 114 -> number 0
       | 115 -> number 0
+      | 116 -> number 0
+      | 117 -> number 0
       | _   -> number (first - 48);
     let _ := show "{\"version\":1,\"memory\":1,\"exports\":[\"f0\"],\"functions\":[";
     let _ := match first with
+      | 99  -> charged count
       | 105 -> chains 0 1     count false
       | 106 -> chains 0 count 3000  true
+      | 107 -> crowd count
+      | 109 -> single count
+      | 110 -> handed 0 count
       | 112 -> dense count
       | 114 -> reverse_chain count
       | 115 -> switches 0 count
+      | 116 -> summed count
+      | 117 -> raised count
       | _   -> functions 0 count (first = 113);
     show "]}\n"
   )
@@ -60,6 +78,130 @@ let start_calls : u32 -> u32 :=
     let _ := decimal n;
     show "\",\"results\":[],\"blocks\":[{\"args\":[],\"body\":["
   )
+
+let charged : u32 -> u32 :=
+  | count -> (
+    let _ := start_calls 0;
+    let _ := show "[\"call\",\"f1\"]],\"end\":[\"return\"]}]},";
+    let _ := show "{\"name\":\"f1\",\"results\":[\"i32\"],\"blocks\":[";
+    let _ := show "{\"args\":[],\"body\":[";
+    let _ := repeat "[\"spend\",1]," count;
+    show "[\"const\",\"i32\",7]],\"end\":[\"return\",0]}]}"
+  )
+
+let summed : u32 -> u32 :=
+  | count -> (
+    let _ := start_calls 0;
+    let _ := show "[\"call\",\"f1\"]],\"end\":[\"return\"]}]},";
+    let _ := show "{\"name\":\"f1\",\"results\":[\"i32\"],\"blocks\":[";
+    let _ := show "{\"args\":[],\"body\":[";
+    let _ := repeat "[\"spend\",1]," count;
+    let _ := show "[\"const\",\"i32\",7],[\"add\",0,0]],";
+    show "\"end\":[\"return\",1]}]}"
+  )
+
+let raised : u32 -> u32 :=
+  | count -> (
+    let _ := start_calls 0;
+    let _ := show "[\"const\",\"i32\",3],[\"call\",\"f1\",0]],";
+    let _ := show "\"end\":[\"return\"]}]},";
+    let _ := show "{\"name\":\"f1\",\"results\":[\"i32\"],\"blocks\":[";
+    let _ := show "{\"args\":[\"i32\"],\"body\":[";
+    let _ := repeat "[\"spend\",1]," count;
+    let _ := show "[\"const\",\"i32\",7],[\"add\",0,1]],";
+    show "\"end\":[\"return\",2]}]}"
+  )
+
+let crowd : u32 -> u32 :=
+  | count -> (
+    let _ := start_calls 0;
+    let _ := repeat "[\"call\",\"f1\"]," count;
+    let _ := repeat "[\"call\",\"f2\"]," 2;
+    let _ := show "[\"call\",\"f3\"]],\"end\":[\"return\"]}]},";
+    let _ := start_calls 1;
+    let _ := show "[\"read\"]],\"end\":[\"switch\",0,[[0,1]],[2]]}";
+    let _ := repeat ",{\"args\":[],\"body\":[],\"end\":[\"return\"]}" 2;
+    let _ := show "]},";
+    let _ := start_calls 2;
+    let _ := show "],\"end\":[\"jump\",[1]]},";
+    let _ := show "{\"args\":[],\"body\":[],\"end\":[\"return\"]}]},";
+    let _ := start_calls 3;
+    let _ := show "],\"end\":[\"return\"]}]},";
+    filled 4 20000
+  )
+
+let single : u32 -> u32 :=
+  | count -> (
+    let _ := start_calls 0;
+    let _ := repeat "[\"call\",\"f1\"]," 20;
+    let _ := show "[\"call\",\"f2\"]],\"end\":[\"return\"]}]},";
+    let _ := start_calls 1;
+    let _ := repeat "[\"read\"]," 8;
+    let _ := show "[\"read\"]],\"end\":[\"return\"]}]},";
+    let _ := start_calls 2;
+    let _ := repeat "[\"read\"]," 38;
+    let _ := show "[\"read\"]],\"end\":[\"return\"]}]},";
+    filled 3 count
+  )
+
+// A function that only makes the module larger.
+let filled : u32 -> u32 -> u32 :=
+  | f count -> (
+    let _ := start_calls f;
+    let _ := repeat "[\"spend\",1]," count;
+    show "[\"spend\",1]],\"end\":[\"return\"]}]}"
+  )
+
+let handed : u32 -> u32 -> u32 :=
+  | n count -> (
+    let _ := show "{\"name\":\"f";
+    let _ := decimal n;
+    let _ := show "\",\"results\":[],\"blocks\":[{\"args\":[";
+    let _ := match n with
+      | 0 -> show "],\"body\":[[\"const\",\"i32\",7]"
+      | _ -> (
+        let _ := repeat "\"i32\"," 127;
+        show "\"i32\"],\"body\":[[\"spend\",1]"
+      );
+    let _ := match n with
+      | _ when n = count -> 0
+      | 0                -> all_seven 0
+      | _ -> (
+        let _ := hand_on (n + 1) 0;
+        let _ := hand_on (n + 1) 0;
+        hand_on (n + 1) 0
+      );
+    let _ := show "],\"end\":[\"return\"]}]}";
+    match n with
+      | _ when n = count -> 0
+      | _ -> (
+        let _ := write 44;
+        handed (n + 1) count
+      )
+  )
+
+let all_seven : u32 -> u32 :=
+  | _ -> (
+    let _ := show ",[\"call\",\"f1\"";
+    let _ := repeat ",0" 128;
+    write 93
+  )
+
+let hand_on : u32 -> u32 -> u32 :=
+  | f v -> match v with
+    | 128 -> write 93
+    | _   -> (
+      let _ := match v with
+        | 0 -> (
+          let _ := show ",[\"call\",\"f";
+          let _ := decimal f;
+          write 34
+        )
+        | _ -> 0;
+      let _ := write 44;
+      let _ := decimal v;
+      hand_on f (v + 1)
+    )
 
 // Each of the 163 functions calls f2 through f163.
 let callers : u32 -> u32 :=

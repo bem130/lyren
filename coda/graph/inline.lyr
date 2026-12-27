@@ -2,6 +2,7 @@
 // one block, returns, and calls nothing itself, so the calls form no cycle
 // and no run needs more frames than before. Its instructions keep their
 // order, and one that traps still traps at the same point.
+let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
 let env.package.graph.cells
@@ -21,6 +22,12 @@ let env.package.graph.stand
 // The most instructions of a function that is written in place of a call.
 let most := 32
 
+// The most of one that has nothing but literals and charges, or without inputs also words
+// made of them. A number that stands behind a chain of definitions keeps the charges of all
+// of them until `frames` and `charges`, and at last it is a single literal in place of each
+// call.
+let most_plain := 128
+
 // Mark the small functions among the first ones.
 let {pub} choose : bytes -> u32 -> u32 :=
   | b left -> match left with
@@ -29,7 +36,12 @@ let {pub} choose : bytes -> u32 -> u32 :=
       let at   := starts.at b (left - 1);
       let list := code.blocks b at;
       let kind := match cells.load b list with
-        | 1 -> code.after_list b (list + 2) |> weigh b 0
+        | 1 -> (
+          let body := code.after_list b (list + 2);
+          match weigh b 0 body with
+            | 0 -> only_gives b (cells.load b (list + 2) = 0) 0 body
+            | _ -> 1
+        )
         | _ -> 0;
       let _ := names.set_mark b (cells.load b at) kind;
       choose b (left - 1)
@@ -60,6 +72,22 @@ let lighter : bytes -> u32 -> u32 -> u32 :=
   | b count at -> match count with
     | _ when count = most -> 0
     | _                   -> code.after b at |> weigh b (count + 1)
+
+// 1 for a body of literals and charges, and of words made of them if the function has no
+// inputs, or else 0.
+let only_gives : bytes -> bool -> u32 -> u32 -> u32 :=
+  | b closed count at -> (
+    let op    := code.operation b at;
+    let plain := match closed with
+      | true  -> words.is_plain op
+      | false -> op = 0;
+    match op with
+      | 22 -> 1
+      | _ when count = most_plain -> 0
+      | _ when plain              -> code.after b at |> only_gives b closed (count + 1)
+      | _ when words.is_charge op -> code.after b at |> only_gives b closed (count + 1)
+      | _                         -> 0
+  )
 
 // Return how many calls of a function go.
 let {pub} function : bytes -> u32 -> u32 -> u32 -> u32 :=

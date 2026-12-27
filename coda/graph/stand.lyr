@@ -61,6 +61,9 @@ let {pub} rest := places.own + 122892
 // 1 if a pass looked for two inputs of a block that are halves of one, see paired.lyr.
 let {pub} pairs := rest + 32
 
+// The greatest mark of a function that can take the place of a call here, or 0 if all can.
+let greatest_guest := rest + 33
+
 // Four bytes for what else a pass found, if the next one works on that before anybody
 // writes it:
 //
@@ -125,10 +128,20 @@ let {pub} set : bytes -> u32 -> u32 -> u32 :=
 // not use it.
 let {pub} guest : bytes -> u32 -> u32 :=
   | b f -> match names.needs b f with
-    | 0 -> names.mark b f
+    | 0 -> admit b (names.mark b f)
     | _ -> match serves b (names.needs b f) with
-      | true  -> names.mark b f
+      | true  -> admit b (names.mark b f)
       | false -> 0
+
+let admit : bytes -> u32 -> u32 :=
+  | b mark -> match get (b, greatest_guest) with
+    | 0 -> mark
+    | most when most < mark -> 0
+    | _                     -> mark
+
+// Until the next function has its turn, only functions with a mark up to this one count.
+let {pub} admit_up_to : bytes -> u32 -> u32 :=
+  | b mark -> put (b, greatest_guest, mark)
 
 // Whether the function at hand needs all features of a set.
 let serves : bytes -> u32 -> bool :=
@@ -370,8 +383,8 @@ let {pub} begin : bytes -> u32 -> u32 :=
 // to do. Without these marks the next pass can start.
 let {pub} start_over : bytes -> u32 :=
   | b -> (
-    let _ := put (b, pairs, 0);
-    let _ := cells.store4 b said 0;
+    let _ := cells.store4 b pairs 0;
+    let _ := cells.store4 b said  0;
     cells.store4 b loops 0
   )
 

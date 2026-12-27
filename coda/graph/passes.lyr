@@ -190,9 +190,13 @@ let {pub} numbered : u32 -> pass :=
     | 22 -> seeking
     | _  -> lacking
 
-// Look at all functions before any changes. In the usual order `thread` is the dearest of
-// the passes right behind `embed`, and most is what all passes of a run may cost. `checks`
-// and `frames` cost a little more, but by then a module has become smaller again.
+// What the passes behind `embed` may cost in the usual order. The dearest of those that
+// cannot stop behind any function, see may_stop, is `dead`, and `move` needs room for what
+// it brings before it comes again. Only `frames` costs more. It comes when a module has
+// become smaller, and goes on where it still fits.
+let cost_behind := 25
+
+// Look at all functions before any changes. Most is what all passes of a run may cost.
 let {pub} prepare : bytes -> pass -> u32 -> u32 :=
   | b it most -> match it with
     | folding       -> 0
@@ -210,7 +214,7 @@ let {pub} prepare : bytes -> pass -> u32 -> u32 :=
     | hoisting      -> 0
     | threading     -> 0
     | inlining      -> inline.choose b (starts.count b)
-    | embedding     -> embed.choose b (most / (base_cost + cost threading))
+    | embedding     -> embed.choose b (most / (base_cost + cost_behind))
     | moving        -> move.choose b
     | looping       -> 0
     | jumping       -> 0
@@ -312,6 +316,15 @@ let {pub} can_follow : pass -> bool :=
     | halting       -> false
     | seeking       -> true
     | lacking       -> true
+
+// Whether a pass can stop behind any function and go on there in the next request, see
+// portion.lyr. What `inline` writes in place of a call has no call itself, so it is the same
+// before the pass and after it. A function without any calls left can go into those that
+// come later then, so in parts it can find a little more.
+let {pub} may_stop : pass -> bool :=
+  | it -> match it with
+    | inlining -> true
+    | _        -> is_lasting it
 
 // Whether a pass that found nothing in a function finds nothing again as long as the code
 // of that function stays. The others ask what the other functions do.

@@ -11,13 +11,13 @@ let env.package.graph.names
 
 let env.package.graph.code
 
-let env.package.graph.graft
+let env.package.graph.given
 
 // Twenty bytes for each function by its name, one for each pass that can stand here: 1 if
 // it found nothing in the function as that is now.
 let row_size := 20
 
-let rows     := graft.extent
+let rows     := given.extent
 
 // The room that a tool with these rows needs.
 let {pub} extent := rows + row_size * places.name_room

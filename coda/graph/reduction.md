@@ -111,7 +111,7 @@ one that ends the loop, and to read them while another thread writes them is a r
 
 ## Request size
 
-[The driver](optimize_main.lyr) reserves each group at full price. Only
+[credit.lyr](credit.lyr) reserves each group at full price. Only
 `some` and `all` recover part of that estimate. Count one unit per cell and
 sixteen per block, excluding functions of 64 or more blocks. After the
 first group, recover up to eight per unit from the base price for functions

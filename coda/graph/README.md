@@ -538,10 +538,10 @@ some loads given fold share ranges dead line embed uncalled thread line loads em
 ...
 ```
 
-If the first of these passes is too much alone, the answer is `unsupported size`. The
-boot then [leaves it out](../../lyren/build/native_darwin.md#a-pass-that-is-too-much) and
-sends the others. For `all` and `bare` the answer is then the request with the names of
-their passes, so that the boot knows the first one.
+Passes on single functions, and `inline`, can [stop behind any](groups.md#a-pass-in-several-requests).
+If another one is too much alone, the answer is `unsupported size`, and the boot [leaves it
+out](../../lyren/build/native_darwin.md#a-pass-that-is-too-much). If it is the first one of
+`all` or `bare`, the answer has the names of their passes, so that the boot knows it.
 
 ### Bounds of numbers
 
@@ -553,7 +553,7 @@ These passes change how functions call each other.
 
 | Pass | What it does | Rows of the plan |
 | --- | --- | --- |
-| `inline` | Writes a function in the place of each call to it, if it has one block, at most 32 instructions, no call, also none through a reference, and a `return` | [I1](../optimizations/program.md) |
+| `inline` | Writes a function in the place of each call to it, if it has one block, at most 32 instructions, or 128 that are all literals and charges, without inputs also words made of them, no call, also none through a reference, and a `return` | [I1](../optimizations/program.md) |
 | `given` | Drops an input of a function if every call gives it the same number and it has no [reference](references.md#in-the-passes). The function gets a literal instead | [I3](../optimizations/program.md) |
 | `embed` | Writes a function with up to 20 blocks in the place of the calls to it, if it is light or [has few of them](embed.md). It may call others, but not itself, and no edge may lead back | [I1](../optimizations/program.md) |
 | `move` | Writes a function in the place of the only [tail call](tails.md) to it, if nothing else needs it | [C9](../optimizations/values.md) |
@@ -576,7 +576,7 @@ Programs have small functions that call each other. More of them are light each 
 
 `given` counts an input that a function hands on as what its own callers give it, so a
 number goes through chains and rings of calls. An export can get any input, and its inputs
-stay. So do all in a module with more than 8,192. The calls and the functions only fit each
+stay. So do all in a module with more than 32,768. The calls and the functions only fit each
 other after all of them have changed. So the verifier looks at the whole module then, and if
 it refuses one function, all stay as they were. The report says `given refused` and the
 place. The size of a region is often a sum of calls, so `all` runs this pass twice.
@@ -659,7 +659,7 @@ of `coda/graph` and its seven programs.
 | [fold.lyr](fold.lyr), [ranges.lyr](ranges.lyr), [dead.lyr](dead.lyr), [share.lyr](share.lyr), [pure.lyr](pure.lyr), [inputs.lyr](inputs.lyr), [line.lyr](line.lyr), [arms.lyr](arms.lyr), [thread.lyr](thread.lyr), [charges.lyr](charges.lyr), [frames.lyr](frames.lyr), [once.lyr](once.lyr), [loads.lyr](loads.lyr), [checks.lyr](checks.lyr), [hoist.lyr](hoist.lyr), [seek.lyr](seek.lyr), [eight.lyr](eight.lyr) | The passes on one function, and the blocks that `seek` adds |
 | [summary.lyr](summary.lyr), [level.lyr](level.lyr), [depth.lyr](depth.lyr), [questions.lyr](questions.lyr) | Whole-module function summaries: actions, traps and divergence, whether each function gives back its room, and [how much of it is left](frames.md#room-that-surely-is-there) when it starts |
 | [inline.lyr](inline.lyr), [embed.lyr](embed.lyr), [move.lyr](move.lyr), [given.lyr](given.lyr), [loop.lyr](loop.lyr), [halt.lyr](halt.lyr), [uncalled.lyr](uncalled.lyr) | The passes on calls |
-| [print.lyr](print.lyr), [passes.lyr](passes.lyr), [wanted.lyr](wanted.lyr) | Cells as the text of a module, the words of the passes, and the line in front of a module that asks for some of them |
+| [print.lyr](print.lyr), [passes.lyr](passes.lyr), [wanted.lyr](wanted.lyr), [portion.lyr](portion.lyr), [credit.lyr](credit.lyr) | Cells as the text of a module, the words of the passes, the line in front of a module that asks for some of them, [how far the first one goes](groups.md#a-pass-in-several-requests), and what small functions [cost less](reduction.md#request-size) |
 | [halves.lyr](halves.lyr), [wide.lyr](wide.lyr), [helpers.lyr](helpers.lyr), [ink.lyr](ink.lyr) | A module [without words of 64 bits](halves.md): the walk, the operations, the functions for products and divisions, and the space for new code |
 
 The [suites](../../tests/compiler/coda/graph/README.md) have a case for each code, for both

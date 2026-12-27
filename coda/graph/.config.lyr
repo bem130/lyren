@@ -259,10 +259,6 @@ let core_module := lib (
 
 let stand     := lib (name := "stand",     deps := [flow, homes, features])
 
-let interface := lib (name := "interface", deps := [stand])
-
-let given     := lib (name := "given",     deps := [imports, interface, starts])
-
 let pen       := lib (name := "pen",       deps := [stand])
 
 let packed    := lib (name := "packed",    deps := [stand])
@@ -290,6 +286,10 @@ let ranges    := lib (name := "ranges",    deps := [fold, window])
 
 let graft     := lib (name := "graft",     deps := [names, pen, ranges])
 
+let interface := lib (name := "interface", deps := [graft])
+
+let given     := lib (name := "given",     deps := [imports, interface, starts])
+
 let reduction := lib (name := "reduction", deps := [graft, pen])
 
 let seek      := lib (name := "seek",      deps := [stand])
@@ -305,7 +305,7 @@ let rewrite := lib (
   deps := [numbering, interface, plain, paired, eight],
 )
 
-let idle      := lib (name := "idle",      deps := [graft])
+let idle      := lib (name := "idle",      deps := [given])
 
 let shelf     := lib (name := "shelf",     deps := [idle, check])
 
@@ -373,6 +373,10 @@ let passes := lib (
 )
 
 let wanted      := lib (name := "wanted",      deps := [passes, text, wire_space])
+
+let portion     := lib (name := "portion",     deps := [stand, starts])
+
+let credit      := lib (name := "credit",      deps := [passes])
 
 let notation    := lib (name := "notation",    deps := [words])
 
@@ -465,12 +469,13 @@ let {pub} project := package (
     octets, constants, table, locals, host_call, marks, nans, word_ops, real_ops,
     vector_ops, atomic_ops, wasm, host_type, library, sections, preview1, wasi_start,
     filled, core_module,
-    stand, interface, given, pen, packed, shorter, detours, numbering, print, format,
-    fold, notes, window, ranges, graft, paired, reduction,
+    stand, pen, packed, shorter, detours, numbering, print, format,
+    fold, notes, window, ranges, graft, interface, given, paired, reduction,
     plain, rewrite, idle, shelf,
     summary, ink, wide, helpers, halves, dead, share, pure, inputs, arms, line,
     charges, level, questions, depth, frames, once, loads, checks, hoist, thread,
     inline, embed, move, loop, uncalled, halt, seek, eight, passes, wanted,
+    portion, credit,
     notation, dis_places, dis_out, dis_numbers, dis_names, dis_types, dis_code,
     dis_imports, dis,
     asm_places, asm_text, asm_words, asm_floats, asm_numbers, asm_names, asm_cost,
@@ -508,7 +513,7 @@ let {pub} project := package (
     binary (
       name   := "optimize",
       source := "optimize_main.lyr",
-      deps   := [reader, starts, check, rewrite, format, passes, wanted, shelf],
+      deps   := [reader, portion, check, rewrite, format, credit, wanted, shelf],
     ),
     binary (
       name   := "narrow",

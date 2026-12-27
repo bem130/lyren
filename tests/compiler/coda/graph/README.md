@@ -63,6 +63,12 @@ between blocks 2 and 3 and the default also goes to 3. The two targets
 need just two climbs of the path per search. In `s240` the verifier
 keeps the blocks for `report fold`. Nothing folds, so all 4,354 cells
 of each function stay.
+With an `n` that many functions hand on 128 inputs, each to the next one in three
+calls. All of them are 7 in the end, which [given](../../../../coda/graph/given.lyr) finds
+as long as its table has room for each input of a call: with `n171` and not with `n172`.
+The second table has a row for each input and ends between `n256` and `n257`.
+With a `c`, `f0` calls a function with one literal and that many charges. Up to 128
+instructions of this kind go where the call was.
 
 | Module | Shows |
 | --- | --- |
@@ -487,6 +493,12 @@ In `p47` the last function no longer fits. In `p48` even the preceding
 one needs a walk, including its last call to `f1`. The work for `pN`
 is 82,912 plus three cells for each of the N extra calls.
 
+In the `k` cases `f0` calls a function of three blocks many times, one of two blocks twice
+and one of a single block once. With 30 calls all fit into the 96 blocks that `embed` allows
+for `f0`. With 31 the calls of three blocks stay, and the other three still go. In the `m`
+cases one function has a single call and too much weight for the room that light ones leave.
+It goes in any case, and with one charge more in the module the light ones do, too.
+
 The suite also builds the optimizer with twelve mistakes. One makes `x - 0` give
 0, and the sweep has to notice it. The second counts new values wrongly. The
 verifier has to refuse that code, and the old code has to stay. The third takes
@@ -502,9 +514,19 @@ refuses that. Runs notice the last three. In `loads` a loop starts with the memo
 of it, or a call leaves what was known about the memory as it was. In `checks` one check
 stands for two and asks only for its own.
 
-One more has no mistake, but less work for a request. There a small module shows that the
-[price](../../../../coda/graph/README.md#size-of-a-request) of new code counts the words of
-its signatures.
+Two more have no mistake, but less work for a request. With one a small module shows that
+the [price](../../../../coda/graph/README.md#size-of-a-request) of new code counts the words
+of its signatures. The other one reads [parts.txt](parts.txt), where a pass goes over the
+functions of a module [in several requests](../../../../coda/graph/groups.md#a-pass-in-several-requests):
+
+```text
+NAME | MODULE | PASS | REQUESTS | ANSWER
+```
+
+After so many requests the module has to be the one that a single request gives, and
+`ANSWER` is `-`. In two lines `ANSWER` is the report of what is left. In `waiting_inline` the
+second request finds a function that has lost its calls, so the module gets larger than the
+663 cells of a single request. In `large_function` one function is too much for any.
 
 ### Imports behind the passes
 

@@ -1,0 +1,77 @@
+// What a request pays too much for small functions, see reduction.md. The estimates are in
+// the same units as passes.cost.
+let env.core.bool.(false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.graph.cells
+
+let env.package.graph.code
+
+let env.package.graph.flow
+
+let env.package.graph.work
+
+let env.package.graph.starts
+
+let env.package.graph.stand
+
+let env.package.graph.passes
+
+// Leave at least 23 of the base rate of 31, and at least half each pass rate.
+let small_limit := 4096
+
+let base_saving := 8
+
+let pass_saving := 12
+
+// Price reserved for rewriting and verifying functions that did not change.
+let saved := stand.rest + 28
+
+// The base price covers the general dominator algorithm. Small functions
+// usually take the short path in flow.analyse. Count only the cells and
+// blocks of such functions, excluding large result lists and signatures.
+let {pub} of_base : bytes -> u32 :=
+  | b -> small_work b (starts.count b) 0 * base_saving
+
+let small_work : bytes -> u32 -> u32 -> u32 :=
+  | b k sum -> match k with
+    | 0 -> sum
+    | _ -> (
+      let at   := starts.at b (k - 1);
+      let more := match small_limit < starts.effort b (k - 1) with
+        | true  -> 0
+        | false -> small b at (starts.after b (k - 1));
+      small_work b (k - 1) (sum + more)
+    )
+
+let small : bytes -> u32 -> u32 -> u32 :=
+  | b at next -> (
+    let blocks := code.blocks b at |> cells.load b;
+    match blocks < flow.most_quick with
+      | true  -> (next - at) / 2 + work.block_cost * blocks
+      | false -> 0
+  )
+
+let {pub} forget : bytes -> u32 :=
+  | b -> cells.store4 b saved 0
+
+// Reserve the full price before a group starts. A pass that found nothing skipped both
+// rewrite.function and check.examine. Count that saving only for small functions and
+// never for a refused or oversized rewrite. A group gets back at most half its price,
+// so every pass still pays for its analysis and a request always makes progress.
+let {pub} save : bytes -> passes.pass -> u32 -> u32 -> u32 :=
+  | b it at next -> match next - at with
+      | _ when small_limit * 2 < next - at -> 0
+      | _ -> (
+        let units := small b at next;
+        let rate  := lesser pass_saving (passes.cost it / 2);
+        cells.load4 b saved + rate * units |> cells.store4 b saved
+      )
+
+let {pub} of_group : bytes -> u32 -> u32 :=
+  | b cost -> lesser (cost / 2) (cells.load4 b saved)
+
+let lesser : u32 -> u32 -> u32 :=
+  | x y -> match x with
+    | _ when x < y -> x
+    | _            -> y

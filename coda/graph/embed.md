@@ -35,13 +35,18 @@ All of these hold at once:
   more than that, only the lightest functions go: all up to the greatest weight that
   fits together with the lighter ones. What goes with its last call counts as saved. The
   calls of one weight go together or not at all, so the order of the functions plays no
-  part.
-- The passes behind `embed` still have to fit. The dearest of them in the usual order is
-  `thread`, which takes 72,000,000 / 64 = 1,125,000 units of work. Only a module of more
-  than 750,000 can meet this limit.
-- A function gets at most 96 blocks this way. If its calls bring more, all of them stay.
-  A lowerer keeps a [list of the values that each block needs](../machine/README.md),
-  and without this limit a function of `lsp_check` had 55,530 entries where 12,288 fit.
+  part. A heavier function goes only if nobody needs it without its single call. It takes
+  no room from the others then.
+- The passes behind `embed` still have to fit. `dead` and `move` are the dearest of them in
+  the usual order that [cannot stop](groups.md#a-pass-in-several-requests) halfway, but for
+  `frames`. With room for what `move` brings, that makes 72,000,000 / 56 = 1,285,714 units
+  of work. Only a module of more than 857,000 can meet this limit.
+- A function gets at most 96 blocks this way. If its calls bring more, only the functions
+  with the fewest blocks go: all up to the greatest number of blocks that fits together
+  with the lower ones. One of a single block always fits, since it becomes a part of the
+  block with the call. A lowerer keeps a
+  [list of the values that each block needs](../machine/README.md), and without this limit
+  a function of `lsp_check` had 55,530 entries where 12,288 fit.
 - The calls of all functions bring at most three quarters of the work of the module
   before anything goes. The calls of a function that would bring more than is left stay.
 
@@ -51,17 +56,25 @@ quarters, `link` had 37 % more bytes than before and was no faster.
 
 ## A small change can move a whole weight
 
-`next_generate` is so large that the second limit decides. With another one the program
-would have these bytes:
+`lsp_check` and `next_generate` are so large that the second limit decides. With another
+one they would have these bytes, and take so many million instructions for the numbers of
+`json` and for a program with a map:
 
-| Most units of work | Bytes | More than the line above |
-| --- | --- | --- |
-| 1,090,000 | 1,287,342 | |
-| 1,110,000 | 1,297,320 | 9,978 |
-| 1,125,000 | 1,297,320 | 0 |
-| 1,140,000 | 1,308,413 | 11,093 |
-| 1,160,000 | 1,334,279 | 25,866 |
-| 1,200,000 | 1,348,901 | 14,622 |
+| Most units of work | `lsp_check` | Instructions | `next_generate` | Instructions |
+| --- | ---: | ---: | ---: | ---: |
+| 1,125,000 | 1,063,673 | 87.6 | 1,288,516 | 40.8 |
+| 1,180,000 | 1,014,375 | 77.8 | 1,260,149 | 37.7 |
+| 1,220,338 | 1,033,215 | 77.5 | 1,200,167 | 34.9 |
+| 1,250,000 | 1,053,247 | 76.6 | 1,213,311 | 34.5 |
+| 1,285,714 | 1,075,125 | 75.4 | 1,212,879 | 34.4 |
+| 1,333,333 | 1,105,129 | 74.9 | 1,260,031 | 33.8 |
 
-A change of its sources moves a weight in or out in the same way, so its size can jump
-by about 26,000 bytes. [tool_sizes.lyr](../../.x/tool_sizes.lyr) allows it 1,343,488.
+With the first one `frames` still fits behind it, and with the last one the second `move`
+no longer does. A change of the sources moves a weight in or out in the same way, so a size
+can jump by tens of thousands of bytes. [tool_sizes.lyr](../../.x/tool_sizes.lyr) leaves
+room for that.
+
+Two such steps were worse until 2026-12-27. `inline` could not stop, so a limit of 1,260,000
+left it out and `lsp_check` took 10 % more instructions. And the calls of a function went
+all together or not at all. Once those of `main` in `lsp_settle` brought more than 96
+blocks, it no longer knew where its tables are, and neither did anything behind it.

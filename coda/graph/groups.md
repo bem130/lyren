@@ -8,6 +8,32 @@ one that a pass of the same group made pure stays until the next `dead`. If one 
 cannot keep the code that `frames` needs, all functions get back what they had before the
 group. A [report](README.md#optimize-a-module) has every pass alone.
 
+## A pass in several requests
+
+In a large module a single pass can be too much for one
+[request](README.md#size-of-a-request). One that asks nothing about the other functions
+gives each function the same code whichever others it goes over. So it can stop behind any
+of them, and a number says how many it has behind it:
+
+```text
+some 512 thread line loads embed inline move move uncalled jumps inputs share ...
+{"version":1,"exports":["main"],"functions":[
+...
+```
+
+The next request goes on there, and at last the module is the one that a single request
+would give. `is_lasting` in [passes.lyr](passes.lyr) names these passes. A number in front
+of another one is a `malformed request`, except for `inline`. That one does look at other
+functions, but only at those without calls, which it leaves as they are. A function whose
+last calls went in the first request is one of them in the second, so a pass in parts can
+write a few more in place of calls. [portion.lyr](portion.lyr) decides where to stop:
+
+| What the rest of the budget is good for | Then |
+| --- | --- |
+| More than a quarter of the module | The pass stops there. So it takes four requests at most |
+| A quarter or less | The answer is `unsupported size`, as for a pass that cannot stop |
+| Everything but the next function, which is too much for any request | This one keeps its code, and the pass goes on behind it |
+
 ## What nobody has written yet
 
 `ranges`, `share` and `dead` can start with what the pass in front of them

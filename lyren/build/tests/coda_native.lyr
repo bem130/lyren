@@ -249,8 +249,10 @@ let fail_next_coda : bytes -> u32 -> u32 :=
     fail "Coda refused next_coda program.\n"
   )
 
-// A module for which `inputs` alone is too much and `dead` is not. The boot goes on
+// A module for which `frames` alone is too much and `dead` is not. The boot goes on
 // without a pass only for that reason, and only in a request that starts with `some`.
+// `inputs` is too much for one request, too, but it goes on in the next one. Neither it
+// nor `dead` finds anything here.
 let check_left_out : place -> u32 :=
   | at -> (
     let place (tools := tools, coda := coda, ..) := at;
@@ -261,19 +263,20 @@ let check_left_out : place -> u32 :=
     let module := run_filter path (literal "r70");
     let dead   := append (literal "write dead\n") module;
     let less   := run_filter (under coda "optimize") dead;
-    let _      := gives coda "some inputs\n" module module;
-    let _      := gives coda "some inputs inputs\n" module module;
-    let _      := gives coda "some inputs inputs dead\n" module less;
+    let _      := gives coda "some inputs\n"        module less;
+    let _      := gives coda "some frames\n"        module module;
+    let _      := gives coda "some frames frames\n" module module;
+    let _      := gives coda "some frames frames dead\n" module less;
     let _      := check_first_pass coda path;
-    let _      := stops coda "write inputs\n" module "unsupported size";
-    let _      := stops coda "some inputs nothing\n" module "unknown pass";
-    stops coda "some inputs\n" (append module module) "P"
+    let _      := stops coda "write frames\n" module "unsupported size";
+    let _      := stops coda "some frames nothing\n" module "unknown pass";
+    stops coda "some frames\n" (append module module) "P"
   )
 
-// R6000 adds one unreachable function to r73. Its repeated literals put
-// the first pass over budget. Sharing them once lets all reach uncalled.
-// The calls of r74 have nothing to share, so it goes on without the first
-// pass.
+// R6000 adds one unreachable function to r73. Its repeated literals put the first pass
+// over budget, and that pass goes on in the next request until `all` reaches uncalled. So
+// it does for the calls of r74. To read, to check and to print r160 is already too much,
+// so it must still stop.
 let check_first_pass : u32 -> u32 -> u32 :=
   | coda path -> (
     let plain    := run_filter path (literal "r73");
@@ -282,9 +285,10 @@ let check_first_pass : u32 -> u32 -> u32 :=
       | refused _   -> fail "Coda refused the smaller module.\n"
       | given small -> gives coda "all\n" repeated small;
     let calls := append (literal "all\n") (run_filter path (literal "r74"));
-    match improved coda "limits" calls with
+    let _     := match improved coda "limits" calls with
       | refused _ -> fail "Coda refused a module for one pass.\n"
-      | given _   -> 0
+      | given _   -> 0;
+    stops coda "all\n" (run_filter path (literal "r160")) "unsupported size"
   )
 
 let gives : u32 -> bytes -> u32 -> u32 -> u32 :=

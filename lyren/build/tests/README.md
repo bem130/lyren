@@ -159,9 +159,9 @@ In December 2026 no line stands there. A module that is too large for one pass g
 so. `check_left_out` tries this with a module of the
 [writer of limits](../../../tests/compiler/coda/graph/limits.lyr). Before a list
 exists, `check_first_pass` compares `r73` with `R6000`, which has the same reachable
-code and 6,000 repeated literals. Only the latter needs an initial `share`.
-The calls in `r74` still exceed the budget after sharing, so the first pass stays
-out and the others go on.
+code and 6,000 repeated literals. Only for the latter the first pass has to [go on in
+another request](../../../coda/graph/groups.md#a-pass-in-several-requests), and so it has
+to for the calls of `r74`. The module `r160` exceeds the budget before any pass and stops.
 `check_floats` runs the reference rows of
 [floats](../../../coda/graph/floats.md) as programs of this machine, since no filter has
 floats. `check_references` does the same for [references](../../../coda/graph/references.md)
