@@ -99,9 +99,10 @@ let synthesize : bytes -> u32 -> u32 -> u32 -> bool -> u32 :=
     let result := match kind with
       | _ when arena.failed b -> 0
       | 1 -> (
-        let local := terms.lookup b env 0 term;
+        let local := uses.observed b (terms.lookup b env 0 term);
         let _     := uses.demand b local;
         let entry := terms.resolved b term local;
+        let _     := uses.occurrence b local (first b entry);
         match tag_of b (second b entry) with
           | 4  -> arena.reject b 34 pos
           | 37 -> paths.reflexivity b term expected
@@ -421,7 +422,7 @@ let passed : bytes -> u32 -> u32 -> u32 -> bool -> u32 -> u32 -> u32 -> u32 :=
     let key    := node b 1 0 0 (second b old) (third b old);
     let flags  := arena.mark_braces b key 1;
     let value  := substitution.parameter b key domain;
-    let local  := typed b value domain;
+    let local  := uses.input_entry b value domain;
     let inner  := node b 18 0 (third b old) local env;
     let rest   := substitution.instance b expected value;
     let body   := telescope b head inner term prefix previous cached rest;
@@ -470,8 +471,10 @@ let bound : bytes -> u32 -> u32 -> u32 -> bool -> u32 -> u32 -> u32 -> u32 :=
     let implicit := arena.mark_braces b key (arena.braces b term);
     let fact     := terms.remember b id domain;
     let value    := substitution.parameter b key domain;
-    let local    := typed b value domain;
-    let inner    := match id with
+    let local    := match kind with
+      | 12 -> uses.input_entry b value domain
+      | _  -> typed b value domain;
+    let inner := match id with
       | 0 -> env
       | _ -> node b 18 0 id local env;
 

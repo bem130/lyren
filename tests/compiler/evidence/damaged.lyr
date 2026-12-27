@@ -218,7 +218,7 @@ let replay_glue : bytes -> u32 -> u32 :=
 // Mutate normal forms up to 167 and source obligations from 168 on.
 let replay_uses : bytes -> u32 -> u32 :=
   | dir id -> match id with
-    | 185 -> 0
+    | 213 -> 0
     | _   -> (
       let (status, answer) := match id with
         | _ when id < 57  -> (0, "K")
@@ -227,6 +227,14 @@ let replay_uses : bytes -> u32 -> u32 :=
         | _ when id < 172 -> (0, "K")
         | 182             -> (0, "K")
         | 183             -> (0, "K")
+        | 193             -> (0, "K")
+        | 195             -> (0, "K")
+        | 196             -> (0, "K")
+        | 199             -> (0, "K")
+        | 204             -> (0, "K")
+        | 205             -> (0, "K")
+        | 206             -> (0, "K")
+        | 207             -> (0, "K")
         | _               -> (1, "E38@0\n");
       let input := alloc 1;
       let _     := put (input, 0, id);

@@ -5,7 +5,8 @@ the usage that an input states. A source with a wrong one never gets there, sinc
 checker counts first and reports E49. So the
 [kernel probe](mutations.md) first checks a program. Rows 0 to 167
 add a usage to an unrestricted input of its last function and to
-the stated type. Later rows change [source counts](#source-counts).
+the stated type. Later rows change [source counts](#source-counts)
+and [individual uses](#individual-uses).
 
 The first 168 rows in
 [cases.uses.lyr](../../../lyren/compiler/dependent/tests/cases.uses.lyr) use 35
@@ -86,6 +87,51 @@ Each unchanged control gives K.
 | 179–181 | Put an out-of-range word in the count, key or usage |
 | 182 | Keep an unused proof of an order |
 | 183, 184 | Keep or lose a use of an implicit input supplied by a signature |
+
+## Individual uses
+
+Rows 185 to 200 keep the local count. The kernel checks the
+[occurrence records](../../../lyren/compiler/dependent/trusted.md#source-demand)
+in both directions. The four unchanged controls give K. All other
+rows give E38@0 during preparation.
+
+| Byte | Change or control |
+| --- | --- |
+| 185 | Add a second use of x in a body that reduces to zero |
+| 186 | Remove both the use and its link from the local |
+| 187 | Give a single use an unrestricted multiplier |
+| 188 | Record the key of y for a use of x with the same domain and usage |
+| 189 | Point outside the arena for the owner of a use |
+| 190 | Link an erased input to a runtime use |
+| 191 | Put an out-of-range address in the local's link |
+| 192 | Remove the mark from the local alone |
+| 193, 194 | Keep or erase the multiplier on the type t inserted in `k v` |
+| 195 | Keep two inputs with the same name and distinct keys |
+| 196 | Pass an erased input to another erased input |
+| 197 | Replace the symbolic multiplier q by one on the use alone |
+| 198 | Change the tag of the use while the local still points to it |
+| 199, 200 | Keep the multiplier q or substitute the other usage parameter r |
+
+## Runtime lookups and argument products
+
+Rows 201 to 208 keep the normal form. Rows 209 to 212 supply a wrong
+product directly to the check that runs before the argument is used.
+Rows 204 to 207 give K. The other eight give E38@0.
+
+| Byte | Change or control |
+| --- | --- |
+| 201 | Remove the event, link and count for x in `x * 0` and set its usage to zero |
+| 202, 203 | Report zero or two runtime lookups for a single use |
+| 204 | Keep an unused erased input |
+| 205 | Apply f twice in `f (f x)` at the same symbolic usage q |
+| 206 | Pass `f x` to an erased input when f takes an unrestricted argument |
+| 207 | Pass an erased input to one with an inferred zero |
+| 208 | Remove the lookup mark for the inserted type in row 193 |
+| 209, 210 | Claim zero for 1 times 1 or one for 0 times 1 |
+| 211 | Give 1 times q the other parameter r |
+| 212 | Give r times q the parameter q instead of unrestricted |
+
+## Normal form sharing
 
 The kernel keeps the count of each part in a cell, since records are shared. Without
 cells the 40 levels of `shared_counts` in [shared.lyr](shared.lyr) run out of fuel. A cell

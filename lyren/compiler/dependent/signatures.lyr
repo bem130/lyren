@@ -158,7 +158,7 @@ let input_under : bytes -> u32 -> u32 -> u32 -> (u32, u32) :=
     let usage  := opened b names (second b (first b ty));
     let domain := opened b names (second b ty);
     let key    := node b 1 0 0 usage id;
-    (key, typed b (parameter b key domain) domain)
+    (key, uses.input_entry b (parameter b key domain) domain)
   )
 
 let other_under : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
