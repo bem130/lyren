@@ -58,14 +58,6 @@ let linear_type :=
     | _ when 0 < next_sibling b argument -> unsupported e missing_type_form at
     | _ -> new_type e type_linear (type_of_tree b e argument) 0 0 at
 
-// Whether the head of a call is the prelude's linear.
-let linear_head :=
-  | (b e : bytes) (head : u32) : bool -> match linear_word b head with
-    | false -> false
-    | true  -> match find_local b e head with
-      | 0 -> find_declaration b e head = 0
-      | _ -> false
-
 // linear x takes x and gives it back with a duty.
 let synth_linear :=
   | (b e : bytes) (head argument : u32) : u32 -> match argument with
@@ -126,11 +118,42 @@ let entry_type :=
       | _                        -> ty
   )
 
-// No chapter says how a pattern reads a value with a duty.
+// A single unguarded linear x moves the duty to x. Other matches on
+// values with a duty still need rules for guards and partial moves.
 let match_duty :=
-  | (e : bytes) (ty at : u32) : u32 -> match has_duty e ty with
-    | true  -> unsupported e missing_pattern at
-    | false -> 0
+  | (b e : bytes) (clause ty at : u32) : u32 -> match true with
+    | _ when elaborate_failed e        -> 0
+    | _ when opposite (has_duty e ty)  -> 0
+    | _ when opposite (is_linear e ty) -> unsupported e missing_pattern at
+    | _ -> (
+      let patterns := first_child b clause;
+      let later    := match node_kind b clause = tree_clause with
+        | true  -> next_sibling b clause
+        | false -> 0;
+      let (head, payload) := pattern_parts b patterns;
+      match true with
+        | _ when 0 < later -> unsupported e missing_pattern at
+        | _ when node_kind b (next_sibling b patterns) = tree_guard ->
+          unsupported e missing_pattern at
+        | _ when payload = 0          -> unsupported e missing_pattern at
+        | _ when linear_head b e head -> 0
+        | _                           -> unsupported e missing_pattern at
+    )
+
+// A binder for the payload has its ordinary type and the same use
+// count as an input x @ 1. This also counts values that usually copy.
+let bind_linear :=
+  | (b e : bytes) (payload subject at : u32) : u32 -> match true with
+    | _ when opposite (is_linear e subject) -> reject_rule e rule_type at
+    | _ when payload = 0        -> unsupported e missing_pattern at
+    | _ when wildcard b payload -> leave_duty e subject (node_start b payload)
+    | _ -> (
+      let mark := binding_count e;
+      let ty   := owned_type e subject;
+      let _    := bind_payload b e payload ty;
+      let _    := mark_type e payload ty;
+      inherit_duty e mark duty_linear
+    )
 
 // A clause value may run once, more often or never. A future owns any linear
 // local that it captures, so it inherits that duty instead.

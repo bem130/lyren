@@ -18,7 +18,9 @@ everything else.
 
 The [checker](../elaborate/duties.lyr) enforces the single use of a
 `linear` value. Its payload has the same representation when a function
-takes it, returns it or passes it on. For [local destructors](../elaborate/declarations.md#destructors)
+takes it, returns it or passes it on. A [`linear x` pattern](openings.lyr)
+binds the entire operand to `x` without reading a tag or projecting a field.
+For [local destructors](../elaborate/declarations.md#destructors)
 the tree already contains a call to `drop` in a cleanup scope. Before a
 transfer, [matches.lyr](matches.lyr) lowers the match that protects earlier
 calls. When their error type is `never`, only the success arm can run.

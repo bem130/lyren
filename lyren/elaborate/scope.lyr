@@ -317,6 +317,14 @@ let find_local :=
         | false -> 0
     )
 
+// Whether a call or a pattern uses the prelude's linear.
+let linear_head :=
+  | (b e : bytes) (head : u32) : bool -> match linear_word b head with
+    | false -> false
+    | true  -> match find_local b e head with
+      | 0 -> find_declaration b e head = 0
+      | _ -> false
+
 // Whether a head is the prelude's own word, not a local or a declaration
 // of the same name.
 let prelude_head :=

@@ -194,8 +194,10 @@ let takes_all :=
 // ends and is checked against the same type. So does that of a match on a value that no
 // pattern looks inside, whose arm reads as let x := e; does.
 let lower_only_arm :=
-  | (g b : bytes) (ty operand clause : u32) : (u32, u32) -> (
-    let product := has_parts ty;
+  | (g b : bytes) (ty operand clause binder : u32) : (u32, u32) -> (
+    let product := match binder with
+      | 0 -> has_parts ty
+      | _ -> false;
     let body    := arm_body b clause;
     let marked  := load_word g 100;
     let written := load_word g 112;
@@ -222,7 +224,9 @@ let lower_only_arm :=
       | true  -> lower g b body
       | false -> (
         let entry := unwind_count g;
-        let (name, _) := pattern_parts b (child_of b clause);
+        let (name, _) := match binder with
+          | 0 -> pattern_parts b (child_of b clause)
+          | _ -> (binder, 0);
         let _ := bind_lowered g b name ty operand 0 body;
         let (result, named) := lower g b body;
         let _ := drop_down g (unwind_count g) entry (node_start b body);

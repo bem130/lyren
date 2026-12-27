@@ -91,15 +91,15 @@ have the rules for [guards and patterns](guards.md) and for
   evaluates `e` once and shares it, and `let _ := e;` consumes the value.
   So does `drop e`, see [chapter 21](../.x/spec/21-resources.md#usage-and-lifetime),
   which gives unit. `drop` alone, as an argument or a value, is unsupported.
-  `linear e` gives a value of type `linear t` for `e` of type `t`, which each
-  path has to consume by one action: `drop`, a call that takes a `linear t` or
-  the result of the function. The end of a scope, `_`, a discard, a second use
-  and a failure while a name or an argument has the value are ownership errors.
-  A loan of type `ref (linear t)` consumes nothing. A result or product may hold a
-  linear value and inherits its duty. No `linear t` stands for a `t`, and a letter stands
-  for one only if its function [hands it on](usages.md#a-type-letter-for-a-linear-value).
+  `linear e` gives a `linear t` for `e` of type `t`. Each path must drop it once
+  or pass it on in a call or result. Discard, second use and failure or scope
+  exit with a duty outstanding are ownership errors. A `ref (linear t)` consumes
+  nothing. A result or product inherits the duty. No `linear t` stands for `t`.
+  A letter can stand for it only if its function [hands it on](usages.md#a-type-letter-for-a-linear-value).
+  One unguarded `(linear x)` arm or `let (linear x) := e` transfers the duty to
+  `x` of type `t`, [counted like `x @ 1`](usages.md#an-input-that-is-used-once).
   Unsupported are a linear value in a field, sum or another linear value, a capture
-  or partial application of one, an await with one around, a match or projection on one,
+  or partial application of one, an await with one around, other matches or projections,
   a result of `main`, a loan for `ref t`, and `linear` of a loan, function, box, vector
   or letter.
   `e` cannot see the new binding, so `let x := x;` names an unknown `x`

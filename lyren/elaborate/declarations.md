@@ -500,7 +500,7 @@ let drop : ref file -> () :=
   the call even when it skips an explicit `drop f`. A row that omits the effect of
   an implicit call fails at the end of the scope.
 - **Unsupported.** Each construction needs a cleanup that reaches the declared
-  destructor. Owners returned by functions, hidden in aggregates, made through
+  destructor. Owners returned by functions, hidden in aggregates or `linear`, made through
   aliases, moved on only some paths or beside a local `drop` give unsupported
   `destructor`. So do sums, generic destructors and constructors passed as
   functions. The restrictions of `defer` also apply.

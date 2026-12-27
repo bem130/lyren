@@ -11,6 +11,22 @@ let rule_usage := 15
 // What elaborate_lent says of x @ 0, beside the marks of ownership.lyr.
 let lent_erased := 3
 
+// Keep the origin of a linear pattern's use count beside its loan state.
+// Report a move or an unused value even after a local takes the payload over.
+let lent_linear := 4
+
+let linear_payload :=
+  | (e : bytes) (index : u32) : bool ->
+    mask_has (get (e, elaborate_lent + index)) lent_linear
+
+let loan_state :=
+  | (e : bytes) (index : u32) : u32 -> get (e, elaborate_lent + index) % lent_linear
+
+let set_lent :=
+  | (e : bytes) (index state : u32) : u32 -> match linear_payload e index with
+    | true  -> put (e, elaborate_lent + index, lent_linear + state)
+    | false -> put (e, elaborate_lent + index, state)
+
 // What became of the counted inputs that the value in use took, the greatest number of
 // them. A name for a value that holds one is counted as the input was, so let y := x;
 // (y, y) uses x @ 1 as often as (x, x) does. A function has to say what it does with
@@ -22,11 +38,21 @@ let matched_duty := 139533
 
 let duty_held    := 1
 
-let duty_done    := 2
+let duty_linear  := 2
 
-let duty_moved   := 3
+let duty_done    := 3
 
-let duty_open    := 4
+let duty_moved   := 4
+
+let duty_open    := 5
+
+let carry_duty :=
+  | (e : bytes) (index : u32) : u32 -> (
+    let duty := match linear_payload e index with
+      | true  -> duty_linear
+      | false -> duty_held;
+    put (e, carried_duty, newer duty (get (e, carried_duty)))
+  )
 
 let lay_aside :=
   | (e : bytes) : u32 -> (
@@ -49,6 +75,12 @@ let inherit_duty :=
     | _ when index = binding_count e -> 0
     | _ -> (
       let _ := put (e, binding_row index + 8, state_counted);
+      let _ := match owing = duty_linear with
+        | false -> 0
+        | true  -> (
+          let mark := elaborate_lent + index;
+          put (e, mark, with_flag (get (e, mark)) lent_linear)
+        );
       inherit_duty e (index + 1) owing
     )
 
@@ -96,16 +128,18 @@ let hand_over :=
         | true  -> duty_open
         | false -> 0
       | _ when constructs b e head (find_local b e head) callee -> duty_held
-      | 2 -> 0
-      | 3 when copyable e result -> 0
-      | _                        -> duty_open;
-    match after with
-      | 4 -> unsupported e missing_expression (node_start b node)
-      | _ -> put (e, carried_duty, newer held after)
+      | _ when given = duty_done  -> 0
+      | _ when given = duty_moved -> match copyable e result with
+        | true  -> 0
+        | false -> duty_open
+      | _                         -> duty_open;
+    match after = duty_open with
+      | true  -> unsupported e missing_expression (node_start b node)
+      | false -> put (e, carried_duty, newer held after)
   )
 
 let erased_input :=
-  | (e : bytes) (index : u32) : bool -> get (e, elaborate_lent + index) = lent_erased
+  | (e : bytes) (index : u32) : bool -> loan_state e index = lent_erased
 
 // Say in an arrow how often it uses its input. By chapter 10 an erased argument may
 // skip no destruction and end no loan, so its type copies and holds none. A loan has no
@@ -200,7 +234,9 @@ let leave_inputs :=
         | _ when row_has word effect_async -> unsupported e missing_binder_type at
         | _ when flow_ended e              -> 0
         | _ when state % 4 = state_moved   -> 0
-        | _                                -> reject_rule e rule_usage at;
+        | _ when linear_payload e index ->
+          reject_because e reason_unused 0 rule_ownership at
+        | _                             -> reject_rule e rule_usage at;
       leave_inputs b e (index + 1) word
     )
 
@@ -269,6 +305,8 @@ let moved_again :=
   | (e : bytes) (index at : u32) : u32 -> (
     let ty := binding_type e index;
     match true with
+      | _ when linear_payload e index ->
+        reject_because e reason_moved 0 rule_ownership at
       | _ when mask_has (name_state e index) state_counted ->
         reject_rule e rule_usage at
       | _ when holds_kind e ty type_parameter -> unsupported e missing_generic at

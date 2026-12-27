@@ -101,7 +101,8 @@ let elaborate_resolution_base  := 99456
 let elaborate_checks := 102528
 
 // What the checker knows of a local beside its type: a byte for each binding, 1 once it
-// was lent exclusively and 2 once it never may be, see ownership.lyr, then how many
+// was lent exclusively, 2 once it never may be, 3 for an erased input, plus 4 for
+// the payload of a linear pattern (ownership.lyr and usages.lyr), then how many
 // comparisons the guards around the checker have left and their rows, conversions.lyr.
 let elaborate_lent           := 102532
 

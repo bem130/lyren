@@ -159,11 +159,13 @@ let open_scope :=
 let bind_element :=
   | (g b : bytes) (binding rest : u32) : u32 -> (
     let patterns := first_child b binding;
-    let pattern  := first_child b patterns;
-    let after    := next_sibling b patterns;
+    let pattern  := match opens_value b binding with
+      | true  -> linear_binder g b binding
+      | false -> first_child b patterns;
+    let after := next_sibling b patterns;
     match true with
       | _ when node_detail b binding = binding_with -> 0
-      | _ when opens_value b binding                -> bind_opening g b binding
+      | _ when pattern = 0 -> bind_opening g b binding
       | _ when opposite (node_kind b pattern = tree_name) ->
         lacking g lacking_expression (node_start b binding)
       | _ when node_kind b after = tree_signature ->

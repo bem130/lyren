@@ -17,15 +17,18 @@ let lower_match :=
     let local   := match node_kind b subject = tree_name with
       | true  -> find_local g b subject
       | false -> 0;
+    let first    := child_of b (sibling_of b (first_child b node));
     let borrowed := match local with
       | 0 -> false
-      | _ -> (
-        let first := child_of b (sibling_of b (first_child b node));
-        opened_slot g b (local_type g (local - 1)) first
-      );
-    match borrowed with
-      | true  -> match_sum g b node (local - 1)
-      | false -> match_value g b node
+      | _ -> opened_slot g b (local_type g (local - 1)) first;
+    let name := linear_binder g b first;
+    match true with
+      | _ when 0 < name -> (
+        let (ty, operand) := lower g b (first_child b node);
+        lower_only_arm g b ty operand first name
+      )
+      | _ when borrowed -> match_sum g b node (local - 1)
+      | _               -> match_value g b node
   )
 
 // The subject is evaluated once: a number, a text, a bool, an option or a sum that
@@ -90,7 +93,7 @@ let choose_value :=
       | false -> 0;
     let result := match true with
       | _ when generation_failed g -> (0, 0)
-      | _ when only                -> lower_only_arm g b ty operand first
+      | _ when only                -> lower_only_arm g b ty operand first 0
       | _ when lent                -> select_tag g b ty operand first at number false
       | _ when opens_slot ty       -> match_held g b ty operand first at number
       | _ when 0 < number          -> select_arm g b ty number  operand first at 1

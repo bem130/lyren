@@ -52,7 +52,7 @@ let mark_moved :=
     let noted := name_state e index / state_counted * state_counted;
     let _     := match noted with
       | 0 -> 0
-      | _ -> put (e, carried_duty, newer duty_held (get (e, carried_duty)));
+      | _ -> carry_duty e index;
     put (e, binding_row index + 8, noted + state_moved)
   )
 

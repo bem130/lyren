@@ -6,12 +6,12 @@
 // An exclusive loan may leave a pointer that writes long after the call, so
 // the mark of one stays as long as the binding.
 let lent_exclusively :=
-  | (e : bytes) (index : u32) : bool -> get (e, elaborate_lent + index) = 1
+  | (e : bytes) (index : u32) : bool -> loan_state e index = 1
 
 let mark_lent :=
-  | (e : bytes) (index at : u32) : u32 -> match get (e, elaborate_lent + index) with
+  | (e : bytes) (index at : u32) : u32 -> match loan_state e index with
     | 2 -> unsupported e missing_expression at
-    | _ -> put (e, elaborate_lent + index, mark_exclusive e (binding_name e index))
+    | _ -> set_lent e index (mark_exclusive e (binding_name e index))
 
 // A clause value runs any number of times, and what a guard proved of a local
 // around it has to hold for every run. So where one relies on that, the mark 2
@@ -21,7 +21,7 @@ let rely_on :=
     | false -> 0
     | true  -> match erased_input e index with
       | true  -> 0
-      | false -> put (e, elaborate_lent + index, 2)
+      | false -> set_lent e index 2
 
 // How a use treats a place. A consuming use moves the value unless it
 // copies. A loan leaves the owner in place. A value that a sequence

@@ -89,7 +89,8 @@ join these files in this order.
 24. [locals.lyr](locals.lyr) runs sequences, binds their locals and drops
     them when they end. An application runs there too, since the input
     of a pipeline waits for it as a hidden local. `drop x` is one, and
-    `linear x`, which is `x`. [retained.lyr](retained.lyr) drops the captures
+    `linear x`, which is `x`. Its [pattern](guards.lyr) moves the whole
+    subject to the new name. [retained.lyr](retained.lyr) drops the captures
     left by a future or a [clause called where it is made](calls.md).
 25. [sums.lyr](sums.lyr) constructs values of declared sums and gives a
     payload the widths that its declaration writes.

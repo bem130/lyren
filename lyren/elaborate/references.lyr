@@ -166,10 +166,13 @@ let size_as_typed :=
 // The parts of a pattern whose head is no constructor: a type of its own, as in
 // meters n, a numeral with its type, or a mistake.
 let bind_held :=
-  | (b e g : bytes) (head sized : u32) : u32 -> (
-    let _ := check_head b e head;
-    bind_payloads b e g head sized
-  )
+  | (b e g : bytes) (head sized : u32) : u32 -> match linear_head b e head with
+    // Opening a duty does not make the payload structurally smaller.
+    | true  -> bind_payloads b e g (next_sibling b head) sized
+    | false -> (
+      let _ := check_head b e head;
+      bind_payloads b e g head sized
+    )
 
 // A name with a written type or a usage is bound even when a constructor
 // is spelled the same, as cons is in (cons : (u32, lazy stream) -> stream).

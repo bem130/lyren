@@ -451,6 +451,12 @@ let names_linear :=
     | _ when local_place b v head          -> false
     | _                                    -> lookup_declaration b v head = 0
 
+// A pattern linear x takes the entire subject. A lone linear binds a name.
+let opens_linear :=
+  | (b v : bytes) (head argument : u32) : bool -> match argument with
+    | 0 -> false
+    | _ -> names_linear b v head
+
 // linear x is x. Its duty is a matter of types, which the checker has judged.
 let evaluate_linear :=
   | (b v : bytes) (argument at : u32) : u32 -> (
