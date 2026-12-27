@@ -1,0 +1,35 @@
+// attack: a write under a lock leaves out a state
+// source: own
+// expect: rejected type
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (
+  | s -> true
+) (| old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done)))
+
+let next : ref (mutex run) -> u32 / state :=
+  | m -> match mutex.try_lock m with
+    | ok held -> (
+      let g := mut held;
+      match mutex.get g with
+        | idle    -> (
+          let _ := mutex.write g done;
+          1
+        )
+        | running -> 2
+        | done    -> 3
+    )
+    | err _   -> 99
+
+let main :=
+  | () -> (
+    let first : run       := idle;
+    let m     : mutex run := mutex.new first;
+    let a := next m;
+    a * 10 + next m
+  )

@@ -1,6 +1,6 @@
 // attack: the second write goes back to what the first one replaced
 // source: own
-// expect: refused
+// expect: rejected type
 
 let phase := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
 

@@ -1,0 +1,21 @@
+// attack: the twin of outcome_literal_rest, a guard asks first
+// source: own
+// expect: value 0
+
+let few := refine u32 (| n -> n < 4)
+
+let take : few -> u32 :=
+  | n -> n
+
+let go : option u32 -> u32 :=
+  | r -> match r with
+    | some 1 -> 1
+    | none   -> 0
+    | some n -> (
+      match n < 4 with
+        | true  -> take n
+        | false -> 0
+    )
+
+let main :=
+  | () -> go (some 5)

@@ -1,6 +1,6 @@
 // attack: the turn of a pair does not go on
 // source: own
-// expect: refused
+// expect: rejected type
 
 let turn := refine (
   u32,

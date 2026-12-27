@@ -281,7 +281,7 @@ let reason_unproved := 50
 
 let reason_joined   := 51
 
-// Nothing proves that a number may follow the one in its place.
+// A value may not follow the one in its place, or nothing proves that it may.
 let reason_stepped := 52
 
 // The two fields of multiple are the residual target and divisor.

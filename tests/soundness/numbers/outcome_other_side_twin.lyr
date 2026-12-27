@@ -1,0 +1,15 @@
+// attack: the twin of outcome_other_side, err gives its number as it is
+// source: own
+// expect: value 9
+
+let few := refine u32 (| n -> n < 4)
+
+let take : few -> u32 :=
+  | n -> n
+
+let pick : result few u32 -> u32 :=
+  | ok n  -> take n
+  | err k -> k
+
+let main :=
+  | () -> pick (err 9)

@@ -249,15 +249,15 @@ let {pub} add_below : bytes -> u32 -> u32 :=
   | p end -> add p 3 end 0 0
 
 // Say that the program knows a free number or one below an end better than its steps.
-// The second word of these is one then.
+// The second word of these is one then. Of a product the first part tells it.
 let {pub} as_result : bytes -> u32 -> u32 :=
   | p step -> (
     let _ := match value_kind p step with
       | free     -> put4 (p, row_of step + 8, 1)
       | below    -> put4 (p, row_of step + 8, 1)
+      | pair     -> as_result p (first p step)
       | unread   -> 0
       | number   -> 0
-      | pair     -> 0
       | computed -> 0;
     step
   )
