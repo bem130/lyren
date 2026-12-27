@@ -264,9 +264,23 @@ let check_left_out : place -> u32 :=
     let _      := gives coda "some inputs\n" module module;
     let _      := gives coda "some inputs inputs\n" module module;
     let _      := gives coda "some inputs inputs dead\n" module less;
+    let _      := check_first_pass coda path;
     let _      := stops coda "write inputs\n" module "unsupported size";
     let _      := stops coda "some inputs nothing\n" module "unknown pass";
     stops coda "some inputs\n" (append module module) "P"
+  )
+
+// R6000 adds one unreachable function to r73. Its repeated literals put
+// the first pass over budget. Sharing them once lets all reach uncalled.
+// The calls of r74 have nothing to share, so it must still stop.
+let check_first_pass : u32 -> u32 -> u32 :=
+  | coda path -> (
+    let plain    := run_filter path (literal "r73");
+    let repeated := run_filter path (literal "R6000");
+    let _        := match improved coda "limits" (append (literal "all\n") plain) with
+      | refused _   -> fail "Coda refused the smaller module.\n"
+      | given small -> gives coda "all\n" repeated small;
+    stops coda "all\n" (run_filter path (literal "r74")) "unsupported size"
   )
 
 let gives : u32 -> bytes -> u32 -> u32 -> u32 :=

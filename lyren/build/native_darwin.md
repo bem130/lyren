@@ -445,9 +445,10 @@ makes the filter:
 Coda leaves ranges out of next_generate: unsupported size
 ```
 
-The filter does the same and is a little larger and slower. Any other refusal still
-stops Coda for this filter, and so does one of the whole list `all`, before its first
-pass. [tool_sizes.lyr](../../.x/tool_sizes.lyr) still limits the size.
+If the first pass of `all` exceeds the budget, there is no remaining list yet.
+The boot runs `write share` to merge duplicate computations and retries `all` once.
+A second refusal or any other error stops Coda for this filter.
+[tool_sizes.lyr](../../.x/tool_sizes.lyr) still limits the size.
 
 If a tool does something wrong, find out first whether Coda is the reason. This
 builds everything with `bind` and `link` and leaves the other install beside it:

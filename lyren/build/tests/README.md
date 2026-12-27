@@ -151,7 +151,10 @@ the lines that it left out.
 In December 2026 no line stands there. A module that is too large for one pass goes
 [without it](../native_darwin.md#a-pass-that-is-too-much), and a line of the output says
 so. `check_left_out` tries this with a module of the
-[writer of limits](../../../tests/compiler/coda/graph/limits.lyr).
+[writer of limits](../../../tests/compiler/coda/graph/limits.lyr). Before a list
+exists, `check_first_pass` compares `r73` with `R6000`, which has the same reachable
+code and 6,000 repeated literals. Only the latter needs an initial `share`.
+The calls in `r74` still exceed the budget after sharing and must stop.
 `check_floats` runs the reference rows of
 [floats](../../../coda/graph/floats.md) as programs of this machine, since no filter has
 floats. `check_references` does the same for [references](../../../coda/graph/references.md)

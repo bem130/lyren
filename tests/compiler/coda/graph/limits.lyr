@@ -1,5 +1,4 @@
-// Write a module that reaches one limit. The request is a letter and a
-// decimal number.
+// Write a module at a limit. The request is a letter and a decimal number.
 //
 //   f  functions           b  blocks of a function    v  values of a function
 //   c  cases of a switch   i  inputs of a block       o  operands of a return
@@ -10,6 +9,7 @@
 //   q  literals for which the pass `share` has one hash
 //   t  tests in a row, which all leave to one block if they fail
 //   r  functions with 128 calls, each for 128 results
+//   R  repeated literals in one more function after r73
 //   l  letters of a name   x  instructions of a block
 //   k  calls of a function with three blocks, beside much other code
 //   j  inputs of a block with 64 bits
@@ -20,22 +20,16 @@
 //   z  charges behind much other code, with calls of a light and of a heavier function
 //   a  charges in a block, and a test in front of it that can go around them
 //
-// Two capital letters stand for start data, which the memory just has room for.
-//   A  bytes of one segment    B  segments of one byte, each right behind the last one
-//
-// Three stand for imports.
+//   A  start bytes of one segment    B  consecutive segments of one byte
 //   C  imports without inputs    D  letters of one symbol
 //   E  imports with 128 inputs, all of them hidden words of 64 bits
 //   F  such inputs of one import
 //
-// Six stand for signatures.
 //   G  signatures in each other    H  inputs of one
 //   I  different ones as the types of inputs, ten in each function
 //   K  the same with 128 results each
 //   J  functions with different ones that no list of types names, with a reference each
 //   L  functions with 16,000 references to one that has 128 inputs and 128 results
-//
-// Two more letters are about the text around a module.
 //
 //   e  that many spaces and nothing else
 //   s  a small module with the byte of that number behind it
@@ -215,6 +209,11 @@ let content : u32 -> u32 -> u32 :=
       callers 1 count
     )
     | 115 -> functions 0 1 0
+    | 82  -> (
+      let _ := content 114 73;
+      let _ := write 44;
+      functions 74 75 count
+    )
     | 116 -> rows 0 count
     | 117 -> (
       let _ := open 0;
