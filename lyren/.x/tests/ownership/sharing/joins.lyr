@@ -1,0 +1,641 @@
+// MEM.SHARE - chapters 21, 26 and 29, closing and publication. See #3111.
+// A failed join discharges the other slots in argument order, including
+// successful results. A join that never starts drops as a product.
+
+// The caller owns the entire product and drops it in reverse order.
+let returned_product := (
+  id := "MEM.SHARE.136",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let w := arc.downgrade x;
+        let answers := (join (future x, future y)).await;
+        log "joined";
+        let alive := match arc.upgrade w with | some _ -> true | none -> false;
+        answers;
+        log "after";
+        (alive, match arc.upgrade w with | some _ -> true | none -> false)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("joined", "closed 2", "closed 1", "after"),
+    drops := ("drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+// The second child finishes first. Keep its result until both can move.
+let held_until_delivery := (
+  id := "MEM.SHARE.137",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let give_turn : () -> () / async
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let w := arc.downgrade y;
+        let answers := (join (future (give_turn (); x), future y)).await;
+        log "joined";
+        let alive := match arc.upgrade w with | some _ -> true | none -> false;
+        answers;
+        log "after";
+        (alive, match arc.upgrade w with | some _ -> true | none -> false)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(true, false)",
+    drops := ("drop", "drop", "main", "main"),
+    destroys := ("token", "token", "arc", "arc"),
+    native := pass,
+  ),
+)
+
+// Two held results precede the unstarted child when the third fails.
+let held_before_failure := (
+  id := "MEM.SHARE.138",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let refuse : u32 -> u32 / fail u32 := | n -> fail n
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let z := arc.new (token 3);
+        let t := arc.new (token 4);
+        let answer := with attempt (
+          (join (
+            future x,
+            future (y),
+            future (z; refuse 7),
+            future (log "unexpected"; t; u32 4),
+          )).await;
+          u32 0
+        );
+        log "after";
+        answer
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("closed 3", "closed 1", "closed 2", "closed 4", "after"),
+    drops := ("drop", "main", "drop", "main", "drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc", "token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+// The first slot holds a result, the second a frame and the fourth a future.
+let three_slot_states := (
+  id := "MEM.SHARE.139",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let give_turn : () -> () / async
+
+    let refuse : u32 -> u32 / fail u32 := | n -> fail n
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let z := arc.new (token 3);
+        let t := arc.new (token 4);
+        let answer := with attempt (
+          (join (
+            future x,
+            future (give_turn (); y),
+            future (z; refuse 7),
+            future (log "unexpected"; t; u32 4),
+          )).await;
+          u32 0
+        );
+        log "after";
+        answer
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("closed 3", "closed 1", "closed 2", "closed 4", "after"),
+    drops := ("drop", "main", "drop", "main", "drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc", "token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+// The first child fails on resumption. The others already returned handles.
+let failure_after_a_turn := (
+  id := "MEM.SHARE.140",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let give_turn : () -> () / async
+
+    let refuse : u32 -> u32 / fail u32 := | n -> fail n
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let z := arc.new (token 3);
+        let answer := with attempt (
+          (join (
+            future (give_turn (); x; refuse 9),
+            future y,
+            future z,
+          )).await;
+          u32 0
+        );
+        log "after";
+        answer
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("closed 1", "closed 2", "closed 3", "after"),
+    drops := ("drop", "main", "drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+let failure_before_siblings := (
+  id := "MEM.SHARE.141",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let refuse : u32 -> u32 / fail u32 := | n -> fail n
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let z := arc.new (token 3);
+        let result := with attempt ((join (
+          future (x; refuse 5),
+          future (log "unexpected"; y; u32 2),
+          future (log "unexpected"; z; u32 3),
+        )).await);
+        log "after";
+        result
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("closed 1", "closed 2", "closed 3", "after"),
+    drops := ("drop", "main", "drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+// An enclosing task loses its recipient while the join holds one success.
+let parent_cancelled := (
+  id := "MEM.SHARE.142",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let give_turn : () -> () / async
+
+    let refuse : u32 -> u32 / fail u32 := | n -> fail n
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let result := with attempt (with (scope 1) (
+          let child := fork (future (
+            (join (future x, future (log "start"; give_turn (); log "late"; y))).await;
+            log "returned";
+            u32 1
+          ));
+          let sibling := fork (future (refuse 9));
+          sibling.await + child.await
+        ));
+        log "after";
+        result
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("start", "closed 1", "closed 2", "after"),
+    drops := ("drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+let caught_by_child := (
+  id := "MEM.SHARE.143",
+  law := "R023",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let refuse : u32 -> u32 / fail u32 := | n -> fail n
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let result := (join (
+          future (with attempt (x; refuse 6)),
+          future (y; u32 2),
+        )).await;
+        log "after";
+        result
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(err 6, 2)",
+    drops := ("drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+// The last weak release frees the slot without running the destructor again.
+let held_weak := (
+  id := "MEM.SHARE.144",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let give_turn : () -> () / async
+
+    let refuse : u32 -> u32 / fail u32 := | n -> fail n
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let w := arc.downgrade x;
+        x;
+        let answer := with attempt (
+          (join (
+            future w,
+            future (give_turn (); y; refuse 3),
+          )).await;
+          u32 0
+        );
+        log "after";
+        answer
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("closed 1", "closed 2", "after"),
+    drops := ("drop", "drop", "main", "main"),
+    destroys := ("token", "token", "arc", "arc"),
+    native := pass,
+  ),
+)
+
+// A number with a handle tag still has no release action.
+let number_in_result := (
+  id := "MEM.SHARE.145",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let give_turn : () -> () / async
+
+    let refuse : u32 -> u32 / fail u32 := | n -> fail n
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let result := with attempt (
+          (join (
+            future (x; u32 536870913),
+            future (give_turn (); y; refuse 8),
+          )).await
+        );
+        log "after";
+        result
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "err 8",
+    drops := ("drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+// The held result and the failing child own the same payload.
+let shared_slot := (
+  id := "MEM.SHARE.146",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let give_turn : () -> () / async
+
+    let refuse : u32 -> u32 / fail u32 := | n -> fail n
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.clone x;
+        let w := arc.downgrade x;
+        let answer := with attempt (
+          (join (future x, future (give_turn (); y; refuse 8))).await;
+          u32 0
+        );
+        log "after";
+        (answer, match arc.upgrade w with | some _ -> true | none -> false)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(err 8, false)",
+    drops := ("drop", "main"),
+    destroys := ("token", "arc"),
+    native := pass,
+  ),
+)
+
+// The result type owns a handle. The failure has no handle to release.
+let no_value_on_failure := (
+  id := "MEM.SHARE.147",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let give_turn : () -> () / async
+
+    let stop : u32 -> arc token / log, fail u32 := | n -> fail n
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let answer := with attempt (
+          (join (
+            future (give_turn (); x; stop 4),
+            future y,
+          )).await;
+          u32 0
+        );
+        log "after";
+        answer
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "err 4",
+    drops := ("drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+let local_handles := (
+  id := "MEM.SHARE.148",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let give_turn : () -> () / async
+
+    let main :=
+      | () -> (
+        let x := rc.new (token 1);
+        let y := rc.new (token 2);
+        let jobs := (future (give_turn (); x; u32 1), future (y; u32 2));
+        let wait := join jobs;
+        log "ready";
+        let result := wait.await;
+        log "after";
+        result
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("ready", "closed 2", "closed 1", "after"),
+    drops := ("drop", "main", "drop", "main"),
+    destroys := ("token", "rc", "token", "rc"),
+    native := pass,
+  ),
+)
+
+let labels_after_move := (
+  id := "MEM.SHARE.149",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let give_turn : () -> () / async
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let jobs := (left := future (give_turn (); x; u8 3), right := future (y; u8 9));
+        let pair := (join jobs).await;
+        (pair.right, pair.left)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(9, 3)",
+    drops := ("drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+let one_result := (
+  id := "MEM.SHARE.150",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let main :=
+      | () -> (
+        let x := rc.new (token 1);
+        let jobs := join (future x,);
+        log "ready";
+        let result := jobs.await;
+        log "joined";
+        result;
+        log "after";
+        u32 4
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("ready", "joined", "closed 1", "after"),
+    drops := ("drop", "main"),
+    destroys := ("token", "rc"),
+    native := pass,
+  ),
+)
+
+let never_awaited := (
+  id := "MEM.SHARE.151",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let f := join (future (log "unexpected"; x), future y);
+        log "after";
+        u32 0
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("after", "closed 2", "closed 1"),
+    drops := ("drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+let failed_argument := (
+  id := "MEM.SHARE.152",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let refuse : u32 -> u32 / fail u32 := | n -> fail n
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let answer := with attempt (
+          (join (
+            future x,
+            (refuse 3; future (u32 2)),
+          )).await;
+          u32 0
+        );
+        log "after";
+        answer
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("closed 1", "after"),
+    drops := ("drop", "main"),
+    destroys := ("token", "arc"),
+    native := pass,
+  ),
+)
+
+let failed_before_await := (
+  id := "MEM.SHARE.153",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let refuse : u32 -> u32 / fail u32 := | n -> fail n
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let answer := with attempt (
+          let f := join (future x, future y);
+          refuse 5;
+          f.await;
+          u32 0
+        );
+        log "after";
+        answer
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("closed 2", "closed 1", "after"),
+    drops := ("drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+let duplicate_capture := (
+  id := "MEM.SHARE.154",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        (join (future x, future x)).await;
+        u32 1
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := use_after_move,
+    at := (line := 8, text := "x)).await"),
+    message := "The first future took the handle. Clone it to make a second owner.",
+  ),
+)

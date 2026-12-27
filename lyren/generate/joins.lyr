@@ -18,12 +18,14 @@ let join_point     := 65536
 
 let joins_register := 2740
 
-// A race retains the layout and drop action of a product. Use the
-// bit above lent_mark so an ordinary tuple never becomes awaitable.
+// A group retains the layout and drop action of a product. Mark the
+// operation above lent_mark so an ordinary tuple never becomes awaitable.
 let race_mark := 2097152
 
-let packed_race :=
-  | (ty : u32) : bool -> ty - type_product_base - race_mark < lent_mark
+let join_mark := 4194304
+
+let packed_as :=
+  | (ty mark : u32) : bool -> ty - type_product_base - mark < lent_mark
 
 let children_own :=
   | (g : bytes) (child stop : u32) : bool -> match true with
@@ -31,21 +33,24 @@ let children_own :=
     | _ when owns_storage g (load_word g (task_record child + 8)) -> true
     | _ -> children_own g (child + 1) stop
 
-// A record alone cannot discharge a capture if the race is never
+// A record alone cannot discharge a capture if the group is never
 // polled. Keep the concrete futures as a product until the await takes
 // it. Its ordinary unwind action releases them in reverse order.
-let keep_race :=
-  | (g b : bytes) (whole count at : u32) : (u32, u32) -> (
-    let words := race_parts g (whole + 1) (whole + 1 + count) 0 at;
+let keep_group :=
+  | (g b : bytes) (whole word count owner at : u32) : (u32, u32) -> (
+    let words := group_parts g (whole + 1) (whole + 1 + count) 0 at;
     match generation_failed g with
       | true  -> (0, 0)
       | false -> (
-        let ty := close_product g 0 count lacking_expression at;
-        (ty + race_mark, gather_words g b words at)
+        let ty   := close_product g owner count lacking_expression at;
+        let mark := match word = word_join with
+          | true  -> join_mark
+          | false -> race_mark;
+        (ty + mark, gather_words g b words at)
       )
   )
 
-let race_parts :=
+let group_parts :=
   | (g : bytes) (child stop words at : u32) : u32 -> match true with
     | _ when child = stop        -> words
     | _ when generation_failed g -> words
@@ -57,36 +62,58 @@ let race_parts :=
         | false -> (
           let _    := wait_part g ty at;
           let more := push_words g ty (load_word g (record + 12)) 0 0 at;
-          race_parts g (child + 1) stop (words + more) at
+          group_parts g (child + 1) stop (words + more) at
         )
     )
 
-// Rebuild the child records where the race runs, using its current operands.
-let await_race :=
-  | (g b : bytes) (ty operand node at : u32) : (u32, u32) -> (
+// Rebuild the child records where the group runs, using its current operands.
+let await_group :=
+  | (g b : bytes) (word ty operand node at : u32) : (u32, u32) -> (
     let whole := task_register g 12;
     let count := part_count g ty;
     let _     := hold_product g b ty operand node 0 0 count at;
-    let _     := record_group g whole word_race count 0 node at;
+    let _     := record_group g whole word count (record_owner g ty) node at;
     match generation_failed g with
       | true  -> (0, 0)
       | false -> await_task g b whole at
   )
 
-// A first child that cannot pause wins even on failure. Its siblings
-// never start. Stack their actions backwards so both exits drop them
-// in argument order, as join_free does for a race with frames.
-let hold_losers :=
+// One unwind entry per child, in reverse so failure drops the slots
+// in argument order. In a race only the unstarted losers need entries.
+let hold_slots :=
   | (g : bytes) (child stop at : u32) : u32 -> match true with
     | _ when child = stop        -> 0
     | _ when generation_failed g -> 0
     | _ -> (
       let record := task_record (stop - 1);
       let ty     := load_word g (record + 8);
-      let _      := match owned ty with
-        | false -> 0
-        | true  -> push_unwind g (drop_action ty) (load_word g (record + 12)) at;
-      hold_losers g child (stop - 1) at
+      let _      := push_unwind g (held_action ty) (load_word g (record + 12)) at;
+      hold_slots g child (stop - 1) at
+    )
+
+// The slot is empty while the child runs. Its result replaces the
+// future in that same slot, below the words waiting for the tuple.
+let child_results :=
+  | (g b : bytes) (child stop entry words at : u32) : u32 -> match true with
+    | _ when child = stop        -> words
+    | _ when generation_failed g -> words
+    | _ -> (
+      let _ := forget_entry g entry;
+      let (ty, operand) := await_child g b child at;
+      let _    := store_word g (unwind_record entry) (held_action ty);
+      let _    := store_word g (unwind_record entry + 4) operand;
+      let more := join_part g ty operand at;
+      child_results g b (child + 1) stop (entry - 1) (words + more) at
+    )
+
+let join_part :=
+  | (g : bytes) (ty operand at : u32) : u32 -> match generation_failed g with
+    | true  -> 0
+    | false -> (
+      let _ := match is_counted ty with
+        | true  -> wait_part g ty at
+        | false -> keep_part g ty lacking_expression at;
+      push_words g ty operand 0 0 at
     )
 
 // The first child of a race that does not pause wins before the others start.
@@ -191,7 +218,7 @@ let run_rounds :=
     let count := load_word g (task_record task + 8);
     let _     := set_pause_register g joins_register 1;
     let made  := load_word g 36 + 1;
-    let first := start_children g b (task + 1) (task + 1 + count) (word = 1) at;
+    let first := start_children g b (task + 1) (task + 1 + count) at;
     let block := fresh_variable g at;
     let _     := emit_binding g block;
     let _     := emit_text    g "join_new m ";
@@ -226,7 +253,7 @@ let unbind_from :=
 // The operand of a record names the block of its child from here on. Return the record
 // of the first child.
 let start_children :=
-  | (g b : bytes) (child stop : u32) (race : bool) (at : u32) : u32 -> match true with
+  | (g b : bytes) (child stop at : u32) : u32 -> match true with
     | _ when child = stop        -> child
     | _ when generation_failed g -> child
     | _ -> (
@@ -234,27 +261,30 @@ let start_children :=
       let known  := load_word g (record + 8);
       let _      := match is_task known with
         | true  -> lacking g lacking_expression at
-        | false -> start_child g b record known race at;
-      let _ := start_children g b (child + 1) stop race at;
+        | false -> start_child g b record known at;
+      let _ := start_children g b (child + 1) stop at;
       child
     )
 
 let start_child :=
-  | (g b : bytes) (record known : u32) (race : bool) (at : u32) : u32 ->
+  | (g b : bytes) (record known at : u32) : u32 ->
     match is_stored known with
       | true  -> lacking g lacking_expression at
       | false -> (
         let _ := match main_reaches g (shape_code g known - 1) with
           | true  -> 0
           | false -> lacking g lacking_expression at;
-        let (frame, given) := start_frame g b known (load_word g (record + 12)) race at;
+        let (frame, given) := start_frame g b known (load_word g (record + 12)) true at;
         let child := fresh_variable g at;
         let _     := emit_binding  g child;
         let _     := emit_text     g "child_new m ";
         let _     := emit_variable g frame;
         let _     := emit_byte     g 32;
         let _     := emit_decimal g (further_words given);
-        let _     := emit_byte g 59;
+        let _     := match is_counted given with
+          | true  -> emit_text g " 1"
+          | false -> emit_text g " 0";
+        let _ := emit_byte g 59;
         store_word g (record + 12) child
       )
 
@@ -282,10 +312,7 @@ let kept_results :=
     | _ -> (
       let known := child_type g b (load_word g (task_record (child + i) + 8)) at;
       let (ty, operand) := kept_result g known block (i + 3) at;
-      let more := match generation_failed g with
-        | true  -> 0
-        | false -> push_words g ty operand 0 0 at;
-      let _ := keep_part g ty lacking_expression at;
+      let more := join_part g ty operand at;
       kept_results g b child block count (i + 1) (words + more) at
     )
 
@@ -330,13 +357,15 @@ let emit_joins_runtime :=
       emit_rounds_runtime g
     )
 
-// join_free drops what each child without a result holds, in the order of the product.
+// A child has no queue link. Word 2 marks a counted result until
+// child_pair transfers it. Only a successful child can hold that handle.
 let emit_children_runtime :=
   | (g : bytes) : u32 -> (
     let _ := emit_text g "\nlet child_new :=\n";
-    let _ := emit_text g "  | (m : bytes) (frame further : u32) : u32 -> (\n";
+    let _ := emit_text g "  | (m : bytes) (frame further counted : u32) : u32 -> (\n";
     let _ := emit_text g "    let child := block_zeros m (further + 9);\n";
     let _ := emit_text g "    let _     := block_put m child 0 frame;\n";
+    let _ := emit_text g "    let _     := block_put m child 2 counted;\n";
     let _ := emit_text g "    let _     := block_put m child 5 (word_at m 0);\n";
     let _ := emit_text g "    let _     := block_put m child 8 further;\n    child\n";
     let _ := emit_text g "  )\n\nlet child_run :=\n";
@@ -348,8 +377,10 @@ let emit_children_runtime :=
     let _ := emit_text g "    let _ := block_put m child 5 (word_at m 0);\n";
     let _ := emit_text g "    let _ := set_word m 0 provider;\n    (status, value)\n";
     let _ := emit_text g "  )\n\nlet child_pair :=\n";
-    let _ := emit_text g "  | (m : bytes) (block i : u32) : (u32, u32) ->\n";
-    let _ := emit_text g "    task_pair m (block_word m block i)\n\n";
+    let _ := emit_text g "  | (m : bytes) (block i : u32) : (u32, u32) -> (\n";
+    let _ := emit_text g "    let child := block_word m block i;\n";
+    let _ := emit_text g "    let _ := block_put m child 2 0;\n";
+    let _ := emit_text g "    task_pair m child\n  )\n\n";
     let _ := emit_text g "let join_new :=\n";
     let _ := emit_text g "  | (m : bytes) (word count : u32) : u32 -> (\n";
     let _ := emit_text g "    let block := block_new m (count + 3);\n";
@@ -362,7 +393,10 @@ let emit_children_runtime :=
     let _ := emit_text g "    | false -> block_drop m block\n    | true  -> (\n";
     let _ := emit_text g "      let child := block_word m block (i + 3);\n";
     let _ := emit_text g "      let _     := match block_word m child 1 with\n";
-    let _ := emit_text g "        | 2 -> 0\n        | _ -> (\n";
+    let _ := emit_text g "        | 2 -> match block_word m child 6 with\n";
+    let _ := emit_text g "          | 0 when block_word m child 2 = 1 ->\n";
+    let _ := emit_text g "            count_release m (block_word m child 7)\n";
+    let _ := emit_text g "          | _ -> 0\n        | _ -> (\n";
     let _ := emit_text g "          let (_, _) := child_run m child 1;\n";
     let _ := emit_text g "          0\n        );\n";
     let _ := emit_text g "      let _ := block_drop m child;\n";

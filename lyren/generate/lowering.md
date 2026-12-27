@@ -406,8 +406,8 @@ value. Status 1 means it failed and already dropped what it held.
   function value takes it instead. Only that body tells, so the unit is lowered
   again then, see [taken.lyr](taken.lyr). The type says how the owners drop where
   nothing calls the function. A provider and a handler are unsupported `input`. So
-  is `head (cons (3, nil))`, whose loan would outlive the list. A task or a child
-  of `join` that holds an owner is unsupported `expression`.
+  is `head (cons (3, nil))`, whose loan would outlive the list. See
+  [counted owners](counts.md) for captures in tasks and local groups.
 - **Held elements.** A clause that only reads `xs[1]` or `s.r[1]`, with numerals alone,
   may outlive the owner, so it holds a copy of that element and no loan, see
   [copied_parts.lyr](copied_parts.lyr). Each path that it spells is one of its 8 values.
@@ -435,15 +435,14 @@ value. Status 1 means it failed and already dropped what it held.
   every arm with it. So `pick m` beside `add 1` gives `add 1`, whichever arm
   comes first.
 - **Futures.** `future e` is the value of the clause `| -> e`: its type names `e`
-  and its words are the copies of the locals that `e` names. So making one runs
-  and requests nothing, and one that nothing awaits leaves no trace. `f.await`
+  and its words are the captures of `e`. Making one runs no child code.
+  A future that nothing awaits drops any owners it captured. `f.await`
   calls the code of `f` with these words, under the provider that serves at the
   await, as [chapter 28](../.x/spec/28-computation.md#suspension) asks, so the box
   of `future (box 1)` comes from the provider around the await. The
   call runs to its end unless it [pauses](turns.md), and an await that ends a
-  body is a tail call. What a function value may not do holds for a future too:
-  one that names an owner is unsupported `input`. Two of them in the arms of a match are
-  a place too.
+  body is a tail call. A named tuple keeps the concrete shapes of its
+  futures so each child can start or release its own captures.
 - **Tasks.** `fork f` in `with scope (e)` writes nothing: which tasks wait is known
   where each step is written, so the generator keeps a record of each task and its
   value holds no word. As in the evaluator, the await of a task that waits calls all
@@ -456,15 +455,17 @@ value. Status 1 means it failed and already dropped what it held.
   are unsupported `expression`. So is a task whose result owns storage. A `fork`
   outside of a scope is unsupported `handler`, and a task in the value of its scope
   is rejected for `region`.
-- **Joins.** `join (f, g)` and `race (f, g)` write nothing either: a record names the
-  children, whose words stay where they are. The await of a join calls each child in
+- **Joins.** `join (f, g)` and `race (f, g)` keep records of the children.
+  A group that owns storage keeps the futures in a movable product until
+  the await builds the records. The await of a join calls each child in
   its order, or awaits one that is a task or another join, and puts the results in a
   row as a tuple. That of a race calls the first child alone. Only children that
   [pause](turns.md#children-that-pause) take turns. A race has the type that every
   child gives. Where the generator reads another type for one of them, as for
   `race (future 1, future (u8 2))`, the race is unsupported `expression`. So is one
-  with a join behind its first child, a result that owns storage, and a join that an
-  arm, an `attempt` or a function gives.
+  with a join behind its first child. A child can return a direct `rc` or
+  `arc`. A join that an arm, an `attempt` or a function gives is still limited
+  by the scope of its records.
 - **Recursion.** A call of a function whose typing is still running, its
   own or that of a function it calls, needs the callee's result type
   written, in its clause or its signature. Without one the call is

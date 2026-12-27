@@ -412,6 +412,7 @@ ownership/sharing/cleanup.lyr
 ownership/sharing/counts.lyr
 ownership/sharing/guards.lyr
 ownership/sharing/handles.lyr
+ownership/sharing/joins.lyr
 ownership/sharing/mutexes.lyr
 ownership/sharing/races.lyr
 ownership/sharing/transfers.lyr

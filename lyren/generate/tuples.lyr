@@ -89,7 +89,7 @@ let value_onto :=
         )
   )
 
-// A named tuple can supply the children of a race. Keep each future's
+// A named tuple can supply the children of a join or race. Keep each future's
 // concrete shape to start its frame and drop any captures it owns.
 let tuple_future :=
   | (g b : bytes) (ty : u32) (tuple : bool) : bool -> match true with

@@ -266,17 +266,16 @@ let start_task :=
 // A frame that starts the code of a future holds the words of the future. Return its
 // variable and the type of the result.
 let start_frame :=
-  | (g b : bytes) (known operand : u32) (race : bool) (at : u32) : (u32, u32) -> (
+  | (g b : bytes) (known operand : u32) (in_group : bool) (at : u32) : (u32, u32) -> (
     let index := shape_code g known - 1;
     let given := function_type g b index at;
     let _     := note_call g index at;
     let _     := mark_callee g index;
     let _     := refuse_pause g index pause_scopes at;
-    // A race stops at its first terminal child. Only that child can
-    // have a result and the await takes its handle before join_free.
+    // Only local groups can retire a held handle if another child fails.
     let _ := match true with
       | _ when copies_result g given -> 0
-      | _ when is_counted given -> match race with
+      | _ when is_counted given -> match in_group with
         | true  -> 0
         | false -> lacking g lacking_expression at
       | _                       -> lacking g lacking_expression at;

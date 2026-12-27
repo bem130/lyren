@@ -24,7 +24,10 @@ where it is made, each owner that its body consumes, and lends the
 owners that it only lends. The image does not carry that decision, so
 the evaluator finds it again where it can. Returning a captured owner by
 name moves it out, both in `future x` and as the last expression of
-`future (give_turn (); x)`. A bare statement `x;` consumes and drops it
+`future (give_turn (); x)`. In a [nested future](../.x/tests/ownership/sharing/joins.lyr)
+the inner body determines which expression returns the owner. The outer
+body still determines which local names are in scope.
+A bare statement `x;` consumes and drops it
 instead. For a call of a declared function, a `ref` or `mut` input lends
 the argument and any other input consumes it. If there are several
 clauses, all must lend or all must take that input. `cell.set` lends the

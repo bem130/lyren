@@ -101,3 +101,9 @@ In a [local race](turns.md#children-that-pause) each future keeps its
 handles until it runs or is cancelled. The [race program](../../tests/compiler/program/count_race.lyr)
 checks that the losing handle drops before the caller can use the winner.
 The winner still admits a weak upgrade until the caller releases it.
+
+In the [join program](../../tests/compiler/program/count_join.lyr) the
+first child has returned a handle and the second has paused when the
+third fails. The fourth never starts. The failing child drops its own
+handle first. The join releases handles 1, 2 and 4 in order before the
+caller catches the failure. A weak upgrade of handle 1 then fails.

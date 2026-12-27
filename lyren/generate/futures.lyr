@@ -41,8 +41,9 @@ let run_future :=
     let (ty, operand) := lower g b atom;
     let _ := store_word g 100 whole;
     match true with
-      | _ when is_task ty     -> await_task g b (ty - type_task_base) at
-      | _ when packed_race ty -> await_race g b ty operand atom at
+      | _ when is_task ty             -> await_task g b (ty - type_task_base) at
+      | _ when packed_as ty join_mark -> await_group g b word_join ty operand atom at
+      | _ when packed_as ty race_mark -> await_group g b word_race ty operand atom at
       | _ ->
         run_code g b (known_future g b ty at) operand (next_sibling b atom) at
   )
@@ -102,8 +103,8 @@ let run_code :=
 // join (f, g) and race (f, g) make one future of several, which has a record too, in
 // the state that names its word and with the number of its children in place of a
 // type. Their records follow it, each in the state of a child. Like a task such a
-// future stays in the arm or the function that made it. A race with owned
-// captures keeps the children as a value until await, see keep_race.
+// future stays in the arm or the function that made it. An owning group
+// keeps the children as a value until await, see keep_group.
 let task_waits := 0
 
 let task_ran   := 1
@@ -241,7 +242,7 @@ let keep_record :=
       )
   )
 
-// Collect the futures without running them. A race that owns storage has
+// Collect the futures without running them. A group that owns storage has
 // to move with its captures even if nothing awaits it.
 let gather_futures :=
   | (g b : bytes) (word argument at : u32) : (u32, u32) -> (
@@ -262,9 +263,7 @@ let gather_futures :=
     match true with
       | _ when generation_failed g -> (0, 0)
       | _ when children_own g (whole + 1) (whole + 1 + count) ->
-        match word = word_race with
-          | true  -> keep_race g b whole count at
-          | false -> not_lowered g at
+        keep_group g b whole word count owner at
       | _ -> (
         let _ := record_group g whole word count owner argument at;
         (type_task_base + whole, 0)
@@ -448,29 +447,18 @@ let join_children :=
   | (g b : bytes) (task at : u32) : (u32, u32) -> (
     let count := load_word g (task_record task + 8);
     let owner := load_word g (task_record task + 12);
-    let words := child_results g b (task + 1) (task + 1 + count) 0 at;
+    let _     := hold_slots g (task + 1) (task + 1 + count) at;
+    let words := child_results g b (task + 1) (task + 1 + count) (unwind_count g) 0 at;
     match true with
       | _ when generation_failed g -> (0, 0)
       | _ when count = 0           -> (type_unit, 0)
       | _ -> (
-        let ty := close_product g owner count lacking_expression at;
-        (ty, gather_words g b words at)
+        let ty    := close_product g owner count lacking_expression at;
+        let value := gather_words g b words at;
+        let _     := pop_unwind g count;
+        (ty, value)
       )
   )
-
-// The words of the results wait on the unwind stack. Return how many there are.
-let child_results :=
-  | (g b : bytes) (child stop words at : u32) : u32 -> match true with
-    | _ when child = stop        -> words
-    | _ when generation_failed g -> words
-    | _ -> (
-      let (ty, operand) := await_child g b child at;
-      let more := match generation_failed g with
-        | true  -> 0
-        | false -> push_words g ty operand 0 0 at;
-      let _ := keep_part g ty lacking_expression at;
-      child_results g b (child + 1) stop (words + more) at
-    )
 
 let await_child :=
   | (g b : bytes) (child at : u32) : (u32, u32) -> (
@@ -494,7 +482,7 @@ let race_children :=
       | _ when takes_turns g (task + 1) -> failed_pair (lacking g lacking_expression at)
       | _ -> (
         let base := unwind_count g;
-        let _    := hold_losers g (task + 2) (task + 1 + count) at;
+        let _    := hold_slots g (task + 2) (task + 1 + count) at;
         let (ty, operand) := await_child g b (task + 1) at;
         let _ := drop_above g base at;
         match others_give g b (task + 2) (task + 1 + count) ty at with

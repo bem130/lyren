@@ -43,10 +43,10 @@ failure.
 
 ## Children that pause
 
-A local `race` can take futures that own [counted handles](counts.md).
-As the arguments are evaluated, each completed future goes on the unwind
-stack in case the next argument fails. [keep_race](joins.lyr) packs their
-captures into one product. Moving the race moves the product. Dropping it
+A local `join` or `race` can take futures that own [counted handles](counts.md).
+As the arguments are evaluated, each newly built future goes on the unwind
+stack in case the next argument fails. [keep_group](joins.lyr) packs their
+captures into one product. Moving the group moves the product. Dropping it
 before `.await` releases the children in reverse order without starting them.
 
 If a child of a `join`, or the first one of a `race`, may pause, all children lie in the
@@ -56,6 +56,19 @@ gives the status 3 with the block of the children as the frame. So the function 
 awaits them has a point there as at any other call, and `resume` runs the next round.
 Once the scope is decided, the results become variables, and the children that are left
 go on with a failure, as above.
+
+In a `join` a child can return a handle before another child fails. Each
+slot then owns either a waiting future, a suspended frame or a completed
+result. [Closing the join](../.x/spec/29-concurrency.md#closing-and-publication)
+on failure or cancellation drops the slots in argument order. On success
+the caller takes the results as one tuple, including any field labels.
+
+Without pauses the unwind stack has one entry per child in reverse order.
+The entry is empty while the child runs and takes its result on success.
+With pauses, word 2 of the child block marks a counted result. A child
+has no queue link there. `child_pair` clears the mark on transfer, so
+`join_free` releases only successful results that still belong to the join.
+The [join cases](../.x/tests/ownership/sharing/joins.lyr) exercise both paths.
 
 If the first child of a `race` never pauses, it wins before the others start.
 The caller stacks the other children in reverse order and calls the first
@@ -339,10 +352,12 @@ the events that the evaluator has.
 
 ## What is unsupported
 
-An owned capture beyond texts in a `join`, or a `race` that combines
-such a capture with a forked task, is an unsupported `expression`.
+A `join` or `race` that combines an owned capture beyond texts with a
+forked task is an unsupported `expression`. A join can hold a direct
+counted result, including a weak one. A child returning a container of
+handles remains unsupported.
 The [limits of `attempt`](README.md#not-yet) also apply while assembling
-the race. If a later argument fails before moving an outer handle, the
+the group. If a later argument fails before moving an outer handle, the
 failure and success paths can disagree on which handles are still live.
 
 A pause is an unsupported `expression`
