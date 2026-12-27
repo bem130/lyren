@@ -107,9 +107,24 @@ The checker follows a final call and a final `let p := value; p` when
 the use names that very binding. It never follows an earlier initializer
 across [a write](../../tests/soundness/ownership/arenas_forwarded_changed.lyr).
 
+A [recursive call](../.x/tests/ownership/allocation/turns.lyr) can also
+give a known order. Consider a function with one `u32` input and two
+providers, in any order. Its body matches the word directly with two
+unguarded arms. In [this example](../../tests/compiler/placement/values/call_changing.lyr),
+`turn n r s` returns `both r s` at zero and calls `turn (n - 1) s r`
+otherwise. Only odd counts reverse the order. The checker and generator
+use the parity of the literal without expanding the recursive calls.
+
+If the step [keeps the order](../../tests/soundness/ownership/arenas_turn_stable_twin.lyr),
+every successful call has the order of the zero arm, even when the
+count is unknown. Both cases require a direct call to the same function
+that passes each provider once and subtracts one from the matched word.
+A [different decrement](../../tests/soundness/ownership/arenas_turn_stride.lyr)
+or another possible exit prevents this inference.
+
 These rules need a known source for every box and a payload that keeps
-no storage. A local callee, an unknown selector or an undecided guard
-still requires the conservative check below. Even a known arm may call
+no storage. A local callee or an undecided choice of order still
+requires the conservative check below. Even a known arm may call
 [a helper with an unknown order](../../tests/soundness/ownership/arenas_called_joined.lyr).
 
 ## What is unsupported

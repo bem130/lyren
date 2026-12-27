@@ -1,4 +1,5 @@
-// A direct call can choose a match arm when a u32 input is a literal.
+// Select a result arm for a direct call on a literal u32 or a
+// countdown that passes its providers unchanged.
 // Both the checker and the generator use the same first-match rule. They
 // supply the binding test, numeral reader and work limit for their phase.
 // Zero means that the call must keep the union of all possible arms.
@@ -6,7 +7,14 @@ let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
 
-let literal_arm : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+// A single step of a countdown can keep two providers in order or
+// exchange them. The positions start at zero among all three inputs.
+let arm_order := (
+  | input_order
+  | swapped_inputs (u32, u32)
+)
+
+let result_arm : bytes -> bytes -> u32 -> u32 -> u32 -> (u32, arm_order) :=
   | b state input argument body -> (
     let binding := match node_kind b body with
       | 10 -> first_child b body
@@ -18,23 +26,123 @@ let literal_arm : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
       | 0 -> 0
       | _ -> first_child b decision;
     match true with
-      | _ when subject = 0 -> 0
-      | _ when opposite (node_with b decision 17 0)                -> 0
-      | _ when opposite (node_kind b subject = tree_name)          -> 0
-      | _ when opposite (selector_visible b state binding subject) -> 0
+      | _ when subject = 0 -> (0, input_order)
+      | _ when opposite (node_with b decision 17 0)                -> (0, input_order)
+      | _ when opposite (node_kind b subject = tree_name)          -> (0, input_order)
+      | _ when opposite (selector_visible b state binding subject) -> (0, input_order)
       | _ -> (
         let number := selector_literal b state input argument subject 0;
-        let (known, value) := match number with
-          | 0 -> (false, 0)
-          | _ -> selector_word b number;
-        match known with
-          | false -> 0
-          | true  -> (
-            let first := first_child b (next_sibling b subject);
-            matching_arm b state first subject value
-          )
+        let first  := first_child b (next_sibling b subject);
+        match true with
+          | _ when number = 0 -> (0, input_order)
+          | _ when first = 0  -> (0, input_order)
+          | _ -> choose_result b state input subject first binding number
       )
   )
+
+// Every successful countdown returns through the zero arm. An exchange
+// needs the parity of the count. An unchanged order needs no literal.
+let choose_result :
+  bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> (u32, arm_order) :=
+  | b state input subject first binding number -> (
+    let (literal, value) := selector_word b number;
+    let (known, order) := match binding with
+      | 0 -> countdown_arm b state input subject first (next_sibling b first)
+      | _ -> (false, input_order);
+    match true with
+      | _ when opposite known   -> match literal with
+        | true  -> (matching_arm b state first subject value, input_order)
+        | false -> (0, input_order)
+      | _ when opposite literal -> match order with
+        | input_order      -> (first, input_order)
+        | swapped_inputs _ -> (0,     input_order)
+      | _ when value % 2 = 0    -> (first, input_order)
+      | _                       -> (first, order)
+  )
+
+// Require exactly two unguarded arms, 0 and _, with a direct self call.
+let countdown_arm :
+  bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> (bool, arm_order) :=
+  | b state input subject first arm -> match true with
+    | _ when arm = 0                -> (false, input_order)
+    | _ when 0 < next_sibling b arm -> (false, input_order)
+    | _ -> (
+      let base := first_child b first;
+      let step := first_child b arm;
+      let (literal, zero) := selector_word b (first_child b base);
+      let call := unwrapped b (next_sibling b step);
+      let head := first_child b call;
+      match true with
+        | _ when opposite literal -> (false, input_order)
+        | _ when 0 < zero         -> (false, input_order)
+        | _ when 0 < next_sibling b (first_child b base)  -> (false, input_order)
+        | _ when 0 < next_sibling b (first_child b step)  -> (false, input_order)
+        | _ when 0 < next_sibling b (next_sibling b base) -> (false, input_order)
+        | _ when 0 < next_sibling b (next_sibling b step) -> (false, input_order)
+        | _ when opposite (selector_wildcard b (first_child b step)) ->
+          (false, input_order)
+        | _ when opposite (node_kind b call = tree_apply)    -> (false, input_order)
+        | _ when opposite (selector_self b state input head) -> (false, input_order)
+        | _ -> countdown_order b state input subject (next_sibling b head)
+    )
+
+// A valid step subtracts one from the matched word and passes each
+// provider exactly once. Two exchanges cancel, so no unrolling is needed.
+let countdown_order : bytes -> bytes -> u32 -> u32 -> u32 -> (bool, arm_order) :=
+  | b state input subject args -> match true with
+    | _ when opposite (three_slots b input) -> (false, input_order)
+    | _ when opposite (three_slots b args)  -> (false, input_order)
+    | _ -> (
+      let (counter, left, right) := match true with
+        | _ when selector_binds b state (input_name b input) subject -> (0, 1, 2)
+        | _ when selector_binds b state (input_name b (next_sibling b input)) subject ->
+          (1, 0, 2)
+        | _ -> (2, 0, 1);
+      let x    := turn_slot b input left;
+      let y    := turn_slot b input right;
+      let a    := unwrapped b (turn_slot b args left);
+      let c    := unwrapped b (turn_slot b args right);
+      let step := unwrapped b (turn_slot b args counter);
+      match true with
+        | _ when opposite (countdown_step b state subject step) -> (false, input_order)
+        | _ when opposite (selector_provider b state x)         -> (false, input_order)
+        | _ when opposite (selector_provider b state y)         -> (false, input_order)
+        | _ when opposite (node_kind b a = tree_name)           -> (false, input_order)
+        | _ when opposite (node_kind b c = tree_name)           -> (false, input_order)
+        | _ when selector_binds b state (input_name b x) a ->
+          (selector_binds b state (input_name b y) c, input_order)
+        | _ when selector_binds b state (input_name b x) c ->
+          (selector_binds b state (input_name b y) a, swapped_inputs (left, right))
+        | _                                                -> (false, input_order)
+    )
+
+let three_slots : bytes -> u32 -> bool :=
+  | b first -> match first with
+    | 0 -> false
+    | _ -> match next_sibling b first with
+      | 0 -> false
+      | second -> match next_sibling b second with
+        | 0     -> false
+        | third -> next_sibling b third = 0
+
+let turn_slot : bytes -> u32 -> u32 -> u32 :=
+  | b first position -> match position with
+    | 0 -> first
+    | 1 -> next_sibling b first
+    | _ -> next_sibling b (next_sibling b first)
+
+let countdown_step : bytes -> bytes -> u32 -> u32 -> bool :=
+  | b state subject step -> match node_with b step tree_infix 45 with
+    | false -> false
+    | true  -> (
+      let left := first_child b step;
+      let (literal, n) := selector_word b (next_sibling b left);
+      match true with
+        | _ when opposite literal -> false
+        | _ when opposite (n = 1) -> false
+        | _ when opposite (node_kind b left = tree_name) -> false
+        | _ -> same_selector b state subject left
+    )
 
 // A let can introduce the boxes before a match or name the whole
 // result of the match and return it unchanged.

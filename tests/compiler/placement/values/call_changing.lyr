@@ -1,4 +1,4 @@
-// Each turn gives the arenas in the other order, so either box may be in either one.
+// Two exchanges put the providers back in the original order.
 let one : box u32 -> u32 :=
   | (box n) -> n
 

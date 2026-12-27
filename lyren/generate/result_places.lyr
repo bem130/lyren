@@ -170,27 +170,41 @@ let result_regions : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
     let words := match first with
       | 0 -> 0
       | _ -> spread_word g (row_place (first - 1));
-    let _        := set_spread g 8  0;
-    let _        := set_spread g 12 words;
-    let selected := match true with
-      | _ when words = 0   -> 0
-      | _ when pattern = 0 -> 0
+    let _ := set_spread g 8  0;
+    let _ := set_spread g 12 words;
+    let (selected, order) := match true with
+      | _ when words = 0   -> (0, input_order)
+      | _ when pattern = 0 -> (0, input_order)
       | _                  -> selected_masks g b index pattern argument words;
     let row := match selected with
       | 0 -> first
       | _ -> selected;
-    let _ := replace_masks g index (row_place row) entry count 0 words;
+    let _ := replace_masks g index (row_place row) order entry count 0 words;
     call_regions g index (declared_field g index 3) entry count 0
   )
 
-let replace_masks : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | g index place entry count i words -> match i < words with
+let replace_masks :
+  bytes -> u32 -> u32 -> arm_order -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | g index place order entry count i words -> match i < words with
     | false -> 0
     | true  -> (
-      let mask := spread_word g (place + i * 4);
-      let _    := set_spread g (last_mask i) (call_regions g index mask entry count 0);
-      replace_masks g index place entry count (i + 1) words
+      let mask   := spread_word g (place + i * 4);
+      let actual := match order with
+        | input_order -> mask
+        | swapped_inputs (a, b) ->
+          exchange_regions mask (input_region g index a) (input_region g index b);
+      let _ := set_spread g (last_mask i) (call_regions g index actual entry count 0);
+      replace_masks g index place order entry count (i + 1) words
     )
+
+// Exchange just the providers, retaining the ambient and shared bits.
+let exchange_regions : u32 -> u32 -> u32 -> u32 :=
+  | mask left right -> match true with
+    | _ when mask_has mask left  -> match mask_has mask right with
+      | true  -> mask
+      | false -> mask - left + right
+    | _ when mask_has mask right -> mask - right + left
+    | _                          -> mask
 
 // Begin the masks of a match behind those of the matches around it. The result is what
 // close_places takes.
@@ -247,24 +261,50 @@ let arm_row : u32 -> u32 -> u32 :=
 
 // Refine only the per-word masks. The whole result still reaches at least
 // what its selected arm reaches. Missing or incomplete rows change nothing.
-let selected_masks : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+let selected_masks : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> (u32, arm_order) :=
   | g b index pattern argument words -> (
     let value := declared_value g index;
     match only_clause b value with
-      | 0 -> 0
+      | 0 -> (0, input_order)
       | _ -> (
         let (input, _, body) := code_parts b value;
-        let arm := match input = pattern with
-          | false -> 0
-          | true  -> literal_arm b g input argument (unwrapped b body);
-        match arm with
+        let (arm, order) := match input = pattern with
+          | false -> (0, input_order)
+          | true  -> result_arm b g input argument (unwrapped b body);
+        let row := match arm with
           | 0 -> 0
-          | _ -> match find_masks g (arm_row index arm) 0 with
-            | 0 -> 0
-            | row when spread_word g (row_place (row - 1)) = words -> row
-            | _                                                    -> 0
+          | _ -> find_masks g (arm_row index arm) 0;
+        match true with
+          | _ when row = 0 -> (0, input_order)
+          | _ when opposite (spread_word g (row_place (row - 1)) = words) ->
+            (0, input_order)
+          | _ when has_arm_inputs g index order -> (row, order)
+          | _                                   -> (0, input_order)
       )
   )
+
+// Only exchange bits that the function has actually assigned.
+let has_arm_inputs : bytes -> u32 -> arm_order -> bool :=
+  | g index order -> match order with
+    | input_order -> true
+    | swapped_inputs (a, c) -> match input_region g index a with
+      | 0 -> false
+      | _ -> 0 < input_region g index c
+
+// The selector and both providers each occupy one input word. An
+// unguarded wildcard introduces no local that can hide the function.
+let selector_self : bytes -> bytes -> u32 -> u32 -> bool :=
+  | b g input head -> match true with
+    | _ when opposite (node_kind b head = tree_name) -> false
+    | _ -> match find_declared g b head with
+      | 0     -> false
+      | found -> match only_clause b (declared_value g (found - 1)) with
+        | 0      -> false
+        | clause -> first_child b (first_child b clause) = input
+
+// Code 47 is the prelude type provider, see elaborate/words.lyr.
+let selector_provider : bytes -> bytes -> u32 -> bool :=
+  | b _ pattern -> prelude_code b (input_type b pattern) = 47
 
 // An arm row exists only for a u32 subject. Check the only possible
 // intervening binding before comparing names. The guard binds none.

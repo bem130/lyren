@@ -556,6 +556,10 @@ value. Status 1 means it failed and already dropped what it held.
   keep a mask per word. A direct call that
   [selects an arm](../elaborate/regions.md#boxes-returned-in-a-product)
   of a word match uses the masks of that arm in this function instance.
+  A direct countdown that preserves provider order uses the zero arm.
+  If the step swaps the two providers, a literal count tells whether to
+  exchange their bits in each word before substituting the arguments.
+  The ambient and shared bits stay in place.
   The whole result keeps the function summary. When the arm is unknown
   or its masks did not fit in the table, each word keeps the union over
   the arms.

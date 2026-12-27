@@ -1,0 +1,31 @@
+// attack: the twin of arenas_turn_stable: the first box stays in r
+// source: own
+// expect: value 1
+
+let one : box u32 -> u32 :=
+  | (box n) -> n
+
+let both :=
+  | (r : provider) (s : provider) -> (
+    with (alloc r) (box (u32 1)),
+    with (alloc s) (box (u32 2))
+  )
+
+let turn : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+  | n r s -> match n with
+    | 0 -> both r s
+    | _ -> turn (n - 1) r s
+
+let run :=
+  | (k : u32) -> (
+    let r    := arena 4;
+    let kept := (
+      let s := arena 4;
+      let (a, _) := turn k r s;
+      a
+    );
+    one kept
+  )
+
+let main :=
+  | () -> run 1

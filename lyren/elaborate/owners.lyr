@@ -182,9 +182,12 @@ let region_until : bytes -> u32 -> u32 -> u32 :=
 // The type of the provider that a call is given for the input of a type, or zero
 // where that is no input, or where the argument tells no type of its own.
 let given_provider : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b e callee argument input at -> (
-    let source := argument_for b e callee argument input;
-    let given  := local_type b e source;
+  | b e callee argument input at ->
+    supplied_provider b e (argument_for b e callee argument input) at
+
+let supplied_provider : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b e source at -> (
+    let given := local_type b e source;
     match true with
       | _ when source = 0 -> 0
       | _ when 0 < given  -> match type_kind e given = type_provider with

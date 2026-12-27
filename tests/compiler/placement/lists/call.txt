@@ -1,6 +1,9 @@
 call_arms passed
 call_chain passed
-call_changing rejected region at s
+call_changing passed
+call_changing_odd rejected region at s
+call_changing_second passed
+call_changing_stride rejected region at s
 call_crossed passed
 call_crossed_inner rejected region at s
 call_escape rejected region at s
