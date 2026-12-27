@@ -1,0 +1,204 @@
+// Atomic cells, chapter 22. atomic t is a cell of a number here, so its loans, its moves
+// and its end are those of cells.lyr. An operation has the effect sync, and a task with
+// that stays on its worker, see stays_inside of the checker. So one thread runs all
+// operations on a cell, and no order changes what they give.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+
+let word_atomic := 81
+
+let atomic_word :=
+  | (b : bytes) (node : u32) : bool -> prelude_code b node = word_atomic
+
+let selects_atomic :=
+  | (b : bytes) (head : u32) (prelude : bool) : bool -> match true with
+    | _ when opposite prelude -> false
+    | _ when opposite (node_kind b head = tree_select) -> false
+    | _ -> atomic_word b (first_child b head)
+
+// Whether a head makes a cell: cell or atomic.new.
+let makes_cell :=
+  | (b : bytes) (head : u32) : bool -> match selects_atomic b head true with
+    | false -> cell_word b head
+    | true  -> makes_handle b (first_child b head)
+
+let lower_atomic :=
+  | (g b : bytes) (head argument at : u32) : (u32, u32) -> (
+    let call := atomic_member b (next_sibling b (first_child b head));
+    match call with
+      | makes_atomic     -> lower_cell g b argument at
+      | loads_atomic     -> operate_atomic g b call argument at
+      | stores_atomic    -> operate_atomic g b call argument at
+      | updates_atomic _ -> operate_atomic g b call argument at
+      | compares_atomic  -> operate_atomic g b call argument at
+      | fences_memory    -> (type_unit, 0)
+      | no_atomic        -> not_lowered g at
+  )
+
+// The cell runs first. One made for the call alone ends after it, or when an operand
+// fails.
+let operate_atomic :=
+  | (g b : bytes) (call : atomic_call) (argument at : u32) : (u32, u32) -> (
+    let (found, cell) := lend_local g b argument;
+    let made := is_cell found;
+    let lent := match made with
+      | true  -> loan_type found
+      | false -> found;
+    let _ := match made with
+      | true  -> push_unwind g unwind_cell cell at
+      | false -> 0;
+    match true with
+      | _ when generation_failed g     -> (0, 0)
+      | _ when opposite (is_loan lent) -> mistyped g b argument
+      | _ when opposite (is_cell (lent_inside lent)) -> mistyped g b argument
+      | _ -> (
+        let held   := cell_held g (lent_inside lent);
+        let result := act_on_atomic g b call argument cell held at;
+        let _      := match made with
+          | false -> 0
+          | true  -> (
+            let _ := emit_statement g unwind_cell cell at;
+            pop_unwind g 1
+          );
+        result
+      )
+  )
+
+let act_on_atomic :=
+  | (g b : bytes) (call : atomic_call) (argument cell held at : u32)
+    : (u32, u32) -> (
+    let second := next_sibling b argument;
+    match call with
+      | makes_atomic  -> not_lowered g at
+      | loads_atomic  -> (held, read_atomic g b cell held at)
+      | stores_atomic -> (
+        let operand := atomic_operand g b second held;
+        match generation_failed g with
+          | true  -> (0, 0)
+          | false -> (
+            let _ := write_atomic g b cell held operand at;
+            (type_unit, 0)
+          )
+      )
+      | updates_atomic operator -> (
+        let operand := atomic_operand g b second held;
+        match generation_failed g with
+          | true  -> (0, 0)
+          | false -> (
+            let old  := read_atomic g b cell held at;
+            let next := joined_atomic g b held operator old operand at;
+            let _    := write_atomic g b cell held next at;
+            (held, old)
+          )
+      )
+      | compares_atomic -> (
+        let expected := atomic_operand g b second held;
+        let desired  := atomic_operand g b (sibling_of b second) held;
+        match generation_failed g with
+          | true  -> (0, 0)
+          | false -> compare_atomic g b cell held expected desired at
+      )
+      | fences_memory   -> not_lowered g at
+      | no_atomic -> not_lowered g at
+  )
+
+let atomic_operand :=
+  | (g b : bytes) (node held : u32) : u32 -> match generation_failed g with
+    | true  -> 0
+    | false -> (
+      let _ := expect g b node held;
+      let (ty, operand) := lower g b node;
+      match generation_failed g with
+        | true  -> 0
+        | false -> (
+          let _ := checked_type g b node ty held;
+          operand
+        )
+    )
+
+let read_atomic :=
+  | (g b : bytes) (cell held at : u32) : u32 -> (
+    let word := read_cell_word g b cell at;
+    match cell_in_block held with
+      | true  -> open_crate g held word 0 false at
+      | false -> word
+  )
+
+// A number of several words stays in the block that the cell has.
+let write_atomic :=
+  | (g b : bytes) (cell held operand at : u32) : u32 -> match cell_in_block held with
+    | false -> (
+      let _ := store_contents g b cell operand at;
+      0
+    )
+    | true  -> (
+      let block := read_cell_word g b cell at;
+      let _     := reserve_wildcard g at;
+      let _     := emit_on_line g 0 "let _ := block_put m ";
+      let _     := emit_variable g block;
+      let _     := emit_text     g " 0 65535";
+      put_field g b block (operand - 1) 1 (words_of held + 1)
+    )
+
+// What an update leaves in the cell. The operators are those of atomic_update.
+let joined_atomic :=
+  | (g b : bytes) (ty operator old operand at : u32) : u32 -> match operator with
+    | 61 -> operand
+    | 60 -> (
+      let below := compared g b ty 60 operand old at;
+      chosen_number g b ty below operand old at
+    )
+    | 62 -> (
+      let above := compared g b ty 62 operand old at;
+      chosen_number g b ty above operand old at
+    )
+    | _ when joins_bits operator -> joined_number g b ty operator old operand at
+    | _ -> (
+      let (_, result) := number_operation g b ty operator old operand at;
+      result
+    )
+
+// One thread may write the old number again where a comparison writes nothing.
+let compare_atomic :=
+  | (g b : bytes) (cell held expected desired at : u32) : (u32, u32) -> (
+    let old    := read_atomic g b cell held at;
+    let same   := equated g b held old expected at;
+    let next   := chosen_number g b held same desired old at;
+    let _      := write_atomic g b cell held next at;
+    let failed := fresh_variable g at;
+    let _      := emit_binding  g failed;
+    let _      := emit_text     g "1 - ";
+    let _      := emit_variable g same;
+    let _      := emit_byte     g 59;
+    let ty     := tagged_type g outcome_owner held held lacking_instance at;
+    let _      := push_unwind g 0 failed at;
+    let words  := 1 + push_words g held old 0 0 at;
+    match generation_failed g with
+      | true  -> (0, 0)
+      | false -> (ty, gather_words g b words at)
+  )
+
+// The words of first if condition is 1, else those of second.
+let chosen_number :=
+  | (g b : bytes) (ty condition first second at : u32) : u32 -> (
+    let words  := words_of ty;
+    let result := begin_words g words at;
+    let _      := emit_text     g "match ";
+    let _      := emit_variable g condition;
+    let _      := emit_text     g " with | 0 -> ";
+    let _      := emit_chosen g b second words 0;
+    let _      := emit_text g " | _ -> ";
+    let _      := emit_chosen g b first words 0;
+    let _      := emit_byte g 59;
+    result
+  )
+
+let emit_chosen :=
+  | (g b : bytes) (operand words i : u32) : u32 -> match i = words with
+    | true  -> end_list g words
+    | false -> (
+      let _ := emit_comma g words i;
+      let _ := emit_operand g b (operand + i);
+      emit_chosen g b operand words (i + 1)
+    )

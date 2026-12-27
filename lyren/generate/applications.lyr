@@ -61,8 +61,9 @@ let lower_application :=
       | _ when awaits b head           -> apply_value g b node
       | _ when 0 < pointer_member g b head ->
         lower_pointer g b node (pointer_member g b head)
-      | _ when calls_vector g b head       -> lower_vector g b node
-      | _ when counted_head b head prelude -> lower_counted g b qualifier argument at
+      | _ when calls_vector g b head         -> lower_vector g b node
+      | _ when counted_head b head prelude   -> lower_counted g b qualifier argument at
+      | _ when selects_atomic b head prelude -> lower_atomic g b head argument at
       | _ when places -> lower_placement g b head argument more at
       | _ when node_kind b head = tree_select          -> apply_value g b node
       | _ when node_kind b head = tree_index           -> apply_value g b node
@@ -158,15 +159,17 @@ let lower_infix :=
           | _ when opposite (number_type left_type) -> mistyped g b left
           | _ when opposite (right_type = left_type) ->
             failed_pair (mismatched g b right right_type left_type)
-          | _ when left_type = type_word ->
-            word_operation g b operator first second at
-          | _ when float_type left_type  ->
+          | _ when float_type left_type ->
             float_operation g b left_type operator first second at
-          | _ when wide_type left_type   ->
-            wide_operation g b left_type operator first second at
-          | _ -> sized_operation g b left_type operator first second at
+          | _ -> number_operation g b left_type operator first second at
       )
   )
+
+let number_operation :=
+  | (g b : bytes) (ty operator first second at : u32) : (u32, u32) -> match true with
+    | _ when ty = type_word -> word_operation g b operator first second at
+    | _ when wide_type ty   -> wide_operation g b ty operator first second at
+    | _                     -> sized_operation g b ty operator first second at
 
 // The operator's token is its byte: +, - or *.
 let wrapping :=

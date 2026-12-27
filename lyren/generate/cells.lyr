@@ -293,11 +293,9 @@ let swap_contents :=
     let _   := emit_operand g b operand;
     let _   := emit_byte g 59;
     let _   := set_region g old (region_of g cell);
-    match in_line held with
+    match cell_in_block held with
       | false -> (held, old)
-      | true  -> match cell_in_block held with
-        | false -> (held, old)
-        | true  -> (held, open_crate g held old (region_of g cell) true at)
+      | true  -> (held, open_crate g held old (region_of g cell) true at)
   )
 
 let store_contents :=

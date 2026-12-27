@@ -142,7 +142,7 @@ let lent_to_worker := (
     value := "7",
     drops := ("main",),
     destroys := ("arc",),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -172,7 +172,7 @@ let refined_store := (
     value := "8",
     drops := ("main",),
     destroys := ("arc",),
-    native := pending,
+    native := pass,
   ),
 )
 

@@ -55,6 +55,9 @@ Each of these changes makes the suite fail:
 - A machine that starts without the tags in front of its slots: tags prints another number.
 - Calls for all elements: placed calls `octet_signed`.
 - A drop that forgets the slot: reuse prints `main failed with oom`.
+- [atomic_tasks.lyr](atomic_tasks.lyr) checks that tasks which operate on an
+  atomic cell stay on its worker, where no update is lost. The replay counts
+  the one task beside them that may leave.
 - [counted.lyr](counted.lyr) checks immediate release under a box, slot reuse
   after the final weak release and local execution for two layers of boxes.
 - [count_cleanup.lyr](count_cleanup.lyr) retires a nested handle before

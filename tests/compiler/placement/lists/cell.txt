@@ -5,6 +5,7 @@ cell_entry unsupported result at main
 cell_failure passed
 cell_give passed
 cell_guard unsupported expression at bump
+cell_halves passed
 cell_hidden passed
 cell_loan rejected ownership at c
 cell_moved rejected ownership at c

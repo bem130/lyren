@@ -1,4 +1,4 @@
-// So does an input that borrows one.
+// An input borrows the cell.
 let peek :=
   | (a : ref (atomic u32)) : u32 / sync -> atomic.load a acquire
 

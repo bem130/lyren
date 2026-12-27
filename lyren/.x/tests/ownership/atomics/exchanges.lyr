@@ -17,7 +17,7 @@ let exchanged := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "(7, 200)"),
+  execute := (status := pass, value := "(7, 200)", native := pass),
 )
 
 // One that finds another number writes nothing and gives that number under err.
@@ -34,7 +34,7 @@ let kept := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "(7, 7)"),
+  execute := (status := pass, value := "(7, 7)", native := pass),
 )
 
 // The result has the type of the cell on both sides.
@@ -48,7 +48,7 @@ let exchange_type := (
       | () -> 1
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "1"),
+  execute := (status := pass, value := "1", native := pass),
 )
 
 // The old number is under a constructor and no number itself.

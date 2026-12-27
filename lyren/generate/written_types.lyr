@@ -98,6 +98,7 @@ let built_type :=
         | 0 -> 0
         | _ -> changed_type g b (lent_node b head argument) feature at
       | 22 when lone -> written_cell g b argument feature
+      | 81 when lone -> written_cell g b argument feature
       | 31           -> written_array g b argument feature at
       | 44           -> written_slice g b argument feature at
       | 45 when lone -> written_box g b argument feature

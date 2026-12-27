@@ -284,11 +284,19 @@ let cell_in_block :=
   | (ty : u32) : bool -> match true with
     | _ when in_block ty  -> true
     | _ when is_stored ty -> true
+    | _ when two_words ty -> true
     | _ when in_line ty   -> 1 < words_of ty
     | _                   -> false
 
+// A number of 64 bits. Its code is small, so that of its cell names no entry.
+let two_words :=
+  | (ty : u32) : bool -> match ty < type_primitive_end with
+    | true  -> wide_type ty
+    | false -> false
+
 let holds_in_cell :=
   | (g : bytes) (ty : u32) : bool -> match true with
+    | _ when two_words ty -> true
     | _ when is_array ty  -> opposite (owned (array_element g ty))
     | _ when in_block ty  -> true
     | _ when is_stored ty -> true

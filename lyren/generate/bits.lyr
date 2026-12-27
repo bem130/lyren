@@ -36,15 +36,18 @@ let lower_bits :=
       | _ when opposite (integer_type left_type) -> not_lowered g at
       | _ when opposite (right_type = left_type) ->
         failed_pair (mismatched g b right right_type left_type)
-      | _ -> (
-        let words  := words_of left_type;
-        let result := begin_words g words at;
-        let _      := match joins_whole g b operator second words with
-          | true  -> emit_joined_whole g b operator first second
-          | false -> join_parts g b operator first second words 0;
-        let _ := emit_byte g 59;
-        (left_type, result)
-      )
+      | _ -> (left_type, joined_number g b left_type operator first second at)
+  )
+
+let joined_number :=
+  | (g b : bytes) (ty operator first second at : u32) : u32 -> (
+    let words  := words_of ty;
+    let result := begin_words g words at;
+    let _      := match joins_whole g b operator second words with
+      | true  -> emit_joined_whole g b operator first second
+      | false -> join_parts g b operator first second words 0;
+    let _ := emit_byte g 59;
+    result
   )
 
 // Whether a function joins both halves of a number of 64 bits at once, for which Coda
