@@ -565,8 +565,8 @@ including those supplied by a signature, the kernel checks the recorded
 source count. It requires zero for `@ 0`, one for `@ 1` and the same parameter
 for `@ q`. Proofs of orders have no value to consume. The
 [recorded runtime uses](../../compiler/dependent/trusted.md#source-demand)
-must agree in number, key and multiplier with that demand. The elaborator
-still resolves each occurrence and supplies its multiplier.
+must agree in number, key and multiplier with that demand and match the lookup
+count. The kernel checks argument products given the outer multiplier and input key.
 
 The kernel also checks the normal body t of each clause, even one used up by
 a call. Since `(3, x).0` is `3` and `x * 0` is `0`, these bounds allow lost uses.

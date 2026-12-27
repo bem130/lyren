@@ -99,7 +99,7 @@ let synthesize : bytes -> u32 -> u32 -> u32 -> bool -> u32 :=
     let result := match kind with
       | _ when arena.failed b -> 0
       | 1 -> (
-        let local := terms.lookup b env 0 term;
+        let local := uses.observed b (terms.lookup b env 0 term);
         let _     := uses.demand b local;
         let entry := terms.resolved b term local;
         let _     := uses.occurrence b local (first b entry);

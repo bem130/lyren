@@ -59,7 +59,7 @@ let {super} spend : bytes -> u32 -> u32 -> u32 :=
       | _ when arena.failed b -> 0
       | _ when env = 0        -> 0
       | 1  -> (
-        let local := terms.local_of b env term;
+        let local := observed b (terms.local_of b env term);
         let _     := occurrence b local term;
         demand b local
       )
@@ -174,9 +174,13 @@ let spend_motives : bytes -> u32 -> u32 -> u32 :=
 // The multiplier of an argument for the input key. An input with an inferred
 // zero takes it like an @ 0 input.
 let {super} multiplier : bytes -> u32 -> u32 :=
-  | b key -> match arena.zero_inferred b key with
-    | true  -> 0
-    | false -> scaled b (second b key)
+  | b key -> (
+    let outer  := load32 b 56;
+    let actual := match arena.zero_inferred b key with
+      | true  -> 0
+      | false -> scaled b (second b key);
+    kernel_uses.verify_scale b key outer actual
+  )
 
 // Scale the multiplier by the usage of the input an argument fills. A
 // literal 0 or 1 multiplies directly. Products we cannot name are
@@ -191,6 +195,20 @@ let {super} scaled : bytes -> u32 -> u32 :=
       | _ when m = 1              -> usage
       | _ when m = usage          -> m
       | _                         -> 2
+  )
+
+// A marked local starts at 1. At lookup, advance to 2 for one
+// runtime reference and saturate at 3 for more. Keep this separate
+// from both occurrence and demand, even for an inserted argument.
+let {super} observed : bytes -> u32 -> u32 :=
+  | b local -> (
+    let _ := match get (b, local + 2) with
+      | 0 -> 0
+      | _ when load32 b 56 = 0                -> 0
+      | _ when tag_of b (second b local) = 70 -> 0
+      | 1 -> put (b, local + 2, 2)
+      | _ -> put (b, local + 2, 3);
+    local
   )
 
 // Record the resolved identity and multiplier before reduction,

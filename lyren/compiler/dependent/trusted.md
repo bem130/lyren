@@ -90,8 +90,9 @@ kernel_sums.lyr, [kernel_glue.lyr](kernel_glue.lyr), [kernel_uses.lyr](kernel_us
 [kernel_calls.lyr](kernel_calls.lyr), [kernel_ends.lyr](kernel_ends.lyr),
 arithmetic.lyr and arena.lyr. The elaborator has the
 same rules in code of its own. So a fault here lets damaged records pass, but no source.
-The exception is `chooses` in kernel_uses.lyr with all of kernel_ends.lyr, which the
-elaborator asks too. Only glued types need
+The elaborator also calls `chooses` in kernel_uses.lyr with all of kernel_ends.lyr.
+It asks `verify_scale` to check a product before passing an argument.
+Only glued types need
 kernel_glue.lyr and glue.lyr, so a unit without `ua` rests on neither.
 
 | Functions | They ask |
@@ -110,6 +111,7 @@ kernel_glue.lyr and glue.lyr, so a unit without `ua` rests on neither.
 | `derive_bound`, `derive_joint`, `derive_scaled` | Does an order follow from the proof that it names, and are the parts of a proof proofs? |
 | `derive_refuted` | Can no number satisfy the order, and is the motive about its proof? |
 | `derive_recursion` | Has an induction over nat a motive, two methods and a number of the right types? |
+| `verify_scale` | Does the argument multiplier agree with the outer multiplier and the input key? |
 | `verify_demand`, `verify_occurrence` | Do the marked locals and their individual uses agree with the binder usages, including the exception for order proofs? |
 | `verify_usage` and the rules below it | Does a body use an erased input nowhere, and one with `@ 1` or `@ q` at most once and at that usage, as far as the [normal form](../../.x/spec/12-kernel.md#usage-in-a-normal-form) shows it? |
 | `verify_sum`, `derive_induction` | Is the sum well formed without a usage at a parameter, and has an induction one motive for each sum and one method for each constructor? |
@@ -145,13 +147,26 @@ before checking the clause body. Its fields hold the key, domain
 and accumulated demand. Its position word starts at zero. A theorem
 outline has no body to check.
 
+Each runtime lookup of a marked local advances the mark from 1 (none)
+to 2 (one) to 3 (two or more). This works for names in the source and
+keys in inserted arguments. It happens before either the count or the
+record is written. A lookup in an erased position or of an order proof
+leaves the mark alone.
+
+For a call with a known input, `uses.multiplier` asks the kernel to
+check the product immediately. The kernel uses its normal form rule
+with the outer multiplier and the input usage. A zero outer multiplier
+or an inferred zero gives zero. Waiting until preparation would miss
+a wrong zero because it suppresses the lookup mark and the record.
+
 A runtime use of a marked input, written or inserted, leaves one
 record (93) with the local entry, the resolved key and the multiplier.
 The local's position word points to that record. An erased position,
 an unrestricted input and a proof of an order need no record. Each
 record takes 20 bytes in the existing arena. The limit remains E39.
 
-[Preparation](kernel.lyr) visits both ends of each link. A marked
+[Preparation](kernel.lyr) visits both ends of each link. The number
+of runtime lookups must agree with the number of records. A marked
 input needs exactly one record if its usage is one or a parameter,
 and none for zero or an order proof. [The kernel](kernel_uses.lyr)
 checks the forward link against the arena bounds, tag and owner.
@@ -170,6 +185,13 @@ and `x * 0 + x * 0` then leave a count of one for `x @ 1`. The two
 [occurrences](../../../tests/compiler/evidence/usages.md#individual-uses)
 still expose the duplicate.
 
+Two faults can hide a use even from the records. In separate builds,
+drop both `uses.demand` and `uses.occurrence` in `synthesize`, or replace
+`m * first b usage` in `scaled` with zero. With the first fault the
+lookup mark still rejects `let main := | (x @ 0 : nat) -> x * 0`.
+With the second, `verify_scale` rejects the same clause with body
+`(| (v @ 1 : nat) -> v * 0) x`. Both give E38 at byte zero.
+
 ## What the kernel cannot see
 
 A fault in one of these points checks another statement than the written one, or accepts
@@ -178,11 +200,12 @@ a unit that should fail.
 - **Reading.** If the parser takes a number or a name for another one, the records state
   something else, and that is checked. The same holds for what the source leaves out:
   levels, implicit arguments and the arm of an overload.
-- **Usage.** The elaborator still marks the inputs, resolves names,
-  decides which uses to record and supplies each multiplier. If it
-  drops the same use from the [records and count](#source-demand),
-  only the [normal form](../../.x/spec/12-kernel.md#usage-in-a-normal-form)
-  can expose it. A use in `x * 0` disappears there.
+- **Usage.** The elaborator selects the restricted inputs and resolves
+  names. It supplies the key, inferred erasure and outer multiplier
+  for the [product check](#source-demand). The kernel cannot recover
+  a skipped lookup if the count and record also omit the use and
+  computation removes it from the
+  [normal form](../../.x/spec/12-kernel.md#usage-in-a-normal-form).
 - **Completeness.** The kernel checks the declarations and calls that it finds among the
   records. `read_unit`, `check_unit` and [`reduce_call`](calls.lyr) have to hand
   over all of them. A delayed call records the prefix arguments and one final

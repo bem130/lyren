@@ -57,9 +57,11 @@ let check_link : bytes -> u32 -> u32 -> u32 :=
   | b entry required -> (
     let event := arena.at_pos b entry;
     match event with
-      | 0 when required = 0       -> 0
-      | _ when required = 0       -> arena.reject b 38 0
-      | _ when event < entry + 20 -> arena.reject b 38 0
+      | 0 when required = 0 -> match get (b, entry + 2) with
+        | 1 -> 0
+        | _ -> arena.reject b 38 0
+      | _ when required = 0 -> arena.reject b 38 0
+      | _ when event < entry + 20            -> arena.reject b 38 0
       | _ when arena.load32 b 20 - 1 < event -> arena.reject b 38 0
       | _ when 0 < (event - entry) % 20      -> arena.reject b 38 0
       | _ when tag_of b event = 93 -> match first b event = entry with
@@ -68,7 +70,8 @@ let check_link : bytes -> u32 -> u32 -> u32 :=
       | _                          -> arena.reject b 38 0
   )
 
-// Every event must be the unique one linked from its older local.
+// Every event needs exactly one runtime lookup (mark 2) and must
+// be the unique one linked from its older local.
 // A second event cannot satisfy that condition, even if the count
 // on the local is one. Both checks leave the evidence intact.
 let {super} verify_occurrence : bytes -> u32 -> u32 :=
@@ -80,7 +83,7 @@ let {super} verify_occurrence : bytes -> u32 -> u32 :=
       | _ when entry < 65620      -> arena.reject b 38 0
       | _ when event < entry + 20 -> arena.reject b 38 0
       | _ when tag_of b entry = 19 -> match get (b, entry + 2) with
-        | 1 when arena.at_pos b entry = event -> verify_use b entry event
+        | 2 when arena.at_pos b entry = event -> verify_use b entry event
         | _                                   -> arena.reject b 38 0
       | _                          -> arena.reject b 38 0
   )
@@ -310,6 +313,20 @@ let parameter : bytes -> u32 -> bool :=
     match tag_of b head with
       | 50 -> arguments b fn < parameters b (first b head)
       | _  -> false
+  )
+
+// Check the product before the elaborator uses it. A wrong zero
+// would leave no event to check later. The normal form walk stops
+// at zero, so handle an erased outer context here before times.
+let {super} verify_scale : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b key outer actual -> (
+    let expected := match outer with
+      | 0 -> 0
+      | _ when arena.zero_inferred b key -> 0
+      | _                                -> times b outer (second b key);
+    match actual = expected with
+      | true  -> actual
+      | false -> arena.reject b 38 0
   )
 
 let times : bytes -> u32 -> u32 -> u32 :=

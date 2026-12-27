@@ -112,6 +112,25 @@ rows give E38@0 during preparation.
 | 198 | Change the tag of the use while the local still points to it |
 | 199, 200 | Keep the multiplier q or substitute the other usage parameter r |
 
+## Runtime lookups and argument products
+
+Rows 201 to 208 keep the normal form. Rows 209 to 212 supply a wrong
+product directly to the check that runs before the argument is used.
+Rows 204 to 207 give K. The other eight give E38@0.
+
+| Byte | Change or control |
+| --- | --- |
+| 201 | Remove the event, link and count for x in `x * 0` and set its usage to zero |
+| 202, 203 | Report zero or two runtime lookups for a single use |
+| 204 | Keep an unused erased input |
+| 205 | Apply f twice in `f (f x)` at the same symbolic usage q |
+| 206 | Pass `f x` to an erased input when f takes an unrestricted argument |
+| 207 | Pass an erased input to one with an inferred zero |
+| 208 | Remove the lookup mark for the inserted type in row 193 |
+| 209, 210 | Claim zero for 1 times 1 or one for 0 times 1 |
+| 211 | Give 1 times q the other parameter r |
+| 212 | Give r times q the parameter q instead of unrestricted |
+
 ## Normal form sharing
 
 The kernel keeps the count of each part in a cell, since records are shared. Without

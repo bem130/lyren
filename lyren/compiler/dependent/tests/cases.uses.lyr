@@ -7,6 +7,7 @@ let env.s0.io.(write)
 let env.s0.mem.(bytes, get, put, size)
 let env.package.dependent.arena
 let env.package.dependent.arena.(at_pos, first, load32, node, second, store32, third)
+let env.package.dependent.kernel_uses.(verify_scale)
 let env.package.dependent.terms.(globals)
 let env.package.dependent.tests.mutations.(copy_specimen)
 
@@ -16,6 +17,7 @@ let {super} copy_case : bytes -> u32 -> u32 :=
       let start := match id with
         | 193 -> implicit_head b
         | 194 -> implicit_head b
+        | 208 -> implicit_head b
         | _   -> 0;
       copy_specimen b (source_case id) start 0
     )
@@ -58,6 +60,15 @@ let source_case : u32 -> bytes :=
   | 199 ->
     "let main := | (q r : usage) (f : forall (v @ q : nat) -> nat) (x @ q : nat) -> f x"
   | 200 -> source_case 199
+  | 204 -> source_case 175
+  | 205 ->
+    "let main := | (q : usage) (f : forall (v @ q : nat) -> nat) (x @ q : nat) -> f (f x)"
+  | 206 ->
+    "let main := | (x @ 0 : nat) (f : nat -> nat) -> (| (v @ 0 : nat) -> 0) (f x)"
+  | 207 -> "let drop := | (x : nat) -> 0 let main := | (y @ 0 : nat) -> drop y"
+  | 208 -> source_case 193
+  | 211 -> source_case 199
+  | 212 -> source_case 199
   | _   -> "let main := | (x @ 1 : nat) -> x * 0"
 
 // Two sums, one of them with a path in two programs. Such a path leads to a record that is
@@ -311,11 +322,19 @@ let damage_source : bytes -> u32 -> u32 -> u32 :=
       | 197 -> input_at b value 2
       | 199 -> input_at b value 3
       | 200 -> input_at b value 3
+      | 205 -> input_at b value 2
+      | 211 -> input_at b value 3
+      | 212 -> input_at b value 3
       | _   -> value;
     let key   := first b input;
     let local := source_local b key (key + 20) (load32 b 20);
     match id with
       | _ when local = 0 -> write 256
+      // Supply a faulty product to the same check that precedes a call.
+      | 209              -> verify_scale b key 1 0
+      | 210              -> verify_scale b key 0 1
+      | 211              -> verify_scale b key 1 (first b (third b value))
+      | 212              -> verify_scale b key (first b (third b value)) (first b value)
       | _ when 184 < id  -> damage_use b id local value
       | _ when id < 172  -> 0
       | 173              -> store32 b (local + 16) 2
@@ -331,8 +350,8 @@ let damage_source : bytes -> u32 -> u32 -> u32 :=
       | _                -> store32 b (local + 16) 0
   )
 
-// Leave the count on the local intact. Only the evidence from the
-// individual uses can distinguish a missing, duplicate or misbound use.
+// All but row 201 leave the count intact. Check a missing, duplicate
+// or misbound use against the local and the independent lookup mark.
 let damage_use : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b id local value -> (
     let event := at_pos b local;
@@ -348,6 +367,10 @@ let damage_use : bytes -> u32 -> u32 -> u32 -> u32 :=
       | 195 -> 0
       | 196 -> 0
       | 199 -> 0
+      | 202 -> put (b, local + 2, 1)
+      | 203 -> put (b, local + 2, 3)
+      | 208 -> put (b, local + 2, 1)
+      | _ when 203 < id  -> 0
       | _ when event = 0 -> write 256
       | 186 -> (
         let _ := put (b, event, 19);
@@ -359,6 +382,13 @@ let damage_use : bytes -> u32 -> u32 -> u32 -> u32 :=
       | 194 -> store32 b (event + 16) 0
       | 197 -> store32 b (event + 16) 1
       | 200 -> store32 b (event + 16) (first b (third b value))
+      // Hide both the event and the count, and make the annotation agree.
+      | 201 -> (
+        let _ := put (b, event, 19);
+        let _ := store32 b (local + 4)  0;
+        let _ := store32 b (local + 16) 0;
+        store32 b (second b (first b local) + 8) 0
+      )
       | _   -> put (b, event, 19)
   )
 
