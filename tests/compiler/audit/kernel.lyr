@@ -50,15 +50,21 @@ let parse_decimal : bytes -> u32 -> u32 -> u32 :=
     | true  -> acc
     | false -> parse_decimal text (i + 1) (acc * 10 + get (text, i) - 48)
 
+let check_program : bytes -> bytes -> [bytes] -> u32 :=
+  | dir name source -> (
+    let (_, count) := checked_frames dir name source;
+    save (append_bytes dir "prover-count") (digits count)
+  )
+
 // Parse, type-check, and settle with request P to collect every Tono replay frame
 // confirmed by the prover, then replay each frame through solver/adapter.
-let check_program : bytes -> bytes -> [bytes] -> u32 :=
+let {super} checked_frames : bytes -> bytes -> [bytes] -> (bytes, u32) :=
   | dir name source -> (
     let frames := capture_frames dir source;
     let count  := count_frames frames 0 0;
     let _      := require (0 < count) (concat [name, " emitted no proof frames"]);
     let _      := replay_each dir name frames 0 count;
-    save (append_bytes dir "prover-count") (digits count)
+    (frames, count)
   )
 
 let capture_frames : bytes -> [bytes] -> bytes :=
@@ -168,7 +174,7 @@ let replace_frame_constant : bytes -> u32 -> u32 -> u32 -> bytes :=
     copy
   )
 
-let frame_offset : bytes -> u32 -> u32 -> u32 :=
+let {super} frame_offset : bytes -> u32 -> u32 -> u32 :=
   | frames at left -> match left with
     | 0 -> at
     | _ -> frame_offset frames (at + 4 + word_at frames at * 4) (left - 1)
