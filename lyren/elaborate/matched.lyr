@@ -72,7 +72,7 @@ let read_pattern :=
         | false -> match lends_integer b e head with
           | true  -> (
             let step   := steps.step_of p value;
-            let form   := read_form b e head;
+            let form   := place_form b e head;
             let number := steps.add_number p (word_value b head) form;
             steps.compare p steps.equal step number
           )

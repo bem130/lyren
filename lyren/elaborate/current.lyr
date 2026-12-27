@@ -163,7 +163,7 @@ let lent_step :=
     )
 
 // The form of the number that a place, which may be a loan of it, gives, or zero.
-let read_form :=
+let place_form :=
   | (b e : bytes) (written : u32) : u32 -> match stated_type b e written with
     | 0 -> 0
     | _ -> integer_form e (shown_type e (stated_type b e written))
@@ -186,7 +186,7 @@ let lends_integer :=
   | (b e : bytes) (head : u32) : bool -> match load_word e stepped_made with
     | 0 -> false
     | _ when opposite (word_numeral b head) -> false
-    | _                                     -> 0 < read_form b e head
+    | _                                     -> 0 < place_form b e head
 
 // An operand, the subject of a match or the value of a let. A number that is read there
 // leaves its place as it is.
@@ -198,9 +198,9 @@ let read_operand :=
     let kept := keep_current e;
     match true with
       | _ when load_word e stepped_made = 0 -> read_value b e p written
-      | _ when meaning = 0            -> read_value b e p written
-      | _ when 0 < refined_row e node -> read_value b e p written
-      | _ when read_form b e node = 0 -> read_value b e p written
+      | _ when meaning = 0             -> read_value b e p written
+      | _ when 0 < refined_row e node  -> read_value b e p written
+      | _ when place_form b e node = 0 -> read_value b e p written
       | _ when stepped_in b e node = 0 -> (
         let step := read_value b e p written;
         let _    := set_current e kept;
