@@ -1,0 +1,133 @@
+0 arguments: 3
+[0]
+1 argument behind the last: error 22
+[0]
+2 argument below the first: error 22
+[0]
+3 length of an argument: 1
+[0]
+4 part of an argument: 1
+its octet: 52
+[0]
+5 argument with room: 1
+octet behind it: 0
+[0]
+6 room at first: 0
+[0]
+7 room that stays: 12
+its last octet: 5
+other room: 9
+[0]
+8 read what is not open: error 9
+[0]
+9 close what is not open: error 9
+[0]
+10 [1]
+11 [1]
+12 [1]
+13 read at the end: error 9
+[0]
+14 [1]
+15 write to no file: error 9
+[0]
+16 write a file: 5
+close it: 0
+read the first: 3
+read the rest: 2
+read no more: 0
+octet before them: 0
+first octet: 98
+last octet: 102
+remove it: 0
+[0]
+17 time below a second: 1
+it goes on: 1
+and stays below: 1
+[0]
+20 [1]
+21 [1]
+22 open only the end: error 2
+[0]
+23 open the longest path: error 36
+[0]
+24 [1]
+25 [1]
+26 [1]
+27 [1]
+28 [1]
+29 mode of nothing: error 2
+[0]
+30 [1]
+31 [1]
+32 [1]
+33 [1]
+34 remove no folder: error 2
+[0]
+35 remove the longest: error 36
+[0]
+40 link from nothing: error 2
+[0]
+41 [1]
+42 [1]
+43 [1]
+44 [1]
+45 [1]
+46 link to an empty path: error 2
+[0]
+47 [1]
+48 [1]
+49 [1]
+50 [1]
+51 [1]
+52 name an empty path: error 2
+[0]
+53 [1]
+54 rename the longest place: error 36
+[0]
+60 [1]
+61 facts with room: 0
+[0]
+62 [1]
+63 [1]
+64 [1]
+65 [1]
+66 own facts with room: 0
+[0]
+67 facts of nothing: error 2
+their sign: 24
+[0]
+68 read a link without room: error 22
+[0]
+69 [1]
+70 [1]
+71 [1]
+72 names of nothing: error 9
+their sign: 0
+[0]
+73 names in little room: error 22
+names in much room: 1
+their sign: 19
+no more names: 0
+the sign stays: 7
+close them: 0
+[0]
+74 where, without room: error 34
+[0]
+75 where, in no room: error 34
+[0]
+80 below nothing: error 9
+[0]
+81 [1]
+82 [1]
+83 [1]
+84 [1]
+85 below, only the end: error 2
+[0]
+86 remove below nothing: error 9
+[0]
+87 [1]
+88 [1]
+89 remove a folder below nothing: error 9
+[0]
+90 [1]
+91 [1]

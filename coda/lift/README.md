@@ -135,7 +135,8 @@ mv .work/reals.lyr coda/lift/reals.lyr
 The image of a program that calls the system has a
 [table](../../lyren/compiler/backends/native/process_table.lyr) in front, with the first
 record of each import. An import has a body that traps, and a linker puts its own code
-there. The lifter writes a function for the three that a module can do:
+there. The lifter writes [blocks of its own](bodies.lyr) for each one that a module can do.
+Three of them need no more than the module has or one call:
 
 | Import | In the module |
 | --- | --- |
@@ -143,13 +144,38 @@ there. The lifter writes a function for the three that a module can do:
 | 8, `host_write` | Two checks that the bytes are inside of the value, and `send` |
 | 15, `host_monotonic` | A call of `clock_gettime`, which the module [imports](../graph/imports.md) as `["linux",228]`, a `check` that it gave 0, and two `load32` |
 
-The number 228 is that of Linux on x86-64, the one system whose process linker has a
-lowerer beside it. Another target refuses a module with this import. One of a program
-that never asks for the time has no import. The system writes the time to addresses 16
-to 31, where the image has frames and a module has nothing.
+The others do what the [process linker](../../lyren/compiler/backends/native/linux_files.lyr)
+writes in machine code. The number is the place in the table of LRPD, the longest one
+without workers. An LRP6 table has the names of files behind the clock, so its 16 is 21:
 
-It looks through all calls first and refuses a program that uses another import. One that
-only has it in the table is fine, as each generated program has all of them there.
+| Import | Service or system call |
+| --- | --- |
+| 0, `argc` | `argc` |
+| 5, `host_arg` | `argc`, `arg_size` and `arg_copy` |
+| 6, `host_open` | 2, `open`, always with `O_CLOEXEC` |
+| 7, `host_read` | 0, `read` |
+| 9, `host_close` | 3, `close`, once |
+| 18, `host_scratch` | None. The place and the length of the reserved bytes are at 32 and 36 |
+| 21 to 27, folders, modes, removing, `rename` and links | 83, 90, 87, 84, 82, 86 and 88 |
+| 28 to 32, facts, links, names and the folder | 4, 6, 89, 217 and 79 |
+| 38 to 40, below an open folder | 257, and 263 without and with `AT_REMOVEDIR` |
+
+Each call but `close` starts again if a signal comes first. A range that leaves its bytes
+traps, and so does a path that is empty, has no zero octet at its end or is longer than
+32,768 octets with it. The answer is the low word of what the system gives, so an error is a
+number from -4095 to -1 as in the image.
+[edges.lyr](../../tests/compiler/files/edges.lyr) tries each of these on both ways.
+
+The numbers are those of Linux on x86-64, the one system whose process linker has a
+lowerer beside it. Another target refuses a module with such an import. The module names
+only those that its program can call, so one of a program that writes and ends has none.
+The system writes the time to addresses 16 to 31, where the image has frames and a module
+has nothing.
+
+What is left starts other programs, waits for several files, talks over a network or
+[runs workers](../../lyren/compiler/backends/native/workers.md). The lifter looks through
+all calls first and refuses a program that uses one of these. One that only has it in the
+table is fine, as each generated program has all of them there.
 [lyr build](../../lyren/generate/program.md#through-coda) sends such a program to the
 process linker.
 
@@ -186,7 +212,7 @@ to them:
 | Answer | Meaning |
 | --- | --- |
 | `malformed image` | The number behind `P` is not from 1 to 65536 or has no line feed, the header is wrong, a record is cut off or unknown, or a branch leaves the image |
-| `unsupported import N` | The program calls import N, which no module can do. This is the first line |
+| `unsupported import N` | The program calls import N of the table of LRPD, which the lifter has no blocks for. A worker of LRP5 has the number from 41 on that it has in LRPE. This is the first line |
 | `unsupported record N` | C0 does not write record N there, or the lifter does not follow it, such as the 1,025th word of a function on the stack, or the 129th where two ways meet. For N = 0 the first 246 records are not the ones that it knows |
 | `unsupported size` | More than 458,752 records, which C0 never writes, or 4,000 functions, or a function with more than 4,000 joins, 4,095 blocks, 16,000 segments or 60,000 values. Also a table of more than 48 imports |
 
@@ -199,7 +225,8 @@ module can stand before it.
 | --- | --- |
 | [lift_main.lyr](lift_main.lyr) | The tool, and the functions `main` and `alloc` |
 | [image.lyr](image.lyr) | Reads an image and checks its records |
-| [imports.lyr](imports.lyr) | The request in front of an image, the table in front of a process, and what its imports become |
+| [imports.lyr](imports.lyr) | The request in front of an image, the table in front of a process, and what the module imports for it |
+| [bodies.lyr](bodies.lyr), [calls.lyr](calls.lyr) | The blocks of each import, and the words for blocks that no walk finds |
 | [runtime.lyr](runtime.lyr) | The 246 records of C0 and what a call of each routine costs |
 | [functions.lyr](functions.lyr) | Finds the functions, their inputs and their results |
 | [body.lyr](body.lyr) | Walks through a function, once to find joins and segments, and once to write |

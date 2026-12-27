@@ -1,9 +1,9 @@
 // What a process asks of the system. In front of its image stands a table with the
 // first record of each import, see lyren/compiler/backends/native/process_table.lyr. An
 // import has a body that traps, and a linker puts code of its own in the place of that.
-// The lifter writes a body for the three that a module can do. A program that calls any
+// The lifter writes one for each import here, see bodies.lyr. A program that calls any
 // other one has no module.
-let env.core.bool.(bool, false, true)
+let env.core.bool.(false, true)
 let env.core.num.(u32)
 let env.s0.io.(read)
 let env.s0.mem.(bytes, get, put)
@@ -15,21 +15,77 @@ let env.package.lift.room
 
 let env.package.lift.refusal
 
-// The Mac boot binds the lifter itself as a process. The binder tests
-// for the name host_monotonic to decide whether that process needs a clock.
+// The binder takes host_monotonic, host_arg and other names of imports for a wish of the
+// lifter itself, which is a process on a Mac. So none of these is a name of one.
 let {pub} import := (
   | process_exit
-  | host_write
-  | clock_import
-  | other u32
+  | write_slice
+  | clock
+  | argument_count
+  | copy_argument
+  | open_file
+  | read_slice
+  | close_file
+  | scratch
+  | make_folder
+  | set_mode
+  | remove_file
+  | remove_folder
+  | rename
+  | link
+  | symlink
+  | stat
+  | lstat
+  | readlink
+  | read_folder
+  | this_folder
+  | open_below
+  | unlink_below
+  | rmdir_below
 )
 
+// Whether a module can do what a program asks.
+let {pub} answer := (
+  | can import
+  | cannot
+)
+
+// The numbers are the places in the longest table without workers, that of LRPD.
 let import_of :=
-  | (k : u32) : import -> match k with
-    | 4  -> process_exit
-    | 8  -> host_write
-    | 15 -> clock_import
-    | _  -> other k
+  | (k : u32) : answer -> match k with
+    | 0  -> can argument_count
+    | 4  -> can process_exit
+    | 5  -> can copy_argument
+    | 6  -> can open_file
+    | 7  -> can read_slice
+    | 8  -> can write_slice
+    | 9  -> can close_file
+    | 15 -> can clock
+    | 18 -> can scratch
+    | 21 -> can make_folder
+    | 22 -> can set_mode
+    | 23 -> can remove_file
+    | 24 -> can remove_folder
+    | 25 -> can rename
+    | 26 -> can link
+    | 27 -> can symlink
+    | 28 -> can stat
+    | 29 -> can lstat
+    | 30 -> can readlink
+    | 31 -> can read_folder
+    | 32 -> can this_folder
+    | 38 -> can open_below
+    | 39 -> can unlink_below
+    | 40 -> can rmdir_below
+    | _  -> cannot
+
+// A table of 28 has the names of files behind the clock, and one of 25 has workers there.
+// The other tables are the start of the longest one.
+let place_of :=
+  | (b : bytes) (k : u32) : u32 -> match count b with
+    | 28 when 15 < k -> k + 5
+    | 25 when 20 < k -> k + 20
+    | _              -> k
 
 let {pub} count :=
   | (b : bytes) : u32 -> cells.load b room.import_count
@@ -113,7 +169,7 @@ let rows :=
 
 // The import whose body starts with a record.
 let {pub} place := (
-  | at import
+  | at u32
   | nowhere
 )
 
@@ -123,58 +179,131 @@ let {pub} starting_at :=
 let search :=
   | (b : bytes) (record left : u32) : place -> match left with
     | 0 -> nowhere
-    | _ when cells.load4 b (row (left - 1)) = record -> at (import_of (left - 1))
+    | _ when cells.load4 b (row (left - 1)) = record -> at (place_of b (left - 1))
     | _                                              -> search b record (left - 1)
 
-// A call of an import that a module cannot do, or one that needs a call of the system.
+// Note a call of an import, or refuse the program if no module can do what it asks.
 let {pub} called :=
   | (b : bytes) (record : u32) : u32 -> match starting_at b record with
-    | nowhere     -> 0
-    | at imported -> match imported with
-      | process_exit -> 0
-      | host_write   -> 0
-      | clock_import -> put (b, room.timed, 1)
-      | other k      -> refusal.import b k
+    | nowhere -> 0
+    | at k    -> match import_of k with
+      | can _  -> put (b, room.asked + k, 1)
+      | cannot -> refusal.import b k
 
-let {pub} asks_time :=
-  | (b : bytes) : bool -> get (b, room.timed) = 1
+// The import at a place, if the program calls it.
+let {pub} used :=
+  | (b : bytes) (k : u32) : answer -> match get (b, room.asked + k) with
+    | 0 -> cannot
+    | _ -> import_of k
 
-// The field of the module that names what its bodies call. clock_gettime has the number
-// 228 on x86-64, for which the linker of the table writes its bodies, too. A module that
-// asks for no time goes to any target.
+// The field of the module that names what its bodies call. The numbers are those of Linux
+// on x86-64, for which the linker of the table writes its bodies, too. A module that asks
+// for nothing but its output and its end has no such field and goes to any target.
 let {pub} asked_for :=
-  | (b : bytes) : u32 -> match asks_time b with
-    | false -> 0
-    | true  -> (
-      let _ := text.show ",\"imports\":[\n  {\"name\":\"clock\",";
-      let _ := text.show "\"from\":[\"linux\",228],";
-      let _ := text.show "\"args\":[\"i32\",[\"flat\",\"rw\",16]],";
-      text.show "\"results\":[\"i64\"],\"reach\":\"args\"}\n]"
-    )
+  | (b : bytes) : u32 -> (
+    let n := origins b 0 0;
+    match n with
+      | 0 -> 0
+      | _ -> text.show "\n]"
+  )
 
-// Write the blocks of an import. The bytes of host_write are a place and a size, and
-// the range has to be inside of them, first where it starts and then how long it is.
-// host_monotonic gives the low words of the seconds and of the nanoseconds, which the
-// system writes to the room of the frames, where nothing of a module lies.
-let {pub} blocks :=
-  | (it : import) : u32 -> match it with
-    | process_exit -> (
-      let _ := text.show "{\"args\":[\"i32\"],\"body\":[[\"stop\",0]],";
-      text.show "\"end\":[\"trap\"]}"
-    )
-    | host_write   -> (
-      let _ := text.show "{\"args\":[\"i32\",\"i32\",\"i32\",\"i32\",\"i32\"],";
-      let _ := text.show "\"body\":[[\"lt_u\",4,1],[\"const\",\"i32\",0],";
-      let _ := text.show "[\"eq\",5,6],[\"check\",7],[\"sub\",4,1],";
-      let _ := text.show "[\"lt_u\",8,2],[\"eq\",9,6],[\"check\",10],";
-      let _ := text.show "[\"add\",3,1],[\"send\",0,11,2]";
-      text.show "],\"end\":[\"return\",12]}"
-    )
-    | clock_import -> (
-      let _ := text.show "{\"args\":[\"i32\"],\"body\":[[\"const\",\"i32\",1],";
-      let _ := text.show "[\"const\",\"i32\",16],[\"call\",\"clock\",1,2],";
-      let _ := text.show "[\"const\",\"i64\",0,0],[\"eq\",3,4],[\"check\",5],";
-      let _ := text.show "[\"load32\",2],[\"const\",\"i32\",24],[\"load32\",7]],";
-      text.show "\"end\":[\"return\",6,8]}"
-    )
-    | other _ -> 0
+// Return how many there are, with the n in front of place k.
+let origins :=
+  | (b : bytes) (k n : u32) : u32 -> match k with
+    | _ when k = room.most_imports -> n
+    | _ -> match used b k with
+      | cannot -> origins b (k + 1) n
+      | can it -> origin it n |> origins b (k + 1)
+
+let number := "\"i32\""
+
+// The inputs of a system call. A hidden one is the length of a path, which the system does
+// not get.
+let opened :=
+  "[\"flat\",\"r\",[\"arg\",3,1]],\"i32\",\"i32\",\"hidden\""
+
+let path  := "[\"flat\",\"r\",[\"arg\",1,1]],\"hidden\""
+
+let moded := "[\"flat\",\"r\",[\"arg\",2,1]],\"i32\",\"hidden\""
+
+let paths  :=
+  "[\"flat\",\"r\",[\"arg\",2,1]],[\"flat\",\"r\",[\"arg\",3,1]],\"hidden\",\"hidden\""
+
+let facts := "[\"flat\",\"r\",[\"arg\",2,1]],[\"flat\",\"rw\",144],\"hidden\""
+
+let linked :=
+  "[\"flat\",\"r\",[\"arg\",3,1]],[\"flat\",\"rw\",[\"arg\",2,1]],\"i32\",\"hidden\""
+
+let filled := "\"i32\",[\"flat\",\"rw\",[\"arg\",2,1]],\"i32\""
+
+let copied := filled
+
+let below  := "\"i32\",[\"flat\",\"r\",[\"arg\",3,1]],\"i32\",\"hidden\""
+
+// Write what the body of an import calls, behind n others. Return how many there are then.
+let origin :=
+  | (it : import) (n : u32) : u32 -> match it with
+    | argument_count -> service "arg_count" "argc" "" number n
+    | copy_argument  ->
+      service "arg_end" "argc" "" number n
+        |> service "arg_size" "arg_size" number number
+        |> service "arg_copy" "arg_copy" copied ""
+    | clock         -> system "clock" 228 "\"i32\",[\"flat\",\"rw\",16]" n
+    | open_file     -> system "open"       2   opened n
+    | read_slice    -> system "read"       0   filled n
+    | close_file    -> system "close"      3   number n
+    | make_folder   -> system "mkdir"      83  moded  n
+    | set_mode      -> system "chmod"      90  moded  n
+    | remove_file   -> system "unlink"     87  path   n
+    | remove_folder -> system "rmdir"      84  path   n
+    | rename        -> system "rename"     82  paths  n
+    | link          -> system "link"       86  paths  n
+    | symlink       -> system "symlink"    88  paths  n
+    | stat          -> system "stat"       4   facts  n
+    | lstat         -> system "lstat"      6   facts  n
+    | readlink      -> system "readlink"   89  linked n
+    | read_folder   -> system "getdents64" 217 filled n
+    | this_folder   -> system "getcwd" 79 "[\"flat\",\"rw\",[\"arg\",1,1]],\"i32\"" n
+    | open_below    -> system "openat"   257 below n
+    | unlink_below  -> system "unlinkat" 263 below n
+    | rmdir_below   -> system "rmdirat"  263 below n
+    | process_exit  -> n
+    | write_slice   -> n
+    | scratch       -> n
+
+let service :=
+  | (name kind args results : bytes) (n : u32) : u32 -> (
+    let _ := entry name n;
+    let _ := text.show "[\"start\",\"";
+    let _ := text.show kind;
+    let _ := text.show "\"]";
+    typed args results n
+  )
+
+let system :=
+  | (name : bytes) (which : u32) (args : bytes) (n : u32) : u32 -> (
+    let _ := entry name n;
+    let _ := text.show    "[\"linux\",";
+    let _ := text.decimal which;
+    let _ := text.show    "]";
+    typed args "\"i64\"" n
+  )
+
+let entry :=
+  | (name : bytes) (n : u32) : u32 -> (
+    let _ := match n with
+      | 0 -> text.show ",\"imports\":[\n  {\"name\":\""
+      | _ -> text.show ",\n  {\"name\":\"";
+    let _ := text.show name;
+    text.show "\",\"from\":"
+  )
+
+let typed :=
+  | (args results : bytes) (n : u32) : u32 -> (
+    let _ := text.show ",\"args\":[";
+    let _ := text.show args;
+    let _ := text.show "],\"results\":[";
+    let _ := text.show results;
+    let _ := text.show "],\"reach\":\"args\"}";
+    n + 1
+  )

@@ -196,10 +196,10 @@ The `F` asks the lifter for a module that [counts no
 units](../../coda/lift/README.md#programs-of-c0-as-modules). The program does the same, has
 about a third of the bytes and is
 [2.2 to 5.8 times as fast](../../.x/bench/performance.md#generated-programs-through-coda--2026-12-25).
-A program that calls more of the system than to write, to end and to ask for the time,
-such as one that reads a file or its arguments, has no module. The
+A program that starts another one, waits for several files, talks over a network or has a
+file as the input or the output of another program has no module. The
 [lifter](../../coda/lift/README.md#processes) says so with `unsupported import N`, and
-`link` makes that program. A large unit can also be too much for a pass, with
+`link` makes that program. One that reads files, arguments or its input has one. A large unit can also be too much for a pass, with
 `unsupported size`, and takes the same way. So does a program with
 [other workers](turns.md#tasks-on-other-workers), whose table of imports is longer than
 the lifter reads. If one of the filters has an error, `link` makes the program too, and

@@ -1,0 +1,76 @@
+// The calls for arguments and files a second time through Coda, whose lifter writes the
+// body of each one itself, see coda/lift/bodies.lyr. calls.lyr has to say what suite 71
+// compares with calls.txt, and edges.lyr what edges.txt has, from the linker and from Coda.
+// Only a lowerer for Linux on x86-64 knows these calls, so another system has no such run.
+let env.core.bool.(false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes, get)
+
+let main :=
+  | (_ : u32) -> (
+    let _     := initialize_driver 0;
+    let tools := arg 1;
+    match has_lowerer tools with
+      | false -> out (literal "no lowerer for the calls of files\n")
+      | true  -> (
+        let _ := both_ways tools "calls";
+        let _ := both_ways tools "edges";
+        out (literal "the calls for files answer alike through Coda\n")
+      )
+  )
+
+// The program of the linker and then the one of Coda.
+let both_ways :=
+  | (tools : u32) (name : bytes) : u32 -> (
+    let source := cat (literal "tests/compiler/files/") (literal name) (literal ".lyr");
+    let unit   := must_run (append (literal "bash\t.x/join.sh\t") source) 0 0;
+    let bound  := run_filter (under tools "bind") unit;
+    let _      := run_filter (under tools "link") bound |> must_say name "linked";
+    let lifted := through_coda tools bound;
+    match lifted with
+      | 0 -> fail "The lifter refuses a call for files.\n"
+      | _ -> must_say name "lifted" lifted
+  )
+
+// Each program gets an empty directory, whose path ends with a slash, and says all it has
+// to say on stderr. The program of the calls runs once, and that of the edges for each of
+// its cases, whose number and status stand around what it says. A number without a case
+// says nothing.
+let must_say :=
+  | (name way : bytes) (program : u32) : u32 -> (
+    let path := cat (arg 2) (literal "/") (append (literal way) (literal name));
+    let dir  := append path (literal ".dir/");
+    let _    := save_mode path program 448;
+    let _    := must_run (append (literal "/usr/bin/env\tmkdir\t") dir) 0 0;
+    let run  := cat path (literal "\t") dir;
+    let told := match get (name, 0) with
+      | 99 -> answer_of run
+      | _  -> each_case run 0 0;
+    let want := cat (literal "tests/compiler/files/") (literal name) (literal ".txt");
+    match same told (file want) with
+      | true  -> 0
+      | false -> (
+        let _ := cat path (literal " says:\n") told |> log;
+        fail "The calls for files answer in another way.\n"
+      )
+  )
+
+let answer_of :=
+  | (run : u32) : u32 -> (
+    let _ := ensure (capture_in run 0 0 = 0) "A program of calls for files fails.\n";
+    stream 2
+  )
+
+let each_case :=
+  | (run k told : u32) : u32 -> (
+    let status := capture_in (cat run (literal "\t") (digits k)) 0 0;
+    let said   := stream 2;
+    match status + length said with
+      | 0 -> each_case run (k + 1) told
+      | _ when is said "end\n" -> told
+      | _ -> (
+        let start := cat (digits k) (literal " ") said;
+        cat told start (cat (literal "[") (digits status) (literal "]\n"))
+          |> each_case run (k + 1)
+      )
+  )
