@@ -3,6 +3,7 @@
 // answers.txt. Then it asks about those in tests/dependent/words, which use the laws of
 // lyren/std/proof, and about the rules of the optimizer in coda/rules. binders.lyr has
 // the helper that runs a filter.
+let env.core.bool.(false, true)
 let env.core.num.(u32)
 let env.s0.mem.(alloc, bytes, get, put4, size)
 
@@ -37,8 +38,69 @@ let main : u32 -> u32 :=
     let _      := expect tool output (read_text (rule_fixture "lanes.txt"));
     let _      := cli_status dir tool "" (append_bytes signs (joined_units 37 41));
     let _      := expect tool output (read_text (rule_fixture "wide.txt"));
+    let _      := scaled_requests dir tool laws;
     show "Dependent requests passed\n"
   )
+
+// Suite 52 compares these same literals with what fold emits. Each use of
+// test_scaled has to justify both its divisor and its proposed i32 literal.
+let scaled_requests : bytes -> bytes -> bytes -> u32 :=
+  | dir tool laws -> (
+    let rows := read_text "tests/compiler/coda/graph/scaled.txt";
+    let head := append_bytes laws (unplaced 0 (rule "shorter.lyr"));
+    let body := scaled_units rows 0;
+    let _    := require (cli_status dir tool head body = 0) "scaled requests";
+    let said := read_text (append_bytes dir "stdout");
+    let _    := require (9 < size said) "missing scaled library answers";
+    let _    := require (equal_prefix said "K\nK\nK\nK\nK\n" 10) "scaled library";
+    scaled_answers rows 0 said 10
+  )
+
+let scaled_units : bytes -> u32 -> bytes :=
+  | rows i -> match i = size rows with
+    | true  -> ""
+    | false -> (
+      let end     := find rows 10 i;
+      let line    := slice rows i end;
+      let n       := append_bytes "let divisor : nat := "     (part line 1);
+      let k       := append_bytes "\nlet threshold : nat := " (part line 2);
+      let nonzero := "\nlet nonzero : 1 <= divisor := refl";
+      let fits    := "\nlet fits : threshold * divisor < 4294967296 := refl";
+      let start   := "\nlet rewrite := | (x : nat) : lt_u (quotient x divisor) ";
+      let right   := append_bytes "threshold = lt_u x " (part line 3);
+      let proof   := " -> test_scaled x divisor threshold nonzero\n";
+      let use     := append_bytes start (append_bytes right proof);
+      let first   := append_bytes n k;
+      let text    := append_bytes first (append_bytes nonzero (append_bytes fits use));
+      let last    := words (size first + size nonzero + size fits) (words 3 "");
+      let middle  := words (size first + size nonzero) (words 2 last);
+      let offsets := words (size first) (words 1 middle);
+      let body    := append_bytes offsets (words (size text) text);
+      let unit    := words 1 (words 3 body);
+      append_bytes unit (scaled_units rows (end + 1))
+    )
+
+// A refusal has to point to the failing guard. A different proof error,
+// a missing answer or a resource limit cannot stand in for it.
+let scaled_answers : bytes -> u32 -> bytes -> u32 -> u32 :=
+  | rows i said at -> match i = size rows with
+    | true  -> require (at = size said) "extra scaled answer"
+    | false -> (
+      let end    := find rows 10 i;
+      let line   := slice rows i end;
+      let guard  := part line 4;
+      let stop   := find said 10 at;
+      let _      := require (stop < size said) "missing scaled answer";
+      let answer := slice said at stop;
+      let code   := slice answer 0 (find answer 32 0);
+      let ok     := match true with
+        | _ when same guard "apply"    -> same answer "K"
+        | _ when same guard "zero"     -> same code   "E38@1"
+        | _ when same guard "overflow" -> same code   "E38@2"
+        | _                            -> false;
+      let _ := require ok (append_bytes (part line 0) (append_bytes " got " answer));
+      scaled_answers rows (end + 1) said (stop + 1)
+    )
 
 let requests_tool : bytes -> bytes :=
   | dir -> (
