@@ -101,7 +101,8 @@ The structure of a program and the order of its arithmetic are those of the orig
 asks for some differences, and a comparison should know them:
 
 - Objects that name each other are rows of a vector, and a name is a place in it. No item
-  of a vector may hold another vector, so the lists of a program share one vector of words.
+  of a vector could hold another vector when these programs came here, so the lists of a
+  program share one vector of words.
 - Havlak and CD keep one finder and one radar and empty them, where the original makes new
   ones each time.
 - Havlak numbers its blocks with a path of its own, where the original calls itself. About

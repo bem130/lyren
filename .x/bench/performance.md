@@ -633,3 +633,34 @@ same program tells other times:
 
 Any program that asks for the time gained as much, not only a benchmark. One that reads a
 file or its arguments [still goes](../../lyren/generate/program.md) without the passes.
+
+## Vectors in a vector · 2026-12-27
+
+The machine and the way to measure are those of the [library probe](std/README.md).
+`groups` puts 3,000,000 numbers under 200,000 keys with
+[`hash_map.push`](../../lyren/std/next/hash_map.md), and `roads` gives 1,000,000 places a
+vector each and pushes 6,000,000 neighbors into them. The shortest of 7 runs in turn, all
+in one session, and the instructions that `valgrind` counts:
+
+| | `groups` (ms) | Instructions | `roads` (ms) | Instructions |
+| --- | ---: | ---: | ---: | ---: |
+| As the elements first ran | 694 | 2.22 billion | 1,431 | 2.10 billion |
+| With the first buffer in the vector | 599 | 2.16 billion | 1,160 | 1.82 billion |
+| Go, `append` to a slice in a map or a slice | 440 | | 563 | |
+| Rust, `Vec` in a `HashMap` or a `Vec` | 290 | | 593 | |
+| MoonBit, `Array` in a `HashMap` or an `Array` | 434 | | 793 | |
+
+Other work kept the machine busy then. In a quieter hour `roads` went from 1,191 to 975
+ms and `groups` from 545 to 513.
+
+A vector is a [block](../../lyren/generate/vectors.md#runtime) of five words, for which
+the runtime takes eight, and a second block had the elements. A vector that grows to six
+of them took four such blocks, for 1, 2, 4 and 8. Now the three free words are the first
+buffer, and the next one has room for eight. So that vector takes two blocks and copies
+its elements once. The provider still counts the slots of each capacity.
+
+What is left is one more way to the memory. A vector in a vector is the number of its
+block, so a push reads that number, the length in the block and the place of the buffer,
+one after another. The other three keep length and address in the outer vector. Elements
+of three words would do the same here, but then a loan of an inner vector would be a
+place in a buffer that may move.
