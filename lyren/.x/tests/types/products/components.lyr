@@ -287,3 +287,29 @@ let left_to_right := (
   ),
   execute := (status := pass, trace := ("first", "second", "third"), native := pass),
 )
+
+// The components run as they are written, whatever places their widths get in memory.
+let mixed_widths := (
+  id := "TYP.PROD.171",
+  law := "R144",
+  source := raw """
+    let small : u8 -> u8 / log := | n -> (log "small"; n)
+
+    let wide : u64 -> u64 / log := | n -> (log "wide"; n)
+
+    let half : u16 -> u16 / log := | n -> (log "half"; n)
+
+    let main :=
+      | () -> (half 3, small 1, wide 2)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("half", "small", "wide"),
+    native := pass,
+  ),
+)

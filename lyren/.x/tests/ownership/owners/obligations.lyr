@@ -1,0 +1,147 @@
+// MEM.OWN - chapter 21, Usage and lifetime: a duty stays with a value until something
+// takes it, also in a future that nothing has started.
+
+// close takes the writer and tells how it went, so nobody misses the failure.
+let checked_close := (
+  id := "MEM.OWN.367",
+  law := "R010",
+  source := raw """
+    let writer := new u32
+
+    let open_writer : u32 -> linear writer :=
+      | n -> linear (writer n)
+
+    let close : linear writer -> result () u32 :=
+      | w -> (
+        let (linear v) := w;
+        match v with
+          | writer 3 -> err 5
+          | writer _ -> ok ()
+      )
+
+    let main :=
+      | () -> (
+        let out := open_writer 3;
+        close out
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "err 5",
+    drops := ("close",),
+    destroys := ("writer",),
+    native := pass,
+  ),
+)
+
+// The end of main would drop the writer without a word. The checker asks for the call
+// that can fail.
+let silent_close := (
+  id := "MEM.OWN.368",
+  law := "R010",
+  source := raw """
+    let writer := new u32
+
+    let open_writer : u32 -> linear writer :=
+      | n -> linear (writer n)
+
+    let close : linear writer -> result () u32 :=
+      | w -> (
+        let (linear v) := w;
+        match v with
+          | writer 3 -> err 5
+          | writer _ -> ok ()
+      )
+
+    let main :=
+      | () -> (
+        let out := open_writer 3;
+        ()
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := unused_linear,
+    at := (line := 17, text := "()"),
+    message := "out still has to be closed.",
+  ),
+)
+
+// The future takes t along, and its await takes the future.
+let awaited_duty := (
+  id := "MEM.OWN.369",
+  law := "R021",
+  source := raw """
+    let handle := new u32
+
+    let make :=
+      | (n : u32) : linear handle -> linear (handle n)
+
+    let shut :=
+      | (t : linear handle) : u32 -> (
+        drop t;
+        7
+      )
+
+    let main :=
+      | () -> (
+        let t := make 1;
+        let later := future (shut t);
+        later.await
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "7",
+    drops := ("shut",),
+    destroys := ("handle",),
+    native := pass,
+  ),
+)
+
+// Nothing has started the future, but t lies in it. So the future has the duty of t,
+// and a drop is no way to meet that.
+let pending_duty := (
+  id := "MEM.OWN.370",
+  law := "R021",
+  source := raw """
+    let handle := new u32
+
+    let make :=
+      | (n : u32) : linear handle -> linear (handle n)
+
+    let shut :=
+      | (t : linear handle) : u32 -> (
+        drop t;
+        7
+      )
+
+    let main :=
+      | () -> (
+        let t := make 1;
+        let later := future (shut t);
+        drop later;
+        3
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := unused_linear,
+    at := (line := 16, text := "later"),
+    message := "later holds t, which has to be consumed.",
+  ),
+)

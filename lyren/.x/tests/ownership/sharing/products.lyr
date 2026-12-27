@@ -1,0 +1,45 @@
+// MEM.SHARE - chapters 21 and 29, Worker transfer: a record crosses to another worker
+// if each of its fields may.
+
+// An arc counts atomically and a u32 copies, so the record of both crosses.
+let atomic_field := (
+  id := "MEM.SHARE.250",
+  law := "R026",
+  source := raw """
+    let state := (value : arc u32, n : u32)
+
+    let send_to_worker :=
+      | (x : state) -> with scope (
+        let child := fork (future (drop x; u32 1));
+        child.await
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+)
+
+// An rc does not, and the number beside it changes nothing about that.
+let counted_field := (
+  id := "MEM.SHARE.251",
+  law := "R026",
+  source := raw """
+    let state := (value : rc u32, n : u32)
+
+    let send_to_worker :=
+      | (x : state) -> with scope (
+        let child := fork (future (drop x; u32 1));
+        child.await
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := thread_transfer,
+    at := (line := 5, text := "x"),
+    message := "state holds an rc, whose count is not atomic.",
+  ),
+)

@@ -521,8 +521,10 @@ let temp_cell := (
   ),
 )
 
+// The arena of the caller serves the box that build makes.
 let temp_argument := (
   id := "MEM.ALLOC.035",
+  law := "R013",
   source := raw """
     let build :=
       | (p : provider) : box u32 -> with (alloc p) (box 1)

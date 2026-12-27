@@ -73,6 +73,7 @@ let lent_then_moved := (
 // falls back to the heap, so after never logs.
 let full_arena := (
   id := "RUN.STORE.003",
+  law := "R014",
   source := raw """
     let first  := new u32
 

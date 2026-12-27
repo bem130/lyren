@@ -47,10 +47,12 @@ let immutable := (
   ),
 )
 
-// A simultaneous update swaps two places, so f () gives (2, 1).
+// A simultaneous update swaps two places, so f () gives (2, 1). SYN.BIND.018 names one
+// place twice.
 let swap := (
   id := "SYN.BIND.017",
   legacy := "syntax_swap",
+  law := "R185",
   source := raw """
     let f := | -> (let x := mut 1; let y := mut 2; (x, y) := (y, x); (x, y))
     """,
@@ -70,6 +72,7 @@ let swap := (
 let overlap := (
   id := "SYN.BIND.018",
   legacy := "syntax_overlap",
+  law := "R185",
   source := raw """
     let f := | -> (let x := mut 1; (x, x) := (2, 3); x)
     """,
@@ -92,6 +95,7 @@ let overlap := (
 // dropped once.
 let owners := (
   id := "SYN.BIND.118",
+  law := "R184",
   source := raw """
     let main :=
       | () -> (
@@ -122,6 +126,7 @@ let owners := (
 // gives a value for each place.
 let fields := (
   id := "SYN.BIND.119",
+  law := "R182",
   source := raw """
     let point := (x : u32, y : u32)
 
@@ -153,6 +158,7 @@ let fields := (
 // All of the right side runs before the first write, so its failure writes nothing.
 let failed_values := (
   id := "SYN.BIND.120",
+  law := "R181",
   source := raw """
     let next : u32 -> (u32, u32) / fail u32 :=
       | n -> match n with
@@ -267,6 +273,7 @@ let lent_place := (
 // The loan in q has no later use, so x may be written again.
 let ended_loan := (
   id := "SYN.BIND.124",
+  law := "R179",
   source := raw """
     let main :=
       | () -> (
@@ -310,5 +317,36 @@ let moved_twice := (
     rule := use_after_move,
     at := (line := 5, text := "y);"),
     message := "y moved into the first component.",
+  ),
+)
+
+// The right sides run as they are written, 2 before 1, and then both places change.
+let ordered_sides := (
+  id := "SYN.BIND.126",
+  law := "R180",
+  source := raw """
+    let mark : u32 -> u32 / log :=
+      | n -> (
+        log "${n}";
+        n
+      )
+
+    let main :=
+      | () -> (
+        let x := mut (u32 0);
+        let y := mut (u32 0);
+        (x, y) := (mark 2, mark 1);
+        x * 10 + y
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("2", "1"),
+    native := pass,
   ),
 )

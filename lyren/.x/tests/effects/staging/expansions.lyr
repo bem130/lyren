@@ -1,0 +1,189 @@
+// EFF.STAGE - 09, Stages: what an expansion may read, what type it has and what a build
+// computes in advance.
+
+// The expansion is a u32 here and the operand of an order, so it has the right type.
+// See EFF.STAGE.076.
+let checked_expansion := (
+  id := "EFF.STAGE.075",
+  law := "R247",
+  source := raw """
+    let twice := macro (| (x : u32) : u32 -> x + x)
+
+    let main :=
+      | () : bool -> twice 2 < 5
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "true",
+    native := pass,
+  ),
+)
+
+// The same call parses and expands. Its value is still a u32, and main gives a truth
+// value.
+let wrong_expansion := (
+  id := "EFF.STAGE.076",
+  law := "R247",
+  source := raw """
+    let twice := macro (| (x : u32) : u32 -> x + x)
+
+    let main :=
+      | () : bool -> twice 2
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 1, text := "x : u32) : u32 -> x + x"),
+    message := "The expansion is a u32 where a bool belongs.",
+  ),
+)
+
+// Each argument keeps the y of its own call, first the input and then the local: 100 *
+// 2 * 3 + 2 * 4.
+let free_names := (
+  id := "EFF.STAGE.077",
+  law := "R254",
+  source := raw """
+    let twice := macro (| (x : u32) : u32 -> x + x)
+
+    let first : u32 -> u32 := | y -> twice y
+
+    let second : u32 -> u32 :=
+      | n -> (
+        let y := n + 1;
+        twice y
+      )
+
+    let main :=
+      | () -> first 3 * 100 + second 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "608",
+    native := pass,
+  ),
+)
+
+// Nothing binds the y of the body, neither here nor at the call.
+let unbound_expansion := (
+  id := "EFF.STAGE.078",
+  law := "R254",
+  source := raw """
+    let twice := macro (| (x : u32) : u32 -> x + y)
+
+    let main :=
+      | () : u32 -> twice 2
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := unbound_name,
+    at := (line := 1, text := "macro"),
+    message := "The expansion has a name that nothing binds.",
+  ),
+)
+
+// The nearest source to EFF.STAGE.070: the caller hands its y to the macro, which does
+// not take it by its name.
+let handed_binding := (
+  id := "EFF.STAGE.079",
+  law := "R263",
+  source := raw """
+    let twice := macro (| (x : u32) : u32 -> x + x)
+
+    let main :=
+      | () : u32 -> (
+        let y := 21;
+        twice y
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "42",
+    native := pass,
+  ),
+)
+
+// The nearest source to EFF.STAGE.036: the program draws when it runs, and only the
+// product is computed before.
+let drawn_later := (
+  id := "EFF.STAGE.080",
+  law := "R040",
+  source := raw """
+    let draw : () -> u32 / random :=
+      | () -> 4
+
+    let main :=
+      | () -> draw () + comptime (2 * 3)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "10",
+    native := pass,
+  ),
+)
+
+// The build adds octets as the program would: 260 wraps to 4. An exact sum would not be
+// a u8.
+let folded_width := (
+  id := "EFF.STAGE.081",
+  law := "R119",
+  source := raw """
+    let main :=
+      | () -> comptime ((u8 250) + 10)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "4",
+    native := pass,
+  ),
+)
+
+// Both fragments are known, so the build joins them, and the program has the whole
+// text.
+let folded_text := (
+  id := "EFF.STAGE.082",
+  law := "R223",
+  source := raw """
+    let main :=
+      | () -> comptime "${"ab"}${"cd"}"
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "\"abcd\"",
+    native := pass,
+  ),
+)

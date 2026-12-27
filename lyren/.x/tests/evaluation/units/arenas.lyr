@@ -292,3 +292,40 @@ let ended_arena := (
     destroys := ("box",),
   ),
 )
+
+// make names no provider, so its boxes lie where the scope of its caller puts them. The
+// arena has room for the first one, and the heap would take both.
+let requests_of_a_callee := (
+  id := "RUN.STORE.091",
+  law := "R013",
+  source := raw """
+    let r := arena 1
+
+    let make : u32 -> box u32 / alloc, fail oom :=
+      | n -> box n
+
+    let main :=
+      | () -> (
+        let done := with attempt (with (alloc r) (
+          let a := make 1;
+          let b := make 2;
+          3
+        ));
+        match done with
+          | ok n  -> n
+          | err _ -> 0
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "0",
+    drops := ("main",),
+    destroys := ("box",),
+    native := pass,
+  ),
+)

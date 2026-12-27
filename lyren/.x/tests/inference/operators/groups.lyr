@@ -1,7 +1,9 @@
 // INF.GROUP - 02, Declaring operator groups. #77.
 
+// ⊗ takes the product and + takes ⊗, so this is 1 + (2 ⊗ (3 * 4)).
 let between := (
   id := "INF.GROUP.001",
+  law := "R230",
   source := raw """
     let take_first : u32 -> u32 -> u32 := | x y -> x
     let mid := precedence (above := sum, below := product, associativity := left)
@@ -134,8 +136,10 @@ let reversed := (
   ),
 )
 
+// Neither ⊗ nor ⊙ is above the other, so the tree needs the parentheses.
 let nested := (
   id := "INF.GROUP.008",
+  law := "R235",
   source := raw """
     let take_first : u32 -> u32 -> u32 := | x y -> x
     let mid := precedence (above := sum, below := product, associativity := left)
@@ -233,8 +237,10 @@ let left := (
   execute := (status := pass, value := "10", native := pass),
 )
 
+// 10 ⊗ (3 ⊗ 2) is 11. From the left it would be 10, as in INF.GROUP.012.
 let right := (
   id := "INF.GROUP.013",
+  law := "R232",
   source := raw """
     let take_first : u32 -> u32 -> u32 := | x y -> x
     let combine : u32 -> u32 -> u32 := | x y -> x ^ (y >> 1)
@@ -423,6 +429,39 @@ let overloaded_order := (
   execute := (
     status := pass,
     trace := ("left", "right", "input", "stage"),
+    native := pass,
+  ),
+)
+
+// No declaration names both high and sum. The path through low puts ⊗ above +, so this
+// is 1 + (2 ⊗ 3) and not 3.
+let path_of_groups := (
+  id := "INF.GROUP.022",
+  law := "R233",
+  source := raw """
+    let first : u32 -> u32 -> u32 := | x y -> x
+
+    let second : u32 -> u32 -> u32 := | x y -> y
+
+    let low := precedence (above := sum, below := product, associativity := left)
+
+    let high := precedence (above := low, below := product, associativity := left)
+
+    let (_⊙_) := operator low first
+
+    let (_⊗_) := operator high second
+
+    let main :=
+      | () -> 1 + 2 ⊗ 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "4",
     native := pass,
   ),
 )

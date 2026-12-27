@@ -1,0 +1,78 @@
+// MEM.BORROW - 26, Borrow checking: a loan lives on across a call that writes
+// elsewhere, which the types of both functions tell.
+
+// find_user lends the users alone, and append writes to the logs alone. So u may be
+// read after the write.
+let other_field := (
+  id := "MEM.BORROW.400",
+  law := "R075",
+  source := raw """
+    let users := (name : u32, age : u32)
+
+    let logs := (last : u32, count : u32)
+
+    let store := (users : users, logs : logs)
+
+    let find_user : ref {r} users -> ref {r} u32 := | u -> u.name
+
+    let append : mut logs -> u32 -> () / state := | l n -> (l.last := n;)
+
+    let main :=
+      | () -> (
+        let s := mut (store (
+          users := users (name := 7, age := 1),
+          logs := logs (last := 0, count := 0)
+        ));
+        let u := find_user s.users;
+        append (mut s.logs) 9;
+        (u + 0, s.logs.last)
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(7, 9)",
+    native := pass,
+  ),
+)
+
+// The same bodies, but the types say that either function may reach all of the store. A
+// caller sees no more than that.
+let whole_store := (
+  id := "MEM.BORROW.401",
+  law := "R075",
+  source := raw """
+    let users := (name : u32, age : u32)
+
+    let logs := (last : u32, count : u32)
+
+    let store := (users : users, logs : logs)
+
+    let find_user : ref {r} store -> ref {r} u32 := | s -> s.users.name
+
+    let append : mut store -> u32 -> () / state := | s n -> (s.logs.last := n;)
+
+    let main :=
+      | () -> (
+        let s := mut (store (
+          users := users (name := 7, age := 1),
+          logs := logs (last := 0, count := 0)
+        ));
+        let u := find_user s;
+        append (mut s) 9;
+        (u + 0, s.logs.last)
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := overlapping_loans,
+    at := (line := 18, text := "s) 9"),
+    message := "u still borrows the store that append may change.",
+  ),
+)

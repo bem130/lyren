@@ -62,6 +62,7 @@ let wrong_count := (
 // 2 * rows + 1 is 5, and so is the length that the caller writes.
 let computed_length := (
   id := "TYP.INDEX.012",
+  law := "R042",
   source := raw """
     let rows := u32 2
 
@@ -82,8 +83,10 @@ let computed_length := (
   execute := (status := pass, value := "5", native := pass),
 )
 
+// The caller writes four elements, and 2 * rows + 1 is five.
 let unequal_lengths := (
   id := "TYP.INDEX.013",
+  law := "R042",
   source := raw """
     let rows := u32 2
 

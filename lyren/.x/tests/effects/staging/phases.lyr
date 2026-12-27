@@ -203,6 +203,7 @@ let unbound_argument := (
 // the effect rejects it and not an unknown name.
 let applied_draw := (
   id := "EFF.STAGE.036",
+  law := "R040",
   source := raw """
     let draw : () -> u32 / random :=
       | () -> 4
@@ -276,6 +277,7 @@ let macro_argument_type := (
 // A macro body cannot take y from its caller.
 let macro_free_reference := (
   id := "EFF.STAGE.070",
+  law := "R263",
   source := raw """
     let twice := macro (| (x : u32) : u32 -> x + y)
 

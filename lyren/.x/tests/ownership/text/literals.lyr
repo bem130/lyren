@@ -36,8 +36,10 @@ let raw := (
   execute := (status := pass, value := "3", native := pass),
 )
 
+// Empty quotes hold no byte.
 let empty := (
   id := "MEM.TEXT.003",
+  law := "R216",
   source := raw """
     let main :=
       | () -> (

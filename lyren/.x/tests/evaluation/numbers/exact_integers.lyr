@@ -6,6 +6,7 @@
 // 2^64 - 1 + 1 is 2^64 at int, as R100 has it, not a wrapped zero.
 let successor := (
   id := "RUN.NUM.830",
+  law := "R100",
   source := raw """
     let main : () -> int :=
       | () -> 18446744073709551615 + 1
