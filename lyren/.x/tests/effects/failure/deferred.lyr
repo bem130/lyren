@@ -326,13 +326,14 @@ let left_for_good := (
       | () -> with until (use ())
     """,
   check := (
-    status := pending,
+    status := pass,
+    checker := next,
     verdict := accept,
   ),
   execute := (
-    status := pending,
+    status := pass,
     trace := ("last",),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -542,6 +543,116 @@ let two_work_failures := (
   execute := (
     status := pass,
     value := "(err (inl true), err (inr 7), err (inl false))",
+    native := pass,
+  ),
+)
+
+// Evaluate the payload, unwind both scopes, then enter the clause.
+let leave_owner := (
+  id := "EFF.FAIL.389",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let stop : u32 -> a / stop
+
+    let until : (() -> u32 / (stop, e)) -> u32 / log, e :=
+      | (stop n _) -> (log "handler ${n}"; n)
+      | n          -> n
+
+    let use : () -> u32 / log, stop :=
+      | () ->
+        let f := file 1
+        let _ := with defer (log "last")
+        stop (log "arg"; 3)
+
+    let main : () -> u32 / log :=
+      | () -> with until (use ())
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("arg", "last", "closed 1", "handler 3"),
+    drops := ("drop",),
+    destroys := ("file",),
+    native := pass,
+  ),
+)
+
+// A local with the same name returns before the cleanup.
+let local_returns := (
+  id := "EFF.FAIL.390",
+  source := raw """
+    let stop : u32 -> a / stop
+
+    let until : (() -> u32 / (stop, e)) -> u32 / e :=
+      | (stop n _) -> n
+      | n          -> n
+
+    let use : () -> u32 / log, stop :=
+      | () ->
+        let stop := | (x : u32) -> (log "local"; x)
+        let _ := with defer (log "last")
+        stop 3
+
+    let main : () -> u32 / log :=
+      | () -> with until (use ())
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("local", "last"),
+    native := pass,
+  ),
+)
+
+// The payload can fail before the request. Both cleanups still run.
+let failed_payload := (
+  id := "EFF.FAIL.391",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let stop : u32 -> a / stop
+
+    let until : (() -> u32 / (stop, e)) -> u32 / log, e :=
+      | (stop n _) -> (log "handler ${n}"; n)
+      | n          -> n
+
+    let use : () -> u32 / log, stop, fail bool :=
+      | () ->
+        let f := file 1
+        let _ := with defer (log "last")
+        stop (log "arg"; fail true; 3)
+
+    let main :=
+      | () ->
+        match with attempt (with until (use ())) with
+          | err true -> log "caught"
+          | _        -> log "missed"
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("arg", "last", "closed 1", "caught"),
+    drops := ("drop",),
+    destroys := ("file",),
     native := pass,
   ),
 )

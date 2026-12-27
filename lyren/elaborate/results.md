@@ -276,6 +276,16 @@ it. The value of `e` is discarded.
 `with (defer e) (body)` says the same for a body in parentheses. Any other place of
 `defer`, as `let x := with defer e;`, names nothing.
 
+When the entire rest is a direct unary request that never returns, the
+scope ends before its handler clause starts, as [chapter 28](../.x/spec/28-computation.md)
+requires. For `stop x` the filter protects `x`, then runs `e`, then sends the
+result to `stop`. A failure of `x` runs `e` and propagates without a request.
+Nested scopes put the last cleanup first. The filter leaves a call with a
+possible earlier local binder alone. The checker verifies that the moved
+call really names a non-resuming operation and that `e` cannot fail.
+[EFF.FAIL.380 and 389–391](../.x/tests/effects/failure/deferred.lyr) check
+the payload, a destructor, a shadowing local and a failure before dispatch.
+
 The rest and `e` may each raise [several failures](#several-failures). The two
 generated `?` nodes restore each effect separately. For example, if the rest can
 fail with a `bool` or a `u32`, the original payload still reaches the corresponding
@@ -290,7 +300,8 @@ The checker reports unsupported `effects` in these cases, see
 | --- | --- |
 | An unknown failure type or a single anonymous sum payload | Cleanup cannot distinguish it from the sum that `attempt` builds |
 | A rest or an `e` that may suspend | A cancelled task would leave without `e` |
-| A rest or an `e` with an operation that never comes back | It passes every `attempt` |
+| A non-resuming request outside the direct case above | It passes every `attempt` |
+| A fallible `e` before such a request | Its failure would replace the pending request |
 | A rest or an `e` with the effects of a callback | They may be any of these |
 
 The [destructor of a local](declarations.md#destructors) uses the same scopes.

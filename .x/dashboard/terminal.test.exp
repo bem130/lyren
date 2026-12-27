@@ -6,7 +6,7 @@ log_user 0
 proc see {text} {
     expect {
         -exact $text { return }
-        timeout { puts stderr "Missing '$text' in $expect_out(buffer)"; exit 1 }
+        timeout { puts stderr "Missing '$text'"; exit 1 }
         eof { puts stderr "Exited before '$text'"; exit 1 }
     }
 }
@@ -41,8 +41,15 @@ see "RUN.PROG.142"
 see "RUN.PROG.144"
 see "RUN.PROG.314"
 send "G"
-see "RUN.PROG.397"
-see "File   ownership/places/destructors.lyr"
+set lastCase [exec node -p {
+    const d = require('./.work/progress.json')
+    const related = new Set(d.issueLinks
+        .filter(x => x.kind === 'case' && x.number === 3114)
+        .map(x => x.target))
+    d.shards.flatMap(s => s.cases).filter(c => related.has(c.id)).at(-1).id
+}]
+see $lastCase
+see "> File   ownership/places/destructors.lyr"
 send "gi"
 see "1 / 1    #3114"
 send "3/#71\r"

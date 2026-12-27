@@ -64,16 +64,57 @@ let spells_defer :=
       | _                                                 -> false
   )
 
+// Chapter 28. A request without a continuation leaves the scopes of
+// the computation before entering its clause. For a direct unary call
+// defer e; stop x, keep the evaluation of x inside the cleanup and put
+// the request outside: stop (defer e; x). A failure of x still runs e.
+// Opening the innermost scope first also works for nested cleanups.
+let exit_head :=
+  | (b : bytes) (body : u32) : u32 -> match true with
+    | _ when opposite (node_kind b body = tree_apply) -> 0
+    | _ when 0 < node_detail b body          -> 0
+    | _ when node_fact b body = cleanup_exit -> first_child b body
+    | _ when 0 < node_fact b body            -> 0
+    | _ -> (
+      let head := first_child b body;
+      let arg  := next_sibling b head;
+      let row  := operation_row b head;
+      match true with
+        | _ when row = 0 -> 0
+        | _ when opposite (never_returns b row) -> 0
+        | _ when arg = 0                -> 0
+        | _ when 0 < next_sibling b arg -> 0
+        | _ when earlier_binder b head syntax_node_base -> 0
+        | _ -> match domain_count b (first_child b (load_word b (row + 4))) 0 with
+          | 1 -> head
+          | _ -> 0
+    )
+
+// Preserve the ordinary call order for a local of this name. The
+// checker verifies the actual callee even for more complex patterns.
+let earlier_binder :=
+  | (b : bytes) (head node : u32) : bool -> match true with
+    | _ when opposite (node < head) -> false
+    | _ when node_kind b node = tree_patterns ->
+      match same_owner b (input_name b (first_child b node)) head with
+        | true  -> true
+        | false -> earlier_binder b head (node + 20)
+    | _                                       -> earlier_binder b head (node + 20)
+
 // Write the group for a scope whose handler is defer e. The body is one node.
 let keep_work :=
   | (b : bytes) (scope handler : u32) : u32 ->
     match tight b cleanup_nodes (node_start b handler) with
       | true  -> 0
       | false -> (
-        let place    := input_place b handler;
-        let named    := first_child b place;
-        let work     := next_sibling b named;
-        let body     := next_sibling b handler;
+        let place     := input_place b handler;
+        let named     := first_child b place;
+        let work      := next_sibling b named;
+        let rest_node := next_sibling b handler;
+        let head      := exit_head b rest_node;
+        let (group, body) := match head with
+          | 0 -> (scope, rest_node)
+          | _ -> (rest_node, next_sibling b head);
         let start    := node_start b place;
         let end      := node_end   b scope;
         let run      := kept_name b place 2;
@@ -86,21 +127,34 @@ let keep_work :=
         let _        := store_word b (run + 16) (discarded b work);
         let rest     := new_node b tree_scope scope_keeps (start + 3) end;
         let after    := new_node b tree_scope scope_works (start + 4) end;
-        let ended    := kept_name b place 1;
-        let worked   := kept_name b place 3;
-        let value    := kept_name b place 4;
-        let first    := kept_binding b ended  (hold      b rest  named);
-        let second   := kept_binding b worked (hold      b after run);
-        let third    := kept_binding b value  (raised_by b ended place);
-        let last     := raised_by b worked work;
-        let _        := store_word b (first  + 16) second;
-        let _        := store_word b (second + 16) third;
-        let _        := store_word b (third  + 16) last;
-        let _        := store_word b (last + 16) (copy_node b value);
-        let _        := hold b sequence first;
-        let _        := put (b, scope, tree_group);
-        let _        := put (b, scope + 1, 40);
-        hold b scope sequence
+        let _        := match head with
+          | 0 -> 0
+          | _ -> put (b, after + 3, cleanup_exit);
+        let ended  := kept_name b place 1;
+        let worked := kept_name b place 3;
+        let value  := kept_name b place 4;
+        let first  := kept_binding b ended  (hold      b rest  named);
+        let second := kept_binding b worked (hold      b after run);
+        let third  := kept_binding b value  (raised_by b ended place);
+        let last   := raised_by b worked work;
+        let _      := store_word b (first  + 16) second;
+        let _      := store_word b (second + 16) third;
+        let _      := store_word b (third  + 16) last;
+        let _      := store_word b (last + 16) (copy_node b value);
+        let _      := hold b sequence first;
+        let _      := put (b, group, tree_group);
+        let _      := put (b, group + 1, 40);
+        let _      := put (b, group + 3, 0);
+        let _      := hold b group sequence;
+        match head with
+          | 0 -> group
+          | _ -> (
+            let _ := store_word b (head + 16) group;
+            let _ := put (b, scope, tree_apply);
+            let _ := put (b, scope + 1, 0);
+            let _ := put (b, scope + 3, cleanup_exit);
+            hold b scope head
+          )
       )
 
 // A name that no source has, from this letter of defer on to the end of e.

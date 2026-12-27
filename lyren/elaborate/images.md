@@ -24,6 +24,9 @@ of the payload in this arm (`cleanup_failure`) and a generated `?` on a
 these restore the individual failure types of an implicit `attempt`.
 A separate fact marks calls before a deferred transfer, which
 must reach the registration. See [owned_inputs.lyr](owned_inputs.lyr).
+For a direct non-resuming operation, `cleanup_exit` marks the application
+outside the cleanup and its `scope_works`. The checker verifies the callee
+and the absence of a failure from that work.
 
 In a complete tree the filter also gives each clause under a signature what it leaves
 out: a name alone in place of an input gets the type of that input as its
