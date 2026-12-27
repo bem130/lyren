@@ -286,3 +286,29 @@ packed_up_unlike | packed | 100 up_unlike 19088743 -1985229329 | return 15270994
 packed_up_unlike_edge | packed | 100 up_unlike -1 1 | return -8 23
 packed_up_uneven | packed | 100 up_uneven 19088743 -1985229329 | return 305419888 1298034552
 packed_up_uneven_edge | packed | 100 up_uneven -1 1 | return -16 15
+paired_carried | paired | 1000 carried 5 19088743 -1985229329 | return 562162110 -715299728
+paired_carried_none | paired | 1000 carried 0 19088743 -1985229329 | return 19088743 -1985229329
+paired_upper_first | paired | 1000 upper_first 5 19088743 -1985229329 | return 562162110 -715299728
+paired_upper_first_none | paired | 1000 upper_first 0 19088743 -1985229329 | return 19088743 -1985229329
+paired_exchanged | paired | 1000 exchanged 5 19088743 -1985229329 1985229328 -19088744 | return 1393478277 -1756164409
+paired_exchanged_none | paired | 1000 exchanged 0 19088743 -1985229329 1985229328 -19088744 | return 19088743 -1985229329
+paired_given_apart | paired | 1000 given_apart 5 1985229328 -19088744 | return 50838467 -1796156173
+paired_given_apart_none | paired | 1000 given_apart 0 1985229328 -19088744 | return 1985229328 -19088744
+paired_two_ways | paired | 1000 two_ways 5 19088743 -1985229329 1985229328 -19088744 | return 2004318071 -19088744
+paired_two_ways_none | paired | 1000 two_ways 0 19088743 -1985229329 1985229328 -19088744 | return 19088743 -1985229329
+paired_two_partners | paired | 1000 two_partners 5 19088743 -1985229329 1985229328 -19088744 | return 0 1966140585
+paired_two_partners_none | paired | 1000 two_partners 0 19088743 -1985229329 1985229328 -19088744 | return 0 -1966140585
+paired_stay_crossed | paired | 1000 stay_crossed 5 19088743 -1985229329 1985229328 -19088744 | return -19088744 1985229328
+paired_stay_crossed_none | paired | 1000 stay_crossed 0 19088743 -1985229329 1985229328 -19088744 | return -1985229329 19088743
+paired_stay_mixed | paired | 1000 stay_mixed 5 19088743 -1985229329 1985229328 -19088744 | return 1985229328 -1985229329
+paired_stay_mixed_none | paired | 1000 stay_mixed 0 19088743 -1985229329 1985229328 -19088744 | return 19088743 -19088744
+paired_stay_same | paired | 1000 stay_same 5 19088743 -1985229329 1985229328 -19088744 | return -2004318072 -2004318072
+paired_stay_same_none | paired | 1000 stay_same 0 19088743 -1985229329 1985229328 -19088744 | return -2004318072 -2004318072
+paired_stay_shifted | paired | 1000 stay_shifted 5 19088743 -1985229329 1985229328 -19088744 | return 1985229328 2137939276
+paired_stay_shifted_none | paired | 1000 stay_shifted 0 19088743 -1985229329 1985229328 -19088744 | return -2128394905 1154868983
+paired_stay_apart | paired | 1000 stay_apart 5 19088743 -1985229329 1985229328 -19088744 | return 1985229328 -19088744
+paired_stay_apart_none | paired | 1000 stay_apart 0 19088743 -1985229329 1985229328 -19088744 | return 19088743 -19088744
+paired_stay_known | paired | 1000 stay_known 5 19088743 -1985229329 1985229328 -19088744 | return 1985229328 -1985229329
+paired_stay_known_none | paired | 1000 stay_known 0 19088743 -1985229329 1985229328 -19088744 | return 19088743 -1985229329
+paired_stay_first | paired | 1000 stay_first 5 1985229328 -19088744 | return 1985229328 -19088744
+paired_stay_first_none | paired | 1000 stay_first 0 1985229328 -19088744 | return 1985229328 -19088744

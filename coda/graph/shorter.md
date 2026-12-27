@@ -54,6 +54,37 @@ in either order. Every condition has a
 [module](../../tests/compiler/coda/graph/modules/packed.json) that breaks it alone, and
 that stays as it is.
 
+## Halves that a block gets
+
+A loop of S0 that carries a word of 64 bits has two inputs for it. Every turn would put
+them together in front of the one instruction that does the work, and take the result
+apart behind it. So `inputs` looks for an `or` of the first row above whose `low` and
+`high` are inputs of one block. If some edge gives both halves of one word for them,
+[paired.lyr](paired.lyr) makes them one input:
+
+```text
+block 1 (n low high)                  block 1 (n v)
+  w = extend_u low or                   low  = wrap v
+      (extend_u high shl 32)            high = wrap (v shr_u 32)
+  ...                                   w    = ... as before
+  jump 1 (n - 1, wrap s,                ...
+          wrap (s shr_u 32))            jump 1 (n - 1, extend_u (wrap s) or ...)
+```
+
+That is more code than before. `fold` then finds that every word on the right meets
+itself again, and `dead` takes what is left over, so the loop carries v and nothing
+else. The function `carried` of the suite has 19 instructions before the three passes
+and 6 after.
+
+An edge that has the halves from elsewhere puts them together itself, as a rule on the
+way into the loop. Without any edge that has the whole word nothing changes, since that
+would only move work. An input that failed once as a lower half is not tried with
+another upper half, so the search takes no longer than the edges and the instructions
+are many. The [functions](../../tests/compiler/coda/graph/modules/paired.json) of the
+suite show both orders, two words that change places, a switch with two edges to one
+block, and what stays as it is: crossed halves, halves of two words, one input for both,
+inputs of two blocks and those of the function itself.
+
 ## Literals
 
 A literal right behind a comparison changes places with it. Else the zero of the first

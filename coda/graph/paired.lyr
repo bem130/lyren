@@ -1,0 +1,172 @@
+// Two inputs of a block that are the halves of a word of 64 bits on some way into it,
+// and that the code puts together again:
+//
+//   block n (low high)   ...   extend_u low or (extend_u high shl 32)
+//
+// One input of 64 bits takes their place. The block begins with both halves of it, and
+// each way into the block puts together what it gave for them. That takes more code
+// than before, until `fold` finds that a word comes apart only to meet itself again. In
+// a loop it then stays whole from one turn to the next.
+let env.package.graph.places
+
+let env.package.graph.cells
+
+let env.package.graph.code
+
+let env.package.graph.flow
+
+let env.package.graph.homes
+
+let env.package.graph.stand
+
+let env.package.graph.packed
+
+let env.package.graph.pen.(cell, word)
+
+let env.package.graph.graft.(number_of, set_number)
+
+// Two bytes for each value: 0, for a lower half the number of the upper one and one
+// more, and else one of these. No function is written in place of a call at the same
+// time, so the table has the room for that.
+let mates := stand.grafted
+
+let upper := 65535
+
+let alone := 65534
+
+// Two bytes for each cell of the function: the number of the word that a way has for
+// the lower half that stands there. Nothing else of this pass is needed by then.
+let made := places.notes
+
+// The operations as the code has them, see packed.lyr.
+let wrap       := 274
+
+let extend     := 19
+
+let literal    := 256
+
+let either     := 265
+
+let wide_left  := 267
+
+let wide_right := 268
+
+let mate :=
+  | (b : bytes) (v : u32) : u32 -> match get (b, stand.pairs) with
+    | 0 -> 0
+    | _ -> cells.load b (mates + 2 * v)
+
+let {pub} is_lower :=
+  | (b : bytes) (v : u32) : bool -> match mate b v with
+    | 0 -> false
+    | _ when mate b v < alone -> true
+    | _                       -> false
+
+// Whether an input stays one, if only as a word.
+let {pub} has_input :=
+  | (b : bytes) (v : u32) : bool -> match mate b v with
+    | 65535 -> false
+    | _     -> true
+
+// Whether the two values are inputs of one block that have no mates yet. The first
+// block has those of the function.
+let {pub} can_join :=
+  | (b : bytes) (values low high : u32) : bool -> match is_input b values low with
+    | false -> false
+    | true  -> match is_input b values high with
+      | false -> false
+      | true  -> match homes.block b low with
+        | 0                 -> false
+        | _ when low = high -> false
+        | _                 -> homes.block b high = homes.block b low
+
+let is_input :=
+  | (b : bytes) (values v : u32) : bool -> match v < values with
+    | false -> false
+    | true  -> match stand.definition b v with
+      | 0 -> mate b v < 1
+      | _ -> false
+
+// Take one input for both of them. Return how many changes that makes.
+let {pub} join :=
+  | (b : bytes) (values low high : u32) : u32 -> (
+    let _ := note b values low (high + 1);
+    let _ := note b values high upper;
+    1
+  )
+
+// No way into the block gives one word for both, so nothing has to ask that again. Else
+// a block with many edges and many such pairs would take the product of the two in
+// time.
+let {pub} leave :=
+  | (b : bytes) (values low : u32) : u32 -> (
+    let _ := note b values low alone;
+    0
+  )
+
+let note :=
+  | (b : bytes) (values v x : u32) : u32 -> (
+    let _ := match get (b, stand.pairs) with
+      | 0 -> cells.clear b mates (mates + 2 * values)
+      | _ -> 0;
+    let _ := put (b, stand.pairs, 1);
+    cells.store b (mates + 2 * v) x
+  )
+
+// Write both halves of an input at the start of its block. Return the place and the
+// number of the next value.
+let {pub} halves :=
+  | (b : bytes) (v to value : u32) : (u32, u32) -> match is_lower b v with
+    | false -> (to, value)
+    | true  -> (
+      let whole := number_of b v;
+      let _     := set_number b (mate b v - 1) (value + 3);
+      let _     := set_number b v value;
+      let low   := cell b wrap to |> cell b whole;
+      let count := cell b literal low |> word b 32 |> word b 0;
+      let high  := cell b wide_right count |> cell b whole |> cell b (value + 1);
+      (cell b wrap high |> cell b (value + 2), value + 4)
+    )
+
+// Write the words that the ways out of block n have for such inputs, before its ending.
+let {pub} before_ending :=
+  | (b : bytes) (n to value : u32) : (u32, u32) -> match get (b, stand.pairs) with
+    | 0 -> (to, value)
+    | _ -> (
+      let (way, left) := stand.edges b n;
+      for_edges b way left to value
+    )
+
+let for_edges :=
+  | (b : bytes) (way left to value : u32) : (u32, u32) -> match left with
+    | 0 -> (to, value)
+    | _ -> (
+      let (following, rest) := code.next_edge b way left;
+      let first := cells.load b way |> flow.first_value b;
+      let (end, more) := for_inputs b first (way + 4) (code.after_edge b way) to value;
+      for_edges b following rest end more
+    )
+
+let for_inputs :=
+  | (b : bytes) (v at stop to value : u32) : (u32, u32) -> match at with
+    | _ when at = stop -> (to, value)
+    | _ -> match is_lower b v with
+      | false -> for_inputs b (v + 1) (at + 2) stop to value
+      | true  -> (
+        let other := at + 2 * (mate b v - 1 - v);
+        let low   := cells.load b at    |> number_of b;
+        let high  := cells.load b other |> number_of b;
+        let _     := cells.store b (place_of b at) (value + 4);
+        let both  := cell b extend to |> cell b low |> cell b extend |> cell b high;
+        let count := cell b literal both |> word b 32 |> word b 0;
+        let above := cell b wide_left count |> cell b (value + 1) |> cell b (value + 2);
+        let end   := cell b either above |> cell b value |> cell b (value + 3);
+        for_inputs b (v + 1) (at + 2) stop end (value + 5)
+      )
+
+let place_of :=
+  | (b : bytes) (at : u32) : u32 -> made + (at - stand.start_of b)
+
+// The number of the word for the lower half at a cell of an edge.
+let {pub} word_at :=
+  | (b : bytes) (at : u32) : u32 -> place_of b at |> cells.load b

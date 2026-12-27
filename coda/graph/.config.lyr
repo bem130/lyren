@@ -120,9 +120,11 @@ let reduction := lib (name := "reduction", deps := [graft, pen])
 
 let numbering := lib (name := "numbering", deps := [detours])
 
+let paired    := lib (name := "paired",    deps := [packed, graft])
+
 let rewrite := lib (
   name := "rewrite",
-  deps := [numbering, graft, interface, reduction, shorter]
+  deps := [numbering, interface, reduction, shorter, paired]
 )
 
 let print     := lib (name := "print",     deps := [imports, segments, orders])
@@ -149,7 +151,7 @@ let share     := lib (name := "share",     deps := [stand])
 
 let pure      := lib (name := "pure",      deps := [stand, summary])
 
-let inputs    := lib (name := "inputs",    deps := [stand])
+let inputs    := lib (name := "inputs",    deps := [paired])
 
 let arms      := lib (name := "arms",      deps := [stand])
 
@@ -203,7 +205,8 @@ let {pub} project := package (
     request, number, floats, bounds, state, atomics, clocks, threads, races, run, shape,
     octets, host_call, table, real_ops, atomic_ops, wasm, host_type, library, sections,
     preview1, wasi_start, filled, core_module, stand, interface, given, pen, packed,
-    shorter, graft, detours, numbering, reduction, rewrite, print, fold, notes, ranges,
+    shorter, graft, detours, numbering, paired, reduction, rewrite, print, fold, notes,
+    ranges,
     summary, ink, wide, helpers, halves, dead, share, pure, inputs, arms, line,
     charges, level, questions, depth, frames, once, loads, checks, hoist, thread,
     inline, embed, move, loop, uncalled, halt, passes,
