@@ -240,6 +240,27 @@ let unwritten_payload := (
   execute := (status := pending, value := "256"),
 )
 
+// The result of make gives n its width. Both additions keep that width.
+let option_byte_sums := (
+  id := "RUN.NUM.741",
+  law := "R096",
+  source := raw """
+    let make :=
+      | () : option u8 -> some 255
+
+    let main :=
+      | () -> match make () with
+        | some n -> (n + 1) + 2
+        | none   -> u8 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "2", native := pass),
+)
+
 // y names the second input here and a type elsewhere. x is a u32 all the
 // same, so the sum passes 255.
 let input_beside_alias := (
