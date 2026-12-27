@@ -112,7 +112,7 @@ let put_shape :=
 
 // How many inputs a function has. It stores the last one first, so the
 // first slot that it names tells their number.
-let stored :=
+let {pub} stored :=
   | (b : bytes) (i : u32) : u32 -> match image.code_at b (i + 1) with
     | 14 when image.operand b (i + 1) = 4 -> match image.code_at b i with
       | 1 when slot b i < room.most_slots -> slot b i + 1

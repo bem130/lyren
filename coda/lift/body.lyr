@@ -21,6 +21,8 @@ let env.package.lift.joins
 
 let env.package.lift.copies
 
+let env.package.lift.wide
+
 let {pub} function :=
   | (b : bytes) (n : u32) : u32 ->
     match functions.head b n |> imports.starting_at b with
@@ -70,7 +72,8 @@ let walk :=
     let _     := match calls_itself b first stop with
       | false -> 0
       | true  -> functions.inputs b n |> turn b;
-    let _ := functions.body b n |> product b |> power b |> records b stop;
+    let _ := functions.body b n
+      |> product b |> power b |> wide.at_once b |> records b stop;
     let _ := match cells.load b room.joins with
       | _ when cells.load b room.joins = cells.load b room.opened -> 0
       | _ -> refusal.record b first;
@@ -89,7 +92,9 @@ let enter :=
     let _ := functions.inputs b n |> open b;
     let _ := functions.inputs b n |> fill b;
     let _ := pay_move b;
-    functions.frame b n |> out.amount b "enter"
+    match functions.body b n |> wide.is_known b with
+      | true  -> 0
+      | false -> functions.frame b n |> out.amount b "enter"
   )
 
 // The number of bytes and the call of the routine.
@@ -351,16 +356,10 @@ let product :=
   | (b : bytes) (i : u32) : u32 -> match runtime.product_place b i with
     | runtime.nowhere  -> i
     | runtime.behind k -> (
-      let _     := run b runtime.product_records;
-      let y     := values.pop b |> widen b;
-      let x     := values.pop b |> widen b;
-      let _     := out.pair b "mul" x y;
-      let whole := values.define b;
-      let _     := narrow b whole;
-      let _     := out.wide_literal b 32;
-      let width := values.define b;
-      let _     := out.pair b "shr_u" whole width;
-      let _     := values.define b |> narrow b;
+      let _ := run b runtime.product_records;
+      let y := values.pop b |> wide.widen b;
+      let x := values.pop b |> wide.widen b;
+      let _ := wide.result b "mul" x y |> wide.halves b;
       k
     )
 
@@ -377,28 +376,12 @@ let power :=
       k
     )
 
-let widen :=
-  | (b : bytes) (v : u32) : u32 -> (
-    let _ := out.single b "extend_u" v;
-    values.define b
-  )
-
-let narrow :=
-  | (b : bytes) (v : u32) : u32 -> (
-    let _ := out.single b "wrap" v;
-    values.define b |> values.push b
-  )
-
 let last_is_below :=
   | (b : bytes) (index count : u32) : u32 -> (
-    let _     := out.single b "extend_u" index;
-    let wide  := values.define b;
+    let first := wide.widen b index;
     let _     := out.wide_literal b 3;
-    let three := values.define b;
-    let _     := out.pair b "add" wide three;
-    let last  := values.define b;
-    let _     := out.single b "extend_u" count;
-    values.define b |> is_below b last
+    let last  := values.define b |> wide.result b "add" first;
+    wide.widen b count |> is_below b last
   )
 
 let one :=

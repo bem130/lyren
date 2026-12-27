@@ -24,12 +24,14 @@ let joins     := lib (name := "joins",     deps := [functions, out])
 
 let copies    := lib (name := "copies",    deps := [runtime, out])
 
-let body      := lib (name := "body",      deps := [joins, copies])
+let wide      := lib (name := "wide",      deps := [functions, out])
+
+let body      := lib (name := "body",      deps := [joins, copies, wide])
 
 let {pub} project := package (
   targets := [
     room, refusal, imports, image, runtime, functions, values, out, joins,
-    copies, body,
+    copies, wide, body,
     binary (name := "lift", source := "lift_main.lyr", deps := [body]),
   ],
 )
