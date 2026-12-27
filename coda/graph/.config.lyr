@@ -337,7 +337,9 @@ let level     := lib (name := "level",     deps := [stand, starts])
 
 let questions := lib (name := "questions", deps := [stand])
 
-let depth     := lib (name := "depth",     deps := [level, questions, imports, names])
+let demands   := lib (name := "demands",   deps := [level, questions, imports, names])
+
+let depth     := lib (name := "depth",     deps := [demands])
 
 let frames    := lib (name := "frames",    deps := [fold, depth])
 
@@ -473,8 +475,8 @@ let {pub} project := package (
     fold, notes, window, ranges, graft, interface, given, paired, reduction,
     plain, rewrite, idle, shelf,
     summary, ink, wide, helpers, halves, dead, share, pure, inputs, arms, line,
-    charges, level, questions, depth, frames, once, loads, checks, hoist, thread,
-    inline, embed, move, loop, uncalled, halt, seek, eight, passes, wanted,
+    charges, level, questions, demands, depth, frames, once, loads, checks, hoist,
+    thread, inline, embed, move, loop, uncalled, halt, seek, eight, passes, wanted,
     portion, credit,
     notation, dis_places, dis_out, dis_numbers, dis_names, dis_types, dis_code,
     dis_imports, dis,

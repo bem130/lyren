@@ -217,6 +217,8 @@ triangle | file
 triangle_closed | moved
 turned | moved
 turned_less | moved
+uneven | moved
+uneven_less | moved
 unlike | file
 unread | file
 twos | moved

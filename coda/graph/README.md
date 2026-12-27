@@ -498,7 +498,7 @@ A program of C0 needs fewer of them. The line `all` stands for `some` with these
 ranges halt inputs inline share thread line embed uncalled fold share thread line
 embed inline uncalled loads given fold share ranges dead line embed uncalled thread
 line loads embed inline move move uncalled jumps inputs share ranges dead thread
-frames given once loads fold share ranges checks line hoist seek charges dead
+frames fold given once loads fold share ranges checks line hoist seek charges dead
 ```
 
 `./x boot` and [`lyr build`](../arch/x64/README.md#programs-of-lyr-build) use it.
@@ -657,7 +657,7 @@ of `coda/graph` and its seven programs.
 | [rewrite.lyr](rewrite.lyr), [numbering.lyr](numbering.lyr), [plain.lyr](plain.lyr), [graft.lyr](graft.lyr), [detours.lyr](detours.lyr) | The function written again with that, which blocks it still has and their numbers, the instructions that only get other numbers, a function in the place of a call to it, and the edges that pass blocks |
 | [shelf.lyr](shelf.lyr), [idle.lyr](idle.lyr) | When the first pass fits the budget and reads functions, keep the blocks found during verification as space allows. The blocks and the record of passes that found nothing last until the code changes. A pass that returns 0 must leave the tables of stand.lyr as `begin` made them |
 | [fold.lyr](fold.lyr), [ranges.lyr](ranges.lyr), [dead.lyr](dead.lyr), [share.lyr](share.lyr), [pure.lyr](pure.lyr), [inputs.lyr](inputs.lyr), [line.lyr](line.lyr), [arms.lyr](arms.lyr), [thread.lyr](thread.lyr), [charges.lyr](charges.lyr), [frames.lyr](frames.lyr), [once.lyr](once.lyr), [loads.lyr](loads.lyr), [checks.lyr](checks.lyr), [hoist.lyr](hoist.lyr), [seek.lyr](seek.lyr), [eight.lyr](eight.lyr) | The passes on one function, and the blocks that `seek` adds |
-| [summary.lyr](summary.lyr), [level.lyr](level.lyr), [depth.lyr](depth.lyr), [questions.lyr](questions.lyr) | Whole-module function summaries: actions, traps and divergence, whether each function gives back its room, and [how much of it is left](frames.md#room-that-surely-is-there) when it starts |
+| [summary.lyr](summary.lyr), [level.lyr](level.lyr), [demands.lyr](demands.lyr), [depth.lyr](depth.lyr), [questions.lyr](questions.lyr) | Whole-module function summaries: actions, traps and divergence, whether each function gives back its room, and [how much of it is left](frames.md#room-that-surely-is-there) when it starts |
 | [inline.lyr](inline.lyr), [embed.lyr](embed.lyr), [move.lyr](move.lyr), [given.lyr](given.lyr), [loop.lyr](loop.lyr), [halt.lyr](halt.lyr), [uncalled.lyr](uncalled.lyr) | The passes on calls |
 | [print.lyr](print.lyr), [passes.lyr](passes.lyr), [wanted.lyr](wanted.lyr), [portion.lyr](portion.lyr), [credit.lyr](credit.lyr) | Cells as the text of a module, the words of the passes, the line in front of a module that asks for some of them, [how far the first one goes](groups.md#a-pass-in-several-requests), and what small functions [cost less](reduction.md#request-size) |
 | [halves.lyr](halves.lyr), [wide.lyr](wide.lyr), [helpers.lyr](helpers.lyr), [ink.lyr](ink.lyr) | A module [without words of 64 bits](halves.md): the walk, the operations, the functions for products and divisions, and the space for new code |

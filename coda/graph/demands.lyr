@@ -1,0 +1,335 @@
+// What each function of a module asks for on its own: the room that it takes, what its
+// questions want, and what is taken where it calls another one. depth.lyr puts this together
+// for all of them.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes, get)
+let env.package.graph.places
+
+let env.package.graph.cells
+
+let env.package.graph.words
+
+let env.package.graph.names
+
+let env.package.graph.code
+
+let env.package.graph.flow
+
+let env.package.graph.imports
+
+let env.package.graph.starts
+
+let env.package.graph.stand
+
+let env.package.graph.questions
+
+let env.package.graph.level
+
+// Four bytes for each block of a function: what is taken at its start and 1 more, or 0
+// before a way led there. Then two bytes for each block that waits for its turn.
+let takes   := places.notes
+
+let waiting := takes + 4 * places.block_room
+
+// Once all functions were read, depth.lyr has other numbers there. The rows stand behind both.
+//
+// Twenty-four bytes for each function: the places of its first call and behind its last one,
+// 1 more than what its callers have taken at most or 0 if there is none, how much it wants
+// from its start on, or `endless` if it can tell in any case, how much its first question
+// with a sure answer would want, and how much all of its questions want, or `endless` if
+// something else reads its room.
+let rows     := places.notes + 10 * places.name_room
+
+let row_size := 24
+
+// Four bytes for each function: the last call of it that was found. Later its number in
+// the search of depth.lyr, and the lowest one that it has a way to or `complete`.
+let {pub} lasts  := rows + row_size * places.name_room
+
+let {pub} behind := lasts + 4 * places.name_room
+
+// Eight bytes for each function that another one calls or names: its name, a number, and
+// what is taken there at most. The number is odd for a call, and 2 more if not all of them
+// have taken as much. The tables of questions.lyr stand behind them.
+let {pub} calls     := behind + 2 * places.name_room
+
+let call_stop       := questions.asked - 8
+
+let {pub} call_size := 8
+
+let {pub} endless   := 4294967295
+
+// The optimizer changes no function of twice as many bytes. So one of this size counts as
+// one that can tell, whatever it does.
+let most_code := 65536
+
+let row : u32 -> u32 :=
+  | f -> rows + row_size * f
+
+let {pub} first_call : bytes -> u32 -> u32 :=
+  | b f -> cells.load4 b (row f)
+
+let {pub} behind_calls : bytes -> u32 -> u32 :=
+  | b f -> cells.load4 b (row f + 4)
+
+let {pub} callers_took : bytes -> u32 -> u32 :=
+  | b f -> cells.load4 b (row f + 8)
+
+let {pub} set_callers_took : bytes -> u32 -> u32 -> u32 :=
+  | b f n -> cells.store4 b (row f + 8) n
+
+let {pub} wants : bytes -> u32 -> u32 :=
+  | b f -> cells.load4 b (row f + 12)
+
+let {pub} set_wants : bytes -> u32 -> u32 -> u32 :=
+  | b f n -> cells.store4 b (row f + 12) n
+
+let {pub} easiest : bytes -> u32 -> u32 :=
+  | b f -> cells.load4 b (row f + 16)
+
+let {pub} questions_want : bytes -> u32 -> u32 :=
+  | b f -> cells.load4 b (row f + 20)
+
+let set_questions_want : bytes -> u32 -> u32 -> u32 :=
+  | b f n -> cells.store4 b (row f + 20) n
+
+// What a function calls or names, whether it is a call, whether all of them have taken as
+// much, and what is taken there.
+let {pub} callee : bytes -> u32 -> u32 :=
+  | b at -> cells.load b at
+
+let {pub} is_call : bytes -> u32 -> bool :=
+  | b at -> cells.load b (at + 2) % 2 = 1
+
+let {pub} is_even : bytes -> u32 -> bool :=
+  | b at -> cells.load b (at + 2) < 2
+
+let {pub} taken_at : bytes -> u32 -> u32 :=
+  | b at -> cells.load4 b (at + 4)
+
+// 1 more than anything that a run can have taken.
+let {pub} unbounded : bytes -> u32 :=
+  | b -> cells.load4 b places.room + 2
+
+// Read all functions. The answer is false if they have too many calls.
+let {pub} gather : bytes -> bool :=
+  | b -> (
+    let count := names.count b;
+    let _     := cells.clear b rows (row count);
+    let _     := cells.clear b lasts (lasts + 4 * count);
+    let _     := foreign b imports.first;
+    functions b 0 calls
+  )
+
+// Nobody knows what an import does.
+let foreign : bytes -> u32 -> u32 :=
+  | b at -> match at with
+    | _ when at = imports.stop b -> 0
+    | _ -> (
+      let _ := set_wants b (cells.load b at) endless;
+      imports.after b at |> foreign b
+    )
+
+// Find the calls of function k and those behind it. The answer is false if they are too
+// many.
+let functions : bytes -> u32 -> u32 -> bool :=
+  | b k to -> match k with
+    | _ when k = starts.count b -> true
+    | _ -> (
+      let at    := starts.at b k;
+      let f     := cells.load b at;
+      let _     := flow.survey b at;
+      let count := code.blocks b at |> cells.load b;
+      let _     := cells.clear b takes (takes + 4 * count);
+      let _     := cells.store4 b (row f) to;
+      let _     := cells.store4 b (row f + 4)  to;
+      let _     := cells.store4 b (row f + 16) endless;
+      let _     := match starts.after b k - at < most_code with
+        | true  -> 0
+        | false -> set_wants b f endless;
+      let _   := reach b 0 1 0 |> blocks b f 0;
+      let end := cells.load4 b (row f + 4);
+      match end with
+        | _ when call_stop < end -> false
+        | _                      -> functions b (k + 1) end
+    )
+
+let reach : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b n taken count -> match cells.load4 b (takes + 4 * n) with
+    | 0 -> (
+      let _ := cells.store4 b (takes   + 4 * n)     taken;
+      let _ := cells.store  b (waiting + 2 * count) n;
+      count + 1
+    )
+    | _ -> count
+
+// Go through the blocks and count each `room`. Then all blocks are known, and its questions
+// can be found.
+let blocks : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b f rooms count -> match count with
+    | 0 -> match rooms with
+      | 0 -> 0
+      | _ -> question_all b f rooms
+    | _ -> (
+      let n    := cells.load b (waiting + 2 * (count - 1));
+      let from := flow.start b n |> code.after_list b;
+      let last := flow.ending b n;
+      let (taken, more) :=
+        cells.load4 b (takes + 4 * n) |> body b f from last rooms;
+      let (way, some) := code.first_edge b last;
+      let _ := match code.operation b last with
+        | 25 -> note b f (cells.load b (last + 2)) 1 0
+        | 64 -> set_wants b f endless
+        | _  -> 0;
+      targets b taken way some (count - 1) |> blocks b f more
+    )
+
+let targets : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b taken way some count -> match some with
+    | 0 -> count
+    | _ -> (
+      let (following, rest) := code.next_edge b way some;
+      reach b (cells.load b way) taken count |> targets b taken following rest
+    )
+
+// What is taken and 1 more at the end of a block, and how often there is a `room` up to it.
+let body : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> (u32, u32) :=
+  | b f at last rooms taken -> match at with
+      | _ when at = last -> (taken, rooms)
+      | _ -> (
+        let next := code.after b at;
+        match code.operation b at with
+          | 21 -> (
+            let _ := note b f (cells.load b (at + 2)) 1 (taken - 1);
+            body b f next last rooms taken
+          )
+          | 30 -> body b f next last (rooms + 1) taken
+          | 36 -> (
+            let more := taken + cells.load4 b (at + 2);
+            let _    := want b f (more - 1);
+            body b f next last rooms more
+          )
+          | 37 -> body b f next last rooms (taken - cells.load4 b (at + 2))
+          | 62 -> (
+            let _ := unbounded b |> note b f (cells.load b (at + 2)) 0;
+            body b f next last rooms taken
+          )
+          | 70 -> (
+            let _ := unbounded b |> note b f (cells.load b (at + 2)) 0;
+            body b f next last rooms taken
+          )
+          | 63 -> (
+            let _ := set_wants b f endless;
+            body b f next last rooms taken
+          )
+          | _  -> body b f next last rooms taken
+      )
+
+let want : bytes -> u32 -> u32 -> u32 :=
+  | b f n -> match wants b f < n with
+    | true  -> set_wants b f n
+    | false -> 0
+
+// A function calls or names g where so much is taken. All calls of the same one share a
+// row. A reference can be called anywhere, and a thread starts with a room of its own.
+let note : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b f g called taken -> (
+    let had := cells.load4 b (lasts + 4 * g);
+    match had with
+      | _ when had < cells.load4 b (row f) -> new_note b f g called taken
+      | _ -> (
+        let there  := cells.load4 b (had + 4);
+        let uneven := match there with
+          | _ when there = taken -> cells.load b (had + 2) / 2
+          | _                    -> 1;
+        let call := match called with
+          | 0 -> cells.load b (had + 2) % 2
+          | _ -> 1;
+        let _ := cells.store b (had + 2) (2 * uneven + call);
+        match there < taken with
+          | true  -> cells.store4 b (had + 4) taken
+          | false -> 0
+      )
+  )
+
+let new_note : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b f g called taken -> (
+    let at := cells.load4 b (row f + 4);
+    match call_stop < at with
+      | true  -> 0
+      | false -> (
+        let _ := cells.store4 b (lasts + 4 * g) at;
+        let _ := cells.store4 b (row f + 4) (at + call_size);
+        let _ := cells.store b at g;
+        let _ := cells.store b (at + 2) called;
+        cells.store4 b (at + 4) taken
+      )
+  )
+
+// What the questions of a function want. `takes` has all of its blocks now. If it has
+// `room` so often, no question in it counts.
+let question_all : bytes -> u32 -> u32 -> u32 :=
+  | b f rooms -> (
+    let at := names.code b f;
+    match questions.is_often b at rooms with
+      | true  -> set_questions_want b f endless
+      | false -> (
+        let reached := code.blocks b at |> cells.load b |> flow.analyse b;
+        let _       := stand.begin b at;
+        let _       := cells.load b places.value_count |> questions.look b at reached;
+        questions_from b f reached 0
+      )
+  )
+
+let questions_from : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b f reached k -> match k with
+    | _ when k = reached -> 0
+    | _ -> (
+      let n    := flow.nth b reached k;
+      let list := flow.start b n;
+      let v    := flow.first_value b n + cells.load b list;
+      let last := flow.ending b n;
+      let _    := cells.load4 b (takes + 4 * n)
+        |> ask b f (code.after_list b list) last v;
+      questions_from b f reached (k + 1)
+    )
+
+let ask : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b f at last v taken -> match at with
+    | _ when at = last -> 0
+    | _ -> (
+      let (next, more) := code.step b at v;
+      match code.operation b at with
+        | 30 -> (
+          let _ := match get (b, questions.seen + v) with
+            | 0 -> cells.load4 b (questions.asked + 4 * v) |> wanted b f taken
+            | _ -> want_answer b f endless;
+          ask b f next last more taken
+        )
+        | 36 -> ask b f next last more (taken + cells.load4 b (at + 2))
+        | 37 -> ask b f next last more (taken - cells.load4 b (at + 2))
+        | _  -> ask b f next last more taken
+    )
+
+// A question for n bytes where `taken` has 1 more than what is taken. No module has more
+// room than `level.most`.
+let wanted : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b f taken n -> match level.most < n with
+    | true  -> want_answer b f endless
+    | false -> (
+      let _ := match n with
+        | 0 -> 0
+        | _ -> ease b f (taken - 1 + n);
+      want_answer b f (taken - 1 + n)
+    )
+
+let want_answer : bytes -> u32 -> u32 -> u32 :=
+  | b f n -> match questions_want b f < n with
+    | true  -> set_questions_want b f n
+    | false -> 0
+
+let ease : bytes -> u32 -> u32 -> u32 :=
+  | b f n -> match n < easiest b f with
+    | true  -> cells.store4 b (row f + 16) n
+    | false -> 0
