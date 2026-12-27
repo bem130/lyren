@@ -83,9 +83,12 @@ let is_zero : bytes -> u32 -> bool :=
       | true  -> false
       | false -> true
 
-// Find the address of an access, and trap if one of its bytes is outside of
+// Find the address of the access at a place, and trap if one of its bytes is outside of
 // the memory.
-let {pub} reach : bytes -> u32 -> width -> u32 -> (place, u32) :=
+let {pub} reach : bytes -> u32 -> u32 -> width -> u32 -> (place, u32) :=
+  | b _ v many to -> checked b v many to
+
+let {pub} checked : bytes -> u32 -> width -> u32 -> (place, u32) :=
   | b v many to -> match v with
     | _ when constants.is_known b v -> fixed b (constants.low b v) many to
     | _ -> (

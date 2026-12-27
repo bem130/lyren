@@ -73,7 +73,7 @@ let is_relaxed : bytes -> u32 -> bool :=
 let reach : bytes -> u32 -> u32 -> (access.place, u32) :=
   | b at to -> (
     let a := cells.load b (at + 4);
-    let (it, next) := access.reach b a (many b at) to;
+    let (it, next) := access.checked b a (many b at) to;
     match it with
       | access.number   n -> (access.number n, next)
       | access.register x -> (access.register x, aligned b at x next)
