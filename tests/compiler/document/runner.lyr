@@ -1,6 +1,6 @@
 // The suite keeps records for each case of the conformance corpus and frees
-// nothing before it ends. About 1,970 cases and their written modules need several MiB.
-let env.memory := 8
+// nothing before it ends. A program that uses up its memory ends without a message.
+let env.memory := 15
 
 // Reuse a single executable slot. Each invocation gets a fresh arena. Many of these
 // units are longer than C0 reads, so c0_wide compiles them.
