@@ -121,6 +121,7 @@ let apply_declared :=
       | _ when prelude_code b head = word_len -> lower_len g b node
       | _ when log_word b head                -> lower_log  g b argument at
       | _ when drop_name b head               -> lower_drop g b argument at
+      | _ when linear_name b head             -> lower g b argument
       | _ when box_word b head                -> lower_box  g b argument at
       | _ when cell_word b head               -> lower_cell g b argument at
       | _ when alloc_word b head              -> alloc_handler g b argument

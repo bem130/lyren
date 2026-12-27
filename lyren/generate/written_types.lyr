@@ -76,6 +76,11 @@ let built_type :=
       | 0 -> false
       | _ -> next_sibling b argument = 0;
     let known := match prelude_code b head with
+      // The checker discharges the linear duty on each exit. It adds
+      // no word to the payload, including at function boundaries.
+      | 0 when linear_name b head -> match lone with
+        | true  -> value_type g b argument feature
+        | false -> lacking g feature at
       | 8  -> match lone with
         | false -> lacking g feature at
         | true  -> option_type g (element_type g b argument feature) feature at

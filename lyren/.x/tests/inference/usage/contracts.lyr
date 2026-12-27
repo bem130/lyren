@@ -47,7 +47,7 @@ let branches := (
   execute := (
     status := pass,
     value := "2",
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -148,7 +148,7 @@ let read_then_move := (
   execute := (
     status := pass,
     value := "11",
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -318,7 +318,7 @@ let forward := (
   execute := (
     status := pass,
     value := "1",
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -388,7 +388,7 @@ let cleanup := (
   execute := (
     status := pass,
     value := "9",
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -425,7 +425,7 @@ let erased_first := (
   execute := (
     status := pass,
     value := "7",
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -484,6 +484,6 @@ let erased_by_signature := (
   execute := (
     status := pass,
     value := "10",
-    native := pending,
+    native := pass,
   ),
 )
