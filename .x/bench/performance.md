@@ -555,3 +555,50 @@ and the new one 892. `sort`, `stable`, `search` and `sweep` have no such element
 the same number of instructions to within 30. `search` took 9 percent longer and `stable`
 6, `sort` and `sweep` 2 and 4. The likely reason is that their code stands at other
 addresses.
+
+## Tests that draw values · 2026-12-27
+
+The machine and the way to measure are those of the [library probe](std/README.md).
+`samples` draws 1,000,000 rows of up to 20 numbers and turns each round twice, then
+1,000,000 pairs of numbers, with
+[`env.std.testing.sample`](../../lyren/std/next/sample.md). `draw`, `missed` and `note` are
+[operations](../../lyren/std/next/handlers.md), so each number goes through a handler. The
+shortest of 9 runs in turn, and the instructions that `valgrind` counts:
+
+| `samples` with | Time (ms) | Instructions |
+| --- | ---: | ---: |
+| The library as first written | 666 | 12.64 billion |
+| All of the changes below | 547 | 9.91 billion |
+| Go, `testing/quick` | 600 | |
+| MoonBit, `quickcheck` | 416 | |
+
+1. **The frame of a handler.** To ask a handler puts some words into its frame, and the
+   program looked up where the frame is for each of them.
+   [requests.lyr](../../lyren/generate/requests.lyr) now takes it along from one to the
+   next.
+2. **One check for an item.** `4 * (x + 3)` and `4 * x` are 12 apart, and
+   [checks](../../coda/graph/checks.md#one-check-for-two) sees that now. It had known sums
+   alone, so an item of a list and the next one had a check each.
+3. **Division in 64 bits.** A `u64` divided by another one went through twelve functions on
+   halves of words. The [lifter](../../coda/lift/README.md) knows them now and writes
+   [`div`](../../coda/lift/wide.lyr) and its remainder, which a processor of 64 bits has as
+   one instruction. `draw` divides once for most numbers.
+4. **Where functions begin.** See the
+   [measurements](optimizer.md#where-functions-begin--2026-12-27).
+
+Of 20,000 samples the first two take 253.5 million instructions to 230.5, and the third to
+198.8.
+
+[`env.std.testing.bench`](../../lyren/std/next/bench.md) had a clock that Coda could not
+write. A program with a call to it went without the passes, so what `bench` measured was
+not what users run. The lifter [has the clock](../../coda/lift/imports.lyr) now, and the
+same program tells other times:
+
+| A run of | Before | After | Go |
+| --- | ---: | ---: | ---: |
+| Nothing | 22 ns | 0.36 ns | 0.13 ns |
+| `hash.mix`, a number | 49 ns | 1.08 ns | 0.82 ns |
+| `fib 20`, 21,891 calls | 383 µs | 51 µs | 28 µs |
+
+Any program that asks for the time gained as much, not only a benchmark. One that reads a
+file or its arguments [still goes](../../lyren/generate/program.md) without the passes.
