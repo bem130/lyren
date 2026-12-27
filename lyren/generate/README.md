@@ -140,6 +140,10 @@ the files of [floats.files](floats.files) after runtime_quotients.lyr, and if it
 the program. `P` has no restriction either and writes the program of a user, which joins
 [another runtime](program.md). A malformed image, table or answer of `E` is an
 unsupported tree, and a table's links are not checked, as an image's are not.
+For example, if the table ends partway through a declaration, the generator
+reports `unsupported tree@0` before emitting any program.
+[Suite 41](../../tests/compiler/placement/) checks this verdict with the same
+image and table that generate a complete program.
 
 ```text
 $ printf I | cat - unit.lyr | parse > unit.image
