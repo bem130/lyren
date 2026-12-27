@@ -55,13 +55,17 @@ memory that is zero otherwise, since a spawn passes over what is all zero.
 [edges.lyr](edges.lyr) asks for one call in each of its cases, at the edge of what the call
 takes: a range that ends behind its bytes, a path without its zero octet or one octet too
 long, and room that is too little. Half of the cases end the program with status 1 in the
-call. [lifted.lyr](lifted.lyr) runs it and calls.lyr with the
+call. [starts.lyr](starts.lyr) does the same for the calls that start other programs, for
+files in memory and for the stream of single bytes. In [octets.lyr](octets.lyr) other calls
+and another process read and write between single bytes.
+
+[lifted.lyr](lifted.lyr) runs these three and calls.lyr with the
 [packaged tools](../../../lyren/generate/program.md#packaged-tools), once from the process
 linker and once from [Coda](../../../coda/lift/README.md#processes), whose lifter writes
-the same calls anew. Both have to say what [edges.txt](edges.txt) and calls.txt have. It
-is a part of the job `fixtures` and says that there is no lowerer on another system.
-Without the check of a path or of a range in coda/lift/bodies.lyr, or with a name in it
-that only another call imports, it fails.
+the same calls anew. Both have to say what the text of the same name has, such as
+[edges.txt](edges.txt). It is a part of the job `fixtures` and says that there is no
+lowerer on another system. Without the check of a path or of a range in
+coda/lift/bodies.lyr, or with a name in it that only another call imports, it fails.
 
 An LRP6 program has the same calls without those for reports. The
 [file module](../../../lyren/std/next/fs.md) of the next dialect runs on it.

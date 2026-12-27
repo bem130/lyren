@@ -158,6 +158,7 @@ The image of a program that calls the system has a
 [table](../../lyren/compiler/backends/native/process_table.lyr) in front, with the first
 record of each import. An import has a body that traps, and a linker puts its own code
 there. The lifter writes [blocks of its own](bodies.lyr) for each one that a module can do.
+Those that start another program are in [starts.lyr](starts.lyr).
 Three of them need no more than the module has or one call:
 
 | Import | In the module |
@@ -173,20 +174,28 @@ without workers. An LRP6 table has the names of files behind the clock, so its 1
 | Import | Service or system call |
 | --- | --- |
 | 0, `argc` | `argc` |
+| 1, `arg_is` | `arg_size`, and `arg_copy` if the length is the same |
+| 3, `select_output` | None. The number of the stream is at 40, and each byte goes there at once |
 | 5, `host_arg` | `argc`, `arg_size` and `arg_copy` |
 | 6, `host_open` | 2, `open`, always with `O_CLOEXEC` |
 | 7, `host_read` | 0, `read` |
 | 9, `host_close` | 3, `close`, once |
+| 10 to 12, pipes, another process, `dup2` | 293, 57 and 33 |
+| 13, `host_exec` | 25, `mremap`, and 59, `execve`, once |
+| 14, `host_wait` | 61, `wait4` |
+| 16, 17 and 20, a file in memory, a place in a file, locks | 319, 8 and 73 |
+| 19, `host_command` | As 13, with the variables from `/proc/self/environ` |
 | 18, `host_scratch` | None. The place and the length of the reserved bytes are at 32 and 36 |
 | 21 to 27, folders, modes, removing, `rename` and links | 83, 90, 87, 84, 82, 86 and 88 |
 | 28 to 32, facts, links, names and the folder | 4, 6, 89, 217 and 79 |
 | 38 to 40, below an open folder | 257, and 263 without and with `AT_REMOVEDIR` |
 
-Each call but `close` starts again if a signal comes first. A range that leaves its bytes
+Each call but `close` and `execve` starts again if a signal comes first. A range that leaves its bytes
 traps, and so does a path that is empty, has no zero octet at its end or is longer than
 32,768 octets with it. The answer is the low word of what the system gives, so an error is a
 number from -4095 to -1 as in the image.
-[edges.lyr](../../tests/compiler/files/edges.lyr) tries each of these on both ways.
+[edges.lyr](../../tests/compiler/files/edges.lyr) and
+[starts.lyr](../../tests/compiler/files/starts.lyr) try each of these on both ways.
 
 The numbers are those of Linux on x86-64. Another target refuses a module with such an
 import, or would call something else. The module names
@@ -194,7 +203,22 @@ only those that its program can call, so one of a program that writes and ends h
 The system writes the time to addresses 16 to 31, where the image has frames and a module
 has nothing.
 
-What is left starts other programs, waits for several files, talks over a network or
+`execve` takes lists of addresses, and a module of Coda does not know where its memory is
+for the machine. So it asks `mremap` to keep the first page as large as it is. That
+changes nothing and gives the address of the page. The lists stand behind the memory of the
+program, for which the module has 102 pages more: 5 for the arguments, which have at most
+32,768 octets, and 97 for the variables, of which Linux passes on no more than 6 MiB. The
+import says `"reach":"memory"`, since the system reads through the addresses. An
+`arg_is` alone needs two pages there, as an argument has at most 131,072 octets. A page
+that no call uses costs nothing.
+
+The process linker asks the system for each single byte. Coda keeps those that a program
+writes until a call of the system, and [reads ahead](../system/README.md#imports). Another
+process or a slice would miss what has been read. So a program that reads single bytes and
+also has import 7, 9, 11, 12, 13, 17 or 19 calls a function `take`, which reads one byte.
+[octets.lyr](../../tests/compiler/files/octets.lyr) shows that both ways agree.
+
+What is left waits for several files or for signals, talks over a network or
 [runs workers](../../lyren/compiler/backends/native/workers.md). The lifter looks through
 all calls first and refuses a program that uses one of these. One that only has it in the
 table is fine, as each generated program has all of them there.
@@ -251,10 +275,8 @@ program [makes sure of it](../system/README.md#the-stack-of-c) when it starts.
 
 Any other import is `unsupported import N`, since its flags or records differ there. So
 a program that looks into a folder goes to the process linker. So does one that reads
-single bytes with `read` and also calls import 7 or 9. Coda [reads
-ahead](../system/README.md#imports) for single bytes, and the linker of a Mac does not,
-so the slice would miss what the buffer holds. No program of the full dialect reads
-single bytes.
+single bytes with `read` and also calls import 7 or 9, since the module has no `take`
+there. No program of the full dialect reads single bytes.
 
 [lifted.lyr](../../tests/compiler/darwin/lifted.lyr) runs these calls on both ways, and
 with a library that lets a signal come first.
@@ -307,6 +329,7 @@ module can stand before it, but not in [Wire v2](#wire-v2).
 | [image.lyr](image.lyr) | Reads an image and checks its records |
 | [imports.lyr](imports.lyr) | The request in front of an image, the table in front of a process, and which of these the module needs |
 | [bodies.lyr](bodies.lyr), [calls.lyr](calls.lyr) | The blocks of each import, and the words for blocks that no walk finds |
+| [starts.lyr](starts.lyr) | The imports that start another program, and the functions for single bytes beside them |
 | [runtime.lyr](runtime.lyr) | The 246 records of C0 and what a call of each routine costs |
 | [functions.lyr](functions.lyr) | Finds the functions, their inputs and their results |
 | [body.lyr](body.lyr) | Walks through a function, once to find joins and segments, and once to write |

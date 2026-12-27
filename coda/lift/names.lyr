@@ -28,47 +28,71 @@ let {pub} clock_gettime := 8
 
 let {pub} close         := 9
 
-let {pub} error         := 10
+let {pub} dup2          := 10
 
-let {pub} getcwd        := 11
+let {pub} emit          := 11
 
-let {pub} getdents64    := 12
+let {pub} error         := 12
 
-let {pub} link          := 13
+let {pub} execve        := 13
 
-let {pub} lstat         := 14
+let {pub} flock         := 14
 
-let {pub} main          := 15
+let {pub} fork          := 15
 
-let {pub} memcpy        := 16
+let {pub} getcwd        := 16
 
-let {pub} mkdir         := 17
+let {pub} getdents64    := 17
 
-let {pub} open          := 18
+let {pub} link          := 18
 
-let {pub} openat        := 19
+let {pub} lseek         := 19
 
-let {pub} input         := 20
+let {pub} lstat         := 20
 
-let {pub} readlink      := 21
+let {pub} main          := 21
 
-let {pub} rename        := 22
+let {pub} memcpy        := 22
 
-let {pub} rmdir         := 23
+let {pub} memfd_create  := 23
 
-let {pub} rmdirat       := 24
+let {pub} mkdir         := 24
 
-let {pub} stat          := 25
+let {pub} mremap        := 25
 
-let {pub} symlink       := 26
+let {pub} open          := 26
 
-let {pub} unlink        := 27
+let {pub} openat        := 27
 
-let {pub} unlinkat      := 28
+let {pub} pipe2         := 28
 
-let {pub} output        := 29
+let {pub} input         := 29
 
-let {pub} functions     := 32
+let {pub} readlink      := 30
+
+let {pub} rename        := 31
+
+let {pub} rmdir         := 32
+
+let {pub} rmdirat       := 33
+
+let {pub} stat          := 34
+
+let {pub} symlink       := 35
+
+let {pub} take          := 36
+
+let {pub} unlink        := 37
+
+let {pub} unlinkat      := 38
+
+let {pub} vector        := 39
+
+let {pub} wait4         := 40
+
+let {pub} output        := 41
+
+let {pub} functions     := 48
 
 let {pub} spelling : u32 -> bytes :=
   | name -> match name with
@@ -82,26 +106,38 @@ let {pub} spelling : u32 -> bytes :=
     | 7  -> "clock"
     | 8  -> "clock_gettime"
     | 9  -> "close"
-    | 10 -> "error"
-    | 11 -> "getcwd"
-    | 12 -> "getdents64"
-    | 13 -> "link"
-    | 14 -> "lstat"
-    | 15 -> "main"
-    | 16 -> "memcpy"
-    | 17 -> "mkdir"
-    | 18 -> "open"
-    | 19 -> "openat"
-    | 20 -> "read"
-    | 21 -> "readlink"
-    | 22 -> "rename"
-    | 23 -> "rmdir"
-    | 24 -> "rmdirat"
-    | 25 -> "stat"
-    | 26 -> "symlink"
-    | 27 -> "unlink"
-    | 28 -> "unlinkat"
-    | 29 -> "write"
+    | 10 -> "dup2"
+    | 11 -> "emit"
+    | 12 -> "error"
+    | 13 -> "execve"
+    | 14 -> "flock"
+    | 15 -> "fork"
+    | 16 -> "getcwd"
+    | 17 -> "getdents64"
+    | 18 -> "link"
+    | 19 -> "lseek"
+    | 20 -> "lstat"
+    | 21 -> "main"
+    | 22 -> "memcpy"
+    | 23 -> "memfd_create"
+    | 24 -> "mkdir"
+    | 25 -> "mremap"
+    | 26 -> "open"
+    | 27 -> "openat"
+    | 28 -> "pipe2"
+    | 29 -> "read"
+    | 30 -> "readlink"
+    | 31 -> "rename"
+    | 32 -> "rmdir"
+    | 33 -> "rmdirat"
+    | 34 -> "stat"
+    | 35 -> "symlink"
+    | 36 -> "take"
+    | 37 -> "unlink"
+    | 38 -> "unlinkat"
+    | 39 -> "vector"
+    | 40 -> "wait4"
+    | 41 -> "write"
     | _  -> "f"
 
 // The symbol of an import from C, which is its name but for the one that begins with no

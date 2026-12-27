@@ -11,8 +11,8 @@ they also spend the same units, and with fewer units both run out. The head of
 [replay.lyr](replay.lyr) says what holds for the other ends.
 
 The suite also asks for each of these modules in Wire v2, with and without a budget, with
-the pages of a request and with the imports of a process. The two programs of
-[suite 71](../../files) that call for files show every import, and
+the pages of a request and with the imports of a process. Four programs of
+[suite 71](../../files) show every import, and
 [streams.lyr](../../darwin/streams.lyr), [opened.lyr](../../darwin/opened.lyr) and
 [only.lyr](../../darwin/only.lyr) those for macOS. The bytes have to be those that
 [`convert`](../../../../coda/graph/wire.md#the-way-back) makes of the JSON. A refusal has

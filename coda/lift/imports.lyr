@@ -40,6 +40,17 @@ let {pub} import := (
   | open_below
   | unlink_below
   | rmdir_below
+  | same_argument
+  | choose_stream
+  | make_pipe
+  | split
+  | second_number
+  | replace
+  | await_end
+  | memory_file
+  | seek_file
+  | run_command
+  | lock_file
 )
 
 // Whether a module can do what a program asks.
@@ -52,14 +63,25 @@ let {pub} answer := (
 let import_of : u32 -> answer :=
   | k -> match k with
     | 0  -> can argument_count
+    | 1  -> can same_argument
+    | 3  -> can choose_stream
     | 4  -> can process_exit
     | 5  -> can copy_argument
     | 6  -> can open_file
     | 7  -> can read_slice
     | 8  -> can write_slice
     | 9  -> can close_file
+    | 10 -> can make_pipe
+    | 11 -> can split
+    | 12 -> can second_number
+    | 13 -> can replace
+    | 14 -> can await_end
     | 15 -> can clock
+    | 16 -> can memory_file
+    | 17 -> can seek_file
     | 18 -> can scratch
+    | 19 -> can run_command
+    | 20 -> can lock_file
     | 21 -> can make_folder
     | 22 -> can set_mode
     | 23 -> can remove_file
@@ -237,9 +259,25 @@ let {pub} can_fail : bytes -> bool :=
       0 < files + get (b, asked + 7) + get (b, asked + 8)
     )
 
-// Coda reads single bytes from a buffer that it fills ahead, and the linker of a Mac
-// asks the system for each one. So a program there that also reads slices would miss
-// what the buffer holds, and one that closes its input would still get that.
+// Coda reads single bytes from a buffer that it fills ahead, and the process linker asks
+// the system for each one. So a program that also reads slices would miss what the buffer
+// holds, and one that closes its input would still get that. This is so for whatever
+// tells how far the input has been read or gives it to another program. A module for Linux
+// asks for each byte, too, if the program has such an import.
+let {pub} reads_at_once : bytes -> bool :=
+  | b -> match on_mac b with
+    | true  -> false
+    | false -> 0 < get (b, room.by_bytes) * asks_for_input b
+
+let asks_for_input : bytes -> u32 :=
+  | b -> (
+    let asked := room.asked;
+    let here  := get (b, asked + 7) + get (b, asked + 9) + get (b, asked + 17);
+    let other := get (b, asked + 11) + get (b, asked + 12);
+    here + other + get (b, asked + 13) + get (b, asked + 19)
+  )
+
+// A module for macOS has no such function, so the program is refused then.
 let {pub} must_read_one_way : bytes -> u32 :=
   | b -> match get (b, room.mac) * get (b, room.by_bytes) with
     | 0 -> 0
@@ -252,6 +290,10 @@ let must_be_unused : bytes -> u32 -> u32 :=
   | b k -> match get (b, room.asked + k) with
     | 0 -> 0
     | _ -> refusal.import b k
+
+// Whether the program calls import k.
+let {pub} asks : bytes -> u32 -> bool :=
+  | b k -> get (b, room.asked + k) = 1
 
 // The import at a place, if the program calls it.
 let {pub} used : bytes -> u32 -> answer :=

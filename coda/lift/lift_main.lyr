@@ -44,6 +44,8 @@ let env.package.lift.calls
 
 let env.package.lift.origins
 
+let env.package.lift.starts
+
 let env.package.lift.body
 
 let env.package.lift.wire_sections
@@ -72,6 +74,15 @@ let module : bytes -> u32 -> u32 :=
     let _ := out.set_round b out.written;
     let _ := entry b;
     let _ := allocator b;
+    let _ := match writes_at_once b with
+      | true  -> starts.emit b
+      | false -> 0;
+    let _ := match imports.reads_at_once b with
+      | true  -> starts.take b
+      | false -> 0;
+    let _ := match starts.starts b with
+      | true  -> starts.list_strings b
+      | false -> 0;
     each b 0 (functions.count b)
   )
 
@@ -97,6 +108,10 @@ let asks : bytes -> u32 -> u32 -> u32 :=
       asks b (i + 1) stop
     )
 
+// Whether each byte goes to the stream that the program has chosen.
+let writes_at_once : bytes -> bool :=
+  | b -> imports.asks b 3
+
 // The text in front of the functions.
 let show_front : bytes -> u32 :=
   | b -> (
@@ -111,9 +126,12 @@ let show_front : bytes -> u32 :=
 
 // The page count of the module.
 let pages : bytes -> u32 :=
-  | b -> match cells.load4 b room.asked_pages with
-    | 0 -> image.memory b / 65536
-    | _ -> cells.load4 b room.asked_pages
+  | b -> (
+    let own := match cells.load4 b room.asked_pages with
+      | 0 -> image.memory b / 65536
+      | _ -> cells.load4 b room.asked_pages;
+    own + starts.pages b
+  )
 
 // Wire v2 names a function by its number, so all of them have one before the first call.
 let number_all : bytes -> u32 :=
@@ -122,8 +140,21 @@ let number_all : bytes -> u32 :=
     let count := origins.number b;
     let _     := wire.identify b names.main count;
     let _     := wire.identify b names.allocator (count + 1);
-    number_from b 0 (count + 2)
+    count + 2
+      |> number_if b (writes_at_once b)        names.emit
+      |> number_if b (imports.reads_at_once b) names.take
+      |> number_if b (starts.starts b)         names.vector
+      |> number_from b 0
   )
+
+// The number of a function that only some modules have. Return the next one.
+let number_if : bytes -> bool -> u32 -> u32 -> u32 :=
+  | b has_it name n -> match has_it with
+    | false -> n
+    | true  -> (
+      let _ := wire.identify b name n;
+      n + 1
+    )
 
 let number_from : bytes -> u32 -> u32 -> u32 :=
   | b n next -> match n with

@@ -289,7 +289,7 @@ let search : bytes -> u32 -> u32 -> u32 :=
       | _ -> search b key ((slot + 1) % room.slot_count)
   )
 
-// The lifter writes six of 64 bits.
+// The lifter writes no more than a few of 64 bits.
 let long_of : bytes -> u32 -> u32 :=
   | b n -> search_longs b (zigzag n) room.most_constants
 

@@ -16,6 +16,8 @@ let env.package.lift.functions
 
 let env.package.lift.imports
 
+let env.package.lift.calls
+
 let env.package.lift.bodies
 
 let env.package.lift.names
@@ -305,7 +307,9 @@ let step : bytes -> u32 -> image.record -> u32 :=
     )
     | image.input  -> (
       let _ := run b 1;
-      let _ := out.plain b codes.input;
+      let _ := match imports.reads_at_once b with
+        | false -> out.plain b codes.input
+        | true  -> calls.invoke b names.take 0 (0, 0, 0, 0);
       let _ := values.define b |> values.push b;
       let _ := segment b;
       i + 1
@@ -314,7 +318,9 @@ let step : bytes -> u32 -> image.record -> u32 :=
       let _ := run b 1;
       let v := values.pop b;
       let _ := is_byte b v;
-      let _ := out.single b codes.output v;
+      let _ := match imports.asks b 3 with
+        | false -> out.single b codes.output v
+        | true  -> calls.invoke b names.emit 1 (v, 0, 0, 0);
       let _ := segment b;
       i + 1
     )

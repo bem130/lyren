@@ -1,6 +1,7 @@
 // The calls for arguments and files a second time through Coda, whose lifter writes the
 // body of each one itself, see coda/lift/bodies.lyr. calls.lyr has to say what suite 71
-// compares with calls.txt, and edges.lyr what edges.txt has, from the linker and from Coda.
+// compares with calls.txt, and each other program what the text of its name has, from the
+// linker and from Coda.
 // Only a lowerer for Linux on x86-64 knows these calls, so another system has no such run.
 let env.core.bool.(false, true)
 let env.core.num.(u32)
@@ -15,6 +16,8 @@ let main : u32 -> u32 :=
       | true  -> (
         let _ := both_ways tools "calls";
         let _ := both_ways tools "edges";
+        let _ := both_ways tools "starts";
+        let _ := both_ways tools "octets";
         out (literal "the calls for files answer alike through Coda\n")
       )
   )
@@ -33,7 +36,7 @@ let both_ways : u32 -> bytes -> u32 :=
   )
 
 // Each program gets an empty directory, whose path ends with a slash, and says all it has
-// to say on stderr. The program of the calls runs once, and that of the edges for each of
+// to say on stderr. The program of the calls runs once, and any other one for each of
 // its cases, whose number and status stand around what it says. A number without a case
 // says nothing.
 let must_say : bytes -> bytes -> u32 -> u32 :=

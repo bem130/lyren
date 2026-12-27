@@ -101,6 +101,18 @@ let {pub} jump : bytes -> u32 -> u32 :=
     out.arrive b
   )
 
+// The same for a block with an input, which gets x.
+let {pub} jump_with : bytes -> u32 -> u32 -> u32 :=
+  | b to x -> (
+    let _ := out.jump b to 1;
+    let _ := out.value b x;
+    out.arrive b
+  )
+
+// The value of the next input of a block.
+let {pub} input : bytes -> u32 :=
+  | b -> values.define b
+
 let {pub} gives : bytes -> u32 -> u32 :=
   | b x -> (
     let _ := out.give  b 1;
@@ -115,3 +127,49 @@ let {pub} gives_both : bytes -> u32 -> u32 -> u32 :=
     let _ := out.value b y;
     out.leave b
   )
+
+// The bytes end with a NUL, and there are at most 32,768 of them. An index below zero is
+// no index, so an empty one is refused, too.
+let {pub} ends : bytes -> u32 -> u32 -> u32 :=
+  | b place length -> (
+    let last := last_of b length;
+    let _    := two b codes.add place last |> has_zero b;
+    last
+  )
+
+// The same if the flags can be refused, since only a call traps for a range that leaves
+// the memory. Here the last byte has to tell. The load traps behind the memory, and a
+// place that starts again at zero is below that of the path.
+let {pub} ends_inside : bytes -> u32 -> u32 -> u32 :=
+  | b place length -> (
+    let at := last_of b length |> two b codes.add place;
+    let _  := two b codes.lt_u at place |> is_zero b;
+    has_zero b at
+  )
+
+let last_of : bytes -> u32 -> u32 :=
+  | b length -> (
+    let last := out.literal b 1 |> two b codes.sub length;
+    let _    := out.literal b 32768 |> two b codes.lt_u last |> holds b;
+    last
+  )
+
+let has_zero : bytes -> u32 -> u32 :=
+  | b at -> one b codes.load8 at |> is_zero b
+
+// Call the system until no signal comes first. The answer has 64 bits.
+let {pub} ask : bytes -> u32 -> u32 -> (u32, u32, u32, u32) -> u32 :=
+  | b name count given -> (
+    // Linux says with -4 that a signal came first.
+    let early  := out.long_literal b 4294967292;
+    let again  := coming b;
+    let _      := jump b again;
+    let _      := block b;
+    let answer := call b name count given;
+    let _      := two b codes.eq answer early |> choose b (again + 1) again;
+    let _      := block b;
+    answer
+  )
+
+let {pub} narrow : bytes -> u32 -> u32 :=
+  | b answer -> one b codes.wrap answer |> gives b

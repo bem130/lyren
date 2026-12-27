@@ -1,0 +1,14 @@
+0 abcde
+[0]
+1 a byte: 97
+a slice: 2
+a byte behind it: 100
+another process reads: 101
+the byte behind those: 102
+the last one: 103
+no more: 4294967295
+[0]
+2 a byte: 97
+close the input: 0
+lyr: IO error
+[3]

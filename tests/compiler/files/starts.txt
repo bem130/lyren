@@ -1,0 +1,100 @@
+0 [1]
+1 [1]
+2 choose stream 2: 2
+abc
+[0]
+3 choose stream 1: 1
+abc
+[0]
+4 [3]
+5 lyr: IO error
+[3]
+6 [1]
+7 write to a pipe: 3
+close its end: 0
+read from it: 3
+read no more: 0
+its last octet: 99
+[0]
+8 close the last: 0
+too many files for a pipe: error 24
+the other end: 0
+[0]
+9 a second number: 0
+of the end of a pipe: 2
+read them: 2
+[0]
+10 a second number of nothing: error 9
+[0]
+11 the same argument: 1
+[0]
+12 a longer one: 0
+[0]
+13 a shorter one: 0
+[0]
+14 another last octet: 0
+[0]
+15 another first octet: 0
+[0]
+16 one with its end: 0
+[0]
+17 an empty one: 0
+[0]
+18 a long one: 1
+[0]
+19 [1]
+20 wait for a process: 1792
+wait for no process: error 10
+[0]
+21 wait for any process: 256
+[0]
+22 wait for a stranger: error 10
+[0]
+23 start nothing: error 2
+[0]
+24 start a folder: error 13
+[0]
+25 [1]
+26 [1]
+27 start the longest path: error 36
+[0]
+28 [1]
+29 start with many empty ones: error 2
+[0]
+30 [one][][two words][0]
+32 start nothing: error 2
+SEEN=one two
+EMPTY=
+[0]
+33 100000
+[0]
+35 SigIgn:	0000000000000000
+[0]
+36 [1]
+37 [1]
+38 [1]
+40 write to memory: 5
+go to a place: 1
+read from there: 4
+its first octet: 98
+go behind the end: 8
+go in no way: error 22
+go to the last place: 2147483647
+[1]
+41 go in no file: error 9
+[0]
+42 go in a pipe: error 29
+[0]
+43 [1]
+44 [1]
+45 memory with a long name: error 22
+[0]
+46 [1]
+47 lock a file: 0
+lock it again: error 11
+let it go: 0
+and again: 0
+[0]
+48 lock nothing: error 9
+[0]
+49 [1]

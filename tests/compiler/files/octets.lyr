@@ -1,0 +1,81 @@
+// Single bytes beside calls that read and write on their own. The process linker asks the
+// system for each byte, and a program of Coda keeps those that it writes for a while and
+// reads ahead. So a new process may not have the bytes that wait, one that ends has to
+// write its own, and what else reads the input goes on behind the last byte.
+let env.memory := 1
+
+let env.core.bool.(false, true)
+let env.core.num.(u32)
+let env.s0.io.(read, write)
+let env.s0.mem.(alloc, bytes, get, size)
+let env.deps.compiler.backends.native.host_process.(host_close, host_dup, host_fork)
+let env.deps.compiler.backends.native.host_process.(host_pipe, host_read, host_wait)
+let env.deps.compiler.backends.native.host_process.(host_write)
+let env.deps.compiler.backends.native.process.(process_exit)
+let env.package.compiler.native.checks.(digits, path_arg, show)
+
+let main : u32 -> u32 :=
+  | _ -> match get (path_arg 2, 0) with
+    | 48 -> write_twice 0
+    | 49 -> (
+      let _ := input "abcdefg";
+      let _ := line "a byte" (read 0);
+      let _ := line "a slice" (host_read (0, 0, 2, alloc 2));
+      let _ := line "a byte behind it" (read 0);
+      let _ := read_twice 0;
+      let _ := line "the byte behind those" (read 0);
+      let _ := line "the last one" (read 0);
+      line "no more" (read 0)
+    )
+    | 50 -> (
+      let _ := input "abc";
+      let _ := line "a byte" (read 0);
+      let _ := line "close the input" (host_close 0);
+      read 0
+    )
+    | _  -> show "end\n"
+
+let write_twice : u32 -> u32 :=
+  | _ -> (
+    let _   := host_dup (2, 1);
+    let _   := write 97;
+    let pid := host_fork 0;
+    match pid with
+      | 0 -> (
+        let _ := write 98;
+        process_exit 5
+      )
+      | _ -> (
+        let _ := host_wait pid;
+        let _ := write 99;
+        let _ := show "d";
+        let _ := write 101;
+        write 10
+      )
+  )
+
+// Another process reads one byte of the same input.
+let read_twice : u32 -> u32 :=
+  | _ -> (
+    let pid := host_fork 0;
+    match pid with
+      | 0 -> read 0 |> process_exit
+      | _ -> line "another process reads" (host_wait pid / 256)
+  )
+
+let input : bytes -> u32 :=
+  | text -> (
+    let (from, to) := host_pipe 0;
+    let _ := host_write (to, 0, size text, text);
+    let _ := host_close to;
+    let _ := host_dup (from, 0);
+    host_close from
+  )
+
+let line : bytes -> u32 -> u32 :=
+  | name answer -> (
+    let _ := show name;
+    let _ := show ": ";
+    let _ := show (digits answer);
+    show "\n"
+  )

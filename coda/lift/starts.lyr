@@ -1,0 +1,313 @@
+// What stands in the module for the imports that start other programs, and for the choice
+// of a stream. Each does what linux_process.lyr of lyren/compiler/backends/native does in
+// machine code, see bodies.lyr.
+//
+// Another program gets its arguments as a list of addresses, and Coda has no form for one
+// of the machine. But `mremap` says where a page is if it asks for the size that the page
+// has, and changes nothing then. The rest is a sum of 64 bits. The lists stand behind the
+// memory of the program, where no value of it leads.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes, get, size)
+let env.package.graph.cells
+
+let env.package.lift.room
+
+let env.package.lift.image
+
+let env.package.lift.imports
+
+let env.package.lift.names
+
+let env.package.lift.codes
+
+let env.package.lift.out
+
+let env.package.lift.calls
+
+// What the start of the memory has behind the reserved slice of bodies.lyr: the stream of
+// single bytes less one, such a byte, where the memory is for the machine, and a text.
+let stream := 40
+
+let octet  := 44
+
+let origin := 48
+
+let line   := 64
+
+// The arguments have at most 32,768 bytes, so their list has at most 32,769 places. The
+// system takes at most 6 MiB of variables, with a place for each of them.
+let list_pages     := 5
+
+let variable_pages := 97
+
+let argument_pages := 2
+
+// How many pages of the module stand behind the memory of the program.
+let {pub} pages : bytes -> u32 :=
+  | b -> match starts b with
+    | true  -> list_pages + variable_pages
+    | false -> match imports.asks b 1 with
+      | true  -> argument_pages
+      | false -> 0
+
+// Whether the program can start another one.
+let {pub} starts : bytes -> bool :=
+  | b -> match imports.asks b 13 with
+    | true  -> true
+    | false -> imports.asks b 19
+
+// The first address behind the memory of the program.
+let {pub} behind_memory : bytes -> u32 :=
+  | b -> match cells.load4 b room.asked_pages with
+    | 0 -> image.memory b
+    | _ -> 65536 * cells.load4 b room.asked_pages
+
+// The answer is the number of the other process, and 0 in that one.
+let {pub} fork : bytes -> u32 :=
+  | b -> calls.ask b names.fork 0 (0, 0, 0, 0) |> calls.narrow b
+
+// The system writes both ends to the room of the frames. An error is the first of them,
+// and the second one is 0.
+let {pub} make_pipe : bytes -> u32 :=
+  | b -> (
+    let zero   := out.literal b 0;
+    let at     := out.literal b 16;
+    let flags  := out.literal b 524288;
+    let answer := calls.ask b names.pipe2 2 (at, flags, 0, 0)
+      |> calls.one b codes.wrap;
+    let next := calls.coming b;
+    let _    := calls.choose b next (next + 1) answer;
+    let _    := calls.block b;
+    let from := calls.one b codes.load32 at;
+    let to   := out.literal b 20 |> calls.one b codes.load32;
+    let _    := calls.gives_both b from to;
+    let _    := calls.block b;
+    calls.gives_both b answer zero
+  )
+
+// The status of a process that has ended, as the system has it.
+let {pub} wait : bytes -> u32 :=
+  | b -> (
+    let at     := out.literal      b 16;
+    let kind   := out.literal      b 0;
+    let usage  := out.long_literal b 0;
+    let zero   := out.literal      b 0;
+    let answer := calls.ask b names.wait4 4 (0, at, kind, usage)
+      |> calls.one b codes.wrap;
+    let next := calls.coming b;
+    let _    := calls.two b codes.lt_s answer zero |> calls.choose b next (next + 1);
+    let _    := calls.block b;
+    let _    := calls.one b codes.load32 at |> calls.gives b;
+    let _    := calls.block b;
+    calls.gives b answer
+  )
+
+// Single bytes go to stream 1 or 2 from here on.
+let {pub} choose_stream : bytes -> u32 :=
+  | b -> (
+    let one   := out.literal b 1;
+    let two   := out.literal b 2;
+    let which := calls.two b codes.sub 0 one;
+    let _     := calls.two b codes.lt_u which two |> calls.holds b;
+    let at    := out.literal b stream;
+    let _     := out.pair b codes.store32 at which;
+    calls.gives b 0
+  )
+
+// The function that writes a byte there. Other programs write to these streams, too, so
+// none waits. The process ends with 3 if the system refuses it.
+let {pub} emit : bytes -> u32 :=
+  | b -> (
+    let _      := out.function b names.emit 1 0;
+    let _      := calls.begin b 1;
+    let at     := out.literal b octet;
+    let _      := out.pair b codes.store8 at 0;
+    let one    := out.literal b 1;
+    let which  := out.literal b stream |> calls.one b codes.load32;
+    let to     := calls.two b codes.add which one;
+    let answer := calls.three b codes.send to at one;
+    let _      := calls.two b codes.eq answer one |> calls.choose b 1 2;
+    let _      := calls.block b;
+    let _      := fail b;
+    let _      := calls.block b;
+    let _      := out.give b 0;
+    let _      := out.leave b;
+    out.finish b
+  )
+
+// End the process with 3 and say why.
+let fail : bytes -> u32 :=
+  | b -> (
+    let text   := "lyr: IO error\n";
+    let from   := show b text;
+    let count  := out.literal b (size text);
+    let two    := out.literal b 2;
+    let _      := calls.three b codes.send two from count;
+    let status := out.literal b 3;
+    let _      := out.single b codes.stop status;
+    out.trap b
+  )
+
+// The function that reads a byte and no more, see imports.lyr. The answer behind the last
+// one is 4294967295.
+let {pub} take : bytes -> u32 :=
+  | b -> (
+    let _      := out.function b names.take 0 1;
+    let _      := calls.begin b 0;
+    let zero   := out.literal b 0;
+    let at     := out.literal b octet;
+    let one    := out.literal b 1;
+    let answer := calls.call b names.input 3 (zero, at, one, 0)
+      |> calls.one b codes.wrap;
+    let _ := calls.two b codes.eq answer one |> calls.choose b 2 1;
+    let _ := calls.block b;
+    let _ := calls.one b codes.load8 at |> calls.gives b;
+    let _ := calls.block b;
+    let _ := calls.choose b 3 4 answer;
+    let _ := calls.block b;
+    let _ := out.literal b 4294967295 |> calls.gives b;
+    let _ := calls.block b;
+    let _ := fail b;
+    out.finish b
+  )
+
+// Store a text with zeros behind it, up to a multiple of four bytes. Return its place.
+let show : bytes -> bytes -> u32 :=
+  | b text -> (
+    let _ := show_from b text 0;
+    out.literal b line
+  )
+
+let show_from : bytes -> bytes -> u32 -> u32 :=
+  | b text i -> match i < size text with
+    | false -> 0
+    | true  -> (
+      let low  := byte_of text i + 256 * byte_of text (i + 1);
+      let high := byte_of text (i + 2) + 256 * byte_of text (i + 3);
+      let at   := out.literal b (line + i);
+      let _    := out.literal b (low + 65536 * high) |> out.pair b codes.store32 at;
+      show_from b text (i + 4)
+    )
+
+let byte_of : bytes -> u32 -> u32 :=
+  | text i -> match i < size text with
+    | false -> 0
+    | true  -> get (text, i)
+
+// The bytes hold the arguments, each with a NUL behind it. The first one is the path of
+// the program, too. The answer is an error, since the program does not come back
+// otherwise. A module without a `send` ignores the signal of a pipe that nobody reads, and
+// the other program would take that over. So this has one of no bytes.
+let {pub} execute : bytes -> bool -> u32 :=
+  | b with_variables -> (
+    let _      := calls.ends b 0 1;
+    let first  := out.literal b 0;
+    let to     := out.literal b 1;
+    let _      := calls.three b codes.send to first first;
+    let page   := out.long_literal b 4096;
+    let zero   := out.long_literal b 0;
+    let start  := calls.call b names.mremap 4 (first, page, page, zero);
+    let _      := give_error b start zero;
+    let place  := out.literal b origin;
+    let _      := out.pair b codes.store64 place start;
+    let end    := calls.two b codes.add 0 1;
+    let list   := behind_memory b |> out.literal b;
+    let _      := calls.invoke b names.vector 3 (0, end, list, 0);
+    let others := match with_variables with
+      | false -> zero
+      | true  -> variables b start zero;
+    let vector := calls.one b codes.extend_u list |> calls.two b codes.add start;
+    calls.call b names.execve 4 (0, 1, vector, others) |> calls.narrow b
+  )
+
+// Go on in a block if an answer of 64 bits is no error, and give it back if it is one.
+let give_error : bytes -> u32 -> u32 -> u32 :=
+  | b answer zero -> (
+    let next := calls.coming b;
+    let _    := calls.two b codes.lt_s answer zero |> calls.choose b (next + 1) next;
+    let _    := calls.block b;
+    let _    := calls.narrow b answer;
+    calls.block b
+  )
+
+// The variables of this program, as the system keeps them in a file. Return the address of
+// their list for the machine. The list stands behind the text at a multiple of eight.
+let variables : bytes -> u32 -> u32 -> u32 :=
+  | b start zero -> (
+    let path   := show b "/proc/self/environ";
+    let flags  := out.literal b 524288;
+    let mode   := out.literal b 0;
+    let length := out.literal b 19;
+    let file   := calls.ask b names.open 4 (path, flags, mode, length);
+    let _      := give_error b file zero;
+    let from   := calls.one b codes.wrap file;
+    let text   := out.literal b (behind_memory b + 65536 * list_pages);
+    let limit  := out.literal b (behind_memory b + 65536 * pages b);
+    let again  := calls.coming b;
+    let _      := calls.jump_with b again text;
+    let _      := out.block b 1;
+    let at     := calls.input b;
+    let left   := calls.two b codes.sub limit at;
+    let count  := calls.ask b names.input 3 (from, at, left, 0);
+    let more   := calls.two b codes.lt_s zero count;
+    let next   := calls.coming b;
+    let _      := calls.choose b (next + 1) next more;
+    let _      := calls.block b;
+    let _      := calls.one b codes.wrap count
+      |> calls.two b codes.add at
+      |> calls.jump_with b again;
+    let _     := calls.block b;
+    let _     := calls.call b names.close 1 (from, 0, 0, 0);
+    let _     := give_error b count zero;
+    let none  := out.literal b 0;
+    let _     := out.pair b codes.store8 at none;
+    let eight := out.literal b 8;
+    let mask  := out.literal b 4294967288;
+    let list  := calls.two b codes.add at eight |> calls.two b codes.and mask;
+    let _     := calls.invoke b names.vector 3 (text, at, list, 0);
+    calls.one b codes.extend_u list |> calls.two b codes.add start
+  )
+
+// The function that lists where each string starts between two places, and a zero behind
+// that. Each string ends with a NUL. Its inputs are both places and that of the list.
+let {pub} list_strings : bytes -> u32 :=
+  | b -> (
+    let _     := out.function b names.vector 3 0;
+    let _     := calls.begin b 3;
+    let place := out.literal b origin;
+    let start := calls.one b codes.load64 place;
+    let one   := out.literal b 1;
+    let eight := out.literal b 8;
+    let _     := out.jump b 1 2;
+    let _     := out.value b 0;
+    let _     := out.value b 2;
+    let _     := out.arrive b;
+    let _     := out.block b 2;
+    let at    := calls.input b;
+    let to    := calls.input b;
+    let _     := calls.two b codes.lt_u at 1 |> calls.choose b 6 2;
+    let _     := calls.block b;
+    let _     := calls.one b codes.extend_u at
+      |> calls.two b codes.add start
+      |> out.pair b codes.store64 to;
+    let _     := calls.jump_with b 3 at;
+    let _     := out.block b 1;
+    let i     := calls.input b;
+    let next  := calls.two b codes.add i one;
+    let _     := calls.one b codes.load8 i |> calls.choose b 5 4;
+    let _     := calls.block b;
+    let _     := calls.jump_with b 3 next;
+    let _     := calls.block b;
+    let after := calls.two b codes.add to eight;
+    let _     := out.jump b 1 2;
+    let _     := out.value b next;
+    let _     := out.value b after;
+    let _     := out.arrive b;
+    let _     := calls.block b;
+    let zero  := out.long_literal b 0;
+    let _     := out.pair b codes.store64 to zero;
+    let _     := out.give b 0;
+    let _     := out.leave b;
+    out.finish b
+  )

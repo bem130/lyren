@@ -1,0 +1,259 @@
+// Where the calls that start other programs, those for a file in memory and the choice of
+// a stream end a program and where they do not. The cases are like those of edges.lyr. The
+// numbers from 100 on are for this program when a case starts it again.
+let env.memory := 1
+
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.io.(write)
+let env.s0.mem.(alloc, bytes, get, put, size)
+let env.deps.compiler.backends.native.host_process.(host_close, host_dup, host_exec)
+let env.deps.compiler.backends.native.host_process.(host_fork, host_open, host_pipe)
+let env.deps.compiler.backends.native.host_process.(host_read, host_wait, host_write)
+let env.deps.compiler.backends.native.process.(arg_is, process_exit, select_output)
+let env.deps.compiler.backends.native.report_process.(host_command, host_lock)
+let env.deps.compiler.backends.native.report_process.(host_memfd, host_seek)
+let env.deps.driver.native.host.(append_bytes)
+let env.package.compiler.native.checks.(digits, path_arg, show)
+
+let main : u32 -> u32 :=
+  | _ -> (
+    let dir := path_arg 1;
+    let k   := number (path_arg 2) 0 0;
+    match k / 20 with
+      | 0 -> of_streams dir k
+      | 1 -> of_programs dir (k - 20)
+      | 2 -> of_files    dir (k - 40)
+      | 5 -> again (k - 100)
+      | _ -> show "end\n"
+  )
+
+let number : bytes -> u32 -> u32 -> u32 :=
+  | text i n -> match i = size text with
+    | true  -> n
+    | false -> number text (i + 1) (10 * n + get (text, i) - 48)
+
+// Single bytes, pipes and the arguments.
+let of_streams : bytes -> u32 -> u32 :=
+  | dir k -> match k with
+    | 0  -> line "choose stream 0" (select_output 0)
+    | 1  -> line "choose stream 3" (select_output 3)
+    | 2  -> (
+      let _ := line "choose stream 2" (select_output 2);
+      let _ := write 97;
+      let _ := show "b";
+      let _ := write 99;
+      write 10
+    )
+    | 3  -> (
+      let _ := host_dup (2, 1);
+      let _ := line "choose stream 1" (select_output 1);
+      let _ := write 97;
+      let _ := show "b";
+      let _ := write 99;
+      write 10
+    )
+    | 4  -> (
+      let _ := select_output 2;
+      let _ := host_close 2;
+      write 97
+    )
+    | 5  -> (
+      let _ := host_close 1;
+      write 97
+    )
+    | 6  -> (
+      let _ := select_output 2;
+      write 256
+    )
+    | 7  -> (
+      let (from, to) := host_pipe 0;
+      let _    := line "write to a pipe" (host_write (to, 0, 3, "abc"));
+      let _    := line "close its end" (host_close to);
+      let room := alloc 4;
+      let _    := line "read from it" (host_read (from, 0, 4, room));
+      let _    := line "read no more" (host_read (from, 0, 4, room));
+      line "its last octet" (get (room, 2))
+    )
+    | 8  -> (
+      let last := opened 0;
+      let _    := line "close the last" (host_close last);
+      let (from, to) := host_pipe 0;
+      let _ := line "too many files for a pipe" from;
+      line "the other end" to
+    )
+    | 9  -> (
+      let (from, to) := host_pipe 0;
+      let _ := line "a second number" (host_dup (to, 1) - 1);
+      let _ := line "of the end of a pipe" (host_write (1, 0, 2, "de"));
+      line "read them" (host_read (from, 0, 9, alloc 9))
+    )
+    | 10 -> line "a second number of nothing" (host_dup (99, 1))
+    | 11 -> line "the same argument"   (truth (arg_is (2, "11")))
+    | 12 -> line "a longer one"        (truth (arg_is (2, "123")))
+    | 13 -> line "a shorter one"       (truth (arg_is (2, "1")))
+    | 14 -> line "another last octet"  (truth (arg_is (2, "15")))
+    | 15 -> line "another first octet" (truth (arg_is (2, "25")))
+    | 16 -> line "one with its end"    (truth (arg_is (2, "16\x00")))
+    | 17 -> line "an empty one"        (truth (arg_is (2, "")))
+    | 18 -> line "a long one" (truth (arg_is (1, dir)))
+    | _  -> line "none with that number" (truth (arg_is (3, "")))
+
+let line : bytes -> u32 -> u32 :=
+  | name answer -> (
+    let _ := show name;
+    let _ := show ": ";
+    let _ := match 2147483647 < answer with
+      | true  -> show (append_bytes "error " (digits (0 - answer)))
+      | false -> show (digits answer);
+    show "\n"
+  )
+
+let truth : bool -> u32 :=
+  | b -> match b with
+    | false -> 0
+    | true  -> 1
+
+// Take all numbers for files and return the last one.
+let opened : u32 -> u32 :=
+  | last -> (
+    let next := host_open (0, 0, "/\x00");
+    match 2147483647 < next with
+      | true  -> last
+      | false -> opened next
+  )
+
+// Processes and programs.
+let of_programs : bytes -> u32 -> u32 :=
+  | dir k -> match k with
+    | 0  -> (
+      let _ := child_with 7 |> ended "wait for a process";
+      line "wait for no process" (host_wait 4294967295)
+    )
+    | 1  -> (
+      let _ := child_with 256;
+      line "wait for any process" (host_wait 4294967295)
+    )
+    | 2  -> line "wait for a stranger"   (host_wait 1)
+    | 3  -> line "start nothing"         (host_exec "/no/such\x00a\x00")
+    | 4  -> line "start a folder"        (host_exec "/\x00")
+    | 5  -> line "start no path"         (host_exec "")
+    | 6  -> line "start without the end" (host_exec "/bin/true")
+    | 7  -> line "start the longest path" (host_exec (long 32767))
+    | 8  -> line "start a longer path"    (host_exec (long 32768))
+    | 9  -> line "start with many empty ones"
+      (host_exec (append_bytes "/no" (alloc 32765)))
+    | 10 -> to_errors "/usr/bin/printf\x00[%s]\x00one\x00\x00two words\x00"
+    | 11 -> to_errors "/usr/bin/env\x00"
+    | 12 -> (
+      let set := "/usr/bin/env\x00-i\x00SEEN=one two\x00EMPTY=\x00";
+      let _   := line "start nothing" (host_command "/no/such\x00a\x00");
+      host_exec (append_bytes set (itself dir "100"))
+    )
+    | 13 -> (
+      let made := "A=$(head -c 100000 /dev/zero | tr '\\0' a) exec \"$0\" \"$@\"\x00";
+      let run  := append_bytes "/bin/sh\x00-c\x00" made;
+      host_exec (append_bytes run (itself dir "101"))
+    )
+    | 14 -> (
+      let set := "/usr/bin/env\x00-i\x00";
+      host_exec (append_bytes set (itself dir "100"))
+    )
+    | 15 -> (
+      let set := "/usr/bin/env\x00--default-signal=PIPE\x00";
+      host_exec (append_bytes set (itself dir "102"))
+    )
+    | 16 -> line "command without the end" (host_command "/bin/true")
+    | 17 -> line "command without a path"  (host_command "")
+    | 18 -> line "command of a longer path" (host_command (long 32768))
+    | _  -> 0
+
+// The status of the process is n, or that of a trap if no byte can hold it.
+let child_with : u32 -> u32 :=
+  | n -> (
+    let pid := host_fork 0;
+    match pid with
+      | 0 -> match n with
+        | 256 -> write 256
+        | _   -> process_exit n
+      | _ -> pid
+  )
+
+let ended : bytes -> u32 -> u32 :=
+  | name pid -> line name (host_wait pid)
+
+let long : u32 -> bytes :=
+  | n -> filled (alloc (n + 1)) n
+
+let filled : bytes -> u32 -> bytes :=
+  | path n -> match n with
+    | 0 -> path
+    | _ -> (
+      let _ := put (path, n - 1, 97);
+      filled path (n - 1)
+    )
+
+// The arguments that start this program with another case.
+let itself : bytes -> bytes -> bytes :=
+  | dir k -> (
+    let own := append_bytes (path_arg 0) "\x00";
+    let all := append_bytes own (append_bytes dir "\x00");
+    append_bytes all (append_bytes k "\x00")
+  )
+
+// Start a program whose lines go where the others go.
+let to_errors : bytes -> u32 :=
+  | arguments -> (
+    let _ := host_dup (2, 1);
+    line "did not start" (host_exec arguments)
+  )
+
+let again : u32 -> u32 :=
+  | k -> match k with
+    | 0 -> with_variables "/usr/bin/env\x00"
+    | 1 -> with_variables "/bin/sh\x00-c\x00echo \"${#A}\"\x00"
+    | _ -> to_errors "/bin/grep\x00SigIgn\x00/proc/self/status\x00"
+
+// The same with the variables of this program.
+let with_variables : bytes -> u32 :=
+  | arguments -> (
+    let _ := host_dup (2, 1);
+    line "did not start" (host_command arguments)
+  )
+
+// Files in memory, places in a file and locks.
+let of_files : bytes -> u32 -> u32 :=
+  | dir k -> match k with
+    | 0 -> (
+      let file := host_memfd "name\x00";
+      let _    := line "write to memory" (host_write (file, 0, 5, "abcde"));
+      let _    := line "go to a place" (host_seek (file, 1, 0));
+      let room := alloc 9;
+      let _    := line "read from there" (host_read (file, 0, 9, room));
+      let _    := line "its first octet" (get (room, 0));
+      let _    := line "go behind the end" (host_seek (file, 3, 2));
+      let _    := line "go in no way" (host_seek (file, 0, 99));
+      let _    := line "go to the last place" (host_seek (file, 2147483647, 0));
+      line "go one more" (host_seek (file, 1, 1))
+    )
+    | 1 -> line "go in no file" (host_seek (99, 0, 0))
+    | 2 -> (
+      let (from, _) := host_pipe 0;
+      line "go in a pipe" (host_seek (from, 0, 0))
+    )
+    | 3 -> line "memory without the end" (host_memfd "name")
+    | 4 -> line "memory without a name"  (host_memfd "")
+    | 5 -> line "memory with a long name"   (host_memfd (long 250))
+    | 6 -> line "memory with a longer name" (host_memfd (long 32768))
+    | 7 -> (
+      let path  := append_bytes dir "lock\x00";
+      let one   := host_open (65, 420, path);
+      let other := host_open (0,  0,   path);
+      let _     := line "lock a file"   (host_lock (one,   6));
+      let _     := line "lock it again" (host_lock (other, 6));
+      let _     := line "let it go"     (host_lock (one,   8));
+      line "and again" (host_lock (other, 6))
+    )
+    | 8 -> line "lock nothing" (host_lock (99, 6))
+    | 9 -> line "go back" (host_seek (host_memfd "name\x00", 0 - 2, 0))
+    | _ -> 0
