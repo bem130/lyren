@@ -1,0 +1,29 @@
+// The same error at three steps leaves different owners for the caller.
+let token := new u32
+
+let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+let step : u32 -> u32 / fail u32 :=
+  | 0 -> fail 7
+  | n -> n - 1
+
+let probe :=
+  | (n : u32) -> (
+    let x := arc.new (token 1);
+    let y := arc.new (token 2);
+    let z := arc.new (token 3);
+    let answer := with attempt (
+      let m := step n;
+      y;
+      let k := step m;
+      x;
+      step k;
+      z;
+      u32 99
+    );
+    log "after";
+    answer
+  )
+
+let main :=
+  | () -> (probe 0, probe 1, probe 2, probe 3)

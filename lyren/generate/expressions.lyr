@@ -148,34 +148,31 @@ let emit_undoings :=
         emit_undoings g (entry - 1) floor extra
       )
 
-// What an attempt holds from outside stays with the code around it when a step of
-// the attempt fails. Bits 0..15 hold the floor, bits 16..30 the largest count of
-// live entries below it seen at a failure arm, and bit 31 whether a later arm saw
-// fewer of them.
-let note_outer :=
+// On failure the machine keeps the error payload. The unused value word
+// tells the enclosing attempt how many outer entries of this function
+// were still live. A caller on the generator stack must not affect it.
+let emit_failed_step :=
   | (g : bytes) : u32 -> (
     let noted := load_word g generate_attempt;
     let floor := noted % 65536;
-    let seen  := noted / 65536 % 32768;
-    let held  := count_entries g 0 floor 0;
-    match true with
-      | _ when seen < held -> store_word g generate_attempt (floor + held * 65536)
-      | _ when held < seen ->
-        store_word g generate_attempt (floor + seen * 65536 + unwind_perhaps)
-      | _                  -> 0
+    let held  := count_entries g (load_word g generate_entry_floor) floor 0;
+    let _     := store_word g generate_attempt (larger noted (floor + held * 65536));
+    let _     := emit_text    g "(1, ";
+    let _     := emit_decimal g held;
+    emit_byte g 41
   )
 
 let emit_failure_arm :=
   | (g : bytes) (at : u32) : u32 -> (
-    let _    := note_outer g;
     let live := live_entries g (unwind_count g) 0;
-    let _    := emit_line g 2;
+    let _    := emit_on_line g 2 "| 1 -> ";
     let _    := match live with
-      | 0 -> emit_text g "| 1 -> (1, 0)"
+      | 0 -> emit_failed_step g
       | _ -> (
-        let _ := emit_text g "| 1 -> (";
+        let _ := emit_byte g 40;
         let _ := emit_undo g (unwind_count g);
-        let _ := emit_on_line g 4 "(1, 0)";
+        let _ := emit_line g 4;
+        let _ := emit_failed_step g;
         let _ := emit_line g 2;
         emit_byte g 41
       );

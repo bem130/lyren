@@ -501,8 +501,8 @@ limit 14.
 
 ## Not yet
 
-- An attempt that moves an array from outside, as for
-  [every owner](README.md#not-yet), and a match on an array.
+- A match on an array. An attempt that moves an array follows the
+  [same limits as other owners](README.md#not-yet).
 - A tail call that may take something that leads into an array of the function waits for
   its result, see [the last call](#values). So a loop that lends its next turn a new
   array is as deep as it has turns.

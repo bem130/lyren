@@ -136,8 +136,8 @@ let generate_floats := 57532
 // A numeral plus its type and the two words of its bits, see float_numeral.
 let generate_float_numeral := 57536
 
-// The unwind entries below the attempt being lowered, plus 65536 times how many of
-// them were still live at a step of it that can fail, see attempt_within.
+// The unwind floor of the attempt being lowered, plus 65536 times the
+// largest live count below it at any failure arm, see emit_failed_step.
 let generate_attempt := 57548
 
 // The types that a literal is checked against and that its own record has no room

@@ -341,10 +341,9 @@ let restore_provider :=
 
 // What attempt protects runs in a group of its own, which a failure arm
 // inside it ends instead of the function. Its arms undo only what the
-// protected part acquired. An outer owner moved after every failing step of
-// the attempt stays alive on status 1 and is restored as unwind_perhaps, see
-// restore_attempt in perhaps.lyr; any mixed move between failing steps stays
-// unsupported. The status and the value land in two consecutive variables, and
+// protected part acquired. A failure returns the live outer count beside
+// status 1 so restore_attempt can guard the drops of later moves.
+// The status and the value land in two consecutive variables, and
 // a result that a sequence discards names the first. Any other one is a value, see
 // keep_result. C0 takes the frame words of the group back at its end, so the steps
 // after it reuse its variables.
@@ -428,7 +427,7 @@ let enclose :=
     let _     := set_task_register g 8 tasks;
     let more  := value_region g ty operand;
     let _     := finish_group g b ty operand (groups + 1);
-    let left  := count_entries g 0 inner_floor 0;
+    let left  := count_entries g (load_word g generate_entry_floor) inner_floor 0;
     let noted := enter_attempt g around;
     let gone  := left_since g inner_floor prev_left;
     let _     := store_word g 40 groups;

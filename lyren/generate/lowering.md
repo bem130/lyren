@@ -39,9 +39,14 @@ value. Status 1 means it failed and already dropped what it held.
   provider and locals survive. The status and the value form a
   [result](results.md). One that a sequence discards drops its owned value
   only when the handled computation succeeded.
-  An owned local from outside may move into the protected part before its
-  steps that can fail. One that would move after such a step is unsupported
-  `expression`, since nothing would own it once the step failed.
+  An outer local may move between two steps that can fail. On failure
+  the machine holds the error and the unused value word gives the number
+  of outer entries still live at that step. Since the entries can only
+  leave, this count and the move order tell which drops the caller still
+  owes. Each stays in its original place on the unwind stack. See
+  [the four exits of one attempt](../../tests/compiler/program/count_attempt.lyr).
+  If arms of a match inside the attempt already made an outer drop
+  conditional, the count alone cannot identify it.
 - **Ownership.** A use of an owned local moves it and clears its entry,
   and a second use is rejected. An owned local still held when its scope
   ends is dropped there. A discarded owned value is dropped at once.

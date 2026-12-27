@@ -1,0 +1,381 @@
+// MEM.SHARE - chapters 21 and 26. See #3111.
+// Each failing step raises the same error. Moves take y before x, but
+// owners left with the caller drop in reverse binding order after its log.
+
+let before_any_move := (
+  id := "MEM.SHARE.155",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let step : u32 -> u32 / fail u32 :=
+      | 0 -> fail 7
+      | n -> n - 1
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let z := arc.new (token 3);
+        let answer := with attempt (
+          let m := step (u32 0);
+          y;
+          let k := step m;
+          x;
+          step k;
+          z;
+          u32 99
+        );
+        log "after";
+        answer
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("after", "closed 3", "closed 2", "closed 1"),
+    drops := ("drop", "main", "drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+let after_one_move := (
+  id := "MEM.SHARE.156",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let step : u32 -> u32 / fail u32 :=
+      | 0 -> fail 7
+      | n -> n - 1
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let z := arc.new (token 3);
+        let answer := with attempt (
+          let m := step (u32 1);
+          y;
+          let k := step m;
+          x;
+          step k;
+          z;
+          u32 99
+        );
+        log "after";
+        answer
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("closed 2", "after", "closed 3", "closed 1"),
+    drops := ("drop", "main", "drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+let after_two_moves := (
+  id := "MEM.SHARE.157",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let step : u32 -> u32 / fail u32 :=
+      | 0 -> fail 7
+      | n -> n - 1
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let z := arc.new (token 3);
+        let answer := with attempt (
+          let m := step (u32 2);
+          y;
+          let k := step m;
+          x;
+          step k;
+          z;
+          u32 99
+        );
+        log "after";
+        answer
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("closed 2", "closed 1", "after", "closed 3"),
+    drops := ("drop", "main", "drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+let after_all_moves := (
+  id := "MEM.SHARE.158",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let step : u32 -> u32 / fail u32 :=
+      | 0 -> fail 7
+      | n -> n - 1
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let z := arc.new (token 3);
+        let answer := with attempt (
+          let m := step (u32 3);
+          y;
+          let k := step m;
+          x;
+          step k;
+          z;
+          u32 99
+        );
+        log "after";
+        answer
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("closed 2", "closed 1", "closed 3", "after"),
+    drops := ("drop", "main", "drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+let still_live_at_return := (
+  id := "MEM.SHARE.159",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let step : u32 -> u32 / fail u32 :=
+      | 0 -> fail 7
+      | n -> n - 1
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let z := arc.new (token 3);
+        let w := arc.downgrade x;
+        let answer := with attempt (
+          let m := step (u32 1);
+          y;
+          let k := step m;
+          x;
+          step k;
+          z;
+          u32 99
+        );
+        log "after";
+        (answer, match arc.upgrade w with | some _ -> true | none -> false)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(err 7, true)",
+    drops := ("drop", "main", "drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+let discarded_result := (
+  id := "MEM.SHARE.160",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let step : u32 -> u32 / fail u32 :=
+      | 0 -> fail 7
+      | n -> n - 1
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let z := arc.new (token 3);
+        let _ := with attempt (
+          let m := step (u32 1);
+          y;
+          let k := step m;
+          x;
+          step k;
+          z;
+          u32 99
+        );
+        log "after";
+        u32 0
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("closed 2", "after", "closed 3", "closed 1"),
+    drops := ("drop", "main", "drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+let inner_handler := (
+  id := "MEM.SHARE.161",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let step : u32 -> u32 / fail u32 :=
+      | 0 -> fail 7
+      | n -> n - 1
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let z := arc.new (token 3);
+        let answer := with attempt (
+          let m := step (u32 1);
+          y;
+          let k := with attempt (step m);
+          let r := step m;
+          x;
+          step r;
+          z;
+          u32 99
+        );
+        log "after";
+        answer
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("closed 2", "after", "closed 3", "closed 1"),
+    drops := ("drop", "main", "drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+let race_arguments := (
+  id := "MEM.SHARE.162",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let refuse : u32 -> u32 / fail u32 := | n -> fail n
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        log "before";
+        let answer := with attempt ((race (
+          future (x; u32 1),
+          (refuse 6; future (y; u32 2)),
+        )).await);
+        log "after";
+        answer
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("before", "closed 1", "after", "closed 2"),
+    drops := ("drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+let join_arguments := (
+  id := "MEM.SHARE.163",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let refuse : u32 -> u32 / fail u32 := | n -> fail n
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        log "before";
+        let answer := with attempt ((join (
+          future (x; u32 1),
+          (refuse 6; future (y; u32 2)),
+        )).await);
+        log "after";
+        answer
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("before", "closed 1", "after", "closed 2"),
+    drops := ("drop", "main", "drop", "main"),
+    destroys := ("token", "arc", "token", "arc"),
+    native := pass,
+  ),
+)
+
+let possibly_moved := (
+  id := "MEM.SHARE.164",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let step : u32 -> u32 / fail u32 :=
+      | 0 -> fail 7
+      | n -> n - 1
+
+    let main :=
+      | () -> (
+        let x := arc.new (token 1);
+        let y := arc.new (token 2);
+        let z := arc.new (token 3);
+        let answer := with attempt (
+          let m := step (u32 1);
+          y;
+          let k := step m;
+          x;
+          step k;
+          z;
+          u32 99
+        );
+        log "after";
+        x; answer
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := use_after_move,
+    at := (line := 24, text := "x; answer"),
+    message := "An earlier failure can leave x live for cleanup only.",
+  ),
+)

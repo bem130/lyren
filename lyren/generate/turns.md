@@ -356,9 +356,11 @@ A `join` or `race` that combines an owned capture beyond texts with a
 forked task is an unsupported `expression`. A join can hold a direct
 counted result, including a weak one. A child returning a container of
 handles remains unsupported.
-The [limits of `attempt`](README.md#not-yet) also apply while assembling
-the group. If a later argument fails before moving an outer handle, the
-failure and success paths can disagree on which handles are still live.
+
+When [a later argument fails](../.x/tests/ownership/sharing/attempts.lyr)
+while assembling the group, earlier futures drop their captures. An outer
+handle that the next future would have taken stays with the caller. See
+[failure handlers](lowering.md).
 
 A pause is an unsupported `expression`
 

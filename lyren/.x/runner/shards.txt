@@ -408,6 +408,7 @@ ownership/resources/own_a.lyr
 ownership/resources/own_b.lyr
 ownership/resources/reuse.lyr
 ownership/resources/weak_a.lyr
+ownership/sharing/attempts.lyr
 ownership/sharing/cleanup.lyr
 ownership/sharing/counts.lyr
 ownership/sharing/guards.lyr

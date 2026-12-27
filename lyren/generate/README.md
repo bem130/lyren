@@ -610,7 +610,8 @@ what [tasks and joins](lowering.md) lack, a constructor or a prelude word as a
 function, a parameter of a sum or a record that only a later argument or a later use
 tells, a type parameter that stands for a loan, `cell a` before an argument gives `a`
 its type, `decide`, an equality of anything but integers and bools or as a
-value, an attempt that moves an owned value from outside, `>>` of a signed integer, `==` and `!=`, since [chapter
+value, an [attempt](lowering.md) with a match that makes an outer drop
+conditional, `>>` of a signed integer, `==` and `!=`, since [chapter
 10](../.x/spec/10-elaboration.md#binding-update-and-equality) gives this dialect no
 default `==`, a chain such as `a < b < c`, an order on anything but numbers and the
 other operators, `/` of integers, `float 16` and `float 128`, a floating number in a
