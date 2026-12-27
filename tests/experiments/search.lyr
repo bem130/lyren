@@ -1,0 +1,96 @@
+// Each sorted row is determined by its counts of 0, 1 and 2. Enumerate
+// lengths first, then give smaller keys more places first.
+let env.std.cmp.(ordering, words)
+let env.std.vector
+let env.std.vector.(found, gap, place)
+
+let r := arena 100000
+
+let main :=
+  | () -> (
+    rows 0 0 0;
+    rows 1 0 0;
+    rows 2 0 0;
+    rows 3 0 0;
+    rows 4 0 0;
+    // Two equal keys with distinct tags 0 and 1. The second ordering
+    // satisfies only the unstable contract.
+    (ordered 0 1, ordered 1 0, stable 0 1, stable 1 0)
+  )
+
+let rows : u32 -> u32 -> u32 -> () / alloc, state, log, diverge :=
+  | n a _ when n < a -> ()
+  | n a b when a < b -> rows n (a + 1) 0
+  | n a b -> (
+    let xs := mut (vector.empty_in r ());
+    copies xs 0 (n - a);
+    copies xs 1 (a - b);
+    copies xs 2 b;
+    compare xs 0 0 (n - a);
+    compare xs 1 (n - a) (a - b);
+    compare xs 2 (n - b) b;
+    rows n a (b + 1)
+  )
+
+let copies : mut (vector u32) -> u32 -> u32 -> () / alloc, state, diverge :=
+  | _ _ 0    -> ()
+  | xs key n -> (
+    vector.push key xs;
+    copies xs key (n - 1)
+  )
+
+let compare : ref (vector u32) -> u32 -> u32 -> u32 -> () / log, diverge :=
+  | xs key start count -> (
+    let first := vector.search rising key xs;
+    let last  := backwards xs key (vector.len xs);
+    let a     := judge start count first;
+    let b     := judge start count last;
+    match (a, b) with
+      | (exact, exact)   -> log "same"
+      | (exact, allowed) -> (
+        let row := vector.look append "" xs;
+        log "weak ${row} ${key} ${told first} ${told last}"
+      )
+      | _                -> log "violation"
+  )
+
+let rising : ref u32 -> ref u32 -> ordering :=
+  | x y -> words (u32 x) (u32 y)
+
+let backwards : ref (vector u32) -> u32 -> u32 -> place / diverge :=
+  | _ _ 0    -> gap 0
+  | xs key n -> match vector.at (n - 1) xs with
+    | some x when x   < key -> gap n
+    | some x when key < x   -> backwards xs key (n - 1)
+    | some _                -> found (n - 1)
+    | none -> gap (vector.len xs + 1)
+
+let verdict := (
+  | exact
+  | allowed
+  | wrong
+)
+
+// A missing key has a unique gap even under the weak contract.
+let judge : u32 -> u32 -> place -> verdict :=
+  | at 0 (gap i) when at = i   -> exact
+  | _ 0 (found _)              -> wrong
+  | at _ (found i) when i = at -> exact
+  | at n (found i) when at < i && i < at + n -> allowed
+  | _ _ _ -> wrong
+
+let append : string -> ref u32 -> string :=
+  | s i -> "${s}${i}"
+
+let told : place -> string :=
+  | found i -> "found ${i}"
+  | gap i   -> "gap ${i}"
+
+// The input tags are 0 and 1. The key ignores the low bit of each tag.
+let ordered : u32 -> u32 -> bool :=
+  | x y when x < 2 && y < 2 && decide_bool (x + y = 1) -> div x 2 <= div y 2
+  | _ _ -> false
+
+let stable : u32 -> u32 -> bool :=
+  | x y when ordered x y -> x < y
+  | _ _ -> false
