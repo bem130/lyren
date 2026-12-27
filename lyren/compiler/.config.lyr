@@ -165,10 +165,16 @@ let monomials := lib (
   deps   := [arithmetic],
 )
 
+let products := lib (
+  name   := "products",
+  source := "dependent/products.lyr",
+  deps   := [monomials],
+)
+
 let composition := lib (
   name   := "composition",
   source := "dependent/composition.lyr",
-  deps   := [monomials],
+  deps   := [products],
 )
 
 let transport := lib (
@@ -376,6 +382,7 @@ let {pub} project := package (
     substitution,
     arithmetic,
     monomials,
+    products,
     composition,
     transport,
     glue,

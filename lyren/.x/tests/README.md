@@ -585,7 +585,7 @@ cp "$t/next_collect" "$work/collect"
 cp "$t/next_generate" "$work/generate"
 g=lyren/generate d=lyren/compiler/dependent
 bash .x/join.sh "$d"/{dialect,arena,syntax,terms,faces,substitution,arithmetic}.lyr \
-  "$d"/{monomials,composition,transport,glue,kernel,kernel_paths,kernel_sums}.lyr \
+  "$d"/{monomials,products,composition,transport,glue,kernel,kernel_paths,kernel_sums}.lyr \
   "$d"/{higher,kernel_glue,kernel_ends,kernel_uses,uses,numbers,paths}.lyr \
   "$d"/{univalence,modules,pairs,sums,groups,check,declarations,facts,display,specialize,executable}.lyr |
   "$work/c0_wide" | "$work/lower" > "$work/dependent"

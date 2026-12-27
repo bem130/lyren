@@ -35,8 +35,8 @@ from a later one, and all share the same arena. Other packages can import the
    binder creates a fresh identity even for repeated partial applications.
 5. [kernel.lyr](kernel.lyr) derives types from closed normal values and
    rechecks arguments and results of transparent calls in their lexical scopes.
-   It shares substitution and conversion with the checker. Before it come
-   [arithmetic.lyr](arithmetic.lyr) and its [index of products](monomials.lyr),
+   Before it come [arithmetic.lyr](arithmetic.lyr), [monomials.lyr](monomials.lyr)
+   and [products.lyr](products.lyr) for [natural numbers](numbers.md),
    [composition.lyr](composition.lyr), which [closes boxes](paths.md#composition),
    [transport.lyr](transport.lyr), which [moves values](paths.md#transport), and
    [glue.lyr](glue.lyr), which makes [glued types](paths.md#equal-types). Those for paths

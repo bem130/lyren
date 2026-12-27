@@ -10,7 +10,8 @@ let main : u32 -> u32 :=
     let _   := select_output 2;
     let _   := require (argc 0 = 3) "usage: rows LOWER0 DIR";
     let dir := append_bytes (path_arg 2) "/";
-    let _   := rows_cli dir;
+    let cli := rows_cli dir;
+    let _   := square_rows dir cli;
     let _   := verify_binders dir;
     let _   := verify_erasure dir;
     let _   := verify_shared  dir;
@@ -30,4 +31,33 @@ let rows_cli : bytes -> bytes :=
     let unit   := append_bytes dir "rows-unit.lyr";
     let _      := join buffer unit (dependent_file "dialect.lyr") core entry;
     compile_wide dir unit "evidence-cli"
+  )
+
+// Compare a packed square with a rectangular product plus one row.
+// Six variables fit, a seventh must cause an ordinary comparison.
+// In the last square, a^32 could carry into the digit for b.
+let square_rows : bytes -> bytes -> u32 :=
+  | dir cli -> (
+    let six   := doubled_factors "(a+b+c+d+e+f+1)" 2;
+    let seven := doubled_factors "(a+b+c+d+e+f+g)" 2;
+    let _     := square_row dir cli (in_parens six)   "E38@384 ";
+    let _     := square_row dir cli (in_parens seven) "E38@384 ";
+    let high  := doubled_factors "a" 4;
+    let low   := product_text (doubled_factors "(b+1)" 3) (doubled_factors "(b+1)" 2);
+    let tail  := append_bytes "+b*" (product_text low "(b+1)*(b+1)");
+    square_row dir cli (in_parens (append_bytes high tail)) "E38@654 "
+  )
+
+let in_parens : bytes -> bytes :=
+  | text -> append_bytes "(" (append_bytes text ")")
+
+// (t+1)^2 = t*(t+1) + t + 1, with the constant off by one as a control.
+let square_row : bytes -> bytes -> bytes -> bytes -> u32 :=
+  | dir cli t code -> (
+    let head  := "let t := | (a b c d e f g : nat) : ";
+    let next  := in_parens (append_bytes t "+1");
+    let left  := append_bytes head (product_text next next);
+    let right := append_bytes (product_text t next) (append_bytes "+" t);
+    let both  := append_bytes left (append_bytes " = " right);
+    term_row dir cli both "+1" "+2" code
   )

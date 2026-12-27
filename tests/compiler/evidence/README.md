@@ -34,8 +34,9 @@ module, and then through the
 [wide compiler](../../../lyren/bootstrap/c0/core/README.md#units-with-more-tokens).
 Under `lyren/compiler/dependent/`, core consists of `arena.lyr`, `syntax.lyr`,
 `terms.lyr`, `faces.lyr`, `substitution.lyr`, `arithmetic.lyr`, `monomials.lyr`,
-`composition.lyr`, `transport.lyr`, `glue.lyr`, `kernel.lyr`, `kernel_paths.lyr`,
-`kernel_sums.lyr`, `higher.lyr`, `kernel_glue.lyr`, `kernel_ends.lyr`, `kernel_uses.lyr`, `uses.lyr`,
+`products.lyr`, `composition.lyr`, `transport.lyr`, `glue.lyr`, `kernel.lyr`,
+`kernel_paths.lyr`, `kernel_sums.lyr`, `higher.lyr`, `kernel_glue.lyr`,
+`kernel_ends.lyr`, `kernel_uses.lyr`, `uses.lyr`,
 `numbers.lyr`, `paths.lyr`, `univalence.lyr`, `modules.lyr`, `pairs.lyr`, `sums.lyr`,
 `groups.lyr`, `check.lyr`, `declarations.lyr`, `facts.lyr` and `display.lyr` in that
 order. The pass adds `specialize.lyr`.
@@ -245,6 +246,13 @@ For disjoint sums X and Y of 28 variables each, compare
 Reject 13 in place of 12. The control `(c*a+c*b)*(d*b+d*a)` shares
 variables only in the second factors. The term `a*b*c*d` must count
 twice, even though the factors occur in different orders.
+
+[The square rows](rows.lyr) compare `(t+1)^2` with `t*(t+1)+t+1` and
+reject one extra unit. At `t = (a+b+c+d+e+f+1)^4` the square uses
+[packed exponents](../../../lyren/compiler/dependent/numbers.md#grouping-term-pairs).
+Replace the constant in the base with a seventh variable for the ordinary
+path. For `t = a^16 + b*(b+1)^14`, attempting to pack the square would
+let the exponent of a in a^32 carry into the digit for b.
 
 For sums S of 12, 19, 24, 26, 27 and 28 distinct variables, compare `(S*S)*(S*S)` with
 `S*(S*(S*S))` and reject an extra unit. With 19 variables, S squared

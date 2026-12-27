@@ -89,7 +89,7 @@ Use the same list for both factors only if the terms, coefficients and
 order of factors agree, including the constant. Then equal term pointers
 identify the diagonal even if two terms happen to have equal values.
 
-Index the pairs by the symmetric hash of the combined factors. Check
+By default, index pairs by the symmetric hash of their factors. Check
 each candidate by [matching factors](#indexing-products), just as for
 individual products. Read the lists of factors
 separately so that no product is allocated while the table is live.
@@ -105,10 +105,11 @@ so this bounds every intermediate coefficient, even after doubling.
 Stop adding before a total reaches the limb base B = 10^9. For positive totals
 u and v below B, test `v <= (B-1) / u` by integer division.
 
-If the bound fits in one limb, accumulate each coefficient directly.
-Hash the left factors once per row. Multiplication of the factor keys
-commutes modulo 2^32, so starting each right product with the left hash
-gives the same slot as starting each left product with the right hash.
+If the bound fits in one limb, [products.lyr](products.lyr) accumulates
+each coefficient directly. Normally it hashes the left factors once per
+row. Multiplication of the factor keys commutes modulo 2^32, so starting
+each right product with the left hash gives the same slot as starting
+each left product with the right hash.
 In a square the first column visited is the diagonal. Use the left
 coefficient there and twice that coefficient for the rest of the row.
 
@@ -118,6 +119,22 @@ pair's two factor lists. Reserve 3P words for these triples. Give the
 table at the cursor up to 2P+1 of the remaining words. At least P+1
 slots fit, so linear probing always finds a free slot or a matching
 product. A hash match still requires checking all factor counts.
+
+For a square with a pair bound of at least 128, try caching the factor
+counts as one word per term. Assign each fresh variable a digit in
+base 32 by record identity. Allow six variables and at most 15 factors
+per input product. Adding two words then gives each exponent exactly,
+since every digit is at most 30 and six digits occupy 30 bits. The
+constant has code zero. Add one to the combined code so zero can
+select ordinary factor comparison. Only a full code match joins two
+groups, even when different codes hash to the same slot.
+
+Use a parallel word per slot for these codes. After that array, keep
+six variable identities and three words per term for the original
+product, coefficient and digit vector. Check every write against the
+reserved triples. No slot is filled until the whole input fits. If
+space, degree or variable count rules out packing, use the original
+lists. Both paths keep the first pair's factor order for display.
 
 After the table's last use, read the triples upwards in reverse order
 of first occurrence. Read all three words before allocating the group.

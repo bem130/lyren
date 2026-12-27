@@ -7,6 +7,7 @@ let env.package.dependent.arena
 let env.package.dependent.arena.(first, node, second, tag_of, third)
 let env.package.dependent.arithmetic.(by_search, constant, disjoint_product, parts)
 let env.package.dependent.arithmetic.(counted, merged, numeral, times_nat)
+let env.package.dependent.products
 let env.package.dependent.syntax.(add_nat, compare_nat)
 
 // A match consumes one right slot. With equal lengths, exact matches
@@ -74,7 +75,7 @@ let visit : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
   )
 
 // Multiplication makes the key independent of factor order.
-let product_key : bytes -> u32 -> u32 -> u32 :=
+let {super} product_key : bytes -> u32 -> u32 -> u32 :=
   | b p acc -> match tag_of b p with
     | 0 -> acc
     | 1 -> acc * (p * 2654435761 + 1)
@@ -130,7 +131,7 @@ let {super} same_factors : bytes -> u32 -> u32 -> bool :=
 
 // Compare p*q with x*y. Cancelling equal prefixes on both sides
 // preserves equal degrees, so the remaining counts must exhaust both.
-let same_powers : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
+let {super} same_powers : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
   | b p q x y -> (
     let n := degree b p (degree b q 0);
     match n with
@@ -375,7 +376,7 @@ let grouped : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
       | _ when (5 * room - 1) / 2 / rows < twice -> 0
       | _ when rows * cols < 16   -> 0
       | _ when small_counts b x y ->
-        accumulate b x y zero (rows * twice / 2) room square
+        products.accumulate b x y zero (rows * twice / 2) room square
       | _ when too_large b x (rows * twice / 2) room -> 0
       | _ -> (
         let _ := match square with
@@ -431,108 +432,6 @@ let total : bytes -> u32 -> u32 -> u32 :=
       match n < 1000000000 - acc with
         | true  -> total b rest (acc + n)
         | false -> 0
-    )
-
-// Keep 3*P words for triples at the high end. Prefer 2*P+1 slots,
-// but P+1 still guarantees a free slot for linear probing.
-let accumulate : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> bool -> u32 :=
-  | b x y zero pairs room square -> (
-    let width := match pairs < room with
-      | true  -> 2 * pairs + 1
-      | false -> 5 * room - 3 * pairs;
-    let base := arena.scratch_words b width;
-    let end  := arena.blocks b;
-    match base with
-      | 0 -> 0
-      | _ -> (
-        let start := match square with
-          | true  -> collect b base width x 0 end
-          | false -> collect b base width x y end;
-        build_groups b base start end zero
-      )
-  )
-
-// Hash the left factors once per row. A square starts at the
-// diagonal with coefficient a, then uses 2*a for the rest of the row.
-let collect : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b table width x y end -> match x with
-    | 0 -> end
-    | _ -> (
-      let (p, a, xs) := parts b x;
-      let (inner, more) := match y with
-        | 0 -> (x, 2 * a)
-        | _ -> (y, a);
-      let hash := product_key b p 1;
-      let next := collect_row b table width inner p hash a more end;
-      collect b table width xs y next
-    )
-
-let collect_row :
-  bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b table width inner p hash a more end -> match inner with
-    | 0 -> end
-    | _ -> (
-      let (q, c, ys) := parts b inner;
-      let count := a * c;
-      let next  := match count with
-        | 0 -> end
-        | _ -> gather b table width (product_key b q hash % width) p q count end;
-      collect_row b table width ys p hash more more next
-    )
-
-// Each slot points to the coefficient and the first pair's products.
-let gather : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b table width i p q n end -> (
-    let slot  := table + 4 * i;
-    let found := arena.load32 b slot;
-    match found with
-      | 0 -> (
-        let at := end - 12;
-        let _  := arena.store32 b slot at;
-        let _  := arena.store32 b at   n;
-        let _  := arena.store32 b (at + 4) p;
-        let _  := arena.store32 b (at + 8) q;
-        at
-      )
-      | _ -> (
-        let x := arena.load32 b (found + 4);
-        let y := arena.load32 b (found + 8);
-        match same_powers b p q x y with
-          | false -> gather b table width ((i + 1) % width) p q n end
-          | true  -> (
-            let _ := arena.store32 b found (n + arena.load32 b found);
-            end
-          )
-      )
-  )
-
-// Read a triple before reusing its bytes. merged copies at most d
-// factors, counted needs three records and possibly a two-record zero.
-// If that could overwrite the next triple, discard the partial sum and
-// let the caller use ordinary multiplication. All inputs precede base.
-let build_groups : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b base at end sum -> match at with
-    | _ when arena.failed b -> 0
-    | _ when at = end       -> sum
-    | _ -> (
-      let count    := arena.load32 b at;
-      let p        := arena.load32 b (at + 4);
-      let q        := arena.load32 b (at + 8);
-      let overlaps := match at + 12 = end with
-        | true  -> false
-        | false -> at + 12 < arena.load32 b 20 + 20 * (degree b p 0 + 5);
-      match overlaps with
-        | true  -> (
-          let _ := arena.store32 b 20 base;
-          0
-        )
-        | false -> (
-          let product := merged b p q;
-          let next    := match product with
-            | 0 -> numeral b count
-            | _ -> counted b product count sum;
-          build_groups b base (at + 12) end next
-        )
     )
 
 // Budget a link and five output records per entry. If six records

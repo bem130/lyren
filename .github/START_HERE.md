@@ -209,8 +209,11 @@ each variable once per remaining left list. The
 single run and alternating factors in 324 products.
 When the product of the coefficient totals
 fits in one limb, the index stores one coefficient per distinct product.
-When the degree bound leaves room, the checker reads those groups
-directly. It hashes the left factors once per row. The
+Large squares can [pack exponents](../lyren/compiler/dependent/products.lyr)
+for up to six variables at input degree 15.
+[Square rows](../tests/compiler/evidence/rows.lyr) test the limit on variables
+and a carry at degree 16.
+When the degree bound leaves room, the checker reads the groups directly. The
 [arena](../lyren/compiler/dependent/arena.lyr) uses the high bits of the
 hash to share product tails. [The fourth power check](../tests/compiler/evidence/shared.lyr)
 now covers 28 variables and 31,465 distinct products. The table can

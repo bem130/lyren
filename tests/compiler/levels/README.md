@@ -100,8 +100,8 @@ request byte.
 
 ```text
 bash .x/join.sh lyren/compiler/dependent/{dialect,arena,syntax,terms,faces}.lyr \
-  lyren/compiler/dependent/{substitution,arithmetic,monomials,composition,transport}.lyr \
-  lyren/compiler/dependent/{glue,kernel,kernel_paths,kernel_sums,higher}.lyr \
+  lyren/compiler/dependent/{substitution,arithmetic,monomials,products,composition}.lyr \
+  lyren/compiler/dependent/{transport,glue,kernel,kernel_paths,kernel_sums,higher}.lyr \
   lyren/compiler/dependent/{kernel_glue,kernel_ends,kernel_uses,uses,numbers,paths}.lyr \
   lyren/compiler/dependent/{univalence,modules,pairs,sums,groups,check}.lyr \
   lyren/compiler/dependent/{declarations,facts,display}.lyr \
