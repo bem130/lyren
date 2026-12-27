@@ -530,3 +530,61 @@ start. For a program that has 921 lines with its library it takes 40 million ins
 place of 111, or 4 ms in place of 10. `optimize` goes through that module six times more and
 takes 5 percent more, and the other tools as many as before or fewer. All tools together
 have 10.49 MB in place of 10.58.
+
+## Words of 64 bits · 2026-12-27
+
+The machine is the one above, and the compiler before is the one of `9a7ace5f`.
+[Long numbers](../../lyren/std/next/big.md) are rows of `u64`, and a program that owns
+memory computed with these in halves of 32 bits, as S0 has no wider word. Each operation
+was a call with four words and up to three results. Now the
+[lifter](../../coda/lift/README.md#words-of-64-bits) writes the one instruction for it,
+`fold` [takes the halves away](../../coda/graph/shorter.md#halves-of-a-word) between two
+of them, and `inputs` lets a loop
+[carry one word](../../coda/graph/shorter.md#halves-that-a-block-gets) in place of two.
+
+Six small programs do one thing 100,000,000 times, the last one 200,000,000 times. The
+shortest of 7 runs in turn, in milliseconds:
+
+| Loop | Before | After |
+| --- | ---: | ---: |
+| `x * a + b` on a `u64` that the loop carries | 158 | 105 |
+| `x ^ (x << 13)`, `x ^ (x >> 7)`, `x ^ (x << 17)` | 267 | 173 |
+| A turn of all bits by a number that changes | 389 | 114 |
+| The least of a row of `u64` that the loop makes | 75 | 58 |
+| `xs[i] := xs[i] + c` on a vector of 1,000 `u64` | 120 | 80 |
+| `ys[i] := ys[i] + k * xs[i] + c` with a carry | 1,086 | 490 |
+
+The two new [programs](std/README.md) need ranges such as `xs[a..b]` of a vector, which
+no compiler before could build. They are compared with the first version of the library
+that ran:
+
+| Program | First version | Now | Bytes before | After |
+| --- | ---: | ---: | ---: | ---: |
+| `digits` | 1,236 | 516 | 43,210 | 40,517 |
+| `powers` | 752 | 329 | 51,565 | 48,007 |
+
+Of the thirteen programs that were there before, `documents` takes 283 ms in place of
+297 and `tally` 350 in place of 359. The others stay within 1 percent but for `names`
+and `lines`, whose times vary by more than that between two runs of the same program. A
+few steps of the way:
+
+- **Half a repair is slower than none.** With the instructions alone, the first loop
+  took 210 ms and the fourth 132. Each turn put two halves together in front of the
+  instruction and took the word apart behind it, which cost more than the sum of two
+  halves before. A loop is only faster since its word stays whole from one turn to the
+  next.
+- **Zeros in a row.** A vector of zeros is filled from an array of 32 zeros on the stack
+  with [`vector.append`](../../lyren/elaborate/vectors.md), and no longer with a push
+  for each digit.
+- **Shifts of a row.** What goes from a digit into the next one is `x >> 1 >> (63 - n)`,
+  so nothing has to ask whether the count is 64.
+- **Calls at an end.** A loop that owns a vector or a box is a
+  [jump](../../lyren/generate/lowering.md) now, where it kept a frame for each turn and
+  stopped with a full stack after some 100,000 of them.
+
+Go takes 151 ms for `digits` and 28 for `powers`, MoonBit 126 and 56. More than half of
+the instructions of `digits` multiply two digits and add the product up. Coda has no
+instruction for the upper 64 bits of a product, so each one is four instructions on
+halves and eighteen that add them up. The decimal text of a long number takes a division
+of the whole number for each 19 digits of the text, where Go halves the number again and
+again.
