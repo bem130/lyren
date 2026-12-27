@@ -221,7 +221,7 @@ let unify_same : bytes -> u32 -> u32 -> bool :=
       | 57 -> unify_polymorphic e left right
       | 56 -> true
       | 51 when type_second e left = type_second e right -> unify_futures e left right
-      | 51 -> 0 < unsupported e missing_region nowhere
+      | 51 -> 0 < unclear_region e reason_task_scope nowhere
       | _ when type_nominal < kind -> unify e (type_first e left) (type_first e right)
       | _                          -> true
   )
@@ -594,16 +594,16 @@ let unify : bytes -> u32 -> u32 -> bool :=
 // which lives a level above the types of {a : type 0}.
 let solves : bytes -> u32 -> u32 -> bool :=
   | e unknown ty -> match true with
-    | _ when 0 < task_scope e ty        -> 0 < unsupported e missing_region  nowhere
-    | _ when refuses_duty e unknown ty  -> 0 < unsupported e missing_generic nowhere
+    | _ when 0 < task_scope e ty       -> 0 < unclear_region e reason_task_scope nowhere
+    | _ when refuses_duty e unknown ty -> 0 < unsupported    e missing_generic   nowhere
     | _ when refuses_notes e unknown ty -> false
-    | _ when holds e ty (unknown + 2) -> match holds e ty unknown with
+    | _ when holds e ty (unknown + 2)   -> match holds e ty unknown with
       | true  -> false
       | false -> 0 < unsupported e missing_generic nowhere
     | _ when meets_unknown e ty -> true
     | _ when stays_owned e unknown ty ->
       0 < store_word e (unknown + 4) (solution_of e unknown ty)
-    | _                               -> 0 < unsupported e missing_region nowhere
+    | _                               -> 0 < unclear_region e reason_free_type nowhere
 
 // unify for a place that expects a type, which the message says.
 let meets_expected : bytes -> u32 -> u32 -> bool :=

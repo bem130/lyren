@@ -39,9 +39,14 @@ run in which a box outlives its arena ends as `invalid 5`.
 ## What is rejected
 
 These ways out are rejected for `region`, at the scope or the call that
-serves the box, or at the pattern that takes it out of a value:
+serves the box, the pattern that takes it out of a value or the result
+that leaves the local arena:
 
 - A scope gives a box that it makes as its value, alone or in an option.
+- A sequence gives a value that still needs an arena owned by one of its
+  locals. The arena recorded for the result must be definite and end with
+  that binding. [Opening the outer box](../.x/tests/ownership/allocation/owners.lyr)
+  keeps the dependency of an inner box. Returning just its number is safe.
 - `cell.set` or `cell.replace` moves the box into a cell bound before the arena or behind an
   input's loan, also from a clause value that captured the box. The box may
   come from one arm of a match, or from a pattern that takes it out of a

@@ -27,6 +27,7 @@ let main : u32 -> u32 :=
     let _    := verdict_lines dir;
     let _    := reason_lines dir;
     let _    := range_reasons dir;
+    let _    := region_reasons path;
     let _    := crowded_rows dir;
     let _    := unclosed_groups path;
     let _    := related_capability path;

@@ -441,7 +441,7 @@ let lends_value : bytes -> u32 -> bool :=
 let loan_conflict : bytes -> bool -> u32 -> u32 :=
   | e doubtful at -> match true with
     | _ when flow_ended e -> 0
-    | _ when doubtful     -> unsupported e missing_region at
+    | _ when doubtful     -> unclear_region e reason_live_loan at
     | _                   -> reject_because e reason_lent 0 rule_ownership at
 
 let stale_row : u32 -> u32 :=

@@ -91,9 +91,10 @@ let read_late : bytes -> bytes -> u32 -> u32 :=
       | 0 -> false
       | _ -> binds_input b (first_child b set) bound at;
     match true with
-      | _ when opposite input -> unsupported e missing_region at
-      | _ when surely_lends e (binding_type e index) -> reject_rule e rule_region at
-      | _                                            -> unsupported e missing_region at
+      | _ when opposite input -> unclear_region e reason_late_loan at
+      | _ when surely_lends e (binding_type e index) ->
+        reject_because e reason_late_input 0 rule_region at
+      | _ -> unclear_region e reason_late_loan at
   )
 
 // Whether the clause around the place at, from this one on, has an input there.

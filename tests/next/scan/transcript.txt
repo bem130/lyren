@@ -76,7 +76,7 @@ keeps.lyr:12:44  error[N30] A loan of this place is still in use. Use it before 
   |                                            ^
 [1]
 $ check outlives.lyr
-outlives.lyr:10:10  warning[N31] Not checked yet: unsupported region
+outlives.lyr:10:10  warning[N31] This place may still be borrowed. Finish using the borrow first
   |     | ok file -> (
   |          ^
 [2]

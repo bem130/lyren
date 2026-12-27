@@ -56,7 +56,7 @@ let functions_agree : bytes -> u32 -> u32 -> bool :=
       | _ when raised = 2     ->
         0 < reject_because e reason_lent 0 rule_ownership nowhere
       | _ when raised = 1     ->
-        0 < unsupported e missing_region nowhere
+        0 < unclear_region e reason_failure_loan nowhere
       | _ when links_unnamed_store e right -> false
       | _ when met = regions_meet          -> keeps_regions e left right
       | _                                  -> true
@@ -240,7 +240,7 @@ let keeps_kept : bytes -> u32 -> u32 -> bool :=
     | _ when given = stated             -> true
     | _ when kept_region given = stated -> true
     | _ when chosen_here e stated       -> true
-    | _                                 -> 0 < unsupported e missing_region nowhere
+    | _                                 -> 0 < unclear_region e reason_held_loan nowhere
 
 // Whether the call that this function goes into may choose the region.
 let chosen_here : bytes -> u32 -> bool :=

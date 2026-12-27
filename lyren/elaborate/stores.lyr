@@ -367,12 +367,12 @@ let store_between :
               (argument_number m, input, room) (target_local b e into, at)
           | given_storage -> match lent with
             | brings_none    -> store_hidden b e into from named true at
-            | brings_perhaps -> unsupported e missing_region at
+            | brings_perhaps -> unclear_region e reason_stored_loan at
             | brings_loan    -> loan_conflict e false at
           | other_storage -> match lent with
             | brings_none    -> store_hidden b e into from named false at
-            | brings_perhaps -> unsupported e missing_region at
-            | brings_loan    -> unsupported e missing_region at
+            | brings_perhaps -> unclear_region e reason_stored_loan at
+            | brings_loan    -> unclear_region e reason_stored_loan at
       )
   )
 
@@ -403,9 +403,9 @@ let meet_stores : bytes -> u32 -> u32 :=
     let before := load_word e stores_met;
     match before with
       | 0                -> store_word e stores_met found
-      | 1 when 1 < found -> unsupported e missing_region (found - 2)
+      | 1 when 1 < found -> unclear_region e reason_stored_loan (found - 2)
       | 1                -> 0
-      | _ when found = 1 -> unsupported e missing_region (before - 2)
+      | _ when found = 1 -> unclear_region e reason_stored_loan (before - 2)
       | _                -> 0
   )
 

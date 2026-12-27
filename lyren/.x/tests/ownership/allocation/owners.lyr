@@ -483,3 +483,101 @@ let field_newer := (
     verdict := accept,
   ),
 )
+
+// Opening a box transfers its contents, including their arena dependencies.
+let opened_inner := (
+  id := "MEM.ALLOC.307",
+  source := raw """
+    let main :=
+      | () -> (
+        let kept := (
+          let p := arena 4;
+          let b := with (alloc p) (box (box (u32 7)));
+          let box inner := b;
+          inner
+        );
+        let box n := kept;
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := region,
+    at := (line := 7, text := "inner"),
+    message := "The inner box still needs p after the binding of p ends.",
+  ),
+)
+
+let opened_number := (
+  id := "MEM.ALLOC.308",
+  source := raw """
+    let main :=
+      | () -> (
+        let kept := (
+          let p := arena 4;
+          let b := with (alloc p) (box (box (u32 7)));
+          let box inner := b;
+          let box n := inner;
+          n
+        );
+        kept
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "7",
+    drops := ("main", "main"),
+    destroys := ("box", "box"),
+    native := pass,
+  ),
+)
+
+// A returned field has to come from the input that lends it.
+let local_field := (
+  id := "MEM.ALLOC.309",
+  source := raw """
+    let point := (
+      x : u32,
+      y : u32,
+    )
+
+    let y_of : ref {r} point -> ref {r} u32 :=
+      | p -> (
+        let q := point (x := 3, y := 4);
+        q.y
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := region,
+    at := (line := 9, text := "q.y"),
+    message := "A field of the local point cannot borrow the region of p.",
+  ),
+)
+
+let input_field := (
+  id := "MEM.ALLOC.310",
+  source := raw """
+    let point := (
+      x : u32,
+      y : u32,
+    )
+
+    let y_of : ref {r} point -> ref {r} u32 :=
+      | p -> p.y
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+)

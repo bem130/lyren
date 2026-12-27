@@ -317,7 +317,7 @@ let check_replaced : bytes -> bytes -> u32 -> u32 -> bool -> u32 -> u32 :=
           | false -> false;
         match fits with
           | true  -> check_move b e root
-          | false -> unsupported e missing_region at
+          | false -> unclear_region e reason_mutable_loan at
       )
       | _ when is_open e ty -> 0
       | _ when plain        -> 0

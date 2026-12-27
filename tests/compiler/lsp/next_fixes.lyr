@@ -4,6 +4,36 @@
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
 
+// Send the source through the checker. A match alone leaves the lifetime
+// undecided. A local arena or field that escapes is an error at the result.
+let region_reasons : bytes -> u32 :=
+  | path -> (
+    let c     := next_client path;
+    let start := literal "let main :=\\n  | () -> ";
+    let arm   := literal "match arena 1 with\\n    | p -> with (alloc p) (box 1)";
+    let _     := open_document c "x" "1" (append start arm);
+    let hint  :=
+      "This result may still need a local arena. Allocate it in an outer arena";
+    let maybe  := next_verdict 2 4 33 "4" "31" hint;
+    let _      := exact (receive c) (next_published "x" 1 maybe);
+    let arena  := literal "(\\n    let p := arena 4;\\n";
+    let made   := literal "    let b := with (alloc p) (box (box (u32 7)));\\n";
+    let opened := literal "    let box inner := b;\\n    inner\\n  )";
+    let _      := change c "x" 2 (next_text (append start (cat arena made opened)));
+    let why    := "This would outlive the arena that holds it";
+    let _ := exact (receive c) (next_published "x" 2 (next_verdict 5 4 9 "1" "30" why));
+    let record := literal "let point := (x : u32, y : u32,)\\n\\n";
+    let ty     := literal "let y_of : ref {r} point -> point -> ref {r} u32 :=\\n";
+    let head   := cat record ty (literal "  | p q -> ");
+    let _      := change c "x" 3 (next_text (append head (literal "q.y")));
+    let local  := "This field is local. Borrow from the input with the declared region";
+    let short  := next_verdict 3 11 14 "1" "30" local;
+    let _      := exact (receive c) (next_published "x" 3 short);
+    let _      := change c "x" 4 (next_text (append head (literal "p.y")));
+    let _      := exact (receive c) (next_published "x" 4 0);
+    finish c 0
+  )
+
 // A range that nothing proves tells which of its bounds lacks the proof.
 let range_reasons : u32 -> u32 :=
   | dir -> (

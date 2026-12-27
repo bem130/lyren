@@ -35,7 +35,7 @@ let bind_written : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
       | true  -> false
       | false -> bound < binding_count e;
     let _ := match regions with
-      | true  -> unsupported e missing_region (node_start b written)
+      | true  -> unclear_region e reason_generic_region (node_start b written)
       | false -> 0;
     let checked := close_value e (checked_as b e value (open_value e goal));
     let _       := store_word e 120 outer;
@@ -134,7 +134,7 @@ let general_type : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
       | _ when opposite (type_kind e (resolve e checked) = type_arrow) ->
         unsupported e missing_generic at
       | _ when limited e (resolve e checked) -> unsupported e missing_generic at
-      | _ when opposite (whole = checked)    -> unsupported e missing_region  at
+      | _ when opposite (whole = checked) -> unclear_region e reason_generic_region at
       | _ -> new_type e type_polymorphic (resolve e checked) newest 0 at
   )
 

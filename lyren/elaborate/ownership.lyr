@@ -71,7 +71,7 @@ let use_binding : bytes -> u32 -> elements -> u32 -> u32 -> u32 :=
       | _ when 0 < binding_usage_param e index -> reject_rule e rule_usage at
       | _ when uncounted e index part how      -> unsupported e missing_expression at
       | _ when copies                -> use_elements e index part reading at
-      | _ when keeps_outside e index -> unsupported e missing_region at
+      | _ when keeps_outside e index -> unclear_region e reason_captured_duty at
       | _ when read_only -> match how = use_exclusive with
         | true  -> reject_because e (kept_by lent) 0 rule_ownership at
         | false -> (

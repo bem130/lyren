@@ -162,7 +162,8 @@ let refuses_notes : bytes -> u32 -> u32 -> bool :=
 let hand_notes : bytes -> u32 -> u32 -> u32 -> u32 :=
   | e noted ty at -> match true with
     | _ when opposite (keeps_copied e noted ty)  -> refuse_copy e ty at
-    | _ when opposite (keeps_free e noted ty)    -> unsupported e missing_region     at
-    | _ when opposite (keeps_unbound e noted ty) -> unsupported e missing_region     at
+    | _ when opposite (keeps_free e noted ty)    -> unclear_region e reason_free_type at
+    | _ when opposite (keeps_unbound e noted ty) ->
+      unclear_region e reason_bound_type at
     | _ when opposite (keeps_sent e noted ty)    -> unsupported e missing_effect_set at
     | _                                          -> 0

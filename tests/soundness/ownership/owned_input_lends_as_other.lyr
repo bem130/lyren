@@ -1,6 +1,6 @@
 // attack: the loan has the region of the input beside it
 // source: own
-// expect: unsupported region
+// expect: rejected region
 
 let point := (
   x : u32,

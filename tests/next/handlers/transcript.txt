@@ -92,7 +92,7 @@ unanswered.lyr:4:10  error[N30] The body has an effect that its type does not na
   |          ^
 [1]
 $ check ../../../lyren/std/next/state.lyr lent.lyr
-lent.lyr:6:32  warning[N31] Not checked yet: unsupported region
+lent.lyr:6:32  warning[N31] This type argument may contain a borrow. Use a type without borrows
   |     let (_, last) := with (run (string.view "a")) (put (string.view "b"));
   |                                ^
 [2]

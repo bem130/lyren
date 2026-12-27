@@ -285,9 +285,9 @@ let check_lent_answer : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
     let found := find_local b e answer;
     match true with
       | _ when opposite (node_kind b answer = tree_name) ->
-        unsupported e missing_region at
-      | _ when mark = 0             -> unsupported e missing_region at
-      | _ when declared_mark < mark -> unsupported e missing_region at
+        unclear_region e reason_answer_loan at
+      | _ when mark = 0             -> unclear_region e reason_answer_loan at
+      | _ when declared_mark < mark -> unclear_region e reason_answer_loan at
       | _ when found = 0            -> 0
       | _ -> (
         let index  := found - 1;
@@ -295,12 +295,12 @@ let check_lent_answer : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
         let ty     := resolve e (binding_type e index);
         match true with
           | _ when opposite (binder = binding_name e index) -> 0
-          | _ when input_word e index = 0 -> unsupported e missing_region at
+          | _ when input_word e index = 0 -> unclear_region e reason_answer_loan at
           | _ when opposite (type_kind e result = type_parameter) ->
-            unsupported e missing_region at
+            unclear_region e reason_answer_loan at
           | _ when borrows_literal e ty ->
-            reject_rule e rule_region (node_start b answer)
-          | _                           -> unsupported e missing_region at
+            reject_because e reason_answer_input 0 rule_region (node_start b answer)
+          | _                           -> unclear_region e reason_answer_loan at
       )
   )
 

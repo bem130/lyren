@@ -42,6 +42,24 @@ let latest_reason_words : u32 -> bytes :=
 let other_reason_words : u32 -> bytes :=
   | _ -> "multiple square factors dimension root unlisted late required "
 
+let region_reason_words : u32 -> bytes :=
+  | _ -> "local_field local_arena call_store write_arena held_loan failure_loan "
+
+let loan_reason_words : u32 -> bytes :=
+  | _ -> "stored_loan mutable_loan live_loan free_type bound_type linear_arena "
+
+let place_reason_words : u32 -> bytes :=
+  | _ -> "vector_loan lock_place moved_arena loan_source "
+
+let scope_reason_words : u32 -> bytes :=
+  | _ -> "task_scope task_arena failure_arena hidden_arena captured_guard "
+
+let capture_reason_words : u32 -> bytes :=
+  | _ -> "captured_duty generic_region discard_arena late_loan "
+
+let answer_reason_words : u32 -> bytes :=
+  | _ -> "answer_loan late_input answer_input "
+
 let print_reason : bytes -> bytes -> u32 :=
   | b e -> (
     let _      := print_line e;
@@ -155,7 +173,19 @@ let print_reason_word : u32 -> u32 :=
       print_word (newest_reason_words 0) "" (reason - reason_backwards) 0
     | _ when reason < reason_multiple  ->
       print_word (latest_reason_words 0) "" (reason - reason_stated) 0
-    | _ -> print_word (other_reason_words 0) "" (reason - reason_multiple) 0
+    | _ when reason < reason_local_field   ->
+      print_word (other_reason_words 0) "" (reason - reason_multiple) 0
+    | _ when reason < reason_stored_loan   ->
+      print_word (region_reason_words 0) "" (reason - reason_local_field) 0
+    | _ when reason < reason_vector_loan   ->
+      print_word (loan_reason_words 0) "" (reason - reason_stored_loan) 0
+    | _ when reason < reason_task_scope    ->
+      print_word (place_reason_words 0) "" (reason - reason_vector_loan) 0
+    | _ when reason < reason_captured_duty ->
+      print_word (scope_reason_words 0) "" (reason - reason_task_scope) 0
+    | _ when reason < reason_answer_loan   ->
+      print_word (capture_reason_words 0) "" (reason - reason_captured_duty) 0
+    | _ -> print_word (answer_reason_words 0) "" (reason - reason_answer_loan) 0
 
 // A TAB and the spelling of a type, or nothing without one.
 let print_told : bytes -> bytes -> u32 -> u32 :=

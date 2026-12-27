@@ -305,7 +305,64 @@ let reason_late := 59
 // The first label of a path that the destructor still needs.
 let reason_required := 60
 
-let reason_limit    := 61
+// The source of a borrow or the lifetime of allocated storage.
+let reason_local_field    := 61
+
+let reason_local_arena    := 62
+
+let reason_call_store     := 63
+
+let reason_write_arena    := 64
+
+let reason_held_loan      := 65
+
+let reason_failure_loan   := 66
+
+let reason_stored_loan    := 67
+
+let reason_mutable_loan   := 68
+
+let reason_live_loan      := 69
+
+let reason_free_type      := 70
+
+let reason_bound_type     := 71
+
+let reason_linear_arena   := 72
+
+let reason_vector_loan    := 73
+
+let reason_lock_place     := 74
+
+let reason_moved_arena    := 75
+
+let reason_loan_source    := 76
+
+let reason_task_scope     := 77
+
+let reason_task_arena     := 78
+
+let reason_failure_arena  := 79
+
+let reason_hidden_arena   := 80
+
+let reason_captured_guard := 81
+
+let reason_captured_duty  := 82
+
+let reason_generic_region := 83
+
+let reason_discard_arena  := 84
+
+let reason_late_loan      := 85
+
+let reason_answer_loan    := 86
+
+let reason_late_input     := 87
+
+let reason_answer_input   := 88
+
+let reason_limit          := 89
 
 // Note what the next verdict is about.
 let note_reason : bytes -> u32 -> u32 -> u32 -> u32 :=
@@ -350,6 +407,13 @@ let tell_reason : bytes -> u32 -> u32 -> u32 :=
     let _ := store_word e told_reason reason;
     let _ := store_word e told_first (load_word e noted_first);
     store_word e told_second (load_word e noted_second)
+  )
+
+// A lifetime the checker cannot establish is not a proven violation.
+let unclear_region : bytes -> u32 -> u32 -> u32 :=
+  | e reason at -> (
+    let _ := note_reason e reason 0 0;
+    unsupported e missing_region at
   )
 
 // reject_rule with what the rule missed.

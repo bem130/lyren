@@ -346,14 +346,11 @@ let serves_until : bytes -> u32 -> u32 -> bool :=
     | true  -> type_kind e region - type_reachable < 2
     | false -> false
 
-let unsupported_region : bytes -> u32 -> u32 :=
-  | e region -> unsupported e missing_region (type_second e region)
-
 // A box outlives its region. One that only may lie there is unsupported.
 let escape_at : bytes -> u32 -> u32 -> u32 :=
   | e region at -> match type_kind e region with
     | 63 -> reject_because e reason_arena 0 rule_region at
-    | _  -> unsupported e missing_region at
+    | _  -> unclear_region e reason_local_arena at
 
 // The type of a local that an expression names, or zero.
 let local_type : bytes -> bytes -> u32 -> u32 :=

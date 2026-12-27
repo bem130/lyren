@@ -486,8 +486,14 @@ let state_text : bytes -> (u32, u32) -> bytes :=
       "No value reaches this. What stands before it takes all of them"
     | _ when part_is text word "guarded"   ->
       "A value can fail this guard and all before it. Add a last case without one"
-    | _ when part_is text word "task"  ->
+    | _ when part_is text word "task" ->
       "A task would outlive this scope. Await it inside"
+    | _ when part_is text word "late_input"   ->
+      "Use this borrowed input before resuming. Its owner may be gone afterward"
+    | _ when part_is text word "answer_input" ->
+      "This result would hide the lifetime of the borrowed input"
+    | _ when part_is text word "local_field"  ->
+      "This field is local. Borrow from the input with the declared region"
     | _ when part_is text word "arena" -> "This would outlive the arena that holds it"
     | _ when part_is text word "backwards" -> "This range starts after its end"
     | _ when part_is text word "past"      -> "This range ends past the last element"

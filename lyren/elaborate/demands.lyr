@@ -82,7 +82,7 @@ let lend_part : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
     match true with
       | _ when vector         -> 0 < unsupported e missing_expression at
       | _ when within         -> 0 < unsupported e missing_expression at
-      | _ when opposite named -> 0 < unsupported e missing_region     at
+      | _ when opposite named -> 0 < unnamed_part b e node owner behind at
       | _ -> (
         let _    := lend_place b e node;
         let kept := match is_region region with
@@ -90,6 +90,21 @@ let lend_part : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
           | false -> 0;
         unify e target (new_type e type_ref part kept 0 at)
       )
+  )
+
+// An owned local, including a by-value parameter, cannot lend its own
+// field for a region named by another input. A borrowed or captured place
+// may have a source that the checker cannot yet follow.
+let unnamed_part : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b e node owner behind at -> (
+    let local := match true with
+      | _ when opposite (node_kind b node = tree_select) -> false
+      | _ when owner < capture_floor e + 1               -> false
+      | _ when opposite (type_kind e (resolve e behind) = type_nominal) -> false
+      | _ -> loan_free e (binding_type e (owner - 1));
+    match local with
+      | true  -> reject_because e reason_local_field 0 rule_region at
+      | false -> unclear_region e reason_loan_source at
   )
 
 let region_behind : bytes -> u32 -> u32 :=

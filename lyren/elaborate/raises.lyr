@@ -84,7 +84,7 @@ let raise_kept : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
       | _ when opposite (leaves_arena e end origin) ->
         join_into e region_raised (loosened word)
       | _ when known -> raise_region e region
-      | _            -> unsupported e missing_region at
+      | _            -> unclear_region e reason_failure_arena at
   )
 
 // x? raises the error that x carries.
@@ -106,7 +106,7 @@ let raise_region : bytes -> u32 -> u32 :=
       | 0 -> region_end e region < scope_end (capture_floor e)
       | _ -> false;
     match captured with
-      | true  -> unsupported_region e region
+      | true  -> unclear_region e reason_failure_arena (type_second e region)
       | false -> escape_at e region (type_second e region)
   )
 
@@ -143,7 +143,7 @@ let check_failing : bytes -> u32 -> u32 -> u32 -> u32 :=
       | _ when end = 0 -> 0
       | _ when leaves_arena e end at -> match raised with
         | carries_none    -> 0
-        | carries_storage -> unsupported e missing_region at
+        | carries_storage -> unclear_region e reason_failure_arena at
         | carries_any     -> note_risk e at
       | _ -> match raised with
         | carries_none    -> 0
@@ -163,7 +163,7 @@ let check_raised : bytes -> u32 :=
     match load_word e region_raises with
       | 0               -> 0
       | _ when risk = 0 -> 0
-      | _               -> unsupported e missing_region (risk - 1)
+      | _               -> unclear_region e reason_failure_arena (risk - 1)
   )
 
 // The attempt in this computation that starts at the given offset. Return what
@@ -208,8 +208,9 @@ let check_awaited : bytes -> u32 -> u32 :=
     match true with
       | _ when region_end e region = 0                 -> 0
       | _ when opposite (may_have e word effect_alloc) -> 0
-      | _ when may_have e word effect_state            -> unsupported_region e region
-      | _                                              -> 0
+      | _ when may_have e word effect_state ->
+        unclear_region e reason_call_store (type_second e region)
+      | _                                   -> 0
   )
 
 // Awaiting consumes a future, kind 14, or a task, 51, runs its latent effects and
@@ -253,7 +254,7 @@ let awaited : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
     let _     := place_verdict e at;
     let _     := check_awaited e latent;
     let _     := match stores with
-      | true  -> unsupported e missing_region at
+      | true  -> unclear_region e reason_call_store at
       | false -> 0;
     let _ := check_failing e latent (join_arenas own served) at;
     let _ := end_value e base held_by_value (opposite (loan_free e ty));
@@ -272,7 +273,7 @@ let check_forked : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
     let _     := match type_second e (resolve e ty) - 1 < load_word e region_scope with
       | false -> 0
       | true  -> match ends_inside e (load_word e region_scope) word with
-        | true  -> unsupported e missing_region at
+        | true  -> unclear_region e reason_task_arena at
         | false -> 0;
     marked b e ty (loosened word) at
   )

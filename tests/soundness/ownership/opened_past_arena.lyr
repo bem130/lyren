@@ -1,6 +1,6 @@
 // attack: the contents of a box leave the arena that served them
 // source: own
-// expect: unsupported region
+// expect: rejected region
 let end : box u32 -> u32 :=
   | (box n) -> n
 

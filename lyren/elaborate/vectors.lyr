@@ -354,7 +354,7 @@ let elements_in_payloads : bytes -> u32 -> u32 -> u32 -> bool :=
 let answer_elements : bytes -> u32 -> u32 -> passage :=
   | e used at -> match elements_known e used free_levels free_types with
       | 0 -> (
-        let _ := unsupported e missing_region at;
+        let _ := unclear_region e reason_vector_loan at;
         may_cross
       )
       | _ -> may_cross
@@ -528,7 +528,7 @@ let length_ahead : bytes -> bytes -> u32 -> prospect :=
       match type_kind e (noted_type e (unwrapped b operand)) = type_ref with
         | true  -> proof_barred
         | false -> proof_open
-    | _ -> proof_open
+    | _                                                     -> proof_open
 
 // Whether nothing in scope can tell the length of the vector that an operand
 // names, so that no proof decides an index: an open input, see zero_state, or a

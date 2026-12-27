@@ -416,7 +416,7 @@ let constructor_of : bytes -> u32 -> u32 -> u32 :=
       | 33                -> constructor_around e word first second third at
       | _ when wraps_one kind -> constructor_around e word first second third at
       | 27 -> unsupported e missing_generic at
-      | 51 -> unsupported e missing_region  at
+      | 51 -> unclear_region e reason_task_scope at
       | _ when holds_part kind -> unsupported e missing_generic at
       | _                      -> 0
   )

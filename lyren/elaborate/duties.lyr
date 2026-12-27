@@ -82,8 +82,8 @@ let synth_linear : bytes -> bytes -> u32 -> u32 -> u32 :=
         | _ when elaborate_failed e          -> 0
         | _ when type_kind e ty = type_meta  -> unsupported e missing_generic at
         | _ when opposite (loan_free e ty)   -> unsupported e missing_generic at
-        | _ when holds_kind e ty type_box    -> unsupported e missing_region  at
-        | _ when holds_kind e ty type_vector -> unsupported e missing_region  at
+        | _ when holds_kind e ty type_box    -> unclear_region e reason_linear_arena at
+        | _ when holds_kind e ty type_vector -> unclear_region e reason_linear_arena at
         | _                                  -> new_type e type_linear ty 0 0 at
     )
 

@@ -437,6 +437,14 @@ names the rule. To add a reason, give it a number and a word, in the order of th
 numbers, and its sentence in the editor filter. The sentence has to be true wherever the
 reason is noted: replay the rejected programs of the corpora and read it for each.
 
+For [regions](regions.md), `unclear_region` records which lifetime the checker
+cannot establish. For instance `unsupported region@33 local_arena` tells the
+[editor and CLI](../lsp/verdicts.lyr) that a result may depend on a local
+arena. Only a proven escape gives `rejected region@33 arena`. A field of an
+owned local cannot supply a borrow for a region named by another input.
+[demands.lyr](demands.lyr) reports `local_field` at that selection and leaves
+an uncertain origin unsupported.
+
 ## Limits and cost
 
 [limits.md](limits.md) lists the limits of the checker and what a check costs.

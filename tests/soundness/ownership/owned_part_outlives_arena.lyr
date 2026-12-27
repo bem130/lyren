@@ -1,6 +1,6 @@
 // attack: a number in front hides a box whose arena ends before it
 // source: own
-// expect: unsupported region
+// expect: rejected region
 
 let main : () -> u32 / alloc, fail oom :=
   | () -> (

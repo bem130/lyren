@@ -1,6 +1,6 @@
 // attack: a cell leaves a box in an arena and the arena's scope, with a box of the arena
 // source: own
-// expect: unsupported region
+// expect: rejected region
 let main :=
   | () -> (
     let c := (

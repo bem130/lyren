@@ -108,7 +108,7 @@ let region_untold := 196606
 // result has, the checker does not know whether it does.
 let told_other : bytes -> u32 -> bool :=
   | e other -> match other = region_untold with
-    | true  -> 0 < unsupported e missing_region nowhere
+    | true  -> 0 < unclear_region e reason_held_loan nowhere
     | false -> false
 
 // Whether a function with this region may hold a loan already: one of a region that the

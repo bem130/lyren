@@ -82,7 +82,7 @@ let check_region : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
       | false -> false;
     match true with
       | _ when opposite (can_keep e ty) -> 0
-      | _ when opposite made            -> unsupported e missing_region at
-      | _ when how = use_discard        -> unsupported e missing_region at
+      | _ when opposite made            -> unclear_region e reason_local_arena   at
+      | _ when how = use_discard        -> unclear_region e reason_discard_arena at
       | _                               -> escape_at e region at
   )

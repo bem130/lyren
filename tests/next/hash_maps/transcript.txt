@@ -197,7 +197,7 @@ jobs 1:2 2:6 3:4
 value ()
 [0]
 $ check groups_short.lyr
-groups_short.lyr:13:7  warning[N31] Not checked yet: unsupported region
+groups_short.lyr:13:7  warning[N31] This call may store a value beyond its arena. Use the destination's arena
   |       hash_map.push number same q 1 2 m
   |       ^
 [2]

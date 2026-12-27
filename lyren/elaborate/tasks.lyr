@@ -133,7 +133,7 @@ let drop_tasks : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
       | _ when flow_ended e       -> 0
       | _ -> (
         let _ := match ends_inside e scope (arena_of e ty) with
-          | true  -> unsupported e missing_region at
+          | true  -> unclear_region e reason_task_arena at
           | false -> 0;
         let mixed := match task_scope e ty = scope with
           | true  -> 0
