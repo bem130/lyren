@@ -45,14 +45,47 @@ At last the suite builds the [settling filter](../../../lyren/elaborate/README.m
 guard allows one element too many has to be rejected by the one and has to get
 `internal proof` from the other one. A program with a right guard is accepted by both.
 
-Then [kernel.lyr](kernel.lyr) runs the settling filter with request `P` on ten
+Then [kernel.lyr](kernel.lyr) runs the settling filter with request `P` on eleven
 next-dialect programs covering unsigned-word indexing, multiplicative grid bounds,
 division, shifts, narrowing conversions, signed-as-natural differences, disjunction
-case splits, erased proof claims, refinements and 64-bit loops. Every Tono replay frame
-that the prover confirms is replayed through the dependent kernel adapter (`adapter`
+case splits, erased proof claims, refinements, 64-bit loops and the source trimmer.
+Every confirmed frame goes through the dependent kernel adapter (`adapter`
 from [suite 33](../solver/README.md)), which must accept every frame (`K`). A tampered
 copy of a captured prover frame that tightens its goal constant without changing the
 certificate must be rejected by the kernel.
+
+## From a source input to a proof frame
+
+Both replays [read the same translation](../../../lyren/audit/README.md#what-it-cannot-see).
+[translation.lyr](translation.lyr) checks three more programs for
+[#4070](https://github.com/ubugeeei-prod/lyren/issues/4070), following the distinction
+between reformulation and proof checking in [LeanCSP](https://arxiv.org/abs/2607.28459).
+It takes the same frames that passed kernel replay. A missing or extra frame fails
+the test. For each frame it evaluates the natural terms, assumptions and goal on
+all 256 input bytes without calling the prover.
+
+| Program | What the suite checks |
+| --- | --- |
+| `reads` | The sum fits a byte and is below four in the first arm. The wrapped index is below four in the second. |
+| `signed_read` | The signed input is nonnegative and below four. |
+| `narrow` | The input and its successor fit in 16 bits. The successor fits in eight. |
+
+Every input reaching a check must satisfy all its premises. Extra inputs may
+satisfy them too. For instance, the last frame of `reads` has a variable for
+the result of the addition. Inputs 0, 1 and 2 would give small results too,
+but took the first arm. Only 255 reaches the second read, at index zero.
+The test also compares the goal alone with the expected arithmetic comparison
+on all inputs, even those outside the guard. For the first arm this uses the
+exact sum whose representability is a separate obligation.
+
+Three controls attach valid proofs to the wrong checks. For `xs[i + 1]` under
+`i < 4`, a premise of `i < 3` loses input 3 and a bound of 256 admits index 4.
+Reusing the first arm's proof in the second loses input 255. This is a finite
+check of these one-variable translations. It gives no general proof about
+the [prover](../../../lyren/prove/README.md#machine-numbers-and-exact-ones).
+
+Run the [native replay](../native/README.md#run-chosen-suites) with
+`--only "73" 4`. Look for `8 obligations on 256 inputs each, 3 controls caught`.
 
 ## Add a mistake
 
