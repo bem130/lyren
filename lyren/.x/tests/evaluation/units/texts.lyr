@@ -188,3 +188,40 @@ let wrapped_deeper := (
     native := pass,
   ),
 )
+
+// A str that a loop hands on is read once and not again for every turn, also in a unit
+// that divides by a part of a pair that it proved. The evaluator keeps 262,144 bytes of
+// texts, and 300 turns over 1,024 letters would need more.
+let read_once := (
+  id := "RUN.UNIT.330",
+  source := raw """
+    let grow : u32 -> string -> string :=
+      | 0 made -> made
+      | n made -> grow (n - 1) "${made}${made}"
+
+    let count : u32 -> u32 -> str -> u32 :=
+      | 0 sum _    -> sum
+      | n sum text -> count (n - 1) (sum + of (str.get n text)) text
+
+    let of : option u8 -> u32 :=
+      | (some 97) -> 1
+      | _         -> 0
+
+    let share : u32 -> u32 -> u32 :=
+      | d n -> match (d, n) with
+        | (0, _) -> 0
+        | (k, _) -> div n k
+
+    let main :=
+      | () -> (
+        let text := grow 10 "a";
+        share 3 (count 300 0 (string.view text))
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "100", native := pass),
+)

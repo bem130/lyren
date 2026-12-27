@@ -34,6 +34,10 @@ let stars : u32 -> string -> string :=
     | _ -> stars (n - 1) "${made}*"
 ```
 
+A loan can give a copy of the value that it lends, and what a copy learns the lent value
+would not know. So a text is read before it is lent, and a loop that lends the same text
+in each turn reads it once.
+
 The operators on two texts read them the same way and compare bytes, up to the first
 two that differ. The bytes stay until the run ends, and all of them together have 262,144 bytes of
 room. A read that needs more ends the run with `limit 8`, as in
