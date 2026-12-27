@@ -1,0 +1,23 @@
+// R033: 4 columns and 5 rows do not fit together. Nobody knows these numbers before the
+// program runs, so the product answers with both shapes.
+let env.std.num.matrix
+let env.std.num.matrix.(matrix)
+let env.std.num.u32
+
+let main :=
+  | () -> with attempt (
+    let a := ones "3" "4";
+    let b := ones "5" "8";
+    match a |> matrix.times b with
+      | ok c  -> (matrix.shape c, (0, 0))
+      | err e -> (e.left, e.right)
+  )
+
+let ones : str -> str -> matrix / alloc, fail oom :=
+  | rows columns ->
+    matrix.made (counted rows) (counted columns) (| (_ : u32) (_ : u32) -> f64 1)
+
+let counted : str -> u32 :=
+  | text -> match u32.parse text with
+    | ok n  -> n
+    | err _ -> 0

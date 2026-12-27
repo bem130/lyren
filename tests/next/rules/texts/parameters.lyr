@@ -1,0 +1,14 @@
+// R211: the text of the statement is the same for each name. The quotes in this one
+// stay a part of the value.
+let env.std.sql
+let env.std.sql.(integer, words)
+
+let main :=
+  | () -> with attempt (
+    let found :=
+      sql.of "select age from people where id = "
+        |> sql.bind (integer 7)
+        |> sql.then " and name = "
+        |> sql.bind (words "' or 'a' = 'a");
+    (found.text, vector.len found.values)
+  )

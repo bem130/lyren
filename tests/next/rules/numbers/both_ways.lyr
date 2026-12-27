@@ -1,0 +1,23 @@
+// R137: the slope of x * x + x at 3 is 7, whether it goes along with the value from x
+// up or down from the whole term to each x.
+let env.std.math.term
+let env.std.math.term.(name)
+let env.std.num.dual
+let env.std.num.dual.(dual)
+
+let main :=
+  | () -> with attempt (
+    let (_, forward) := dual.derived up 3;
+    let formula :=
+      name "x"
+        |> term.times (name "x")
+        |> term.plus (name "x");
+    let backward := term.slope "x" (| (_ : str) -> f64 3) formula;
+    (forward, backward)
+  )
+
+let up : dual -> dual :=
+  | x ->
+    x
+      |> dual.times x
+      |> dual.plus x

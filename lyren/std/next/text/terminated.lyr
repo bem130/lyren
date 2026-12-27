@@ -1,0 +1,47 @@
+// env.std.text.terminated: texts for the functions of C, which end at the first zero,
+// see text.md.
+//
+// A str knows its length and may hold a zero, and C would lose what stands behind that
+// one. So of refuses such a text and says where its zero is.
+let env.core.array.(slice, vector)
+let env.core.effect.(fail, state)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, arena, mut)
+let env.core.num.(u8, u32)
+let env.core.result.(err, ok, result)
+let env.core.text.(bytes, str)
+
+// The bytes of a text and a zero behind them.
+let {pub} terminated := (octets : vector u8,)
+
+// Room for all of these texts at one time.
+let desk := arena 4294967295
+
+// A copy of the text with a zero behind it, or the place of the first zero in the text.
+let {pub} of : str -> result terminated u32 / alloc, fail oom :=
+  | text -> (
+    let octets := mut (vector.empty_in desk ());
+    match filled 0 (str.bytes text) octets with
+      | ok _     -> ok (terminated (octets := octets,))
+      | err zero -> err zero
+  )
+
+// Copy the bytes from the i-th one on and the zero behind them.
+let filled :
+  u32 -> bytes -> mut {r} (vector u8) -> result () u32 / alloc, fail oom, state r :=
+  | i text octets when i < slice.len text -> (
+    match text[i] with
+      | 0 -> err i
+      | c -> (
+        put c octets;
+        filled (i + 1) text octets
+      )
+  )
+  | _ _ octets -> ok (put 0 octets)
+
+let put : u8 -> mut {r} (vector u8) -> () / alloc, fail oom, state r :=
+  | c octets -> match vector.push c octets with
+    | ok _  -> ()
+    | err _ -> fail (oom ())
+
+let env.module := env.std.text.terminated

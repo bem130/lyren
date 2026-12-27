@@ -50,3 +50,69 @@ value (some 4660, some 13330)
 $ exec --native octets.lyr
 value (some 4660, some 13330)
 [0]
+$ exec stored.lyr
+value ("3602879701896397/36028797018963968", "-3/4")
+[0]
+$ exec --native stored.lyr
+value ("3602879701896397/36028797018963968", "-3/4")
+[0]
+$ exec rounding_error.lyr
+value ok "1/180143985094819840"
+[0]
+$ exec --native rounding_error.lyr
+value ok "1/180143985094819840"
+[0]
+$ exec ties.lyr
+value ok ("1", "3/2", "-1")
+[0]
+$ exec --native ties.lyr
+value ok ("1", "3/2", "-1")
+[0]
+$ exec extremes.lyr
+value ok "[-12, 8]"
+[0]
+$ exec --native extremes.lyr
+value ok "[-12, 8]"
+[0]
+$ exec tolerance.lyr
+value ok (true, true, true)
+[0]
+$ exec --native tolerance.lyr
+value ok (true, true, true)
+[0]
+$ exec tangent.lyr
+value (11, 7)
+[0]
+$ exec --native tangent.lyr
+value (11, 7)
+[0]
+$ exec symbolic.lyr
+value ok "x * x"
+[0]
+$ exec --native symbolic.lyr
+value ok "x * x"
+[0]
+$ exec both_ways.lyr
+value ok (7, 7)
+[0]
+$ exec --native both_ways.lyr
+value ok (7, 7)
+[0]
+$ exec --native pi_32.lyr
+value ok true
+[0]
+$ exec --native pi_direct.lyr
+value ok ("6588397", "6588398")
+[0]
+$ exec product_shape.lyr
+value ok (2, 5)
+[0]
+$ exec --native product_shape.lyr
+value ok (2, 5)
+[0]
+$ exec unfitting.lyr
+value ok ((3, 4), (5, 8))
+[0]
+$ exec --native unfitting.lyr
+value ok ((3, 4), (5, 8))
+[0]

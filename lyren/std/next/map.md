@@ -90,6 +90,54 @@ dictionaries in Python: what each call answered, and the entries in order at the
 The [transcript](../../../tests/next/map/transcript.txt) runs them and the others beside
 them.
 
+## Answers that stay
+
+`env.std.memo` keeps the answers of a function in a map, so that equal keys run it once.
+No other function of the library does that by itself.
+
+```text
+$ cat squares.lyr
+// square writes a line for each time that it runs.
+let env.std.cmp
+let env.std.memo
+let env.std.memo.(memo)
+
+let square : ref u32 -> u32 / log :=
+  | n -> (
+    log "square ${n}";
+    u32 n * u32 n
+  )
+
+let order : ref u32 -> ref u32 -> cmp.ordering :=
+  | x y -> cmp.words (u32 x) (u32 y)
+
+let same : ref u32 -> u32 :=
+  | x -> u32 x
+
+let main :=
+  | () -> with attempt (
+    let answers : memo u32 u32 := mut (memo.empty ());
+    let first  := memo.recall order square same 3 answers;
+    let second := memo.recall order square same 3 answers;
+    (first, second, memo.size answers)
+  )
+$ lyr exec squares.lyr
+square 3
+value ok (9, 9, 1)
+```
+
+| Function | Answer |
+| --- | --- |
+| `empty ()` | A memo without answers |
+| `recall order f use key m` | `use` of the answer of `f` for `key`, which `m` has afterwards |
+| `size m` | The number of answers |
+
+- `use` reads the answer where it lies, so an answer may own a text or a list.
+- One memo has one order and one function, and it does not know which ones.
+- `f` gets no way to the memo, so a function that calls itself does not find its own
+  answers there.
+- If the answer finds no room, `recall` fails with `oom` and the memo is empty.
+
 ## Open
 
 Chapter 43 gives these operations for a map in place, and three points differ here:

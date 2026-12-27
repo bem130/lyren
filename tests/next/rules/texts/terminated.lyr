@@ -1,0 +1,11 @@
+// R209: C would read "a\u{0}b" as "a", so it gets no zero behind it. The answer is the
+// place of the zero that it has. "ab" takes 3 bytes.
+let env.std.text.terminated
+
+let main :=
+  | () -> with attempt (sealed "a\u{0}b", sealed "ab")
+
+let sealed : str -> result u32 u32 / alloc, fail oom :=
+  | text -> match terminated.of text with
+    | ok t     -> ok (vector.len t.octets)
+    | err zero -> err zero

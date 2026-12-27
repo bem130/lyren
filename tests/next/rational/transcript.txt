@@ -45,3 +45,51 @@ bare.lyr:5:45  error[N30] Expected ref ratio, found a number
   |   | () -> rational.whole 1 |> rational.plus 2
   |                                             ^
 [1]
+$ exec --native binary.lyr
+rounded 10154671457138936956
+stored 1903703131515450533
+back 5238316678698602327
+value 0
+[0]
+$ exec bounds.lyr
+products
+[3, 8]
+[-8, -3]
+[3, 8]
+[-8, 4]
+[-12, 8]
+[0, 0]
+sums
+[2, 7]
+[-6, -1]
+around
+[-2, 4]
+inside 01110
+series
+[5/6, 101/120]
+[-305353/362880, -33588829/39916800]
+out of range
+out of range
+value 0
+[0]
+$ exec --native bounds.lyr
+products
+[3, 8]
+[-8, -3]
+[3, 8]
+[-8, 4]
+[-12, 8]
+[0, 0]
+sums
+[2, 7]
+[-6, -1]
+around
+[-2, 4]
+inside 01110
+series
+[5/6, 101/120]
+[-305353/362880, -33588829/39916800]
+out of range
+out of range
+value 0
+[0]

@@ -2,9 +2,9 @@
 
 [Library modules of the next dialect](README.md)
 
-[Ratios](#ratios) count with fractions and round nothing. [Decimals](#decimals) count
-money and round where the program says how. A step gives its answer, or the cause for
-which there is none.
+[Ratios](#ratios) count with fractions and round nothing. [Intervals](#intervals) say
+between which two ratios a number lies. [Decimals](#decimals) count money and round where
+the program says how. A step gives its answer, or the cause for which there is none.
 
 ## Ratios
 
@@ -37,7 +37,10 @@ value "4/9"
 | `of a b` | The ratio `a / b`, reduced |
 | `plus y x`, `less y x`, `times y x`, `over y x` | `x + y`, `x - y`, `x * y` and `x / y` |
 | `order x y` | What `x` is to `y`, as an [`ordering`](cmp.lyr) |
+| `absolute x` | `x` without its sign |
+| `of_f64 y` | The number that an `f64` holds, or `none` |
 | `near x` | The nearest `f64` |
+| `rounded n x` | The nearest ratio with `n` binary digits, for an `n` from 1 to 62 |
 | `shown x` | The text, as `"-3/2"`, and `"4"` for a whole number |
 
 - A `ratio` has an `i64` as `top` and a `u64` as `low`. Two equal ones have equal
@@ -45,6 +48,11 @@ value "4/9"
 - The cause is `by_zero` or `out_of_range`. A step is out of range only if its
   answer does not fit. What lies between has 128 bits, so
   `9223372036854775807/2` plus itself is `9223372036854775807`.
+- `of_f64` rounds nothing. `of_f64 0.1` is `3602879701896397/36028797018963968`, since
+  no `f64` is a tenth, so `of_f64 y |> less x` tells how far `y` is from `x`. It has no
+  answer for a number whose parts do not fit, as `0x1p-64`, an infinite one and a NaN.
+- `rounded` takes a number in the middle between two to the one whose last digit is 0. So
+  `rounded 3` makes 1 of 9/8 and 3/2 of 11/8.
 - Whole numbers of more than 64 bits are a [`big`](big.md), and no ratio has one yet.
 - Denominators grow quickly. The sum of `1/n` for the `n` up to 46 fits, and the one
   up to 47 does not. A long sum of measured numbers wants an `f64`.
@@ -57,8 +65,58 @@ value "4/9"
 [many.lyr](../../../tests/next/rational/many.lyr) compares 2,500 answers with those of
 Python's `fractions`, on parts from one bit up to 63, and
 [edges.lyr](../../../tests/next/rational/edges.lyr) those at the ends of the range.
+[binary.lyr](../../../tests/next/rational/binary.lyr) does the same for 1,000 answers of
+`rounded` and `of_f64` and takes 500 ratios back to their `f64`.
 The [transcript](../../../tests/next/rational/transcript.txt) runs them as native
 programs and shows the error for a bare number in the place of a ratio.
+
+## Intervals
+
+`env.std.num.interval` holds all numbers between two ratios, `least` and `greatest`. A
+step gives the narrowest interval with each answer, so bounds stay bounds.
+
+```text
+$ cat area.lyr
+// A plate of 3/2 by 7/3, where each side is measured to 1/20.
+let env.std.num.interval
+let env.std.num.rational
+
+let main :=
+  | () -> with attempt (
+    let off    := (rational.of 1 20)?;
+    let short  := (rational.of 3 2)?;
+    let long   := (rational.of 7 3)?;
+    let width  := (short |> interval.around off)?;
+    let height := (long |> interval.around off)?;
+    let area   := (width |> interval.times height)?;
+    interval.shown area
+  )
+$ lyr exec area.lyr
+value ok "[3973/1200, 4433/1200]"
+```
+
+| Function | Answer |
+| --- | --- |
+| `between x y` | The interval with these ends, in either order |
+| `at x` | The one number `x` |
+| `around d x` | All numbers at most `d` away from `x` |
+| `plus y x`, `less y x`, `times y x` | `x + y`, `x - y` and `x * y` |
+| `has n x` | Whether `n` lies in `x` |
+| `width x` | How far the ends are from each other |
+| `cos d n`, `sin d n` | An interval of at most `d` that has the cosine or the sine of `n`, from -1 to 1 |
+| `shown x` | The text, as `"[-1/2, 3]"` |
+
+- A product looks at all four products of the ends. `[-2, 3]` times `[-4, 1]` is
+  `[-12, 8]`, and no pair of equal ends gives both numbers.
+- `cos` and `sin` stop their series where the next term is at most `d`. The terms change
+  signs and shrink, so the number lies between the last two sums. That is a proof and no
+  measurement, as the [accuracy](math.md#accuracy) of the functions of `f64` is.
+- The cause is that of a ratio. A small `d` needs long denominators, so it can be out of
+  range.
+- `x |> less x` is not zero, since the two intervals could stand for different numbers.
+
+[bounds.lyr](../../../tests/next/rational/bounds.lyr) has each sign of a product, both
+sides of each end and the inputs without an answer.
 
 ## Decimals
 

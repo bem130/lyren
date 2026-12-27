@@ -1,0 +1,44 @@
+// env.std.memo: answers that a function gives once for each key, see memo.md.
+//
+// Nothing remembers a result unless a program asks for it here. A memo is a map from
+// the keys to the answers. The order of the keys says which ones are equal, and one
+// memo has one order and one function.
+let env.core.effect.(fail, state)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, mem, mut, ref)
+let env.core.num.(u32)
+let env.core.option.(none, some)
+let env.std.cmp.(ordering)
+let env.std.map
+let env.std.map.(map)
+
+let {pub} memo :=
+  | k v -> (known : map k v,)
+
+let {pub} empty : () -> memo k v :=
+  | () -> memo (known := map.empty (),)
+
+// What use makes of the answer for a key. f runs only where the memo has none yet.
+// Without room for the answer the memo is empty afterwards.
+let {pub} recall :
+  (ref k -> ref k -> ordering / e) -> (ref k -> v / e) -> (ref v -> a / e) -> k ->
+    mut (memo k v) -> a / alloc, fail oom, state, e :=
+  | order f use key m -> match map.get order key m.known with
+    | some v -> use v
+    | none   -> (
+      let v     := f key;
+      let made  := use v;
+      let known := mem.replace m.known (map.empty ());
+      m.known := kept (map.insert order key v known);
+      made
+    )
+
+let kept : map.change k v -> map k v :=
+  | map.added m         -> m
+  | map.replaced (_, m) -> m
+
+// How many answers there are.
+let {pub} size : ref (memo k v) -> u32 :=
+  | m -> map.size m.known
+
+let env.module := env.std.memo

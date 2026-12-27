@@ -1,0 +1,71 @@
+// rounded and of_f64 on 500 numbers each that a linear congruential generator gives:
+// ratios with parts from one bit up to 63 for 1 to 62 digits, and f64 from 2^-70 up to
+// 2^70. A line holds the sum of numbers that stand for the answers. Python's fractions
+// module gave the expected ones.
+let env.std.num.rational
+
+let main :=
+  | () -> (
+    log "rounded ${tally rounded 500 6 0}";
+    log "stored ${tally stored 500 7 0}";
+    log "back ${tally back 500 8 0}";
+    u32 0
+  )
+
+let rounded : u64 -> u64 -> u64 -> u64 :=
+  | a b c -> match rational.of (part a) (part b) with
+    | ok x  -> code (x |> rational.rounded (1 + u32 (mod (c >> 33) 62)))
+    | err _ -> 7
+
+let stored : u64 -> u64 -> u64 -> u64 :=
+  | a _ _ -> match rational.of_f64 (float a) with
+    | some x -> code (ok x)
+    | none   -> 11
+
+// A ratio of an f64 is near that f64 again.
+let back : u64 -> u64 -> u64 -> u64 :=
+  | a _ _ -> match rational.of_f64 (float a) with
+    | some x when bits.u64 (rational.near x) = bits.u64 (float a) -> 1
+    | some _ -> 1000000
+    | none   -> 1000
+
+let float : u64 -> f64 :=
+  | n -> bits.f64 ((n & 0x800fffffffffffff) + (953 + mod (n >> 52 & 2047) 141 << 52))
+
+let code : result rational.ratio rational.cause -> u64 :=
+  | ok x  -> lowest_bits x.top * 31 + x.low
+  | err c -> match c with
+    | rational.by_zero      -> 3
+    | rational.out_of_range -> 5
+
+let lowest_bits : i64 -> u64 :=
+  | n -> u64 (n & 0x7fffffffffffffff)
+
+let tally : (u64 -> u64 -> u64 -> u64) -> u32 -> u64 -> u64 -> u64 :=
+  | f n seed sum -> match n with
+    | 0 -> sum
+    | _ -> (
+      let a := next seed;
+      let b := next a;
+      let c := next b;
+      tally f (n - 1) c (sum * 3 + f a b c)
+    )
+
+let next : u64 -> u64 :=
+  | seed -> seed * 6364136223846793005 + 1442695040888963407
+
+// A number from one bit up to 63 with either sign. The lowest bits of n choose both.
+let part : u64 -> i64 :=
+  | n -> match n >> 40 & 1 with
+    | 0 -> size n
+    | _ -> 0 - size n
+
+let size : u64 -> i64 :=
+  | n -> i64 (shorter (n >> 41 & 3) (n >> 1) & 0x7fffffffffffffff)
+
+let shorter : u64 -> u64 -> u64 :=
+  | kind n -> match kind with
+    | 0 -> n >> 58
+    | 1 -> n >> 44
+    | 2 -> n >> 31
+    | _ -> n

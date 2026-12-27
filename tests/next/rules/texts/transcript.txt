@@ -33,3 +33,15 @@ value ("no room", "less", "lent")
 $ exec --native own_copy.lyr
 value ("no room", "less", "lent")
 [0]
+$ exec terminated.lyr
+value ok (err 1, ok 3)
+[0]
+$ exec --native terminated.lyr
+value ok (err 1, ok 3)
+[0]
+$ exec parameters.lyr
+value ok ("select age from people where id = ? and name = ?", 2)
+[0]
+$ exec --native parameters.lyr
+value ok ("select age from people where id = ? and name = ?", 2)
+[0]

@@ -1,0 +1,125 @@
+// env.std.math.term: formulas as values, see math.md. A step on terms computes nothing
+// and builds a longer term, which can then be written as text, evaluated and derived.
+let env.core.bool.(false, true)
+let env.core.effect.(fail)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, ref)
+let env.core.num.(f64)
+let env.core.text.(str, string)
+let env.std.num.f64
+
+let {pub} term := (
+  | number     f64
+  | name       str
+  | sum        (term, term)
+  | difference (term, term)
+  | product    (term, term)
+  | quotient   (term, term)
+)
+
+// The term x + y, as in x |> plus y, and likewise x - y, x * y and x / y.
+let {pub} plus : term -> term -> term / alloc, fail oom :=
+  | y x -> sum (x, y)
+
+let {pub} less : term -> term -> term / alloc, fail oom :=
+  | y x -> difference (x, y)
+
+let {pub} times : term -> term -> term / alloc, fail oom :=
+  | y x -> product (x, y)
+
+let {pub} over : term -> term -> term / alloc, fail oom :=
+  | y x -> quotient (x, y)
+
+// The value of a term. at gives the number that each name stands for.
+let {pub} value : (str -> f64 / e) -> ref term -> f64 / e :=
+  | at t -> match t with
+    | number x          -> x
+    | name n            -> at n
+    | sum (x, y)        -> value at x + value at y
+    | difference (x, y) -> value at x - value at y
+    | product (x, y)    -> value at x * value at y
+    | quotient (x, y)   -> value at x / value at y
+
+// The slope of a term by one name, where the names have the numbers of at. After one
+// walk for the values it goes down from the whole term once and hands each part the
+// slope of the whole by it. So at runs once for each place of a name.
+let {pub} slope : str -> (str -> f64 / e) -> ref term -> f64 / alloc, fail oom, e :=
+  | by at t -> (
+    let seen := noted at t;
+    handed by 1 seen
+  )
+
+// A term with the slopes of each step by its parts. The number is the value.
+let noted_term := (
+  | still    f64
+  | place    (f64, str)
+  | combined (f64, f64, noted_term, f64, noted_term)
+)
+
+let noted : (str -> f64 / e) -> ref term -> noted_term / alloc, fail oom, e :=
+  | at t -> match t with
+    | number x   -> still x
+    | name n     -> place (at n, n)
+    | sum (x, y) -> (
+      let a := noted at x;
+      let b := noted at y;
+      let v := value_of a + value_of b;
+      combined (v, 1, a, 1, b)
+    )
+    | difference (x, y) -> (
+      let a := noted at x;
+      let b := noted at y;
+      let v := value_of a - value_of b;
+      combined (v, 1, a, -1, b)
+    )
+    | product (x, y)    -> (
+      let a := noted at x;
+      let b := noted at y;
+      let p := value_of a;
+      let q := value_of b;
+      combined (p * q, q, a, p, b)
+    )
+    | quotient (x, y)   -> (
+      let a := noted at x;
+      let b := noted at y;
+      let p := value_of a / value_of b;
+      let q := 1 / value_of b;
+      combined (p, q, a, 0 - p * q, b)
+    )
+
+let value_of : ref noted_term -> f64 :=
+  | still x      -> x
+  | place (x, _) -> x
+  | combined (x, _, _, _, _) -> x
+
+// The sum of what the places of a name in this part give, where w is the slope of the
+// whole by the part.
+let handed : str -> f64 -> ref noted_term -> f64 :=
+  | by w t -> match t with
+    | place (_, n) when n = by -> w
+    | combined (_, p, x, q, y) -> handed by (w * p) x + handed by (w * q) y
+    | _                        -> 0
+
+// The term as text, as "x * (y + 2)".
+let {pub} shown : ref term -> string / alloc, fail oom :=
+  | t -> match t with
+    | number x          -> f64.shown x
+    | name n            -> "${n}"
+    | sum (x, y)        -> "${shown x} + ${shown y}"
+    | difference (x, y) -> "${shown x} - ${factor y}"
+    | product (x, y)    -> "${factor x} * ${factor y}"
+    | quotient (x, y)   -> "${factor x} / ${closed y}"
+
+let closed : ref term -> string / alloc, fail oom :=
+  | t -> match t with
+    | product _  -> "(${shown t})"
+    | quotient _ -> "(${shown t})"
+    | _          -> factor t
+
+let factor : ref term -> string / alloc, fail oom :=
+  | t -> match t with
+    | sum _        -> "(${shown t})"
+    | difference _ -> "(${shown t})"
+    | _            -> shown t
+
+let env.module := env.std.math.term

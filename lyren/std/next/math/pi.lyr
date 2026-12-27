@@ -1,0 +1,86 @@
+// env.std.math.pi: pi with as many binary digits as a program asks for, see math.md.
+//
+// Each number of digits is worked out from the series of Machin and rounded once. To
+// round an answer again can be wrong: the 24 digits of an f32 lead to other 23 digits
+// than pi has.
+let env.core.arith.(div)
+let env.core.array.(vector)
+let env.core.effect.(fail)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, ref)
+let env.core.num.(u32, u64)
+let env.std.cmp
+let env.std.num.big
+let env.std.num.big.(big)
+let env.std.num.limbs
+let env.std.num.u128.(positive)
+
+// pi * 2^(n - 2) as the nearest whole number, whose n digits are the first ones of pi.
+let {pub} digits : u32 -> big / alloc, fail oom :=
+  | n -> digits_with 16 64 n
+
+// Work with some digits more. The sum is off by less than 2^32 for any n up to 10^8,
+// so unless both ends of that range round to one number it takes more digits still.
+let digits_with : u32 -> u32 -> u32 -> big / alloc, fail oom :=
+  | tries more n -> (
+    let sum   := scaled (n + more);
+    let half  := power_of_two (more + 1);
+    let off   := power_of_two 32;
+    let above := sum |> big.plus half;
+    let low   :=
+      above
+        |> big.less off
+        |> big.halved (more + 2);
+    let high :=
+      above
+        |> big.plus off
+        |> big.halved (more + 2);
+    match (tries, big.order low high) with
+      | (0, _)         -> low
+      | (_, cmp.equal) -> low
+      | (k, _)         -> digits_with (k - 1) (2 * more) n
+  )
+
+let power_of_two : u32 -> big / alloc, fail oom :=
+  | n -> (
+    let one := big.of 1;
+    one |> big.doubled n
+  )
+
+// pi * 2^n, which is 16 * atan (1 / 5) - 4 * atan (1 / 239) times 2^n.
+let scaled : u32 -> big / alloc, fail oom :=
+  | n -> (
+    let fifth := inverse_angle 5   n |> big.doubled 4;
+    let rest  := inverse_angle 239 n |> big.doubled 2;
+    fifth |> big.less rest
+  )
+
+// atan (1 / k) * 2^n, the sum of 2^n / (i * k^i) for each odd i with signs in turn.
+// The number of terms is even, and each one has 4 digits less than the one before.
+let inverse_angle : u64 -> u32 -> big / alloc, fail oom :=
+  | k n -> (
+    let first := power_of_two n |> share k;
+    let zero  := big.of 0;
+    summed (2 * div n 8 + 2) (k * k) 1 first zero zero
+  )
+
+// The next term goes to the first of both sums, which then change places.
+let summed :
+  u32 -> u64 -> u64 -> ref big -> ref big -> ref big -> big / alloc, fail oom :=
+  | 0 _ _ _ sum off -> sum |> big.less off
+  | left square i part sum off -> (
+    let next := part |> share square;
+    let term := part |> share i;
+    let sums := sum |> big.plus term;
+    summed (left - 1) square (i + 2) next off sums
+  )
+
+// x / k rounded down, for a k above 0 and an x that is not negative.
+let share : u64 -> ref big -> big / alloc, fail oom :=
+  | k x -> (
+    let by   := limbs.single k;
+    let made := limbs.over (vector.view by) (vector.view x.digits);
+    big (side := positive, digits := made.whole)
+  )
+
+let env.module := env.std.math.pi

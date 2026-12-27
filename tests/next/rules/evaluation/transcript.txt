@@ -1,0 +1,10 @@
+$ exec recalled.lyr
+square 3
+square 4
+value ok (9, 9, 16)
+[0]
+$ exec --native recalled.lyr
+square 3
+square 4
+value ok (9, 9, 16)
+[0]

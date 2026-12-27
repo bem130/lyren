@@ -1,0 +1,51 @@
+// env.std.num.dual: numbers that carry their slope, see math.md. A function of duals
+// computes its value and its derivative at once, without a step width to choose.
+//
+// A dual is x + y e for an e whose square is zero, so each rule of the derivative is a
+// product or a quotient of such sums. Nothing owns, allocates or fails. A quotient by
+// zero is infinite or a NaN, as with f64.
+let env.core.mem.(ref)
+let env.core.num.(f64)
+
+let {pub} dual := (
+  value : f64,
+  slope : f64,
+)
+
+// A number that does not change, and the one that a function is derived by.
+let {pub} still : f64 -> dual :=
+  | x -> dual (value := x, slope := 0)
+
+let {pub} moving : f64 -> dual :=
+  | x -> dual (value := x, slope := 1)
+
+// x + y, as in x |> plus y, and likewise x - y, x * y and x / y.
+let {pub} plus : ref dual -> ref dual -> dual :=
+  | y x -> dual (value := x.value + y.value, slope := x.slope + y.slope)
+
+let {pub} less : ref dual -> ref dual -> dual :=
+  | y x -> dual (value := x.value - y.value, slope := x.slope - y.slope)
+
+let {pub} times : ref dual -> ref dual -> dual :=
+  | y x ->
+    dual (value := x.value * y.value, slope := x.slope * y.value + x.value * y.slope)
+
+let {pub} over : ref dual -> ref dual -> dual :=
+  | y x -> (
+    let q := x.value / y.value;
+    dual (value := q, slope := (x.slope - q * y.slope) / y.value)
+  )
+
+// What another function makes of x, with its value and its slope at x.value, as in
+// x |> through (angle.sin x.value) (angle.cos x.value).
+let {pub} through : f64 -> f64 -> ref dual -> dual :=
+  | value slope x -> dual (value := value, slope := slope * x.slope)
+
+// The value of a function at x and its derivative there.
+let {pub} derived : (dual -> dual / e) -> f64 -> (f64, f64) / e :=
+  | f x -> (
+    let y := f (moving x);
+    (y.value, y.slope)
+  )
+
+let env.module := env.std.num.dual

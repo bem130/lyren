@@ -6,15 +6,15 @@
 // that no longer fit. Nothing is rounded on the way, wraps around or allocates.
 // Functions that read a ratio take a loan of it. Text goes out with shown, which
 // builds a string, and does not come in.
-let env.core.arith.(checked, div)
+let env.core.arith.(bits, checked, div, saturating)
 let env.core.mem.(ref)
-let env.core.num.(f64, i64, u64, u128)
-let env.core.option.(option, some)
+let env.core.num.(f64, i64, u32, u64, u128)
+let env.core.option.(none, option, some)
 let env.core.result.(err, ok, result)
 let env.core.text.(string)
 let env.std.cmp
 let env.std.num.u128.(
-  added, divided, joined, negative, positive, side, sign, signed, size
+  added, divided, joined, low, negative, positive, side, sign, signed, size
 )
 let env.std.num.u64
 let env.std.num.wide
@@ -40,6 +40,83 @@ let {pub} whole : i64 -> ratio :=
 // The ratio of two whole numbers, as of 6 (-4), which is -3/2.
 let {pub} of : i64 -> i64 -> result ratio cause :=
   | a b -> crossed (joined (side a) (side b)) (size a) 1 1 (size b)
+
+// The number that an f64 holds, exactly. of_f64 0.1 is no tenth, since no f64 is one,
+// but 3602879701896397/36028797018963968. None for a number whose parts do not fit, an
+// infinite one and a NaN.
+let {pub} of_f64 : f64 -> option ratio :=
+  | x -> (
+    let n    := bits.u64 x;
+    let part := n & 0xfffffffffffff;
+    match u32 (n >> 52 & 2047) with
+      | 0 when part = 0 -> some (whole 0)
+      | 0               -> none
+      | 2047            -> none
+      | e               -> powers (side_of n) (part + 0x10000000000000) e 1075
+  )
+
+let side_of : u64 -> sign :=
+  | n when n < 0x8000000000000000 -> positive
+  | _                             -> negative
+
+// m * 2^up / 2^down with a sign.
+let powers : sign -> u64 -> u32 -> u32 -> option ratio :=
+  | s m up down -> (
+    let twos := u64.trailing_zeros m & 63;
+    let odd  := m >> twos;
+    match up + twos with
+      | n when n < down -> below s odd (down - n)
+      | n               -> above s odd (n - down)
+  )
+
+let above : sign -> u64 -> u32 -> option ratio :=
+  | s m n when u64.width m + n ≤ 64 -> parts s (m << (n & 63)) 1
+  | _ _ _ -> none
+
+let below : sign -> u64 -> u32 -> option ratio :=
+  | s m n when n < 64 -> parts s m (u64 1 << (n & 63))
+  | _ _ _             -> none
+
+let parts : sign -> u64 -> u64 -> option ratio :=
+  | s m low -> match signed s (u128 m) with
+    | some n -> some (ratio (top := n, low := low))
+    | none   -> none
+
+// The ratio nearest to x with n binary digits, for an n from 1 to 62: a whole number
+// up to 2^n times a power of two. In the middle the one with an even last digit.
+let {pub} rounded : u32 -> ref ratio -> result ratio cause :=
+  | n x -> match (x.low, x.top) with
+    | (0, _) -> err by_zero
+    | (_, 0) -> ok (whole 0)
+    | (m, a) when 1 ≤ n ∧ n ≤ 62 -> (
+      let up   := saturating.sub (n + 1 + u64.width m) (u64.width (size a));
+      let made := divided m (u128 (size a) << (up & 127));
+      let more := saturating.sub (u64.width (digits made)) n & 63;
+      match powers (side a) (shortened more made) more up with
+        | some y -> ok y
+        | none   -> err out_of_range
+    )
+    | _                          -> err out_of_range
+
+let digits : (u128, u64) -> u64 :=
+  | (q, _) -> low q
+
+// The quotient without its last digits, of which there are 1 or more. What they and
+// the rest of the division say decides on the one before them.
+let shortened : u32 -> (u128, u64) -> u64 :=
+  | more (q, r) -> (
+    let kept := low q >> (more & 63);
+    let half := u64 1 << (saturating.sub more 1 & 63);
+    match low q - (kept << (more & 63)) with
+      | m when m    < half -> kept
+      | m when half < m    -> kept + 1
+      | _ when r = 0       -> kept + (kept & 1)
+      | _                  -> kept + 1
+  )
+
+// x without its sign.
+let {pub} absolute : ref ratio -> result ratio cause :=
+  | x -> fitted positive (u128 (size x.top)) (some x.low)
 
 // a / b * (c / d) with a sign, for two ratios without a common divisor. Only a and d
 // or c and b can still share one, and without it both products are the parts of the
@@ -98,15 +175,19 @@ let weighed : sign -> ref ratio -> ref ratio -> u64 -> u64 -> (sign, u128) :=
   )
 
 let over_shared : (sign, u128) -> u64 -> u64 -> u64 -> result ratio cause :=
-  | (s, t) g b d -> match u64.gcd g (rest (divided g t)) with
+  | sum g b d -> (
+    let (s, t) := sum;
+    let (_, left) := divided g t;
+    over_divisor s t (u64.gcd g left) b d
+  )
+
+let over_divisor : sign -> u128 -> u64 -> u64 -> u64 -> result ratio cause :=
+  | s t n b d -> match n with
     | 0 -> err by_zero
     | h -> fitted s (quotient (divided h t)) (checked.mul b (div d h))
 
 let quotient : (u128, u64) -> u128 :=
   | (q, _) -> q
-
-let rest : (u128, u64) -> u64 :=
-  | (_, r) -> r
 
 // What the first of two ratios is to the second, by their values. The functions of
 // env.std.cmp take it, as in cmp.larger rational.order x y.

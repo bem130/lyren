@@ -340,3 +340,26 @@ The [cases](../../../tests/next/text/utf16/cases.lyr) have the units that Python
 `encode` with `utf-16-be` gives. The
 [transcript](../../../tests/next/text/utf16/transcript.txt) runs them with the evaluator
 and as a native program, and ends with the error for bytes in the place of a text.
+
+## Texts for C
+
+A function of C reads a text up to the first zero. `env.std.text.terminated` makes such
+a text and refuses one that has a zero inside, since C would lose the rest.
+
+```text
+$ cat name.lyr
+let env.std.text.terminated
+
+let bytes_for_c : str -> result u32 u32 / alloc, fail oom :=
+  | text -> match terminated.of text with
+    | ok t     -> ok (vector.len t.octets)
+    | err zero -> err zero
+
+let main :=
+  | () -> with attempt (bytes_for_c "tea", bytes_for_c "a\u{0}b")
+$ lyr exec name.lyr
+value ok (ok 4, err 1)
+```
+
+`of text` is `ok t`, where `t.octets` has the bytes and one zero behind them, or `err n`
+for the first zero at byte `n`. An empty text has the zero alone.
