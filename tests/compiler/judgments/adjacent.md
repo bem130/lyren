@@ -281,7 +281,8 @@ The programs beside the scenarios of the [replay](README.md).
 | [octet_other](cases/octet_other.lyr) | octet_end | The length of `c` proves nothing about `b`. |
 | [octet_backwards](cases/octet_backwards.lyr) | octet_end | Both bounds lie in the slice, but `i` may be above `j`, and the pure result names no failure: an effect error at `i`. |
 | [octet_later](cases/octet_later.lyr) | octet_other | What a future compares holds inside it alone. |
-| [octet_written](cases/octet_written.lyr) | octet_end | An exclusive slice may be replaced between two reads, so its length proves nothing yet. |
+| [octet_written](cases/octet_written.lyr) | octet_end | `i < slice.len b` holds for an exclusive slice, too, as long as nothing writes to the loan. |
+| [octet_lent](cases/octet_lent.lyr) | octet_written | Another function had the loan since the guard and may have replaced the slice, so its length proves nothing: an effect error at the index. |
 | [vector_below](cases/vector_below.lyr) | taken | An index of -2 ** 64 ends the read with `bounds`. Before: its lowest 64 bits, which are zero, read the first element. |
 | [captured_told](cases/captured_told.lyr) | sum_failed | An attempt around two options gives `(option bool \| option u16)`. The 2 shows which one it is, so the run gives `err (inr (some 2))`. |
 | [captured_alike](cases/captured_alike.lyr) | captured_told | `none` shows neither. The run is unsupported and does not take the first one. |

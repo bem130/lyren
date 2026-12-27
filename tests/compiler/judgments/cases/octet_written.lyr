@@ -1,4 +1,11 @@
-// row octet_written: the owner of an exclusive slice may replace it.
+// row octet_written: the guard holds until something may write to the loan.
 let read : mut (slice u8) -> u32 -> u8 :=
   | b i when i < slice.len b -> b[i]
   | _ _ -> 0
+
+let main : () -> u8 :=
+  | () -> (
+    let xs := mut [u8 5, 7];
+    let b  := mut xs[0..2];
+    read b 1
+  )

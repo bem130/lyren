@@ -44,9 +44,11 @@ The [prover](../prove/README.md) finds these proofs, and
 [measured.lyr](measured.lyr) tells it what it needs to know: two names of one slice
 have one length, `xs[a..b]` has the length `b - a`, and `str.len s` is a length too. A
 place that it leaves open is unsupported, at the index or at the bound. So is one in
-an exclusive slice, whose owner may replace it, and one in a declared constant, which
-needs a name in the function. [TYP.SLICE](../.x/tests/types/slice/lengths.lyr) runs
-what is proved, and the [judgment
+a declared constant, which needs a name in the function. The length of an exclusive
+slice is one until its name stands anywhere but in `slice.len xs`, `xs[i]` and
+`xs[i] := e;`, as that of a [vector](vectors.md#proofs-about-a-length) is, since a
+function that takes it may put another slice there.
+[TYP.SLICE](../.x/tests/types/slice/lengths.lyr) runs what is proved, and the [judgment
 replay](../../tests/compiler/judgments/adjacent.md) has what is not.
 
 ## An element that is there

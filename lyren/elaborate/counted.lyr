@@ -126,7 +126,8 @@ let keeps_length :=
   | (b e : bytes) (ty steps : u32) : bool -> length_stays b e ty steps false
 
 // lent tells whether ty stands behind a loan. A vector that a function owns is no input
-// that it passes on, and stable.lyr sees what may push to one behind mut.
+// that it passes on, and stable.lyr sees what may push to one behind mut. The region of
+// a loan, as in mut {r} (vector t), stands in front of what is lent.
 let length_stays :=
   | (b e : bytes) (ty steps : u32) (lent : bool) : bool -> (
     let node  := alone b ty;
@@ -143,8 +144,8 @@ let length_stays :=
       | 7 when undeclared b e head -> match word_code b head with
         | 44 -> true
         | 46 -> lent
-        | 10 -> length_stays b e (next_sibling b head) steps true
-        | 9  -> length_stays b e (next_sibling b head) steps true
+        | 10 -> length_stays b e (last_sibling b head) steps true
+        | 9  -> length_stays b e (last_sibling b head) steps true
         | _  -> false
       | _                          -> false
   )

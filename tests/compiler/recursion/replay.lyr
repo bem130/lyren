@@ -18,8 +18,8 @@ let recursion_shards :=
     append_bytes (append_bytes types calls) (append_bytes streams numbers)
   )
 
-// One more than the last serial, TYP.REC.302 at this revision.
-let recursion_count := 303
+// One more than the last serial, TYP.REC.305 at this revision.
+let recursion_count := 306
 
 // Build every tool in a child so its buffers stay out of this arena.
 let build_tools :=

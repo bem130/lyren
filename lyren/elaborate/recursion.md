@@ -243,7 +243,8 @@ name. The filter says whether its group is total or diverges.
 - **Bounds that are inputs.** `i + 1` with `i < n` counts if the group has one
   function and each of its calls passes `n` on in its place. So does `i + 1` with
   `i < slice.len xs` or `i < str.len xs` for an input `xs` of the type `str`, `bytes`,
-  `slice t` or a `ref` to one, and with `i < vector.len xs` for a `ref (vector t)`. A
+  `slice t` or a `ref` to one, and with `i < vector.len xs` for a `ref (vector t)`. The
+  loan may name its region, as in `ref {r} (vector t)`. A
   field behind a loan counts too, as in `i < vector.len p.xs`, and behind `mut` a length
   is a bound [while nothing may change it](#behind-an-exclusive-loan). Where another call changes
   `n`, or two functions share the loop, the group is unsupported `recursion` and not
