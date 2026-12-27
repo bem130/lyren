@@ -91,7 +91,7 @@ kernel_sums.lyr, [kernel_glue.lyr](kernel_glue.lyr), [kernel_uses.lyr](kernel_us
 arithmetic.lyr and arena.lyr. The elaborator has the
 same rules in code of its own. So a fault here lets damaged records pass, but no source.
 The elaborator also calls `chooses` in kernel_uses.lyr with all of kernel_ends.lyr.
-It also asks the kernel to check [lookups and multipliers](#source-demand)
+It also asks the kernel to check [bindings, visits, lookups and multipliers](#source-demand)
 while it has the lexical scope and the source bytes.
 Only glued types need
 kernel_glue.lyr and glue.lyr, so a unit without `ua` rests on neither.
@@ -112,6 +112,8 @@ kernel_glue.lyr and glue.lyr, so a unit without `ua` rests on neither.
 | `derive_bound`, `derive_joint`, `derive_scaled` | Does an order follow from the proof that it names, and are the parts of a proof proofs? |
 | `derive_refuted` | Can no number satisfy the order, and is the motive about its proof? |
 | `derive_recursion` | Has an induction over nat a motive, two methods and a number of the right types? |
+| `verify_binding` | Does the cell extend the previous scope with the written name and the intended local? |
+| `visit_children`, `require_visit` | Did synthesis reach the required children of this expression? |
 | `verify_lookup` | Did a written name find the nearest spelling and an inserted variable its own key? |
 | `verify_context` | Is the active multiplier still the one requested on entry? |
 | `verify_scale` | Does the argument multiplier agree with the outer multiplier and the input key? |
@@ -149,6 +151,27 @@ changes individual arguments, the saved head and the result.
 before checking the clause body. Its fields hold the key, domain
 and accumulated demand. Its position word starts at zero. A theorem
 outline has no body to check.
+
+Before descending under a binder, [check.lyr](check.lyr) and
+[signatures.lyr](signatures.lyr) give the kernel the old and new scope.
+The new cell (18) must hold the binder name, the local entry and the
+old scope. The key of that entry must carry the same name, also inside
+a level. An unnamed arrow can leave the scope unchanged. An implicit
+input that the clause leaves out takes the name of the signature.
+
+Reduction can hide a missing operand even from a correct lookup. On
+entry to `synthesize` the kernel sets byte 3 of each required child
+to one. On return it clears the current term's byte and checks that
+each required child has cleared its own. Setting the byte afresh
+prevents a previous visit or a reused record from satisfying the
+check. This takes no new records. The check covers both operands of
+`+`, `*`, an order, an equality and a type ascription, both components
+of a pair underneath their labels, the head of a call and the operand
+of a numeric projection. A clause body, a whole term checked against
+a signature and an ordinary argument checked against a function
+domain also have to return through synthesis. The
+[mutation rows](../../../tests/compiler/evidence/usages.md#bindings-and-visits)
+include a second visit and a missing operand after a full check.
 
 At a name in `synthesize`, [the kernel](kernel_uses.lyr) checks the
 local result before a miss can fall through to a global or the prelude.
@@ -217,13 +240,13 @@ a unit that should fail.
 - **Reading.** If the parser takes a number or a name for another one, the records state
   something else, and that is checked. The same holds for what the source leaves out:
   levels, implicit arguments and the arm of an overload.
-- **Usage.** The elaborator builds the lexical scope and selects the
-  restricted inputs. Both searches rely on source positions, lengths
-  and `same_bytes`. The [checks](#source-demand) assume that the
-  elaborator visits each use and supplies the right input key and
-  inferred erasure. They cannot detect a context skipped altogether
-  or a temporary change undone before the return check if computation
-  also hides the use in the
+- **Usage.** The elaborator still passes the scope to each body,
+  selects restricted inputs and supplies their keys and inferred
+  erasure. Both searches rely on positions, lengths and `same_bytes`.
+  The [visit checks](#source-demand) cover selected edges of the
+  syntax tree. They cannot detect a skipped subtree elsewhere, a
+  visit in the wrong scope or a temporary change of multiplier undone
+  before return if computation also hides the use in the
   [normal form](../../.x/spec/12-kernel.md#usage-in-a-normal-form).
 - **Completeness.** The kernel checks the declarations and calls that it finds among the
   records. `read_unit`, `check_unit` and [`reduce_call`](calls.lyr) have to hand

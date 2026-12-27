@@ -161,6 +161,45 @@ restore, separately make `pop` store zero and check
 `let main := | (x @ 0 : nat) -> (| (v @ 0 : nat) : nat -> 0) x + x * 0`.
 Both faults give E38@0. Without the faults E49 points to the binder.
 
+## Bindings and visits
+
+Rows 236 to 254 exercise the [source checks](../../../lyren/compiler/dependent/trusted.md#source-demand).
+Rows 236, 242, 244 and 249 give K. The other rows give E38@0.
+
+| Byte | Change or control |
+| --- | --- |
+| 236 | Extend the scope of x with y |
+| 237, 238 | Omit the cell or give it the name of x |
+| 239, 240 | Supply the wrong local or the wrong previous scope |
+| 241 | Give the name x to a cell whose local has a key for y |
+| 242 | Keep the scope for an unnamed arrow |
+| 243 | Use the local entry itself as a cell |
+| 244 | Visit both operands of a product |
+| 245 | Visit the right operand twice and omit the left |
+| 246 | Check the product once, then skip its left operand on a second check |
+| 247, 248 | Omit the right operand of a sum or a pair |
+| 249 | Visit both components of a pair with a label on the last one |
+| 250, 251 | Omit the right operand of an order or an equality |
+| 252, 253 | Skip the operand of a projection or the head of a call |
+| 254 | Skip the body after its result annotation |
+
+In separate test builds make each of these changes. The unmodified
+checker gives E49 at x. The damaged checker should give E38@0, even
+though the value alone would pass.
+
+- In `bound` return `env` for a named binder. Check
+  `let x : nat := 3 let main := | (x @ 0 : nat) -> x * 0`.
+- In `computed` read the second operand twice. Check
+  `let main := | (x @ 0 : nat) -> (x + 1) * 0`.
+- In `plain` infer the first component twice. Check
+  `let main := | (x @ 0 : nat) -> (3, x).0`.
+- In the `is_whole` branch of `term_under` pass `second b term`
+  to `check.checked`. Check
+  `let main : forall (x @ 0 : nat) -> nat := | x -> x * 0`.
+- In `argument` pass `second b value` in place of `value` to `checked`.
+  Check `let k := | (v @ 1 : nat) -> v * 0` followed by
+  `let main := | (x @ 0 : nat) -> k (x * 0)`.
+
 ## Normal form sharing
 
 The kernel keeps the count of each part in a cell, since records are shared. Without

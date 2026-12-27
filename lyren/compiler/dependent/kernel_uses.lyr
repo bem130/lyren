@@ -10,7 +10,7 @@
 // Of a sum it counts only the part that uses the input most.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
-let env.s0.mem.(bytes, get)
+let env.s0.mem.(bytes, get, put)
 let env.package.dependent.arena
 let env.package.dependent.arena.(
   failed, first, node, second, tag_of, third
@@ -22,6 +22,75 @@ let env.package.dependent.kernel_sums.(arguments, head_of, parameters)
 let env.package.dependent.substitution.(convertible, instance)
 let env.package.dependent.syntax.(same_bytes)
 let env.package.dependent.terms.(neutral_type)
+
+// A lookup cannot find a binder left out of the chain. Compare the
+// new cell with the source binder and the scope before the extension.
+// An unnamed arrow needs no cell. A level wraps its key in a level value.
+let {super} verify_binding : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b env id entry cell -> match tag_of b cell with
+    | _ when failed b   -> 0
+    | _ when cell = env -> match id with
+      | 0 -> 0
+      | _ -> arena.reject b 38 0
+    | 18 when first b cell = id -> match second b cell = entry with
+      | true  -> check_tail b env id entry cell
+      | false -> arena.reject b 38 0
+    | _                         -> arena.reject b 38 0
+
+let check_tail : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b env id entry cell -> (
+    let value := first b entry;
+    let key   := match tag_of b value with
+      | 15 -> first b value
+      | _  -> value;
+    match tag_of b entry with
+      | 19 when third b cell = env -> match tag_of b key with
+        | 1 when third b key = id -> 0
+        | _                       -> arena.reject b 38 0
+      | _                          -> arena.reject b 38 0
+  )
+
+// Set byte 3 on each required child before descending. Only completion
+// of that very term clears it. A previous visit cannot discharge a new
+// obligation, even when an arena is reused. Never mask a source error.
+let {super} visit_children : bytes -> u32 -> bool -> u32 :=
+  | b term start -> match true with
+    | _ when failed b -> 0
+    | _ -> (
+      let _ := match start with
+        | true  -> 0
+        | false -> put (b, term + 3, 0);
+      let kind := tag_of b term;
+      match kind with
+        | 10 -> require_visit b (first b term) start
+        | 48 -> require_visit b (first b term) start
+        | 9  -> visit_both b term start
+        | 13 -> visit_both b term start
+        | 44 -> visit_both b term start
+        | 45 -> visit_both b term start
+        | 69 -> visit_both b term start
+        | 70 -> visit_both b term start
+        | _  -> 0
+    )
+
+// A pair can carry its final component under a label (81 or 82).
+let visit_both : bytes -> u32 -> bool -> u32 :=
+  | b term start -> (
+    let right := second b term;
+    let child := match tag_of b term with
+      | 45 when tag_of b right - 81 < 2 -> first b right
+      | _                               -> right;
+    let _ := require_visit b (first b term) start;
+    require_visit b child start
+  )
+
+let {super} require_visit : bytes -> u32 -> bool -> u32 :=
+  | b term start -> match true with
+    | _ when failed b              -> 0
+    | _ when term = 0              -> arena.reject b 38 0
+    | _ when start                 -> put (b, term + 3, 1)
+    | _ when get (b, term + 3) = 0 -> 0
+    | _                            -> arena.reject b 38 0
 
 // Check a local lookup before falling back to a global or prelude name.
 // The nearest spelling wins even if the elaborator reported no local.
