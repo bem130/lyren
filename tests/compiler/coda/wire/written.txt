@@ -164,6 +164,7 @@ rounded | moved
 rules | moved
 rules_folded | moved
 scalars | text
+scaled | moved
 scattered | file
 sends | moved
 series | file
