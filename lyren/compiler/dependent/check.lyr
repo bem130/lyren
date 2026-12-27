@@ -634,17 +634,11 @@ let split_input : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
 // A call fills a common input of both arms before selecting one, so an
 // inferred zero stands only if neither arm uses that input.
 let shared_zero : bytes -> u32 -> u32 -> u32 :=
-  | b left right -> (
-    let both := match arena.zero_inferred b left with
-      | true  -> arena.zero_inferred b right
-      | false -> false;
-    match both with
+  | b left right -> match arena.zero_inferred b left with
+    | false -> arena.mark_braces b right (arena.braces b right)
+    | true  -> match arena.zero_inferred b right with
       | true  -> 0
-      | false -> (
-        let _ := arena.mark_braces b left (arena.braces b left);
-        arena.mark_braces b right (arena.braces b right)
-      )
-  )
+      | false -> arena.mark_braces b left (arena.braces b left)
 
 // A function with implicit inputs, used where an explicit function type
 // is expected, is instantiated as an argument of that type's domain would

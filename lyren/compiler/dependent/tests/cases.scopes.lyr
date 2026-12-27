@@ -1,25 +1,34 @@
-// Enter two bindings after a valid declaration. All faults here must
-// fail before the normal form can hide a missing or misbound occurrence.
-let env.core.bool.(false, true)
+// Change scopes and visits during elaboration, then test inferred
+// erasure where the normal form can hide a use.
+let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
+let env.s0.io.(write)
 let env.s0.mem.(bytes)
+let env.package.dependent.arena
 let env.package.dependent.arena.(first, mark_braces, node, second, third)
 let env.package.dependent.check.(infer)
 let env.package.dependent.kernel_uses.(enter_binding, enter_levels, switch_scope)
 let env.package.dependent.kernel_uses.(verify_scope, visit_argument, visit_children)
 let env.package.dependent.terms.(inserted_locals, level, typed)
 let env.package.dependent.uses
-let env.package.dependent.tests.mutations.(copy_specimen)
+let env.package.dependent.tests.mutations.(copy_specimen, source_local)
 
 let {super} copy_case : bytes -> u32 -> u32 :=
-  | b _ -> (
-    let sum :=
-      "let either := | (x y : nat) : type 0 -> (| low (x <= y) | high (y < x)) ";
-    let at := copy_specimen b sum 0 0;
-    copy_specimen b "let main := | (x y : nat) -> y" at 0
-  )
+  | b id -> match id with
+    | _ when 25 < id -> copy_specimen b (erasure_case id) 0 0
+    | _ -> (
+      let sum :=
+        "let either := | (x y : nat) : type 0 -> (| low (x <= y) | high (y < x)) ";
+      let at := copy_specimen b sum 0 0;
+      copy_specimen b "let main := | (x y : nat) -> y" at 0
+    )
 
 let {super} tamper : bytes -> u32 -> u32 -> u32 :=
+  | b id entry -> match id with
+    | _ when 25 < id -> change_erasure b id entry
+    | _              -> change_scope   b id entry
+
+let change_scope : bytes -> u32 -> u32 -> u32 :=
   | b id entry -> (
     let value := first b entry;
     let x     := first b value;
@@ -111,4 +120,81 @@ let argument_visit : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
       | 18 -> infer b env (node b 2 0 3 0 0)
       | _  -> 0;
     visit_argument b input arg false
+  )
+
+// The normal form alone cannot tell an unused input from x in x * 0.
+// Each pair starts with the unmodified evidence.
+let erasure_case : u32 -> bytes :=
+  | id -> match id - id % 2 with
+    | 26 -> "let main := | (x : nat) -> x * 0"
+    | 28 -> "let main := | (x : nat) -> (3, x).0"
+    | 30 -> "let main : nat -> nat := | x -> x * 0"
+    | 32 -> "let main := | {x : nat} -> x * 0"
+    | 34 -> "let main := | (x : nat) -> x * 0 + x * 0"
+    | 36 -> "let k := | {a : type 0} (n : a) -> a let main := | (t : type 0) (n : t) -> (k n, 3).1"
+    | 38 -> "let main := | (x @ 1 : nat) -> x * 0"
+    | 40 -> "let main := | (x : nat) (f : forall (v @ 0 : nat) -> nat) -> f x"
+    | 42 -> "let main := | (x : nat) (n : x = x) -> 3"
+    | 44 -> "let main := | (x : nat) (n : u32) : nat -> 0 | (x : nat) (b : bool) -> x * 0"
+    | 50 -> "let main := | (x a b : nat) (h : x = x) (k : a = b) : (x + a = x + b) -> (| i -> h i + k i)"
+    | 52 -> erasure_case 44
+    | 54 -> "let main := | (x : nat) (h : x = x) : x = x -> (| i -> h i)"
+    | 58 -> "let main := | {x : nat} -> 0"
+    | 60 -> erasure_case 58
+    | _  -> erasure_case 26
+
+let change_erasure : bytes -> u32 -> u32 -> u32 :=
+  | b id entry -> match id with
+    | _ when 55 < id    -> copied_flags b id (first b (first b entry))
+    | 52                -> shared_argument b (second b entry) false
+    | 53                -> shared_argument b (second b entry) true
+    | _ when id % 2 = 0 -> 0
+    | 45                -> erase b (first b (first b (second b entry)))
+    | _ -> (
+      let key := first b (first b entry);
+      match id with
+        | 41 -> change_count b key 1
+        | 43 -> change_count b key 2
+        | 47 -> change_count b key 0
+        | 49 -> (
+          let _ := change_count b key 0;
+          erase b key
+        )
+        | 55 -> change_count b key 2
+        | _  -> erase b key
+    )
+
+let erase : bytes -> u32 -> u32 :=
+  | b key -> mark_braces b key (arena.braces b key + 2)
+
+// Keep the lookup evidence when changing the count.
+let change_count : bytes -> u32 -> u32 -> u32 :=
+  | b key count -> match source_local b key with
+    | 0     -> write 256
+    | local -> arena.store32 b (local + 16) count
+
+// Restore the flag before replay. Only the call can see this fault.
+let shared_argument : bytes -> u32 -> bool -> u32 :=
+  | b ty damage -> (
+    let key := first b (first b ty);
+    let arg := node b 2 0 3 0 0;
+    let _   := match damage with
+      | true  -> erase b key
+      | false -> 0;
+    let _ := visit_argument b ty arg true;
+    let _ := mark_braces b key 0;
+    let _ := infer b 0 arg;
+    visit_argument b ty arg false
+  )
+
+// A fresh key can gain or lose an inferred zero, or lose its braces.
+let copied_flags : bytes -> u32 -> u32 -> u32 :=
+  | b id old -> (
+    let key := arena.fresh_key b old 0;
+    let _   := match id with
+      | 57 -> mark_braces b key 2
+      | 59 -> mark_braces b key 1
+      | 61 -> mark_braces b key 2
+      | _  -> 0;
+    arena.verify_flags b old key
   )

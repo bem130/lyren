@@ -12,7 +12,7 @@ let env.package.dependent.kernel_uses.(verify_binding, verify_lookup, verify_sca
 let env.package.dependent.kernel_uses.(visit_children)
 let env.package.dependent.terms.(globals)
 let env.package.dependent.uses
-let env.package.dependent.tests.mutations.(copy_specimen)
+let env.package.dependent.tests.mutations.(copy_specimen, source_local)
 
 let {super} copy_case : bytes -> u32 -> u32 :=
   | b id -> match id < 168 with
@@ -342,7 +342,7 @@ let damage_source : bytes -> u32 -> u32 -> u32 :=
       | 212 -> input_at b value 3
       | _   -> value;
     let key   := first b input;
-    let local := source_local b key (key + 20) (load32 b 20);
+    let local := source_local b key;
     match id with
       | _ when local = 0 -> write 256
       // Supply a faulty product to the same check that precedes a call.
@@ -392,8 +392,8 @@ let change_lookup : bytes -> u32 -> u32 -> u32 :=
   | b id value -> (
     let x      := first b value;
     let y      := first b (third b value);
-    let left   := source_local b x (x + 20) (load32 b 20);
-    let right  := source_local b y (y + 20) (load32 b 20);
+    let left   := source_local b x;
+    let right  := source_local b y;
     let name   := third b x;
     let term   := node b 1 (at_pos b name) (first b name) 0 (third b (third b y));
     let outer  := node b 18 0 name left 0;
@@ -515,13 +515,6 @@ let damage_use : bytes -> u32 -> u32 -> u32 -> u32 :=
       )
       | _   -> put (b, event, 19)
   )
-
-let source_local : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b key at end -> match at < end with
-    | false -> 0
-    | true  -> match arena.tag_of b at with
-      | 19 when first b at = key -> at
-      | _                        -> source_local b key (at + 20) end
 
 // Borrow an older numeral from the domain of z. Changing the usage
 // of a clause input itself would also change a source obligation.

@@ -1,6 +1,6 @@
 // How often a clause uses its inputs. An unused unannotated input gets
-// an inferred zero. The kernel checks restricted counts against
-// their keys and has its own rule for normal forms in kernel_uses.lyr.
+// an inferred zero. The kernel checks demand and inferred zeros
+// separately from its rule for normal forms in kernel_uses.lyr.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes, get, put)
@@ -10,16 +10,16 @@ let env.package.dependent.higher.(is_higher)
 let env.package.dependent.kernel_uses
 let env.package.dependent.terms
 
-// Mark a restricted clause input before visiting its body. A theorem
-// outline has no body to account for. The local entry (19) starts with
-// both a zero count and an empty link to its runtime use.
+// Byte two of a clause entry (19) starts at 1 for a written usage or
+// 4 for an unannotated input. Only the first needs occurrence records.
+// A level has no runtime value and a theorem outline has no body.
 let {super} input_entry : bytes -> u32 -> u32 -> u32 :=
   | b value domain -> (
     let entry := terms.typed b value domain;
     let _     := match tag_of b value with
-      | _ when entry = 0          -> 0
-      | _ when second b value = 0 -> 0
+      | _ when entry = 0 -> 0
       | _ when load32 b (arena.outline b) = 1 -> 0
+      | 1 when second b value = 0             -> put (b, entry + 2, 4)
       | 1 -> put (b, entry + 2, 1)
       | _ -> 0;
     entry
@@ -64,69 +64,79 @@ let {super} spend : bytes -> u32 -> u32 -> u32 :=
     let _     := match tag_of b term with
       | _ when arena.failed b -> 0
       | _ when env = 0        -> 0
-      | 1  -> (
+      | 1 -> (
         let local := terms.local_of b env term;
         let _     := observe b env term local;
         let _     := occurrence b local term;
         demand b local
       )
+      | _ -> spend_parts b env term;
+    arena.leave b 0
+  )
+
+// Read the three fields of a compound term once, after the lookup
+// and empty-scope cases have returned.
+let spend_parts : bytes -> u32 -> u32 -> u32 :=
+  | b env term -> (
+    let x := first b term;
+    let y := second b term;
+    let z := third b term;
+    match tag_of b term with
       | 10 -> (
-        let _  := spend b env (first b term);
-        let ty := terms.neutral_type b env (first b term);
+        let _  := spend b env x;
+        let ty := terms.neutral_type b env x;
         let m  := match ty with
           | 0 -> scaled b 0
           | _ -> multiplier b (first b ty);
-        spend_at b m env (second b term)
+        spend_at b m env y
       )
-      | 12 -> spend b env (third b term)
-      | 17 -> spend b env (third b term)
-      | 64 -> spend b env (third b term)
-      | 65 -> spend b env (first b term)
+      | 12 -> spend b env z
+      | 17 -> spend b env z
+      | 64 -> spend b env z
+      | 65 -> spend b env x
       // The line says how the element moves.
       | 76 -> (
-        let _ := spend_freely b env (first b term);
-        spend b env (third b term)
+        let _ := spend_freely b env x;
+        spend b env z
       )
       | 77 -> (
-        let _ := spend_freely b env (first b term);
-        spend_both b env (second b term) (third b term)
+        let _ := spend_freely b env x;
+        spend_both b env y z
       )
-      | 78 -> spend b env (third b term)
-      | 61 -> spend_both b env (second b term) (third b term)
+      | 78 -> spend b env z
+      | 61 -> spend_both b env y z
       | 39 -> (
-        let _ := spend_freely b env (first b term);
-        spend_both b env (second b term) (third b term)
+        let _ := spend_freely b env x;
+        spend_both b env y z
       )
-      | 47 -> spend_both b env (first b term) (second b term)
-      | 48 -> spend b env (first b term)
+      | 47 -> spend_both b env x y
+      | 48 -> spend b env x
       | 51 -> (
-        let _ := spend_motives b env (first  b term);
-        let _ := spend_freely  b env (second b term);
-        spend_freely b env (third b term)
+        let _ := spend_motives b env x;
+        spend_both_freely b env y z
       )
-      | 53 -> spend_both b env (first b term) (second b term)
+      | 53 -> spend_both b env x y
       | 68 -> (
-        let m := match second b term |> first b with
+        let m := match first b y with
           | 1 -> load32 b 56
           | _ -> scaled b 0;
-        let _ := spend_at b m env (first b term);
-        spend b env (third b term)
+        let _ := spend_at b m env x;
+        spend b env z
       )
-      | 69 -> spend_both b env (first b term) (second b term)
-      | 71 -> (
-        let _ := spend_freely b env (second b term);
-        spend_freely b env (third b term)
-      )
+      | 69 -> spend_both b env x y
+      | 71 -> spend_both_freely b env y z
       // A value can move along a glued type by its equivalences.
-      | 84 -> spend_both b env (first  b term) (third b term)
-      | 85 -> spend_both b env (second b term) (third b term)
-      | 86 -> spend_both b env (first  b term) (third b term)
-      | 87 -> spend_both b env (first  b term) (third b term)
-      | 11 -> spend_type b env term
-      | 46 -> spend_type b env term
-      | 36 when 0 < third b term -> spend_type b env term
-      | _                        -> 0;
-    arena.leave b 0
+      | 84 -> spend_both        b env x z
+      | 85 -> spend_both        b env y z
+      | 86 -> spend_both        b env x z
+      | 87 -> spend_both        b env x z
+      | 11 -> spend_both_freely b env y z
+      | 46 -> spend_both_freely b env y z
+      | 36 when 0 < z -> (
+        let _ := spend_freely b env x;
+        spend_both_freely b env y z
+      )
+      | _             -> 0
   )
 
 let {super} spend_freely : bytes -> u32 -> u32 -> u32 :=
@@ -142,8 +152,12 @@ let {super} met : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
       | 70 -> 0
       | _ when third b local = 2 -> 0
       | _ when load32 b (arena.moving b) < first b local -> 0
-      | _ when kernel_uses.chooses b env (first b local) body ->
+      | _ when kernel_uses.chooses b env (first b local) body -> (
+        let _ := match get (b, local + 2) with
+          | 4 -> put (b, local + 2, 5)
+          | _ -> 0;
         store32 b (local + 16) 2
+      )
       | _                                                     -> 0;
     terms.honoured b usage local
   )
@@ -166,13 +180,10 @@ let spend_locals : bytes -> u32 -> u32 :=
       spend_locals b rest
     )
 
-let spend_type : bytes -> u32 -> u32 -> u32 :=
-  | b env ty -> (
-    let _ := match tag_of b ty with
-      | 36 -> spend_freely b env (first b ty)
-      | _  -> 0;
-    let _ := spend_freely b env (second b ty);
-    spend_freely b env (third b ty)
+let spend_both_freely : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b env left right -> (
+    let _ := spend_freely b env left;
+    spend_freely b env right
   )
 
 // The links (53) to the motives of an induction. An element of a sum with paths can be
@@ -213,30 +224,32 @@ let {super} scaled : bytes -> u32 -> u32 :=
       | _                         -> 2
   )
 
-// A marked local starts at 1. At lookup, advance to 2 for one
-// runtime reference and saturate at 3 for more. Keep this separate
-// from both occurrence and demand, even for an inserted argument.
+// A restricted input advances from 1 to 2 for one runtime lookup
+// and saturates at 3 for more. An unannotated input only needs to
+// distinguish no demand (4) from some (5), even for inserted terms.
 let {super} observe : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b env term found -> (
     let _     := kernel_uses.verify_scope b env;
     let local := kernel_uses.verify_lookup b env term found;
     match get (b, local + 2) with
       | 0 -> 0
-      | _ when load32 b 56 = 0                -> 0
+      | _ when load32 b 56 = 0 -> 0
+      | 4 -> put (b, local + 2, 5)
+      | 5 -> 0
       | _ when tag_of b (second b local) = 70 -> 0
       | 1 -> put (b, local + 2, 2)
       | _ -> put (b, local + 2, 3)
   )
 
 // Record the resolved identity and multiplier before reduction,
-// independently of the count below. The position word of a marked
+// independently of the count below. The position word of a restricted
 // local links to its occurrence. A second use leaves an unlinked
 // record that the kernel will reject even if the count stayed one.
 let {super} occurrence : bytes -> u32 -> u32 -> u32 :=
-  | b local key -> match local with
+  | b local key -> match get (b, local + 2) with
     | 0 -> 0
-    | _ when get (b, local + 2) = 0         -> 0
-    | _ when load32 b 56 = 0                -> 0
+    | mark when 3 < mark     -> 0
+    | _ when load32 b 56 = 0 -> 0
     | _ when tag_of b (second b local) = 70 -> 0
     | _ -> (
       let event := arena.node b 93 0 local key (load32 b 56);

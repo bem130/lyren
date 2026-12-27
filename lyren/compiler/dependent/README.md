@@ -537,8 +537,8 @@ let shared :=
   publishes its own binders, which stay unrestricted. So do the binders of a type
   that fills an implicit input or is the carrier of `x = y`, since other functions
   have that type too. A common input of two clauses keeps an inferred zero only if
-  both clauses infer it. Conversion and the kernel ignore the bit, so a function with an
-  inferred zero still fits an unannotated function type.
+  both clauses infer it. The kernel [checks the bit against demand](trusted.md#inferred-erasure).
+  Conversion ignores it, so the function still fits an unannotated type.
 - Request X prints the same facts as T and adds `@ 0` after the name of
   each input with an inferred zero, as the expanded preview. T, hover and
   diagnostics show only written usages.

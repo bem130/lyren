@@ -28,9 +28,9 @@ sums with paths,
 [cases.glue.lyr](../../../lyren/compiler/dependent/tests/cases.glue.lyr) that of glued types,
 [cases.uses.lyr](../../../lyren/compiler/dependent/tests/cases.uses.lyr) that of
 [usages](usages.md) and [cases.scopes.lyr](../../../lyren/compiler/dependent/tests/cases.scopes.lyr)
-that of [active scopes](usages.md#active-scope-and-call-arguments). First the source must elaborate and pass
-[the rechecker](../../../lyren/compiler/dependent/kernel.lyr). Then the probe
-can change the resulting graph before checking it again. Each rejection hides all
+that of [active scopes](usages.md#active-scope-and-call-arguments) and
+[inferred erasure](usages.md#inferred-erasure). After elaboration and a successful
+recheck the probe changes the graph and checks it again. Each rejection hides all
 occurrences and every run must restore the original arena cursor.
 
 | Byte | Evidence | Exit and stdout |
