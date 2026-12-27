@@ -91,7 +91,8 @@ kernel_sums.lyr, [kernel_glue.lyr](kernel_glue.lyr), [kernel_uses.lyr](kernel_us
 arithmetic.lyr and arena.lyr. The elaborator has the
 same rules in code of its own. So a fault here lets damaged records pass, but no source.
 The elaborator also calls `chooses` in kernel_uses.lyr with all of kernel_ends.lyr.
-It asks `verify_scale` to check a product before passing an argument.
+It also asks the kernel to check [lookups and multipliers](#source-demand)
+while it has the lexical scope and the source bytes.
 Only glued types need
 kernel_glue.lyr and glue.lyr, so a unit without `ua` rests on neither.
 
@@ -111,6 +112,8 @@ kernel_glue.lyr and glue.lyr, so a unit without `ua` rests on neither.
 | `derive_bound`, `derive_joint`, `derive_scaled` | Does an order follow from the proof that it names, and are the parts of a proof proofs? |
 | `derive_refuted` | Can no number satisfy the order, and is the motive about its proof? |
 | `derive_recursion` | Has an induction over nat a motive, two methods and a number of the right types? |
+| `verify_lookup` | Did a written name find the nearest spelling and an inserted variable its own key? |
+| `verify_context` | Is the active multiplier still the one requested on entry? |
 | `verify_scale` | Does the argument multiplier agree with the outer multiplier and the input key? |
 | `verify_demand`, `verify_occurrence` | Do the marked locals and their individual uses agree with the binder usages, including the exception for order proofs? |
 | `verify_usage` and the rules below it | Does a body use an erased input nowhere, and one with `@ 1` or `@ q` at most once and at that usage, as far as the [normal form](../../.x/spec/12-kernel.md#usage-in-a-normal-form) shows it? |
@@ -147,11 +150,25 @@ before checking the clause body. Its fields hold the key, domain
 and accumulated demand. Its position word starts at zero. A theorem
 outline has no body to check.
 
+At a name in `synthesize`, [the kernel](kernel_uses.lyr) checks the
+local result before a miss can fall through to a global or the prelude.
+It searches for the nearest binder by length and bytes, ignoring the
+name hash. Each lexical cell (18) can cache one match from its tail in
+its position word. The chain is fixed for the life of its body. A hit
+still needs the right spelling, and the nearer binder takes precedence.
+Inserted variables in `spend` use the exact key and skip this cache.
+
 Each runtime lookup of a marked local advances the mark from 1 (none)
 to 2 (one) to 3 (two or more). This works for names in the source and
 keys in inserted arguments. It happens before either the count or the
 record is written. A lookup in an erased position or of an order proof
 leaves the mark alone.
+
+The active multiplier lives at byte 56. Each push keeps both the old
+and the requested multiplier on the call stack. Before restoring the
+old one, the kernel checks the register against the request. A wrong
+restore is visible on return from the enclosing context. A declaration
+or group must finish at multiplier one.
 
 For a call with a known input, `uses.multiplier` asks the kernel to
 check the product immediately. The kernel uses its normal form rule
@@ -200,18 +217,21 @@ a unit that should fail.
 - **Reading.** If the parser takes a number or a name for another one, the records state
   something else, and that is checked. The same holds for what the source leaves out:
   levels, implicit arguments and the arm of an overload.
-- **Usage.** The elaborator selects the restricted inputs and resolves
-  names. It supplies the key, inferred erasure and outer multiplier
-  for the [product check](#source-demand). The kernel cannot recover
-  a skipped lookup if the count and record also omit the use and
-  computation removes it from the
+- **Usage.** The elaborator builds the lexical scope and selects the
+  restricted inputs. Both searches rely on source positions, lengths
+  and `same_bytes`. The [checks](#source-demand) assume that the
+  elaborator visits each use and supplies the right input key and
+  inferred erasure. They cannot detect a context skipped altogether
+  or a temporary change undone before the return check if computation
+  also hides the use in the
   [normal form](../../.x/spec/12-kernel.md#usage-in-a-normal-form).
 - **Completeness.** The kernel checks the declarations and calls that it finds among the
   records. `read_unit`, `check_unit` and [`reduce_call`](calls.lyr) have to hand
   over all of them. A delayed call records the prefix arguments and one final
   result. The kernel reconstructs the intermediate calls in scratch space.
-- **Names.** Only the elaborator knows that a name is unknown, declared twice or hidden
-  by an inner one. A unit can declare a name of the prelude such as `nat` itself.
+- **Names.** The elaborator checks duplicate declarations and resolves
+  global and prelude names after the local search. A unit can declare
+  a name of the prelude such as `nat` itself.
 - **The dialect.** [dialect.lyr](dialect.lyr) decides whether a source comes here at
   all. The answer `S` means that it does not, and says nothing about proofs.
 - **The printed type.** [display.lyr](display.lyr) cuts large types with `...`, and

@@ -13,6 +13,7 @@ let env.package.dependent.arena.(first, load32, node, second, store32, third)
 let env.package.dependent.check
 let env.package.dependent.groups
 let env.package.dependent.kernel.(first_round, recheck_from)
+let env.package.dependent.kernel_uses.(verify_context)
 let env.package.dependent.modules
 let env.package.dependent.signatures.(below, definition)
 let env.package.dependent.sums
@@ -373,6 +374,7 @@ let settle : bytes -> bytes -> u32 -> u32 :=
         let _ := within_limit b members 64;
         sums.define_group b members
       );
+    let _      := verify_context b 1;
     let result := match arena.failed b with
       | false -> load32 b (bucket b id)
       | true  -> (
