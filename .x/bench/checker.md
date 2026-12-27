@@ -128,5 +128,7 @@ the library would save less than that, since the state has to be read again, and
 names other declarations.
 
 `lyr check` gives the same answers for the 802 programs that this repository has in the full
-dialect. So does `lyr exec`, but for 20 programs that stop at the limit on steps. They
-stop at a later place, since a unit with fewer definitions takes fewer steps.
+dialect, but for [units/given](../../tests/next/units/given.lyr), which the driver before
+refused: it lost a name that an import changes. So does `lyr exec`, but for 20 programs that
+stop at the limit on steps. They stop at a later place, since a unit with fewer definitions
+takes fewer steps.
