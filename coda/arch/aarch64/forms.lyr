@@ -14,7 +14,8 @@ let env.package.machine.constants
 
 // What an instruction does to a value with the number that it holds: add,
 // subtract, shift, keep so many of the lowest bits, or compare. The number
-// is below 4096 or below the width.
+// is below 4096 or below the width. The number of a division is any other word above 2,
+// and quotients.lyr has the instructions for it.
 let {pub} form := (
   | absent
   | plus         u32
@@ -24,6 +25,8 @@ let {pub} form := (
   | signed_right u32
   | lowest       u32
   | against      u32
+  | divide_by    u32
+  | remain_by    u32
 )
 
 // The form of an operation whose operand at a place is a literal.
@@ -41,8 +44,8 @@ let of_second : bytes -> u32 -> u32 -> form :=
       | words.add   -> sum b v
       | words.sub   -> difference b v
       | words.mul   -> constants.exponent b v |> times
-      | words.div_u -> constants.exponent b v |> divided
-      | words.rem_u -> constants.exponent b v |> kept
+      | words.div_u -> divided b at v
+      | words.rem_u -> remained b at v
       | words.div_s -> absent
       | words.rem_s -> absent
       | words.and   -> constants.ones b v |> kept
@@ -103,6 +106,8 @@ let exists : form -> bool :=
     | signed_right _ -> true
     | lowest _       -> true
     | against _      -> true
+    | divide_by _    -> true
+    | remain_by _    -> true
 
 let compared : bytes -> u32 -> form :=
   | b v -> match distance b v with
@@ -146,10 +151,26 @@ let times : constants.bits -> form :=
     | constants.other     -> absent
     | constants.exactly k -> left k
 
-let divided : constants.bits -> form :=
-  | n -> match n with
-    | constants.other     -> absent
+let divided : bytes -> u32 -> u32 -> form :=
+  | b at v -> match constants.exponent b v with
+    | constants.other     -> match divisor b at v with
+      | 0 -> absent
+      | c -> divide_by c
     | constants.exactly k -> right k
+
+let remained : bytes -> u32 -> u32 -> form :=
+  | b at v -> match constants.exponent b v with
+    | constants.other     -> match divisor b at v with
+      | 0 -> absent
+      | c -> remain_by c
+    | constants.exactly k -> constants.exactly k |> kept
+
+// The divisor of a word, or 0 for a longer division. One by zero stays a division,
+// whose test traps.
+let divisor : bytes -> u32 -> u32 -> u32 :=
+  | b at v -> match code.type b at with
+    | 0 -> constants.low b v
+    | _ -> 0
 
 // No instruction keeps zero bits, so a remainder of 1 stays a division.
 let kept : constants.bits -> form :=

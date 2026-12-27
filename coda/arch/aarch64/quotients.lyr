@@ -1,0 +1,74 @@
+// Divide a word by a literal. A division takes more cycles than a 64-bit product,
+// whose upper half yields the quotient after a shift (and an add when needed).
+let env.core.bool.(false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.graph.words
+
+let env.package.arch.bank
+
+let env.package.arch.encoder
+
+// No operand and no result is ever in this register or in `bank.other`. So x stays
+// while both are in use, even when the result goes to its register.
+let {pub} quotient := 15
+
+// The quotient of x and c comes to register d.
+let {pub} divide : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b c d x to -> match factor_of c with
+    | brief (n, k) -> product b n x to |> encoder.shr_u_number b 1 d quotient k
+    | long (n, k)  ->
+      product b n x to
+        |> encoder.shr_u_number b 1 quotient quotient 32
+        |> encoder.add b 1 quotient quotient x
+        |> encoder.shr_u_number b 1 d quotient k
+
+// What is left of x comes there: x without so many times c.
+let {pub} remain : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b c d x to ->
+    divide b c quotient x to
+      |> encoder.literal b bank.other c 0
+      |> encoder.multiply_subtract b 0 d quotient bank.other x
+
+let product : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b n x to ->
+    encoder.literal b bank.other n 0 to
+      |> encoder.operation b words.mul 1 quotient x bank.other
+
+// For a divisor c between 2^s and 2^(s + 1), let n be the first number above
+// 2^(32 + s) / c. It has 32 bits, and it is above by at most 1. So x * n / 2^(32 + s)
+// is the quotient of each x below 2^32 if c * n is above 2^(32 + s) by at most 2^s.
+// If not, one more bit is enough. Then n has 33 bits, of which the first one stands for
+// x itself:
+//
+//   brief (n, k)   x * n / 2^k
+//   long (n, k)    (x * n / 2^32 + x) / 2^k
+let factor := (
+  | brief (u32, u32)
+  | long  (u32, u32)
+)
+
+// The divisor is above 2, and it is no power of two.
+let factor_of : u32 -> factor :=
+  | c -> (
+    let (s, power)   := below c 0 1;
+    let (n, left)    := quotient_of c 32 0 power;
+    let (longer, _)  := quotient_of c 1 n left;
+    match c - left < power + 1 with
+      | true  -> brief (n + 1, 32 + s)
+      | false -> long (longer + 1, s + 1)
+  )
+
+// The largest power of two below c.
+let below : u32 -> u32 -> u32 -> (u32, u32) :=
+  | c s power -> match c / 2 < power with
+    | true  -> (s, power)
+    | false -> below c (s + 1) (power * 2)
+
+// Divide by c, so many bits further. What is left is below c.
+let quotient_of : u32 -> u32 -> u32 -> u32 -> (u32, u32) :=
+  | c bits n left -> match bits with
+    | 0 -> (n, left)
+    | _ -> match left < c - left with
+      | true  -> quotient_of c (bits - 1) (n * 2) (left * 2)
+      | false -> quotient_of c (bits - 1) (n * 2 + 1) (left - (c - left))

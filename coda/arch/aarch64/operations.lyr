@@ -16,7 +16,7 @@ let env.package.arch.branches
 
 let env.package.arch.decide
 
-let quotient := 15
+let env.package.arch.quotients
 
 let {pub} convert : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b at d x to -> match code.operation b at |> words.conversion_of with
@@ -63,8 +63,8 @@ let {pub} on_registers : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
     match kind_of op with
       | simple   -> encoder.operation b op type d x y to
       | remains  ->
-        encoder.operation b op type quotient x y to
-          |> encoder.multiply_subtract b type d quotient y x
+        encoder.operation b op type quotients.quotient x y to
+          |> encoder.multiply_subtract b type d quotients.quotient y x
       | compares ->
         encoder.compare b type x y to |> encoder.set_if b d (condition b at)
   )
@@ -92,6 +92,8 @@ let with_number : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
       | forms.signed_right n -> encoder.shr_s_number b type d x n to
       | forms.lowest       n -> encoder.keep_bits    b type d x n to
       | forms.against      n -> encoder.compare_number b type x n to
+      | forms.divide_by    c -> quotients.divide b c d x to
+      | forms.remain_by    c -> quotients.remain b c d x to
   )
 
 // The condition that says yes after a comparison.

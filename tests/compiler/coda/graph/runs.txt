@@ -164,6 +164,10 @@ quotients_by_half_minus_1 | quotients | 200 by_half -1 | return 1 2147483646
 quotients_by_last_0 | quotients | 200 by_last 0 | return 0 0
 quotients_by_last_minus_2 | quotients | 200 by_last -2 | return 0 -2
 quotients_by_last_minus_1 | quotients | 200 by_last -1 | return 1 0
+quotients_by_next_0 | quotients | 200 by_next 0 | return 0 0
+quotients_by_next_minus_3 | quotients | 200 by_next -3 | return 0 -3
+quotients_by_next_minus_2 | quotients | 200 by_next -2 | return 1 0
+quotients_by_next_minus_1 | quotients | 200 by_next -1 | return 1 1
 quotients_beside_6 | quotients | 200 beside 6 | return 0
 quotients_beside_7 | quotients | 200 beside 7 | return 1
 quotients_beside_minus_1 | quotients | 200 beside -1 | return 613566756
