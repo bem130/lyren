@@ -167,6 +167,7 @@ let lower_and_compare : bytes -> bytes -> u32 :=
     let marked   := append_bytes dir "next-checked";
     let pair     := append_bytes dir "marked-and-tree";
     let _        := prepare_pair dir buf src tree marked "" pair true name;
+    let _        := keep_read_proof dir buf tree name;
     let json     := prog_json dir name;
     let _        := run dir (append_bytes dir "coda-emit") pair json 0;
     let _        := written_in_both dir pair json name;

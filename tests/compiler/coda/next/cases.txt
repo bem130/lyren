@@ -117,6 +117,8 @@ arrays_i32_neg | arrays | 500 arr_at_i32 -1 | return 1 0
 arrays_i64_ok | arrays | 500 arr_at_i64 1 0 | return 0 20
 arrays_i64_neg | arrays | 500 arr_at_i64 -1 -1 | return 1 0
 arrays_i64_high | arrays | 500 arr_at_i64 0 1 | return 1 0
+read_xs_main | read_xs | 1000 main | return 4
+read_ys_main | read_ys | 1000 main | return 8
 copy_one | copy_sizes | 500 one | return 509
 copy_three | copy_sizes | 500 three | return 11264
 copy_eight | copy_sizes | 1000 eight | return 502366
