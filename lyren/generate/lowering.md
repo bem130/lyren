@@ -490,9 +490,10 @@ value. Status 1 means it failed and already dropped what it held.
   depth, see [rule R044](../.x/spec/rules/04-metaprogramming-and-staging.json#L48):
   `| (n : u32) : u32 -> match n with | 100000 -> n | _ -> count (n + 1)`
   returns, and so it does with `(log "${n}"; count (n + 1))` in its arm. A call
-  that an arm outlives, as when the arm or the code around it holds an owner, lent
-  a cell that it made or adds to the call's value, stays a step, and so does one that a
-  handler protects. The records of written locals end before a call that takes none.
+  that an arm outlives, as when the arm or the code around it holds an owner that
+  does not [end first](arrays.md#values), lent a cell that it made or adds to the call's
+  value, stays a step, and so does one that a handler protects. The records of written
+  locals end before a call that takes none.
 - **Groups.** S0 keeps a frame for a tail call of another function, while
   R044's own case, `even` and `odd` calling each other, needs constant
   depth too. So functions that call each other, directly or through others,

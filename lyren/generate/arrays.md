@@ -92,7 +92,9 @@ let main :=
   ends after the call if an owner with an event, as a box, lives beside it, or if the
   call takes what may lead into a block or a text that ends there. An argument counts by
   the locals that it names, and a `string` ends before the call by the same rule, see
-  [last_calls.lyr](last_calls.lyr).
+  [last_calls.lyr](last_calls.lyr). The [program of a user](program.md) tells no event,
+  so a box, a [vector](vectors.md) and an option, a result, a tuple or a record of these
+  end before the call there, too. A declared sum does not, since it may hold itself.
 - **Loans.** An input `ref (array t n)` takes the same word as the array itself.
   The rules are those of the [loan of a cell](lowering.md): the local stays
   where it is and may not move while the later arguments run, and an array made
