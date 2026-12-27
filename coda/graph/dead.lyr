@@ -240,16 +240,19 @@ let drop_calls :=
     )
 
 let drop_in :=
-  | (b : bytes) (at last v found : u32) : u32 -> match at with
-    | _ when at = last -> found
-    | _ -> (
-      let (next, behind) := code.step b at v;
-      let more := match code.operation b at with
-        | 21 -> drop_call b at v (behind - v)
-        | 30 -> drop_room b at v
-        | _  -> 0;
-      drop_in b next last behind (found + more)
-    )
+  | (b : bytes) (at last v found : u32) : u32 -> (
+    let (here, w) := code.past_plain b at v;
+    match here with
+      | _ when here = last -> found
+      | _ -> (
+        let (next, behind) := code.step b here w;
+        let more := match code.operation b here with
+          | 21 -> drop_call b here w (behind - w)
+          | 30 -> drop_room b here w
+          | _  -> 0;
+        drop_in b next last behind (found + more)
+      )
+  )
 
 let drop_call :=
   | (b : bytes) (at v count : u32) : u32 ->

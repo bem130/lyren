@@ -173,7 +173,7 @@ let instructions :=
   | (b : bytes) (at last v found : u32) : u32 -> match at with
     | _ when at = last -> found
     | _ -> (
-      let next := v + code.defined b at;
+      let (behind, next) := code.step b at v;
       let op   := code.operation b at;
       let more := match op with
         | _ when words.is_pair op -> match code.type b at with
@@ -183,7 +183,7 @@ let instructions :=
         | _ when words.is_call op   -> unknown b v next
         | _ when words.is_charge op -> 0
         | _                         -> other b at v next;
-      instructions b (code.after b at) last next (found + more)
+      instructions b behind last next (found + more)
     )
 
 let other :=

@@ -228,8 +228,7 @@ let body :=
 // The operation is a string at the start of a list.
 let operation :=
   | (b : bytes) : u32 -> (
-    let _ := text.take b 91;
-    let _ := text.string b;
+    let _ := text.first_string b;
     words.find b
   )
 
@@ -261,8 +260,7 @@ let instruction :=
           | words.enter -> 0
           | words.leave -> 0;
         let _ := append b op;
-        let _ := text.take b 44;
-        let _ := text.amount b |> append_word b;
+        let _ := text.next_amount b |> append_word b;
         text.take b 93
       )
       | words.on_floats   -> (
@@ -382,10 +380,7 @@ let operands :=
     )
 
 let operand :=
-  | (b : bytes) : u32 -> (
-    let _ := text.take b 44;
-    text.index b |> append b
-  )
+  | (b : bytes) : u32 -> text.next_index b |> append b
 
 // The type of a literal stands in the upper byte of its operation, where
 // check.lyr puts the type of every other one. An i64 is written as its low
@@ -403,10 +398,7 @@ let constant :=
   )
 
 let literal_word :=
-  | (b : bytes) : u32 -> (
-    let _ := text.take b 44;
-    text.signed b |> append_word b
-  )
+  | (b : bytes) : u32 -> text.next_signed b |> append_word b
 
 let calling :=
   | (b : bytes) (op : u32) : u32 -> (

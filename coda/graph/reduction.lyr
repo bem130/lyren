@@ -13,6 +13,8 @@ let env.package.graph.stand
 
 let env.package.graph.graft
 
+let env.package.graph.pen
+
 let env.package.graph.pen.(cell, copy, word)
 
 // Only share can supply a quotient. Keep the original remainder otherwise.
@@ -105,7 +107,7 @@ let constant :=
   | (b : bytes) (n to : u32) : u32 -> cell b 0 to |> word b n
 
 let emit_three :=
-  | (b : bytes) (op x y to : u32) : u32 -> cell b op to |> cell b x |> cell b y
+  | (b : bytes) (op x y to : u32) : u32 -> pen.three b op x y to
 
 let literal :=
   | (b : bytes) (v n : u32) : bool -> match stand.definition b v with

@@ -1,0 +1,96 @@
+// Where the blocks of a function are and which of them dominate others, kept from one look
+// at it to the next. Most passes find nothing in most functions, and the optimizer goes
+// over all of them many times, so it would find the same blocks again and again.
+//
+// The places count from the start of the function, which moves. New code has other blocks:
+// forget those of the old code.
+let env.package.graph.places
+
+let env.package.graph.cells
+
+let env.package.graph.flow
+
+let env.package.graph.idle
+
+// Eight bytes for each function: its first row plus one or 0, in two bytes how many rows
+// it can use, and then how many it has, or 0 if nothing is known.
+let entries := idle.extent
+
+// Twelve bytes for each block: its two places in cells, its number in the order and its
+// dominator, and then how many blocks it dominates.
+let rows         := entries + 8 * places.name_room
+
+let row_room     := 65536
+
+let used         := rows + 12 * row_room
+
+let {pub} extent := used + 4
+
+let entry :=
+  | (f : u32) : u32 -> entries + 8 * f
+
+let {pub} is_kept :=
+  | (b : bytes) (f : u32) : bool -> 0 < cells.load b (entry f + 6)
+
+let {pub} forget :=
+  | (b : bytes) (f : u32) : u32 -> cells.store b (entry f + 6) 0
+
+let {pub} forget_all :=
+  | (b : bytes) : u32 -> (
+    let _ := cells.store4 b used 0;
+    cells.clear b entries rows
+  )
+
+// Keep what flow.lyr found for function f, whose code is at a place.
+let {pub} keep :=
+  | (b : bytes) (f at count : u32) : u32 -> (
+    let first := place_for b f count;
+    let _     := cells.store b (entry f + 6) count;
+    keep_from b at 0 count (rows + 12 * first)
+  )
+
+// Take the rows that the function had, or else new ones. If there are no more, the others
+// lose theirs.
+let place_for :=
+  | (b : bytes) (f count : u32) : u32 -> match cells.load b (entry f + 4) < count with
+    | false -> cells.load4 b (entry f) - 1
+    | true  -> (
+      let first := match row_room - cells.load4 b used < count with
+        | true  -> forget_all b
+        | false -> cells.load4 b used;
+      let _ := cells.store4 b used (first + count);
+      let _ := cells.store4 b (entry f) (first + 1);
+      let _ := cells.store b (entry f + 4) count;
+      first
+    )
+
+let keep_from :=
+  | (b : bytes) (at n count row : u32) : u32 -> match n with
+    | _ when n = count -> 0
+    | _ -> (
+      let start := (flow.start  b n - at) / 2;
+      let last  := (flow.ending b n - at) / 2;
+      let _     := cells.store4 b row (start + 65536 * last);
+      let _     := cells.store4 b (row + 4) (flow.tree   b n);
+      let _     := cells.store4 b (row + 8) (flow.weight b n);
+      keep_from b at (n + 1) count (row + 12)
+    )
+
+// Put the blocks of function f back, whose code is at a place now.
+let {pub} put_back :=
+  | (b : bytes) (f at : u32) : u32 -> (
+    let first := cells.load4 b (entry f) - 1;
+    put_back_from b at 0 (cells.load b (entry f + 6)) (rows + 12 * first)
+  )
+
+let put_back_from :=
+  | (b : bytes) (at n count row : u32) : u32 -> match n with
+    | _ when n = count -> 0
+    | _ -> (
+      let both  := cells.load4 b row;
+      let start := at + 2 * (both % 65536);
+      let last  := at + 2 * (both / 65536);
+      let _     := flow.set b n start last (cells.load4 b (row + 4))
+        (cells.load4 b (row + 8));
+      put_back_from b at (n + 1) count (row + 12)
+    )

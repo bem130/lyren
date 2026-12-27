@@ -1,0 +1,144 @@
+// Write the instructions that only compute a value, for rewrite.lyr. Most of the code that a
+// pass writes again is of this kind, and most of that stays as it is but for the numbers
+// of its operands.
+let env.package.graph.places
+
+let env.package.graph.cells
+
+let env.package.graph.words
+
+let env.package.graph.homes
+
+let env.package.graph.code
+
+let env.package.graph.stand
+
+let env.package.graph.pen
+
+let env.package.graph.pen.(cell, copy, word)
+
+let env.package.graph.reduction
+
+let env.package.graph.shorter
+
+let env.package.graph.graft.(number_of, set_number, to_cell)
+
+// What the new code has of a value: itself, a literal with its number, or
+// nothing, since another value stands for it or nobody needs it.
+let {pub} trace := (
+  | itself
+  | its_number
+  | nothing
+)
+
+let {pub} trace_of :=
+  | (b : bytes) (v : u32) : trace -> match stand.is_live b v with
+    | false -> nothing
+    | true  -> (
+      let to := stand.direct b v;
+      match to with
+        | _ when to = v -> itself
+        | _ -> match stand.meaning_of to with
+          | stand.known       -> its_number
+          | stand.other_value -> nothing
+    )
+
+// Write a literal with the number that a value is known to have.
+let {pub} literal :=
+  | (b : bytes) (v to value : u32) : (u32, u32) -> (
+    let _     := set_number b v value;
+    let known := stand.direct b v;
+    let type  := homes.type b v;
+    let next  := pen.number b (256 * type) (stand.low b known) to;
+    match words.is_wide type with
+      | true  -> (word b (stand.high b known) next, value + 1)
+      | false -> (next, value + 1)
+  )
+
+let {pub} operands :=
+  | (b : bytes) (from last to : u32) : u32 -> match from with
+    | _ when from = last -> to
+    | _ -> cells.load b from |> number_of b |> to_cell b to
+      |> operands b (from + 2) last
+
+// An instruction with one result, which can have become a literal. The next one starts at
+// `last`.
+let {pub} instruction :=
+  | (b : bytes) (at last v to value : u32) : (u32, u32) -> match trace_of b v with
+    | itself     -> same b at last v to value
+    | its_number -> literal b v to value
+    | nothing    -> (to, value)
+
+// The same if the value stays what it is.
+let same :=
+  | (b : bytes) (at last v to value : u32) : (u32, u32) -> (
+    let _    := set_number b v value;
+    let name := cells.load b at;
+    let op   := name % 256;
+    match op with
+      | 0 -> (copy b at last to, value + 1)
+      | _ when shorter.is_never name -> (pair b name (at + 2) (at + 4) to, value + 1)
+      | 5 -> reduction.remainder b at v to value
+      | 7 -> reduction.remainder b at v to value
+      | _ when op < 18 -> match shorter.order_of b at with
+        | shorter.wide -> (pair b name (at + 2) (at + 4) to, value + 1)
+        | shorter.under (place, n)     -> (
+          let _    := set_number b v (value + 1);
+          let test := pen.number b 0 n to |> cell b 16;
+          let half := operands b place (place + 2) test;
+          (cell b value half, value + 2)
+        )
+        | shorter.joined (sum,   x, y) -> (pair b sum x y to, value + 1)
+        | shorter.spread (place, k, n) -> (
+          let _       := set_number b v (value + 3);
+          let factor  := pen.number b 0 k to |> cell b 3;
+          let product := operands b place (place + 2) factor |> cell b value;
+          let rest    := pen.number b 0 n product |> cell b 1;
+          (cell b (value + 1) rest |> cell b (value + 2), value + 4)
+        )
+        | shorter.shifted (shift, place, n) -> (
+          let _     := set_number b v (value + 1);
+          let count := pen.number b 256 n to |> word b 0 |> cell b shift;
+          let whole := operands b place (place + 2) count;
+          (cell b value whole, value + 2)
+        )
+      | 62 -> (copy b at last to, value + 1)
+      | _  -> (cell b name to |> operands b (at + 2) last, value + 1)
+  )
+
+// Write the instructions of this kind from one place on, as far as there are such. Return
+// the first other place there and the value that it can define, then the end of the new
+// code and the value that comes next there.
+let {pub} all :=
+  | (b : bytes) (at v to value : u32) : (u32, u32, u32, u32) -> (
+    let name := cells.load b at;
+    let last := at + get (b, places.lengths + name % 512);
+    match name % 256 with
+      | _ when shorter.is_test name -> match code.operation b last with
+        | 0 -> (
+          let behind := code.after b last;
+          let (middle, from) := instruction b last behind (v + 1) to value;
+          let (end, more)    := instruction b at last v middle from;
+          all b behind (v + 2) end more
+        )
+        | _ -> (
+          let (end, more) := instruction b at last v to value;
+          all b last (v + 1) end more
+        )
+      | _ when words.is_plain (name % 256) -> (
+        let (end, more) := match trace_of b v with
+          | itself     -> same b at last v to value
+          | its_number -> literal b v to value
+          | nothing    -> (to, value);
+        all b last (v + 1) end more
+      )
+      | _                                  -> (at, v, to, value)
+  )
+
+// The operands stand at two places.
+let pair :=
+  | (b : bytes) (name x y to : u32) : u32 -> (
+    let left  := cells.load b x |> number_of b;
+    let right := cells.load b y |> number_of b;
+    pen.three b name left right to
+  )

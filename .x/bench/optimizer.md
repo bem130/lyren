@@ -588,3 +588,43 @@ instruction for the upper 64 bits of a product, so each one is four instructions
 halves and eighteen that add them up. The decimal text of a long number takes a division
 of the whole number for each 19 digits of the text, where Go halves the number again and
 again.
+
+## What a pass before has found · 2026-12-27
+
+The machine is the one above, and the compiler before is the one of `756502b7`. The usual
+order runs 61 passes over each function, and most of them find nothing. `optimize` had found
+the blocks of a function again for each group of passes, and what each value is for every
+pass. Now it [keeps both](../../coda/graph/README.md#files) until the function
+has other code:
+
+- A pass that found nothing leaves the tables for the next one. If it looks at nothing but
+  the function, it does not run again before the code is another.
+- The blocks and which of them dominate others go on a [shelf](../../coda/graph/shelf.lyr)
+  between two groups.
+- The rest is in the walks. A function whose blocks and instructions all stay where they are
+  is [copied with new numbers](../../coda/graph/plain.lyr) in one loop. The verifier asks for
+  the block and the type of an operand at once, and the reader takes a comma and the number
+  behind it as one.
+
+| | Before | After |
+| --- | ---: | ---: |
+| Instructions of `optimize`, map | 206.8 million | 161.8 million |
+| Instructions of `optimize`, splits text | 79.1 million | 62.1 million |
+| Shortest of 60 runs, map | 27.1 ms | 21.3 ms |
+| Shortest of 60 runs, splits text | 12.4 ms | 9.9 ms |
+| Shortest of 21 runs for the three requests of `next_generate` | 155.4 ms | 132.2 ms |
+| All tools of a build, median of 41, map | 64.9 ms | 58.3 ms |
+| All tools of a build, median of 41, splits text | 30.2 ms | 26.8 ms |
+
+A large module gains less. Only a few passes fit into one request there, so to read and to
+print it takes about half of the instructions. `optimize` has 387,059 bytes in place of
+375,517.
+
+The answers are the same, also the passes that a request leaves for the next one: 3,430
+requests from programs and the modules of the tests, 16,000 modules with random mistakes in
+their text, and 36,000 requests with limits so low that functions got their old code back or
+few passes fitted. [Suite 52](../../tests/compiler/coda/graph/README.md#passes) has two of
+those now. No test had passes behind a group that was undone.
+
+One idea did not pay. The front of a function up to its first change could be copied as it
+is, but only a fifth of the code stands there.

@@ -44,6 +44,10 @@ let {pub} copy :=
       let _ := put4 (b, to + 12, get4 (b, from + 12));
       copy b (from + 16) stop (to + 16)
     )
+    | _ when 3 < stop - from  -> (
+      let _ := put4 (b, to, get4 (b, from));
+      copy b (from + 4) stop (to + 4)
+    )
     | _ -> (
       let _ := put (b, to, get (b, from));
       copy b (from + 1) stop (to + 1)

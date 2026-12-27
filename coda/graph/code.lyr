@@ -103,6 +103,11 @@ let {pub} after :=
       | _ -> at + length
   )
 
+// The same for a literal, an operation on words, an action or a charge. The length of these
+// only depends on the operation.
+let {pub} after_fixed :=
+  | (b : bytes) (at : u32) : u32 -> at + get (b, places.lengths + cells.load b at % 512)
+
 // `call`, `spawn` and `call_ref` have a list, and an ending has nothing behind it.
 let after_more :=
   | (b : bytes) (at op : u32) : u32 -> match op with
@@ -128,8 +133,27 @@ let {pub} step :=
     let cell   := cells.load b at;
     let length := get (b, places.lengths + cell % 512);
     match length with
-      | 0 -> (after_more b at (cell % 256), v + defined b at)
+      | 0 -> far_step b at v
       | _ -> (at + length, v + get (b, places.counts + cell % 256))
+  )
+
+let far_step :=
+  | (b : bytes) (at v : u32) : (u32, u32) ->
+    (operation b at |> after_more b at, v + defined b at)
+
+// Go over literals and operations on words, each of which defines one value: the place of
+// the first instruction that is neither, or of the ending, and the value behind them.
+let {pub} past_plain :=
+  | (b : bytes) (at v : u32) : (u32, u32) -> (
+    let cell := cells.load b at;
+    match cell % 256 |> words.is_plain with
+      | false -> (at, v)
+      | true  -> (
+        let length := get (b, places.lengths + cell % 512);
+        match length with
+          | 6 -> past_plain b (at + 6) (v + 1)
+          | _ -> past_plain b (at + length) (v + 1)
+      )
   )
 
 // As many as the results of a `call`, or of a signature for a `call_ref`.
@@ -141,11 +165,17 @@ let given :=
 // The ending of the block whose instruction stands here.
 let {pub} ending :=
   | (b : bytes) (at : u32) : u32 -> (
-    let open := next_open b at;
-    let next := operation b open |> after_more b open;
-    match next with
-      | _ when next = open -> open
-      | _                  -> ending b next
+    let cell   := cells.load b at;
+    let length := get (b, places.lengths + cell % 512);
+    match length with
+      | 0 -> (
+        let next := after_more b at (cell % 256);
+        match next with
+          | _ when next = at -> at
+          | _                -> ending b next
+      )
+      | 6 -> ending b (at + 6)
+      | _ -> ending b (at + length)
   )
 
 // The first instruction from here on that calls or names a function, or the ending. A walk
@@ -155,6 +185,7 @@ let {pub} next_open :=
     let length := get (b, places.lengths + cells.load b at % 512);
     match length with
       | 0 -> at
+      | 6 -> next_open b (at + 6)
       | _ -> next_open b (at + length)
   )
 

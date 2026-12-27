@@ -290,6 +290,59 @@ let {pub} can_follow :=
     | giving        -> false
     | halting       -> false
 
+// Whether a pass that found nothing in a function finds nothing again as long as the code
+// of that function stays. The others ask what the other functions do.
+let {pub} is_lasting :=
+  | (it : pass) : bool -> match it with
+    | folding       -> true
+    | bounding      -> true
+    | cleaning      -> false
+    | sharing       -> true
+    | purifying     -> false
+    | binding       -> true
+    | straightening -> true
+    | charging      -> true
+    | framing       -> false
+    | asking        -> false
+    | forwarding    -> true
+    | checking      -> true
+    | hoisting      -> true
+    | threading     -> true
+    | inlining      -> false
+    | embedding     -> false
+    | moving        -> false
+    | looping       -> true
+    | jumping       -> true
+    | dropping      -> false
+    | giving        -> false
+    | halting       -> false
+
+// Whether a pass changes only functions that call one with a mark.
+let {pub} is_for_calls :=
+  | (it : pass) : bool -> match it with
+    | folding       -> false
+    | bounding      -> false
+    | cleaning      -> false
+    | sharing       -> false
+    | purifying     -> false
+    | binding       -> false
+    | straightening -> false
+    | charging      -> false
+    | framing       -> false
+    | asking        -> false
+    | forwarding    -> false
+    | checking      -> false
+    | hoisting      -> false
+    | threading     -> false
+    | inlining      -> true
+    | embedding     -> true
+    | moving        -> true
+    | looping       -> false
+    | jumping       -> false
+    | dropping      -> false
+    | giving        -> false
+    | halting       -> false
+
 // The change is done or given up.
 let {pub} finish :=
   | (b : bytes) : u32 -> (

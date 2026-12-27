@@ -112,20 +112,9 @@ let packed    := lib (name := "packed",    deps := [stand])
 
 let shorter   := lib (name := "shorter",   deps := [packed])
 
-let graft     := lib (name := "graft",     deps := [names, pen, stand])
-
 let detours   := lib (name := "detours",   deps := [stand])
 
-let reduction := lib (name := "reduction", deps := [graft, pen])
-
 let numbering := lib (name := "numbering", deps := [detours])
-
-let paired    := lib (name := "paired",    deps := [packed, graft])
-
-let rewrite := lib (
-  name := "rewrite",
-  deps := [numbering, interface, reduction, shorter, paired]
-)
 
 let print     := lib (name := "print",     deps := [imports, segments, orders])
 
@@ -134,6 +123,23 @@ let fold      := lib (name := "fold",      deps := [number, shorter])
 let notes     := lib (name := "notes",     deps := [stand, bounds])
 
 let ranges    := lib (name := "ranges",    deps := [fold, notes])
+
+let graft     := lib (name := "graft",     deps := [names, pen, ranges])
+
+let reduction := lib (name := "reduction", deps := [graft, pen])
+
+let paired    := lib (name := "paired",    deps := [packed, graft])
+
+let plain     := lib (name := "plain",     deps := [reduction])
+
+let rewrite := lib (
+  name := "rewrite",
+  deps := [numbering, interface, plain, paired],
+)
+
+let idle      := lib (name := "idle",      deps := [graft])
+
+let shelf     := lib (name := "shelf",     deps := [idle])
 
 let summary   := lib (name := "summary",   deps := [flow, imports])
 
@@ -205,8 +211,8 @@ let {pub} project := package (
     request, number, floats, bounds, state, atomics, clocks, threads, races, run, shape,
     octets, host_call, table, real_ops, atomic_ops, wasm, host_type, library, sections,
     preview1, wasi_start, filled, core_module, stand, interface, given, pen, packed,
-    shorter, graft, detours, numbering, paired, reduction, rewrite, print, fold, notes,
-    ranges,
+    shorter, detours, numbering, print, fold, notes, ranges, graft, paired, reduction,
+    plain, rewrite, idle, shelf,
     summary, ink, wide, helpers, halves, dead, share, pure, inputs, arms, line,
     charges, level, questions, depth, frames, once, loads, checks, hoist, thread,
     inline, embed, move, loop, uncalled, halt, passes,
@@ -233,7 +239,7 @@ let {pub} project := package (
     binary (
       name   := "optimize",
       source := "optimize_main.lyr",
-      deps   := [reader, starts, check, pen, rewrite, print, passes],
+      deps   := [reader, starts, check, rewrite, print, passes, shelf],
     ),
     binary (
       name   := "narrow",

@@ -184,14 +184,12 @@ let bring :=
 // room keep the state: none of them writes flat memory, and if any traps or exhausts the
 // budget the later load never executes.
 let instructions :=
-  | (b : bytes) (n at last v state count found : u32) : u32 -> match at with
-    | _ when at = last -> behind b n last state count found
-    | _ -> (
-      let (next, more) := code.step b at v;
-      match code.operation b at |> words.is_plain with
-        | true  -> instructions b n next last more state count found
-        | false -> other b n at last v state count found
-    )
+  | (b : bytes) (n at last v state count found : u32) : u32 -> (
+    let (here, w) := code.past_plain b at v;
+    match here with
+      | _ when here = last -> behind b n last state count found
+      | _                  -> other b n here last w state count found
+  )
 
 let other :=
   | (b : bytes) (n at last v state count found : u32) : u32 -> (

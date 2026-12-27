@@ -1,5 +1,7 @@
 // Write a function in place of a call to it, for rewrite.lyr. The numbers that the
 // values of the new code get are here too, since both files give them.
+let env.package.graph.places
+
 let env.package.graph.cells
 
 let env.package.graph.words
@@ -10,9 +12,17 @@ let env.package.graph.code
 
 let env.package.graph.stand
 
+let env.package.graph.ranges
+
 let env.package.graph.signatures
 
 let env.package.graph.pen.(cell, copy)
+
+// Four bytes for each value.
+let numbers := ranges.extent
+
+// The room that a tool with these numbers needs.
+let {pub} extent := numbers + 4 * places.value_room
 
 // The new number of the block that is written.
 let {pub} placed := stand.rest + 10
@@ -22,10 +32,15 @@ let {pub} moves := 256
 
 // The new number of each value.
 let {pub} number_of :=
-  | (b : bytes) (v : u32) : u32 -> cells.load b (stand.spare + 2 * stand.carrier b v)
+  | (b : bytes) (v : u32) : u32 -> (
+    let w := stand.direct b v;
+    match w with
+      | _ when w = v -> cells.load4 b (numbers + 4 * v)
+      | _            -> cells.load4 b (numbers + 4 * stand.carrier b v)
+  )
 
 let {pub} set_number :=
-  | (b : bytes) (v n : u32) : u32 -> cells.store b (stand.spare + 2 * v) n
+  | (b : bytes) (v n : u32) : u32 -> cells.store4 b (numbers + 4 * v) n
 
 let {pub} count_up :=
   | (b : bytes) (n count to : u32) : u32 -> match n with

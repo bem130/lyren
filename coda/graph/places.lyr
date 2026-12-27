@@ -68,6 +68,9 @@ let {pub} threads := 184
 
 let {pub} spends  := 185
 
+// The number of values that calls by name gave in the function that was checked last.
+let {pub} given := 188
+
 // The 117 words of the format take fourteen bytes each, see words.lyr.
 let {pub} vocabulary := 192
 

@@ -21,6 +21,10 @@ let env.package.graph.pen
 
 let env.package.graph.pen.(cell, copy, word)
 
+let env.package.graph.plain
+
+let env.package.graph.plain.(literal, operands, trace_of)
+
 let env.package.graph.reduction
 
 let env.package.graph.shorter
@@ -181,27 +185,13 @@ let block :=
     let list  := flow.start b n;
     let first := flow.first_value b n;
     let last  := first + cells.load b list;
-    let types := kept b n first last 0 |> to_cell b to;
-    let (start, next) := inputs b n first last types value;
-    let (body_at, from) := known_inputs b n first last start next;
-    code_of b n (code.after_list b list) last body_at from
+    let count := kept b n first last 0;
+    let (start, next) := cell b count to |> inputs b n first last value;
+    let (body_at, from) := match first + count with
+      | _ when first + count = last -> (start, next)
+      | _                           -> known_inputs b n first last start next;
+    code_of b n (code.after_list b list) (flow.ending b n) last body_at from
   )
-
-// What the new code has of a value: itself, a literal with its number, or
-// nothing, since another value stands for it or nobody needs it.
-let trace := (
-  | itself
-  | its_number
-  | nothing
-)
-
-let trace_of :=
-  | (b : bytes) (v : u32) : trace -> match v with
-    | _ when stand.is_live b v -> match v with
-      | _ when stand.resolve b v = v -> itself
-      | _ when stand.carrier b v = v -> its_number
-      | _                            -> nothing
-    | _                        -> nothing
 
 // Whether an input stays one. The function's own do, unless its callers leave it out.
 let stays_input :=
@@ -210,9 +200,9 @@ let stays_input :=
       | true  -> false
       | false -> true
     | _ -> match trace_of b v with
-      | itself     -> paired.has_input b v
-      | its_number -> false
-      | nothing    -> false
+      | plain.itself     -> paired.has_input b v
+      | plain.its_number -> false
+      | plain.nothing    -> false
 
 let kept :=
   | (b : bytes) (n v last count : u32) : u32 -> match v with
@@ -221,16 +211,16 @@ let kept :=
     | _                        -> kept b n (v + 1) last count
 
 let inputs :=
-  | (b : bytes) (n v last to value : u32) : (u32, u32) -> match v with
+  | (b : bytes) (n v last value to : u32) : (u32, u32) -> match v with
     | _ when v = last -> (to, value)
     | _ when stays_input b n v -> (
       let _ := set_number b v value;
       let type := match paired.is_lower b v with
         | true  -> 1
         | false -> homes.type b v;
-      inputs b n (v + 1) last (cell b type to) (value + 1)
+      cell b type to |> inputs b n (v + 1) last (value + 1)
     )
-    | _                        -> inputs b n (v + 1) last to value
+    | _                        -> inputs b n (v + 1) last value to
 
 // An input with a known value becomes a literal at the start of its block, and one that
 // has the lower half of a word brings both halves.
@@ -239,29 +229,17 @@ let known_inputs :=
     | _ when v = last -> (to, value)
     | _ -> (
       let (next, more) := match trace_of b v with
-        | itself     -> paired.halves b v to value
-        | its_number -> literal b v to value
-        | nothing    -> (to, value);
+        | plain.itself     -> paired.halves b v to value
+        | plain.its_number -> literal b v to value
+        | plain.nothing    -> (to, value);
       known_inputs b n (v + 1) last next more
     )
-
-// Write a literal with the number that a value is known to have.
-let literal :=
-  | (b : bytes) (v to value : u32) : (u32, u32) -> (
-    let _     := set_number b v value;
-    let known := stand.resolve b v;
-    let type  := homes.type b v;
-    let next  := cell b (256 * type) to |> word b (stand.low b known);
-    match words.is_wide type with
-      | true  -> (word b (stand.high b known) next, value + 1)
-      | false -> (next, value + 1)
-  )
 
 // Write instructions up to an ending. If that is a jump to a block which
 // follows it, go on with the code of that block.
 let code_of :=
-  | (b : bytes) (n at v to value : u32) : (u32, u32) -> match at with
-    | _ when at = flow.ending b n -> (
+  | (b : bytes) (n at stop v to value : u32) : (u32, u32) -> match at with
+    | _ when at = stop -> (
       let start := in_front b at to;
       let (mid, more) := stand.hoist_first b n |> hoisted b start value;
       let next := follower b n;
@@ -273,13 +251,23 @@ let code_of :=
         | _ -> (
           let list := flow.start b next;
           let from := flow.first_value b next + cells.load b list;
-          code_of b next (code.after_list b list) from mid more
+          code_of b next (code.after_list b list) (flow.ending b next) from mid more
         )
     )
-    | _ when shorter.gives_way b at (flow.ending b n) -> (
+    | _ when stand.is_in_place b -> (
+      let (here, w, end, more) := plain.all b at v to value;
+      match here with
+        | _ when here = stop -> code_of b n stop stop w end more
+        | _ -> (
+          let (next, some)  := instruction b here w end more;
+          let (behind, new) := code.step b here w;
+          code_of b n behind stop new next some
+        )
+    )
+    | _ when shorter.gives_way b at stop -> (
       let (middle, from) := instruction b (code.after b at) (v + 1) to value;
       let (next, more)   := instruction b at v middle from;
-      code_of b n (code.after b at |> code.after b) (v + 2) next more
+      code_of b n (code.after b at |> code.after b) stop (v + 2) next more
     )
     | _ -> (
       let start := in_front b at to;
@@ -287,7 +275,7 @@ let code_of :=
       let (behind, w)  := code.step b at v;
       match stand.is_cut b n at with
         | true  -> (cell b 26 next, more)
-        | false -> code_of b n behind w next more
+        | false -> code_of b n behind stop w next more
     )
 
 // The charge that a pass puts in front of an instruction or an ending.
@@ -302,8 +290,9 @@ let hoisted :=
   | (b : bytes) (to value item : u32) : (u32, u32) -> match item with
     | 0 -> (to, value)
     | _ -> (
-      let v := item - 1;
-      let (next, more) := simple b (stand.definition b v) v to value;
+      let v  := item - 1;
+      let at := stand.definition b v;
+      let (next, more) := plain.instruction b at (code.after b at) v to value;
       cells.load b (stand.hoist_next + 2 * v) |> hoisted b next more
     )
 
@@ -349,53 +338,11 @@ let rarer_instruction :=
     | words.joining     -> keep_effect b at v to value
     | words.formless    -> (to, value)
 
+// It can have gone to an earlier block.
 let local_simple :=
   | (b : bytes) (at v to value : u32) : (u32, u32) -> match stand.is_hoisted b v with
     | true  -> (to, value)
-    | false -> simple b at v to value
-
-// An instruction with one result, which can have become a literal.
-let simple :=
-  | (b : bytes) (at v to value : u32) : (u32, u32) -> match trace_of b v with
-    | itself     -> (
-      let _    := set_number b v value;
-      let last := code.after b at;
-      let name := cells.load b at;
-      let op   := code.operation b at;
-      match op with
-        | 0  -> (copy b at last to, value + 1)
-        | 62 -> (copy b at last to, value + 1)
-        | 5  -> reduction.remainder b at v to value
-        | 7  -> reduction.remainder b at v to value
-        | _ when op < 18 -> match shorter.order_of b at with
-          | shorter.wide -> (cell b name to |> operands b (at + 2) last, value + 1)
-          | shorter.under (place, n)     -> (
-            let _    := set_number b v (value + 1);
-            let test := cell b 0 to |> word b n |> cell b 16;
-            let half := operands b place (place + 2) test;
-            (cell b value half, value + 2)
-          )
-          | shorter.joined (sum, x, y)   -> (
-            let first := cell b sum to |> operands b x (x + 2);
-            (operands b y (y + 2) first, value + 1)
-          )
-          | shorter.spread (place, k, n) -> (
-            let _       := set_number b v (value + 3);
-            let factor  := cell b 0 to |> word b k |> cell b 3;
-            let product := operands b place (place + 2) factor |> cell b value;
-            let rest    := cell b 0 product |> word b n |> cell b 1;
-            (cell b (value + 1) rest |> cell b (value + 2), value + 4)
-          )
-          | shorter.shifted (shift, place, n) -> (
-            let _     := set_number b v (value + 1);
-            let count := cell b 256 to |> word b n |> word b 0 |> cell b shift;
-            let whole := operands b place (place + 2) count;
-            (cell b value whole, value + 2)
-          )
-        | _              -> (cell b name to |> operands b (at + 2) last, value + 1)
-    )
-    | its_number -> literal b v to value
-    | nothing    -> (to, value)
+    | false -> plain.instruction b at (code.after b at) v to value
 
 // An action stays, and so does the number that it may define. A settled action
 // (a check that never fails or a forwarded load) or a load with a known number goes.
@@ -411,7 +358,7 @@ let action_with :=
   | (b : bytes) (at v count to value : u32) : (u32, u32) -> (
     let _     := number_results b v count value;
     let start := cell b (cells.load b at) to;
-    (operands b (at + 2) (code.after b at) start, value + count)
+    (operands b (at + 2) (code.after_fixed b at) start, value + count)
   )
 
 // Atomic forms, spawn and join stay even when no result is read. Copy the
@@ -429,16 +376,10 @@ let keep_effect :=
 // `enter` and `leave` have the sum 73.
 let charge :=
   | (b : bytes) (at to value : u32) : (u32, u32) -> match stand.charge_of b at with
-    | stand.charge_stays     -> (copy b at (code.after b at) to, value)
+    | stand.charge_stays     -> (copy b at (code.after_fixed b at) to, value)
     | stand.charge_gone      -> (to, value)
     | stand.charge_changed n -> (cell b (cells.load b at) to |> word b n, value)
     | stand.charge_turned  n -> (cell b (73 - cells.load b at) to |> word b n, value)
-
-let operands :=
-  | (b : bytes) (from last to : u32) : u32 -> match from with
-    | _ when from = last -> to
-    | _ -> cells.load b from |> number_of b |> to_cell b to
-      |> operands b (from + 2) last
 
 let list_of :=
   | (b : bytes) (list to : u32) : u32 ->
@@ -477,10 +418,12 @@ let same_reference :=
 
 // What a call still gives to function g.
 let given_list :=
-  | (b : bytes) (g list to : u32) : u32 -> (
-    let count := cells.load b list;
-    cell b (count_given b g count 0) to |> given_from b g (list + 2) 0 count
-  )
+  | (b : bytes) (g list to : u32) : u32 -> match interface.is_active b with
+    | false -> list_of b list to
+    | true  -> (
+      let count := cells.load b list;
+      cell b (count_given b g count 0) to |> given_from b g (list + 2) 0 count
+    )
 
 let count_given :=
   | (b : bytes) (g left count : u32) : u32 -> match left with

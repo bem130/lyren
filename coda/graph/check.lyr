@@ -144,7 +144,8 @@ let {pub} function :=
 // nothing was refused.
 let {pub} examine :=
   | (b : bytes) (at : u32) : u32 -> (
-    let _     := cells.store b places.refusal 0;
+    let _     := cells.store  b places.refusal 0;
+    let _     := cells.store4 b places.given   0;
     let _     := cells.store b places.at_function (cells.load b at);
     let count := code.blocks b at |> cells.load b;
     let next  := flow.survey b at;
@@ -217,8 +218,16 @@ let body :=
         let _ := refuse b 9;
         values
       )
-      | _ -> instruction b n at values
-        |> body b owner n (code.after b at) stop (index + 1)
+      | _ -> (
+        let op := code.operation b at;
+        match op with
+          | 0 -> define b n (code.type b at) values
+            |> body b owner n (code.after_fixed b at) stop (index + 1)
+          | _ when op < 18 -> pair b n at op values
+            |> body b owner n (at + 6) stop (index + 1)
+          | _ -> rarer_instruction b n at op values
+            |> body b owner n (code.after b at) stop (index + 1)
+      )
   )
 
 let define :=
@@ -248,16 +257,15 @@ let define_types :=
 let seen :=
   | (b : bytes) (n values at : u32) : u32 -> (
     let value := cells.load b at;
+    let both  := homes.both b value;
+    let home  := both % 65536;
     let _     := match value with
-      | _ when value < values -> (
-        let home := homes.block b value;
-        match home with
-          | _ when home = n                -> 0
-          | _ when flow.dominates b home n -> 0
-          | _                              -> refuse b 1
-      )
+      | _ when value < values -> match home with
+        | _ when home = n                -> 0
+        | _ when flow.dominates b home n -> 0
+        | _                              -> refuse b 1
       | _                     -> refuse b 1;
-    homes.type b value
+    both / 65536
   )
 
 let expect :=
@@ -283,16 +291,7 @@ let expect_types :=
 let callee :=
   | (b : bytes) (at : u32) : u32 -> cells.load b (at + 2) |> names.code b
 
-// Return the number of values after the instruction.
-let instruction :=
-  | (b : bytes) (n at values : u32) : u32 -> (
-    let op := code.operation b at;
-    match op with
-      | 0              -> define b n (code.type b at) values
-      | _ when op < 18 -> pair b n at op values
-      | _              -> rarer_instruction b n at op values
-  )
-
+// Two words of one type. Return the number of values after the instruction, as those below.
 let pair :=
   | (b : bytes) (n at op values : u32) : u32 -> (
     let type := seen b n values (at + 2);
@@ -310,12 +309,16 @@ let rarer_instruction :=
       | _ when words.is_call op   -> (
         let target := callee b at;
         let _      := expect_list b n values (code.inputs b target) (at + 4);
-        define_list b n (code.results b target) values
+        let next   := define_list b n (code.results b target) values;
+        let _      := cells.load4 b places.given + next - values
+          |> cells.store4 b places.given;
+        next
       )
       | _ when words.is_charge op -> (
         let _ := has_stated b op;
         values
       )
+      | _ when is_acting op -> action b n at op values
       | _ when words.is_single op -> (
         let type := words.single_type op;
         let _    := expect b n values type (at + 2);
@@ -324,6 +327,12 @@ let rarer_instruction :=
       )
       | _                         -> rarest_instruction b n at values
 
+// Most of those that are neither a word's operation nor a call read or write the memory.
+let is_acting :=
+  | (op : u32) : bool -> match op with
+    | _ when op < 38 -> op - 27 < 8
+    | _              -> op < 46
+
 let rarest_instruction :=
   | (b : bytes) (n at values : u32) : u32 -> match code.form b at with
     | words.literal   -> values
@@ -331,7 +340,7 @@ let rarest_instruction :=
     | words.single    -> values
     | words.calling   -> values
     | words.charging  -> values
-    | words.acting    -> action b n at values
+    | words.acting    -> values
     | words.on_floats -> on_floats b n at values
     | words.referring -> refer b n at values
     | words.calling_ref -> (
@@ -460,10 +469,9 @@ let same_type :=
     )
 
 let action :=
-  | (b : bytes) (n at values : u32) : u32 -> (
-    let op := code.operation b at;
-    let _  := has_stated b op;
-    let _  := code.after b at |> takes b n values op 0 (at + 2);
+  | (b : bytes) (n at op values : u32) : u32 -> (
+    let _ := has_stated b op;
+    let _ := code.after_fixed b at |> takes b n values op 0 (at + 2);
     match code.defined b at with
       | 0 -> values
       | _ -> define b n (words.given_type op) values

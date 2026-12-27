@@ -51,6 +51,19 @@ let {pub} function :=
     (next, sum + (next - at) / 2)
   )
 
+// The same work for a function that check.lyr went over last. If the module has no
+// signature, that knows what the calls gave, so nobody has to look at the code again.
+let {pub} checked :=
+  | (b : bytes) (at next : u32) : u32 -> match signatures.has_any b with
+    | true  -> (
+      let (_, sum) := function b at;
+      sum
+    )
+    | false -> (
+      let count := code.blocks b at |> cells.load b;
+      cells.load4 b places.given + block_cost * count + (next - at) / 2
+    )
+
 // Most modules have no signature, and then nobody has to look at the types.
 let types :=
   | (b : bytes) (list : u32) : u32 -> match signatures.has_any b with

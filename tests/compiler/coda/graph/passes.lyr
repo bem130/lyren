@@ -5,7 +5,8 @@
 // of atomics.txt and of threads.txt that ends has to give the same answer after the passes.
 // The lines of steps.txt say how long the compiled code runs before and after them.
 //
-// bounds.lyr checks what the passes know about results. sweep.txt runs each
+// bounds.lyr checks what the passes know about results, and kept.lyr what stays known
+// about a function from one pass to the next. sweep.txt runs each
 // operation on 8-bit inputs. Eleven optimizers with a mistake show that the
 // suite notices one. At last it compares the interpreter with the engine on
 // generated modules, before and after the passes.
@@ -17,6 +18,8 @@ let main :=
     let _      := in_child dir "tools"  built;
     let _      := in_child dir "bounds" bounded;
     let _      := show "the bounds leave out no result of 17 operations\n";
+    let _      := in_child dir "kept" shelved;
+    let _      := show "functions got their blocks back from a full shelf\n";
     let passes := every_line dir (graph_file "passes.txt") rewritten;
     let _      := report passes " requests got their answers from the passes\n";
     let _      := every_line dir (graph_file "runs.txt")       unchanged;
@@ -45,6 +48,7 @@ let main :=
     let _      := in_child dir "wrong_state" reread;
     let _      := in_child dir "wrong_check" rechecked;
     let _      := show "a wrong rule was noticed, and invalid graphs dropped\n";
+    let _      := in_child dir "little_work" paid;
     let _      := every_seed dir "tame " generated 1 40;
     let _      := every_seed dir "wild " generated 1 40;
     show "80 generated modules ran the same way in four forms\n"
@@ -53,6 +57,7 @@ let main :=
 let task := (
   | built
   | bounded
+  | shelved
   | rewritten
   | unchanged
   | counted
@@ -68,6 +73,7 @@ let task := (
   | held
   | reread
   | rechecked
+  | paid
   | generated
 )
 
@@ -75,6 +81,7 @@ let answer_line :=
   | (dir line : bytes) (use : task) : u32 -> match use with
     | built     -> build_tools dir
     | bounded   -> observe dir (append_bytes dir "bounds") (alloc 0) 0 (alloc 0)
+    | shelved   -> observe dir (append_bytes dir "kept") (alloc 0) 0 "204\n"
     | rewritten -> rewrite_line dir line
     | unchanged -> keep_line dir line
     | counted   -> step_line dir line
@@ -90,6 +97,7 @@ let answer_line :=
     | held      -> drop_loop   dir line
     | reread    -> notice_load dir line
     | rechecked -> notice_join dir line
+    | paid      -> leave_rest  dir line
     | generated -> compare_line dir line
 
 let build_tools :=
@@ -98,6 +106,7 @@ let build_tools :=
     let _     := build_graph dir "compile";
     let _     := build_wide dir "coda/graph/optimize_main.lyr" "optimize";
     let _     := build_tool dir (graph_file "bounds.lyr") "bounds";
+    let _     := build_wide dir (graph_file "kept.lyr") "kept";
     let _     := build_rows dir;
     let _     := modules_of_numbers dir;
     let _     := build_writer dir "limits";
@@ -212,8 +221,8 @@ let notice_rule :=
 // code has to stay.
 let drop_graph :=
   | (dir name : bytes) : u32 -> (
-    let old   := "(stand.spare + 2 * v) n";
-    let _     := build_edited dir name old "(stand.spare + 2 * v) (n + 1)";
+    let old   := "(numbers + 4 * v) n";
+    let _     := build_edited dir name old "(numbers + 4 * v) (n + 1)";
     let input := module_path dir "joins";
     let exe   := append_bytes dir name;
     let whole := with_request dir "report dead" input;
@@ -282,13 +291,19 @@ let notice_depth :=
   )
 
 // One function without a charge is too large to be changed here. Others leave it less room
-// than before, so none may change.
+// than before, so none may change. What the passes of that group found out about the new
+// functions says nothing about the old ones, so the passes behind it do as without them.
 let drop_all :=
   | (dir name : bytes) : u32 -> (
     let _     := build_edited dir name "most_code   := 131072" "most_code   := 60";
     let input := module_path dir "shallow";
     let whole := with_request dir "write frames" input;
-    load input |> observe_file dir (append_bytes dir name) whole 0
+    let exe   := append_bytes dir name;
+    let _     := load input |> observe_file dir exe whole 0;
+    let next  := module_path dir "followed";
+    let _     := optimized dir name "write dead line dead" next "led.json";
+    let again := with_request dir "write frames line line dead line dead" next;
+    append_bytes dir "led.json" |> load |> observe_file dir exe again 0
   )
 
 // If a block behind a loop needs a value of its first block, the function stays as it was.
@@ -324,6 +339,16 @@ let notice_join :=
     let _    := optimized dir name "write checks" from "led.json";
     let new  := append_bytes dir "led.json";
     must_run dir new "100 negative 65533" "return 131062\n"
+  )
+
+// With less work for a request a small module shows what new code costs. The words of a
+// signature count too, so `dead` has to wait for the next request.
+let leave_rest :=
+  | (dir name : bytes) : u32 -> (
+    let _     := build_edited dir name "most_work := 72000000" "most_work := 20000";
+    let input := module_path dir "through";
+    let whole := with_request dir "some embed uncalled move embed uncalled dead" input;
+    answer_starts dir (append_bytes dir name) whole "some dead\n{"
   )
 
 let build_edited :=

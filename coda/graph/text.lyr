@@ -15,7 +15,12 @@ let {pub} peek :=
 
 // Count the bytes of a token, then find the byte after it and its spaces.
 let {pub} next :=
-  | (b : bytes) (count : u32) : u32 -> settle b count (read 0)
+  | (b : bytes) (count : u32) : u32 -> (
+    let x := read 0;
+    match x - 33 < 223 with
+      | true  -> arrive b count x
+      | false -> settle b count x
+  )
 
 let settle :=
   | (b : bytes) (count x : u32) : u32 -> match x with
@@ -117,7 +122,21 @@ let {pub} after_item :=
 // of the format needs an escape.
 let {pub} string :=
   | (b : bytes) : u32 -> match peek b with
-    | 34 -> letters b 0 0 (read 0)
+    | 34 -> letters b 1 0 0 (read 0)
+    | _  -> refuse b 1
+
+// The same behind the bracket that opens a list.
+let {pub} first_string :=
+  | (b : bytes) : u32 -> match peek b with
+    | 91 -> (
+      let x := read 0;
+      match x with
+        | 34 -> letters b 2 0 0 (read 0)
+        | _  -> (
+          let _ := settle b 1 x;
+          string b
+        )
+    )
     | _  -> refuse b 1
 
 // A required field has a known spelling. Match it as it arrives, without
@@ -145,25 +164,26 @@ let {pub} expected :=
 // the unknown field or type. Its spelling and hash will not be used.
 let {pub} mismatch :=
   | (b : bytes) (n x code : u32) : u32 -> (
-    let _ := letters b n 0 x;
+    let _ := letters b 1 n 0 x;
     refuse b code
   )
 
+// The first letter stands after so many bytes of the token.
 let letters :=
-  | (b : bytes) (n hash x : u32) : u32 -> match x with
+  | (b : bytes) (front n hash x : u32) : u32 -> match x with
     | _ when is_letter x n -> (
       let _ := match n with
-        | 96 -> refuse_after b 97 2
+        | 96 -> refuse_after b (front + 96) 2
         | _  -> put (b, places.string + n, x);
-      letters b (n + 1) (hash * 37 + x) (read 0)
+      letters b front (n + 1) (hash * 37 + x) (read 0)
     )
     | 34 when 0 < n -> (
       let _ := put (b, places.string + n, 0);
       // The next two cells hold the length and the low half of the hash.
       let _ := cells.store4 b places.string_size (n + 65536 * hash);
-      next b (n + 2)
+      next b (front + n + 1)
     )
-    | _             -> refuse_after b (n + 1) 2
+    | _             -> refuse_after b (front + n) 2
 
 // The first letter of a name is one of the alphabet.
 let is_letter :=
@@ -207,6 +227,21 @@ let fits :=
     | _ when n = tenth -> digit < last + 1
     | _                -> false
 
+// A comma and an integer without a sign. Most texts have no space between them, and then
+// both are one token.
+let next_digits :=
+  | (b : bytes) (tenth last : u32) : u32 -> match peek b with
+    | 44 -> (
+      let x := read 0;
+      match x with
+        | _ when x - 48 < 10 -> digits b tenth last 1 x
+        | _ -> (
+          let _ := settle b 1 x;
+          peek b |> digits b tenth last 0
+        )
+    )
+    | _  -> refuse b 1
+
 // The word of a signed number from -2147483648 to 2147483647.
 let {pub} signed :=
   | (b : bytes) : u32 -> match peek b with
@@ -215,12 +250,30 @@ let {pub} signed :=
 
 // A number from 0 to 2147483647.
 let {pub} amount :=
-  | (b : bytes) : u32 -> (
-    let n := peek b |> digits b 214748364 8 0;
-    match n with
-      | 2147483648 -> refuse b 3
-      | _          -> n
-  )
+  | (b : bytes) : u32 -> peek b |> digits b 214748364 8 0 |> within_amount b
+
+let within_amount :=
+  | (b : bytes) (n : u32) : u32 -> match n with
+    | 2147483648 -> refuse b 3
+    | _          -> n
+
+// Both behind a comma.
+let {pub} next_signed :=
+  | (b : bytes) : u32 -> match peek b with
+    | 44 -> (
+      let x := read 0;
+      match x with
+        | 45                 -> 0 - digits b 214748364 8 2 (read 0)
+        | _ when x - 48 < 10 -> digits b 214748364 8 1 x |> within_amount b
+        | _ -> (
+          let _ := settle b 1 x;
+          signed b
+        )
+    )
+    | _  -> refuse b 1
+
+let {pub} next_amount :=
+  | (b : bytes) : u32 -> next_digits b 214748364 8 |> within_amount b
 
 // A number from 0 to 4294967295.
 let {pub} address :=
@@ -230,6 +283,15 @@ let {pub} address :=
 let {pub} index :=
   | (b : bytes) : u32 -> (
     let n := peek b |> digits b 214748364 8 0;
+    match n with
+      | _ when n < 65536 -> n
+      | _                -> refuse b 7
+  )
+
+// The same behind a comma.
+let {pub} next_index :=
+  | (b : bytes) : u32 -> (
+    let n := next_digits b 214748364 8;
     match n with
       | _ when n < 65536 -> n
       | _                -> refuse b 7

@@ -397,6 +397,10 @@ from a list of ten numbers, and all numbers of the list between them. It
 finds bounds that leave out a number, not those that are wider than they
 have to be. What takes the place of an operation has to be its result.
 
+[kept.lyr](kept.lyr) puts the blocks of 48 functions on the
+[shelf](../../../../coda/graph/README.md#files), which has no room for all of
+them, and compares what comes back with what it had put there.
+
 The suite also builds the optimizer with eleven mistakes. One makes `x - 0` give
 0, and the sweep has to notice it. The second counts new values wrongly. The
 verifier has to refuse that code, and the old code has to stay. The third takes
@@ -405,10 +409,15 @@ Two are in `thread`. One takes the wrong way at a switch, which a run notices. T
 other lets an edge pass a value that is needed behind it, and the verifier refuses that.
 Three are in `frames`. One forgets what an `enter` in front of a question takes and one
 what the callers have taken, and runs notice both. One changes no function above 60
-bytes, and then no other one may change. One is in `once`, which moves a question
+bytes, and then no other one may change. The passes behind it have to do then what they do
+without it. One is in `once`, which moves a question
 although its first block has a value that is needed behind the loop, and the verifier
 refuses that. Runs notice the last two. In `loads` a loop starts with the memory in front
 of it, and in `checks` one check stands for two and asks only for its own.
+
+One more has no mistake, but less work for a request. There a small module shows that the
+[price](../../../../coda/graph/README.md#size-of-a-request) of new code counts the words of
+its signatures.
 
 ### Steps
 

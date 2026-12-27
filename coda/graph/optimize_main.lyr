@@ -41,7 +41,9 @@ let env.package.graph.rewrite
 
 let env.package.graph.print
 
-let env.package.graph.ranges
+let env.package.graph.idle
+
+let env.package.graph.shelf
 
 let env.package.graph.passes
 
@@ -93,12 +95,15 @@ let limit := line + line_room
 
 let span  := stand.rest + 16
 
+// The work for the function at hand after its last change.
+let effort := stand.rest + 36
+
 // Price reserved for rewriting and verifying functions that did not change.
 let saved := stand.rest + 28
 
 // A function goes back and forth between its new place and this one while several passes
 // change it.
-let scratch := ranges.extent
+let scratch := shelf.extent
 
 // A byte for each one of the line: the number of the pass whose word begins there.
 let numbers := scratch + most_code
@@ -233,8 +238,10 @@ let name_passes :=
     | _                  -> 0
 
 let named :=
-  | (b : bytes) (word : u32) : passes.pass ->
-    get (b, numbers + (word - line)) |> passes.numbered
+  | (b : bytes) (word : u32) : passes.pass -> number b word |> passes.numbered
+
+let number :=
+  | (b : bytes) (word : u32) : u32 -> get (b, numbers + (word - line))
 
 // The base price covers the general dominator algorithm. Small functions
 // usually take the short path in flow.analyse. Count only the cells and
@@ -304,6 +311,8 @@ let stay_right :=
 // The functions are those from before the passes again.
 let go_back :=
   | (b : bytes) (at stop : u32) : u32 -> (
+    let _ := idle.forget_all b;
+    let _ := shelf.forget_all b;
     let _ := starts.find b at stop;
     starts.count b |> starts.place_names b
   )
@@ -409,10 +418,7 @@ let functions :=
             | _                -> cells.copy b from stop to;
           let more := match from with
             | _ when from = at -> load
-            | _ -> (
-              let (_, new) := work.function b to;
-              new
-            );
+            | _                -> cells.load4 b effort;
           let _ := starts.set b made to more;
           functions b kind word behind (k + 1) end (made + 1) (sum + more)
         )
@@ -437,62 +443,137 @@ let through :=
   | (b : bytes) (kind : output) (f word behind at next to : u32) : (u32, u32) ->
     match passes.is_reading (named b word) with
       | false -> (at, next)
-      | true  -> (
-        let _ := look_at b at;
-        run b kind f word behind at next to scratch
-      )
+      | true  -> run b kind f word behind at next to scratch others
 
 // Find the blocks of a function that was checked before.
 let look_at :=
-  | (b : bytes) (at : u32) : u32 -> (
-    let _ := flow.survey b at;
-    code.blocks b at |> cells.load b |> flow.analyse b
-  )
+  | (b : bytes) (f at : u32) : u32 -> match shelf.is_kept b f with
+    | true  -> shelf.put_back b f at
+    | false -> (
+      let _ := flow.survey b at;
+      code.blocks b at |> cells.load b |> flow.analyse b
+    )
 
-// The tables are those of the function as it is now. New code goes to one of two places
-// in turn.
+// What the tables say about the function at hand: nothing, where its blocks are, or what
+// each pass starts with, too.
+let tables := (
+  | others
+  | its_blocks
+  | its_values
+)
+
+// New code goes to one of two places in turn. Most functions have nothing to do for most
+// passes, and then nobody needs the tables either.
 let run :=
-  | (b : bytes) (kind : output) (f word behind at next to spare : u32) : (u32, u32) ->
-    match word with
-      | _ when word = behind -> (at, next)
+  | (b : bytes) (kind : output) (f word behind at next to spare : u32) (has : tables)
+    : (u32, u32) -> match word with
+      | _ when word = behind -> (
+        let _ := keep_blocks b f at has;
+        (at, next)
+      )
       | _ -> (
-        let it := named b word;
-        let (how, count, end) := function b it at next to;
-        let _    := report b kind word f how count;
+        let it   := named b word;
         let rest := after b word;
-        match how with
-          | unchanged -> (
-            let _ := match kind with
-              | next_request -> save_work b it at next
-              | changes      -> 0
-              | new_module   -> 0;
-            run b kind f rest behind at next to spare
+        match is_idle b it f (number b word) at next with
+          | true  -> (
+            let _ := keep_saving b kind it at next;
+            run b kind f rest behind at next to spare has
           )
-          | changed   -> run b kind f rest behind to end spare to
-          | refused   -> (
-            let _ := passes.keep_code b it f;
-            let _ := look_at b at;
-            run b kind f rest behind at next to spare
-          )
-          | too_large -> (
-            let _ := passes.keep_code b it f;
-            run b kind f rest behind at next to spare
+          | false -> (
+            let (how, count, end) := function b it f at next to has;
+            let _ := report b kind word f how count;
+            match how with
+              | unchanged -> (
+                let _ := note_idle b it f (number b word);
+                let _ := keep_saving b kind it at next;
+                run b kind f rest behind at next to spare its_values
+              )
+              | changed   -> (
+                let _ := weigh b to end |> cells.store4 b effort;
+                let _ := idle.forget b f;
+                let _ := shelf.forget b f;
+                run b kind f rest behind to end spare to (after_change b)
+              )
+              | refused   -> (
+                let _ := passes.keep_code b it f;
+                run b kind f rest behind at next to spare others
+              )
+              | too_large -> (
+                let _ := passes.keep_code b it f;
+                run b kind f rest behind at next to spare others
+              )
           )
       )
+
+// The work for new code, right after the verifier went over it.
+let weigh :=
+  | (b : bytes) (at next : u32) : u32 -> match passes.is_whole b with
+    | false -> work.checked b at next
+    | true  -> (
+      let (_, sum) := work.function b at;
+      sum
+    )
+
+// Nobody has looked at the new code by itself if only the module as a whole can be right.
+let after_change :=
+  | (b : bytes) : tables -> match passes.is_whole b with
+    | true  -> others
+    | false -> its_blocks
+
+// The next passes for this function come after those for the others.
+let keep_blocks :=
+  | (b : bytes) (f at : u32) (has : tables) : u32 -> match has with
+    | others     -> 0
+    | its_blocks -> keep_new b f at
+    | its_values -> keep_new b f at
+
+let keep_new :=
+  | (b : bytes) (f at : u32) : u32 -> match shelf.is_kept b f with
+    | true  -> 0
+    | false -> code.blocks b at |> cells.load b |> shelf.keep b f at
+
+// Whether a pass is sure to change nothing in function f, by what it found the last time or
+// by the calls there.
+let is_idle :=
+  | (b : bytes) (it : passes.pass) (f n at next : u32) : bool ->
+    match next - at < most_code with
+      | false -> false
+      | true  -> match n with
+        | _ when passes.is_lasting it   -> idle.is_noted b f n
+        | _ when passes.is_for_calls it -> idle.calls_unmarked b at
+        | _                             -> false
+
+let note_idle :=
+  | (b : bytes) (it : passes.pass) (f n : u32) : u32 -> match passes.is_lasting it with
+    | true  -> idle.note b f n
+    | false -> 0
+
+let keep_saving :=
+  | (b : bytes) (kind : output) (it : passes.pass) (at next : u32) : u32 ->
+    match kind with
+      | next_request -> save_work b it at next
+      | changes      -> 0
+      | new_module   -> 0
 
 // Return how a function fared, how many changes there were, and the place after its new
 // code.
 let function :=
-  | (b : bytes) (it : passes.pass) (at next to : u32) : (outcome, u32, u32) ->
-    match next - at with
+  | (b : bytes) (it : passes.pass) (f at next to : u32) (has : tables)
+    : (outcome, u32, u32) -> match next - at with
       | _ when next - at < most_code -> (
-        let _     := stand.begin b at;
+        let _ := match has with
+          | others     -> look_at b f at |> begin b at
+          | its_blocks -> stand.begin b at
+          | its_values -> stand.start_over b;
         let count := passes.find b it at;
         match count with
           | 0 -> (unchanged, 0, to)
           | _ -> attempt b at to count
       )
       | _                            -> (too_large, 0, to)
+
+let begin :=
+  | (b : bytes) (at _ : u32) : u32 -> stand.begin b at
 
 // The new code only stays if the verifier accepts it.
 let attempt :=

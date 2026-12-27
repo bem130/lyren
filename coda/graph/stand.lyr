@@ -36,14 +36,14 @@ let literal_count := places.own + 122880
 
 let start         := places.own + 122884
 
-// 1 if a tail call to itself becomes a jump, 2 for a reduction. Then 1 if any instruction
-// was hoisted to an earlier block, 1 if detours.lyr has edges that pass blocks, and 1 if
-// charges can stand in front of other instructions.
+// 1 if a tail call to itself becomes a jump, 2 for a reduction. Then 1 if detours.lyr has
+// edges that pass blocks, 1 if any instruction was hoisted to an earlier block, and 1 if
+// charges can stand in front of other instructions or a block ends early.
 let loops    := places.own + 122888
 
-let hoisted  := places.own + 122889
+let detoured := places.own + 122889
 
-let detoured := places.own + 122890
+let hoisted  := places.own + 122890
 
 let fronted  := places.own + 122891
 
@@ -84,7 +84,8 @@ let {pub} meaning := (
   | known
 )
 
-let direct :=
+// The same as far as it was said.
+let {pub} direct :=
   | (b : bytes) (v : u32) : u32 -> cells.load b (table + 4 * v)
 
 // Whether v still stands for itself. Only the first link matters here.
@@ -179,6 +180,7 @@ let {pub} set_way :=
 let {pub} cut :=
   | (b : bytes) (n at : u32) : u32 -> (
     let _ := put (b, block_row n + 5, 1);
+    let _ := put (b, fronted, 1);
     set_way b n at
   )
 
@@ -231,6 +233,10 @@ let {pub} only_edge :=
     edge
   )
 
+// Whether every instruction that stays stands where it stood, with nothing new around it.
+let {pub} is_in_place :=
+  | (b : bytes) : bool -> cells.load4 b loops < 65536
+
 let {pub} is_loop :=
   | (b : bytes) : bool -> get (b, loops) = 1
 
@@ -269,14 +275,19 @@ let {pub} begin :=
   | (b : bytes) (at : u32) : u32 -> (
     let _     := cells.store4 b start at;
     let _     := cells.store4 b literal_count 0;
-    let _     := put (b, loops,    0);
-    let _     := put (b, hoisted,  0);
-    let _     := put (b, detoured, 0);
-    let _     := put (b, fronted,  0);
-    let _     := put (b, pairs,    0);
+    let _     := start_over b;
     let count := code.blocks b at |> cells.load b;
     let _     := flow.ending b (count - 1) |> forget b;
     blocks b 0 count 0 |> cells.store b places.value_count
+  )
+
+// A pass that finds nothing to change leaves each value standing for itself and each
+// block and charge as it was. It may only have marked the function for what it was going
+// to do. Without these marks the next pass can start.
+let {pub} start_over :=
+  | (b : bytes) : u32 -> (
+    let _ := put (b, pairs, 0);
+    cells.store4 b loops 0
   )
 
 let settled_at :=
@@ -447,24 +458,52 @@ let define_all :=
       |> define_all b n (at + 2) stop index
 
 let instructions :=
-  | (b : bytes) (n at stop v : u32) : u32 -> match at with
-    | _ when at = stop -> v
-    | _ -> (
-      let cell := cells.load b at;
-      let type := get (b, places.gifts + cell % 1024);
-      match type with
-        | _ when type = words.no_value ->
-          instructions b n (at + get (b, places.lengths + cell % 512)) stop v
-        | _ when type < words.no_value -> (
-          let next := define b n (index_of b at) type v;
-          let _    := match cell % 256 with
-            | 0 -> code.high b at |> set_literal b v (cells.load4 b (at + 2))
-            | _ -> 0;
-          instructions b n (at + get (b, places.lengths + cell % 512)) stop next
-        )
-        | _ -> others b n (index_of b at) at v
-          |> instructions b n (code.after b at) stop
-    )
+  | (b : bytes) (n at stop v : u32) : u32 -> (
+    let (here, w) := usual_ones b n at v;
+    match here with
+      | _ when here = stop -> w
+      | _ -> others b n (index_of b here) here w
+        |> instructions b n (code.after b here) stop
+  )
+
+// Go over instructions whose operation says which value they define, up to another or the
+// ending. A literal has a row from the start if there is room for one. The loop calls
+// nothing, so all that it needs stays in registers.
+let usual_ones :=
+  | (b : bytes) (n at v : u32) : (u32, u32) -> (
+    let cell   := cells.load b at;
+    let length := get (b, places.lengths + cell % 512);
+    let type   := get (b, places.gifts   + cell % 1024);
+    match type with
+      | _ when length = 0            -> (at, v)
+      | _ when type = words.no_value -> usual_ones b n (at + length) v
+      | _ when type < words.no_value -> (
+        let own := match cell % 256 with
+          | 0 -> (
+            let count := cells.load4 b literal_count;
+            let row   := literals + 8 * count;
+            let top   := match words.is_wide type with
+              | true  -> cells.load4 b (at + 6)
+              | false -> 0;
+            match count with
+              | _ when count = literal_room -> v
+              | _ -> (
+                let _ := cells.store4 b literal_count (count + 1);
+                let _ := cells.store4 b row (cells.load4 b (at + 2));
+                let _ := cells.store4 b (row + 4) top;
+                base + count
+              )
+          )
+          | _ -> v;
+        let _ := cells.store4 b (table + 4 * v) (own + 65536 * index_of b at);
+        let _ := homes.set b v n type;
+        let _ := mark_live b v;
+        match length with
+          | 6 -> usual_ones b n (at + 6) (v + 1)
+          | _ -> usual_ones b n (at + length) (v + 1)
+      )
+      | _                            -> (at, v)
+  )
 
 let index_of :=
   | (b : bytes) (at : u32) : u32 -> (at - cells.load4 b start) / 2

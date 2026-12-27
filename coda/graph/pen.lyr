@@ -35,6 +35,23 @@ let {pub} cell :=
       at
     )
 
+// Three cells at once. If the last one has space, the others do.
+let {pub} three :=
+  | (b : bytes) (x y z at : u32) : u32 -> match at with
+    | _ when at + 6 < cells.load4 b stop -> (
+      let _ := cells.store4 b at (x + 65536 * y);
+      let _ := cells.store4 b (at + 4) z;
+      at + 6
+    )
+    | _ -> (
+      let _ := give_up b;
+      at
+    )
+
+// A cell and the two of a number.
+let {pub} number :=
+  | (b : bytes) (x n at : u32) : u32 -> three b x (n % 65536) (n / 65536) at
+
 let {pub} word :=
   | (b : bytes) (n at : u32) : u32 -> cell b (n % 65536) at |> cell b (n / 65536)
 
