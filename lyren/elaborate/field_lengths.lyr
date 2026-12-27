@@ -10,9 +10,9 @@
 // sized_floor, as that of a name.
 
 // How many rows are in use, and then the node and the step of each.
-let field_count := 747936
+let field_count := 1010080
 
-let field_rows  := 747940
+let field_rows  := 1010084
 
 let field_limit := 8
 
