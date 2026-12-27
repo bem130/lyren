@@ -82,3 +82,14 @@ once_on_none.lyr:15:25  error[E49] Usage contract violated
   |                         ^
   = help: Use an @ 0 input only in types and an @ 1 input exactly once.
 [1]
+$ exec by_type.lyr
+value (1, 4, 8)
+[0]
+$ exec --native by_type.lyr
+value (1, 4, 8)
+[0]
+$ check by_type_twice.lyr
+by_type_twice.lyr:5:3  error[N30] No value reaches this. What stands before it takes all of them
+  |   | (_ : u8)  : u32 -> 8
+  |   ^
+[1]

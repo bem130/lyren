@@ -1,0 +1,23 @@
+// R048: each query costs one, and the result is the cost of the whole. Queries that run
+// one after the other add up, and of two arms the one that costs more needs the bound:
+// one query and then one or none stay below three.
+let bound     := refine u32 (| n -> n < 3)
+
+let one_query := refine u32 (| n -> n = 1)
+
+let main :=
+  | () -> (asked true, asked false)
+
+let asked : bool -> bound / log :=
+  | again -> (
+    let first := query "first";
+    match again with
+      | true  -> first + query "second"
+      | false -> first
+  )
+
+let query : str -> one_query / log :=
+  | text -> (
+    log text;
+    1
+  )

@@ -38,3 +38,21 @@ value (1, 20, 255)
 $ exec --native taken_apart.lyr
 value (1, 20, 255)
 [0]
+$ exec queries_asked.lyr
+first
+second
+first
+value (2, 1)
+[0]
+$ exec --native queries_asked.lyr
+first
+second
+first
+value (2, 1)
+[0]
+$ exec known_target.lyr
+value "not guaranteed"
+[0]
+$ exec --native known_target.lyr
+value "not guaranteed"
+[0]

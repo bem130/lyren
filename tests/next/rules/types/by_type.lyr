@@ -1,0 +1,9 @@
+// R030: the type of the input chooses the clause when the program is checked, so each
+// call runs one of them without a test.
+let main :=
+  | () -> (bytes_of (u8 3), bytes_of (u32 3), bytes_of (f64 3.0))
+
+let bytes_of :=
+  | (_ : u8)  : u32 -> 1
+  | (_ : u32) : u32 -> 4
+  | (_ : f64) : u32 -> 8
