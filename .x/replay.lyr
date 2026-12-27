@@ -21,9 +21,9 @@ let trials := (
 let replay : trials -> u32 :=
   | runs -> (
     let _   := seed_objects 0;
-    let _   := listed_sources 0;
     let row := command "/usr/bin/mktemp\t-d\t/tmp/lyren-replay.XXXXXXXX";
     let tmp := slice row 0 (length row - 1);
+    let _   := listed_sources tmp;
     let _   := language_table tmp;
     let _   := match runs with
       | once  -> out (trial tmp 0 (zone_env (literal "UTC")))
@@ -82,41 +82,34 @@ let object_digest : bytes -> u32 :=
 
 // Nothing builds a source of the next dialect that no list names, so each has to
 // stand in a file *.files. The other ones are read by the syntax tests and next to a
-// generated program.
+// generated program. One search for all sources stays far below the budget of steps, which
+// a search for each of them spent at 578.
 let listed_sources : u32 -> u32 :=
-  | _ -> (
-    let apart := literal "lyren/generate/runtime_events.lyr\n";
-    let hosts := append apart (literal "lyren/generate/test_host.lyr\n");
-    let tests := literal "lyren/syntax/main.lyr\nlyren/syntax/observe.lyr\n";
-    let lists := command "git\tgrep\t-h\t^lyren/\t--\tlyren/*.files";
-    let first := "git\tls-files\t--\tlyren/syntax/*.lyr\tlyren/elaborate/*.lyr\t";
-    let mid   := "lyren/interpret/*.lyr\tlyren/generate/*.lyr\t";
-    let last  := "lyren/modules/*.lyr\tlyren/coda/*.lyr";
-    let paths := command (cat (literal first) (literal mid) (literal last));
-    listed_from (buffer (cat hosts tests lists)) paths (buffer paths) 0
-  )
-
-let listed_from : bytes -> u32 -> bytes -> u32 -> u32 :=
-  | lists paths text at -> match get (text, at) with
-      | 0 -> 0
-      | _ when list_names lists 0 text at ->
-        listed_from lists paths text (line_end text at + 1)
+  | tmp -> (
+    let apart  := literal "lyren/generate/runtime_events.lyr\n";
+    let hosts  := append apart (literal "lyren/generate/test_host.lyr\n");
+    let tests  := literal "lyren/syntax/main.lyr\nlyren/syntax/observe.lyr\n";
+    let lists  := command "git\tgrep\t-h\t^lyren/\t--\tlyren/*.files";
+    let first  := "git\tls-files\t--\tlyren/syntax/*.lyr\tlyren/elaborate/*.lyr\t";
+    let mid    := "lyren/interpret/*.lyr\tlyren/generate/*.lyr\t";
+    let last   := "lyren/modules/*.lyr\tlyren/coda/*.lyr";
+    let paths  := command (cat (literal first) (literal mid) (literal last));
+    let listed := join tmp (literal "listed");
+    let _      := save listed (cat hosts tests lists);
+    let every  := join tmp (literal "sources");
+    let _      := save every paths;
+    let find   := append (literal "grep\t-v\t-x\t-F\t-f\t") listed;
+    let status := capture (append find (append (literal "\t") every)) 0;
+    // grep ends with 1 if it prints no line, so each source has its list.
+    match status with
+      | 1 -> 0
       | _ -> (
-        let _ := log (slice paths at (line_end text at));
-        fail " is in no list. See \"Add a file\" in lyren/elaborate/README.md.\n"
+        let _ := log (stream 1);
+        let _ := log (stream 2);
+        let _ := cleanup tmp;
+        fail "In no list. See \"Add a file\" in lyren/elaborate/README.md.\n"
       )
-
-let list_names : bytes -> u32 -> bytes -> u32 -> bool :=
-  | lists i text at -> match get (lists, i) with
-      | 0 -> false
-      | _ when same_line lists i text at -> true
-      | _ -> list_names lists (line_end lists i + 1) text at
-
-let same_line : bytes -> u32 -> bytes -> u32 -> bool :=
-  | a i b j -> match get (a, i) with
-    | 10 -> get (b, j) = 10
-    | _ when get (a, i) = get (b, j) -> same_line a (i + 1) b (j + 1)
-    | _                              -> false
+  )
 
 // The bootstrap job runs the tools of Coda. They need the workspace tools and
 // stay out of this driver's budget.
