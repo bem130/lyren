@@ -1,0 +1,17 @@
+// attack: a constant that a condition reads first compares two states when it runs
+// source: own
+// expect: refused
+
+let phase := (
+  | idle
+  | running
+)
+
+let chosen := refine u32 (| n -> n = flag)
+
+let flag : u32 := match decide_bool (idle = running) with
+  | true  -> 1
+  | false -> 0
+
+let main :=
+  | () -> flag

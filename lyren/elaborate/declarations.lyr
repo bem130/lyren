@@ -315,7 +315,7 @@ let elaborate_declaration :=
     match true with
       | _ when declares_primitive b (declaration_name e index) ->
         (kind_value, primitive_type b e index written)
-      | _ when 0 < named_entries b (declaration_name e index) ->
+      | _ when 0 < named_entries b (declaration_name e index)  ->
         (kind_row, row_type b e value)
       | _ when nominal_value b value   -> (kind_nominal, nominal_type b e index value)
       | _ when foreign_body b e value  -> foreign_function b e index written
@@ -560,7 +560,10 @@ let check_declaration :=
         let storing  := load_word e 104;
         let _        := store_word e 104 0;
         let decl     := start_decl_raised e index;
+        let claim    := load_word e claim_open;
+        let _        := store_word e claim_open 0;
         let ty       := check_fresh b e index;
+        let _        := store_word e claim_open claim;
         let _        := store_word e elaborate_decl_now decl;
         let _        := leave_input e side;
         let _        := store_word e 104 storing;

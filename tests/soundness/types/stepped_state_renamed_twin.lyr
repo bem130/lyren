@@ -1,0 +1,39 @@
+// attack: the twin of stepped_state_renamed, which gives the next state another name
+// source: own
+// expect: value 2
+
+let {pub} phase := (
+  | idle
+  | running
+  | done
+)
+
+let {pub} run := refine phase (
+  | s -> true
+) (| old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done)))
+
+let env.module := env.demo.steps
+
+let env.demo.steps.(done := running, idle, run, running := done)
+
+let machine := (
+  now   : run,
+  count : u32
+)
+
+let go : mut machine -> () / state :=
+  | m -> match m.now with
+    | idle -> (
+      m.now := done;
+    )
+    | _    -> ()
+
+let main :=
+  | () -> (
+    let m := mut (machine (now := idle, count := 5));
+    go m;
+    match m.now with
+      | idle    -> 1
+      | done    -> 2
+      | running -> 3
+  )
