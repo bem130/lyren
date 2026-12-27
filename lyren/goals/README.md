@@ -135,7 +135,7 @@ cat "$core"/{layout_wide,lexer,modules,image,signatures,expressions}.lyr \
   "$work/c0" | "$work/lower" > "$work/c0_wide"
 chmod 700 "$work/c0_wide"
 bash .x/join.sh "$dependent"/{dialect,arena,syntax,terms,faces,substitution}.lyr \
-  "$dependent"/{arithmetic,monomials,composition,transport,glue,kernel}.lyr \
+  "$dependent"/{arithmetic,monomials,products,composition,transport,glue,kernel}.lyr \
   "$dependent"/{kernel_paths,kernel_sums,higher,kernel_glue}.lyr \
   "$dependent"/{kernel_ends,kernel_uses,uses}.lyr \
   "$dependent"/{numbers,paths,univalence,modules,pairs,sums,groups,check,declarations}.lyr \

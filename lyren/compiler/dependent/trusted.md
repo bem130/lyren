@@ -52,6 +52,7 @@ For each row a copy of the checker got the fault, and accepted the statement.
 | [Index of products](monomials.lyr) | `pair_link` takes the left coefficient twice | `P + 3*P = 2*P` for the [784-term product](../../../tests/compiler/evidence/shared.lyr) |
 | | `copies` checks only presence | `x*x*y + y = y*y*x + y` in [check_powers](../../../tests/compiler/evidence/shared.lyr) |
 | | `build_sum` skips the last of two duplicates | The middle coefficient of `(a*a+2*a*b+b*b)^2` is 5 in [middle_coefficient](../../../tests/compiler/evidence/shared.lyr) |
+| [Packed exponents](products.lyr) | Accept degree 16 or trust the slot alone | [Square rows](../../../tests/compiler/evidence/rows.lyr) compare a square with a rectangular product |
 | Proofs of orders, arithmetic.lyr | `joint` forgets the right side of a proof | `a + c ≤ b` from `a ≤ b` and `c ≤ d` |
 | | `area` forgets one half of its right side | `2 * a * b ≤ b * b` from `a ≤ b` |
 | | `refuted` lets every order pass | A value of any type from `n ≤ 0` |

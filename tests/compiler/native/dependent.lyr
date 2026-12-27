@@ -7,7 +7,7 @@ let env.s0.mem.(bytes)
 let dependent_core : bytes -> bytes :=
   | dir -> (
     let start := "arena syntax terms faces substitution ";
-    let terms := append_bytes start "arithmetic monomials composition ";
+    let terms := append_bytes start "arithmetic monomials products composition ";
     let rules := "transport glue kernel kernel_paths kernel_sums higher kernel_glue ";
     let forms := "kernel_ends kernel_uses uses numbers paths univalence modules pairs ";
     let rest  := append_bytes forms "sums groups check declarations facts display";
