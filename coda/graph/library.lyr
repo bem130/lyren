@@ -24,12 +24,12 @@ let env.package.graph.binary
 
 let env.package.graph.binary.(get_global, get_local, set_global, set_local, trap_if)
 
-let env.package.graph.wasm
+let env.package.graph.setting
 
 // How many of these functions the module gets. One that is no library has none, since its
 // host makes a new instance for each run.
 let {pub} functions : bytes -> u32 :=
-  | b -> match wasm.running b with
+  | b -> match setting.running b with
     | 0 -> 0
     | _ -> cells.load b places.export_count
 
@@ -39,7 +39,7 @@ let {pub} types : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b k imported to -> match functions b - k with
     | 0 -> to
     | _ ->
-      binary.number b (target b k - imported) (wasm.checked to)
+      binary.number b (target b k - imported) (setting.checked to)
         |> types b (k + 1) imported
 
 let target : bytes -> u32 -> u32 :=
@@ -49,8 +49,8 @@ let target : bytes -> u32 -> u32 :=
 let {pub} body : bytes -> u32 -> u32 -> u32 :=
   | b k at -> (
     let inputs  := names.exported b k |> names.code b |> code.inputs b |> cells.load b;
-    let running := wasm.running b - 1;
-    let called  := locals b (wasm.checked at)
+    let running := setting.running b - 1;
+    let called  := locals b (setting.checked at)
       |> get_global b running
       |> trap_if b
       |> set_running b running 1
@@ -65,7 +65,7 @@ let {pub} body : bytes -> u32 -> u32 -> u32 :=
 
 // One i32 behind the inputs for the room, if the module counts it.
 let locals : bytes -> u32 -> u32 :=
-  | b at -> match wasm.has_room b with
+  | b at -> match setting.has_room b with
     | 0 -> binary.byte b 0 at
     | _ -> binary.byte b 1 at |> binary.byte b 1 |> binary.byte b 127
 
@@ -73,7 +73,7 @@ let set_running : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b global flag at -> binary.byte b 65 at |> binary.byte b flag |> set_global b global
 
 let full_room : bytes -> u32 -> u32 -> u32 :=
-  | b local at -> match wasm.has_room b with
+  | b local at -> match setting.has_room b with
     | 0 -> at
     | _ ->
       get_global b 0 at
@@ -88,6 +88,6 @@ let passed : bytes -> u32 -> u32 -> u32 -> u32 :=
     | _                -> get_local b n at |> passed b (n + 1) count
 
 let room_before : bytes -> u32 -> u32 -> u32 :=
-  | b local at -> match wasm.has_room b with
+  | b local at -> match setting.has_room b with
     | 0 -> at
     | _ -> get_local b local at |> set_global b 0

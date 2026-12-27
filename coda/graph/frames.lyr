@@ -55,6 +55,9 @@ let paying := 23
 // has a sure answer, its other mark becomes this.
 let sure := 2
 
+// And this, if the number of bytes itself is known. Then nothing has to wait for it.
+let known := 3
+
 // How often the blocks can look at what those before them lost. Then each pays for itself.
 let most_rounds := 12
 
@@ -205,11 +208,29 @@ let question : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b n v taken there -> (
     let most := cells.load4 b (questions.asked + 4 * v);
     let _    := cells.store4 b (questions.asked + 4 * v) taken;
-    match get (b, questions.seen + v) with
-      | 0 -> match there - taken < most with
-        | true  -> mark b n caring
-        | false -> put (b, questions.seen + v, sure)
-      | _ -> settle b n taken
+    match at_hand b |> depth.knows_room b with
+      | true  -> know b n v taken
+      | false -> match get (b, questions.seen + v) with
+        | 0 -> match there - taken < most with
+          | true  -> mark b n caring
+          | false -> put (b, questions.seen + v, sure)
+        | _ -> settle b n taken
+  )
+
+let at_hand : bytes -> u32 :=
+  | b -> stand.start_of b |> cells.load b
+
+// The room is what every call leaves the function without what it has taken. If there is no
+// place for one more literal, the callers count on a number that the function does not have.
+let know : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b n v taken -> (
+    let left := (at_hand b |> depth.surely_left b) - taken;
+    match stand.set_literal b v left 0 with
+      | 0 -> (
+        let _ := depth.refuse b;
+        settle b n taken
+      )
+      | _ -> put (b, questions.seen + v, known)
   )
 
 let charge : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
@@ -435,7 +456,11 @@ let gone : bytes -> u32 -> u32 -> u32 -> u32 :=
       let more := compare b at;
       gone b (code.after b at) last (count + more)
     )
-    | _                            -> gone b (code.after b at) last count
+    | _ when code.operation b at = words.room ->
+      match at_hand b |> depth.knows_room b with
+      | true  -> gone b (code.after b at) last (count + 1)
+      | false -> gone b (code.after b at) last count
+    | _                                       -> gone b (code.after b at) last count
 
 // `open` is the last charge that was put off if nobody could tell since then, or 0.
 let written : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
@@ -574,7 +599,7 @@ let ask : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> (u32, u32) :=
       )
       | _ -> (
         let _ := cells.store4 b (questions.asked + 4 * v) (taken - lost);
-        (lost, 0)
+        (lost, get (b, questions.seen + v) / known)
       )
 
 // More is still there by the difference than the program would see. What is less than
@@ -586,8 +611,9 @@ let compare : bytes -> u32 -> u32 :=
     let more := cells.load4 b (questions.asked + 4 * x);
     let n    := questions.number_of b at;
     let new  := match get (b, questions.seen + x) with
-      | _ when get (b, questions.seen + x) = sure -> 0
-      | _                                         -> grown n more;
+      | _ when get (b, questions.seen + x) = sure  -> 0
+      | _ when get (b, questions.seen + x) = known -> n
+      | _                                          -> grown n more;
     match new with
       | _ when new = n -> 0
       | _ -> (

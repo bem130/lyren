@@ -146,13 +146,17 @@ solver.
 
 ### What the Wasm looks like
 
-`wasm-opt -O3` saves 6 % to 12 % of the time and `-Oz` half of the size. That shows how
-much a few passes could bring:
+Coda once wrote each value to a local of its own, and `wasm-opt -O3` saved 6 % to 12 % of the
+time and `-Oz` half of the size. Now values [wait on the stack](../../../../coda/graph/webassembly.md),
+and the two save 1 % to 7 % and 3 % to 6 %. This is left for passes of Coda:
 
-- Only 2 of the 972 loads in space use the offset field of the instruction. Each
-  field of a body costs an add.
-- All loads declare an alignment of 1, although the arrays are aligned.
-- One function has 603 locals. Inlining is generous, and nothing merges locals.
+- The engine in space has 110 functions, and `wasm-opt -O3` leaves 48. 58 of them have a
+  single call. Coda puts a function there only if it is
+  [small and has no loop](../../../../coda/graph/embed.md).
+- 239 of the 1,059 loads in space still add something to their address by themselves: an
+  index, or a number where nothing shows that the sum stays below 2^32.
+- All loads declare an alignment of 1, although the arrays are aligned. The engines of today
+  make the same code of both.
 
 ### Copies at a call with two clauses
 
@@ -210,7 +214,7 @@ let main : () -> u32 / (state, diverge) :=
 Floats and vectors have registers of their own there. Before, a float lived in an integer
 register between two operations, and the engine that solves one contact at a time took 1.57
 ms per step for the pyramid of 820 boxes in the plane. The one with vectors takes
-[0.16 ms](README.md#speed-as-a-native-program) now.
+[0.14 ms](README.md#speed-as-a-native-program) now.
 
 - For riscv64, loongarch64, ppc64le and s390x a back end needs such registers, too.
 - `lyr build --memory N` goes around Coda and answers `N38` for a vector. Without the

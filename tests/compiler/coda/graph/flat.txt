@@ -176,3 +176,13 @@ copy_3001_up_40 | distances | 200000 moved 1001 1041 3001 | return -508237663
 copy_3001_down_40 | distances | 200000 moved 4000 3960 3001 | return -869564393
 copy_3001_up_3001 | distances | 200000 moved 1001 4002 3001 | return 1274282940
 copy_3001_down_3001 | distances | 200000 moved 4000 999 3001 | return 1214470240
+stack_high_zero | stacked | 100 high 1 -1 | return 1 0 0
+stack_high_half | stacked | 100 high 0 1 | return 0 1 0
+stack_high_none | stacked | 100 high 0 0 | return 0 0 1
+stack_address_kept | stacked | 100 moved 5 100000 | return 1411065433
+stack_address_last | stacked | 100 moved 16383 5 | return 268566544
+stack_address_behind | stacked | 100 moved 16384 5 | trap
+stack_edge_kept | stacked | 100 crossed 8 5 | return 0 169
+stack_load_first | stacked | 100 kept 65532 9 | return 9 9
+stack_load_late | stacked | 100 late 8 5 > A | return -5
+stack_store_behind | stacked | 100 late 65533 5 | trap

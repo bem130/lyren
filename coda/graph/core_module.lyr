@@ -25,6 +25,8 @@ let env.package.graph.binary
 
 let env.package.graph.wasm
 
+let env.package.graph.setting
+
 let env.package.graph.table
 
 let env.package.graph.imports
@@ -39,7 +41,7 @@ let env.package.graph.sections
 
 // Four bytes for the length of each function's code. An export of a library has a second
 // function.
-let sizes := wasm.room
+let sizes := setting.room
 
 // Where each section but the code and the data starts, then the end of the last one, the
 // number of functions and the bytes of their code.
@@ -57,11 +59,11 @@ let {pub} audience := (
   | component_with_texts
 )
 
-// Lay out a module that was checked and whose actions wasm.scan has found.
+// Lay out a module that was checked and whose actions setting.scan has found.
 let {pub} plan : bytes -> audience -> u32 :=
   | b seen_by -> (
     let added    := library.functions b;
-    let streams  := wasm.has_read b + wasm.has_write b;
+    let streams  := setting.has_read b + setting.has_write b;
     let imported := host_type.number b streams;
     let count    := number b (imports.stop b) imported - imported;
     let types    := places.other_code;
@@ -74,11 +76,11 @@ let {pub} plan : bytes -> audience -> u32 :=
     let memories  := binary.number b (count + added) functions
       |> indices b 0 count
       |> library.types b 0 imported;
-    let tables  := wasm.checked memories |> table.section b;
+    let tables  := setting.checked memories |> table.section b;
     let globals := memory_section b tables;
     let exports := global_section b globals;
     let filling := export_section b seen_by (imported + count) exports;
-    let codes   := wasm.checked filling |> table.elements b;
+    let codes   := setting.checked filling |> table.elements b;
     let _       := bodies b (imports.stop b) 0 codes |> entry_bodies b 0 count;
     let _       := set_bound b 0 types;
     let _       := set_bound b 1 foreign;
@@ -136,25 +138,26 @@ let function_types : bytes -> u32 -> u32 -> u32 :=
   | b at to -> match at with
     | _ when at = cells.load4 b places.code_end -> to
     | _ ->
-      wasm.checked to
+      setting.checked to
         |> table.function_type b (code.inputs b at) (code.results b at)
         |> function_types b (after_function b at)
 
 let indices : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b n count to -> match n with
     | _ when n = count -> to
-    | _                -> binary.number b n (wasm.checked to) |> indices b (n + 1) count
+    | _ ->
+      setting.checked to |> binary.number b n |> indices b (n + 1) count
 
 let import_types : bytes -> u32 -> u32 :=
   | b to ->
-    maybe_type b (wasm.has_read b) 0 1 to
-      |> maybe_type b (wasm.has_write b) 1 0
+    maybe_type b (setting.has_read b) 0 1 to
+      |> maybe_type b (setting.has_write b) 1 0
 
 let maybe_type : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b present params results to -> match present with
     | 0 -> to
     | _ ->
-      binary.byte b 96 (wasm.checked to)
+      binary.byte b 96 (setting.checked to)
         |> single_i32 b params
         |> single_i32 b results
 
@@ -165,14 +168,14 @@ let single_i32 : bytes -> u32 -> u32 -> u32 :=
 
 let import_section : bytes -> u32 -> u32 -> u32 :=
   | b count to -> (
-    let reads  := wasm.has_read  b;
-    let writes := wasm.has_write b;
+    let reads  := setting.has_read  b;
+    let writes := setting.has_write b;
     let own    := count + reads + writes;
     let added  := reads + writes + imports.count b;
     match added with
       | 0 -> to
       | _ ->
-        binary.number b added (wasm.checked to)
+        binary.number b added (setting.checked to)
           |> maybe_import b reads  "read"  count
           |> maybe_import b writes "write" (count + reads)
           |> host_type.entries b own
@@ -193,7 +196,7 @@ let memory_section : bytes -> u32 -> u32 :=
     match pages with
       | 0 -> to
       | _ ->
-        binary.byte b 1 (wasm.checked to)
+        binary.byte b 1 (setting.checked to)
           |> binary.byte   b 1
           |> binary.number b pages
           |> binary.number b pages
@@ -201,14 +204,14 @@ let memory_section : bytes -> u32 -> u32 :=
 
 let global_section : bytes -> u32 -> u32 :=
   | b to -> (
-    let has_room  := wasm.has_room  b;
-    let has_spend := wasm.has_spend b;
-    let running   := nonzero (wasm.running b);
+    let has_room  := setting.has_room  b;
+    let has_spend := setting.has_spend b;
+    let running   := nonzero (setting.running b);
     let added     := has_room + 2 * has_spend + running;
     match added with
       | 0 -> to
       | _ ->
-        binary.number b added (wasm.checked to)
+        binary.number b added (setting.checked to)
           |> maybe_room_global  b has_room
           |> maybe_spend_global b has_spend
           |> maybe_flag         b running
@@ -218,7 +221,7 @@ let maybe_room_global : bytes -> u32 -> u32 -> u32 :=
   | b present to -> match present with
     | 0 -> to
     | _ ->
-      binary.byte b 127 (wasm.checked to)
+      binary.byte b 127 (setting.checked to)
         |> binary.byte   b 1
         |> binary.byte   b 65
         |> binary.signed b (cells.load4 b places.room) 0
@@ -228,7 +231,7 @@ let maybe_spend_global : bytes -> u32 -> u32 -> u32 :=
   | b present to -> match present with
     | 0 -> to
     | _ ->
-      binary.byte b 126 (wasm.checked to)
+      binary.byte b 126 (setting.checked to)
         |> binary.byte   b 1
         |> binary.byte   b 66
         |> binary.signed b 4294967295 0
@@ -262,14 +265,14 @@ let export_section : bytes -> audience -> u32 -> u32 -> u32 :=
         | component            -> 0
         | component_with_texts -> 1;
     let has_spend := match seen_by with
-      | host                 -> wasm.has_spend b
+      | host                 -> setting.has_spend b
       | component            -> 0
       | component_with_texts -> 0;
     let entries := shown + has_mem + has_spend;
-    binary.number b entries (wasm.checked to)
+    binary.number b entries (setting.checked to)
       |> export_names b added 0 shown
       |> maybe_export b has_mem   (memory_name seen_by) 2 0
-      |> maybe_export b has_spend "__coda_trap_code"    3 (wasm.has_room b + 1)
+      |> maybe_export b has_spend "__coda_trap_code"    3 (setting.has_room b + 1)
   )
 
 // No function of a component has a capital letter, so this one is free there.
@@ -300,7 +303,7 @@ let has_memory_export : bytes -> u32 -> u32 -> u32 :=
     )
 
 let name_bytes : bytes -> bytes -> u32 -> u32 :=
-  | b text to -> binary.number b (size text) (wasm.checked to) |> copy_text b text 0
+  | b text to -> binary.number b (size text) (setting.checked to) |> copy_text b text 0
 
 let copy_text : bytes -> bytes -> u32 -> u32 -> u32 :=
   | b text i to -> match size text - i with
@@ -314,7 +317,7 @@ let export_names : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
       let n     := names.exported b k;
       let from  := names.spelling b n;
       let stop  := text_end b from;
-      let name  := binary.number b (stop - from) (wasm.checked to);
+      let name  := binary.number b (stop - from) (setting.checked to);
       let index := match library.functions b with
         | 0 -> names.mark b n
         | _ -> added + k;
@@ -339,7 +342,7 @@ let bodies : bytes -> u32 -> u32 -> u32 -> u32 :=
       let count := code.blocks b at |> cells.load b;
       let _     := match flow.order b 0 |> shape.find b count with
         | shape.nested  -> 0
-        | shape.tangled -> wasm.unsupported "loop with two entries";
+        | shape.tangled -> setting.unsupported "loop with two entries";
       let end := wasm.body b at to;
       let _   := cells.store4 b (sizes + 4 * n) (end - to);
       bodies b next (n + 1) end

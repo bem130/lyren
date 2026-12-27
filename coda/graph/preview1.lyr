@@ -11,7 +11,7 @@ let env.package.graph.code
 
 let env.package.graph.imports
 
-let env.package.graph.wasm
+let env.package.graph.setting
 
 let env.package.graph.host_call
 
@@ -30,17 +30,17 @@ let check_from : bytes -> u32 -> u32 :=
       let module := host_type.module_name b at;
       let kind   := match is_word b module "wasi_snapshot_preview1" 0 with
         | true  -> code.after_list b module |> kind_from b 0
-        | false -> wasm.unsupported "WASI import";
+        | false -> setting.unsupported "WASI import";
       let _ := match has_signature b at kind with
         | true  -> 0
-        | false -> wasm.unsupported "WASI signature";
+        | false -> setting.unsupported "WASI signature";
       imports.after b at |> check_from b
     )
 
 // All names of one kind have the same signature.
 let kind_from : bytes -> u32 -> u32 -> u32 :=
   | b kind name -> match kind with
-    | _ when kind = kinds -> wasm.unsupported "WASI import"
+    | _ when kind = kinds -> setting.unsupported "WASI import"
     | _ when is_among b name (members kind) 0 -> kind
     | _                                       -> kind_from b (kind + 1) name
 

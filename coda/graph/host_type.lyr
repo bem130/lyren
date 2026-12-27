@@ -17,7 +17,7 @@ let env.package.graph.imports
 
 let env.package.graph.binary
 
-let env.package.graph.wasm
+let env.package.graph.setting
 
 let env.package.graph.host_call
 
@@ -58,7 +58,7 @@ let types_from : bytes -> u32 -> u32 -> u32 :=
   | b at to -> match at with
     | _ when at = imports.stop b -> to
     | _ when cells.load b (imports.origin b at) = words.wasm ->
-      binary.byte b 96 (wasm.checked to)
+      binary.byte b 96 (setting.checked to)
         |> binary.number b (seen b at 0 0)
         |> input_types b at 0
         |> result_type b (imports.result b at)
@@ -99,7 +99,7 @@ let entries_from : bytes -> u32 -> u32 -> u32 -> u32 :=
     | _ when at = imports.stop b -> to
     | _ when cells.load b (imports.origin b at) = words.wasm -> (
       let module := module_name b at;
-      spelled b module (wasm.checked to)
+      spelled b module (setting.checked to)
         |> spelled b (code.after_list b module)
         |> binary.byte   b 0
         |> binary.number b type

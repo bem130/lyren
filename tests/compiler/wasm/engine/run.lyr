@@ -192,10 +192,14 @@ let memory_opcode : u32 -> bool :=
   | op -> match op with
     | 40 -> true
     | 41 -> true
+    | 42 -> true
+    | 43 -> true
     | 45 -> true
     | 47 -> true
     | 54 -> true
     | 55 -> true
+    | 56 -> true
+    | 57 -> true
     | 58 -> true
     | 59 -> true
     | _  -> false
@@ -315,47 +319,51 @@ let tee_local : bytes -> u32 -> u32 :=
 let global_slot : u32 -> u32 :=
   | index -> layout.globals_at + index * 10 + 1
 
-// i32 loads and stores of one, two and four bytes, and those of a whole i64. The
-// alignment hint does not change the result. Decoding admits no other memory opcode.
+// i32 loads and stores of one, two and four bytes, and those of a whole i64, f32 or f64.
+// The alignment hint does not change the result. Decoding admits no other memory opcode.
 let memory_access : bytes -> u32 -> u32 -> u32 :=
   | vm op at -> (
     let (_, after_align) := leb.immediate vm at 0 1;
     let (offset, next) := leb.immediate vm after_align 0 1;
     let _ := match op with
-      | 40 -> load_op vm offset 4
-      | 41 -> load_long vm offset
-      | 45 -> load_op vm offset 1
-      | 47 -> load_op vm offset 2
-      | 54 -> store_op vm offset 4
-      | 55 -> store_long vm offset
-      | 58 -> store_op vm offset 1
-      | _  -> store_op vm offset 2;
+      | 40 -> load_op vm 127 offset 4
+      | 41 -> load_long vm 126 offset
+      | 42 -> load_op vm 125 offset 4
+      | 43 -> load_long vm 124 offset
+      | 45 -> load_op vm 127 offset 1
+      | 47 -> load_op vm 127 offset 2
+      | 54 -> store_op vm 127 offset 4
+      | 55 -> store_long vm 126 offset
+      | 56 -> store_op vm 125 offset 4
+      | 57 -> store_long vm 124 offset
+      | 58 -> store_op vm 127 offset 1
+      | _  -> store_op vm 127 offset 2;
     next
   )
 
 // An instruction's memory access traps when any byte lies outside.
-let load_op : bytes -> u32 -> u32 -> u32 :=
-  | vm offset width -> match memory.span_at vm (stack.pop32 vm) offset width with
+let load_op : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | vm tag offset width -> match memory.span_at vm (stack.pop32 vm) offset width with
       | outside        -> trap vm
-      | inside address -> stack.push32 vm (memory.load vm address width)
+      | inside address -> stack.push vm tag (memory.load vm address width) 0
 
-let store_op : bytes -> u32 -> u32 -> u32 :=
-  | vm offset width -> (
-    let value := stack.pop32 vm;
+let store_op : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | vm tag offset width -> (
+    let (value, _) := stack.pop vm tag;
     match memory.span_at vm (stack.pop32 vm) offset width with
       | outside        -> trap vm
       | inside address -> memory.store vm address value width
   )
 
-let load_long : bytes -> u32 -> u32 :=
-  | vm offset -> match memory.span_at vm (stack.pop32 vm) offset 8 with
+let load_long : bytes -> u32 -> u32 -> u32 :=
+  | vm tag offset -> match memory.span_at vm (stack.pop32 vm) offset 8 with
       | outside -> trap vm
       | inside address ->
-        stack.push64 vm (memory.load vm address 4) (memory.load vm (address + 4) 4)
+        stack.push vm tag (memory.load vm address 4) (memory.load vm (address + 4) 4)
 
-let store_long : bytes -> u32 -> u32 :=
-  | vm offset -> (
-    let (low, high) := stack.pop64 vm;
+let store_long : bytes -> u32 -> u32 -> u32 :=
+  | vm tag offset -> (
+    let (low, high) := stack.pop vm tag;
     match memory.span_at vm (stack.pop32 vm) offset 8 with
       | outside -> trap vm
       | inside address -> (

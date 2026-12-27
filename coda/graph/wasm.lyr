@@ -1,15 +1,13 @@
-// Emit one function as WebAssembly. Each value but a literal has a local, see locals.lyr,
-// and the inputs of a block are set where an edge leads to it. The blocks
-// nest as shape.lyr found them: the head of a loop opens a `loop`, and each
-// join closes a `block` around the ones before it.
-let env.core.bool.(false, true)
+// Emit one function as WebAssembly. trees.lyr finds which values have locals, and the
+// inputs of a block are set where an edge leads to it. The blocks nest as shape.lyr found
+// them: the head of a loop opens a `loop`, and each join closes a `block` around the ones
+// before it.
+let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes, get, put)
 let env.package.graph.places
 
 let env.package.graph.cells
-
-let env.package.graph.text
 
 let env.package.graph.words
 
@@ -23,25 +21,25 @@ let env.package.graph.shape
 
 let env.package.graph.binary
 
-let env.package.graph.binary.(get_global, set_global)
+let env.package.graph.nans
+
+let env.package.graph.marks
+
+let env.package.graph.operands
+
+let env.package.graph.slots
 
 let env.package.graph.locals
 
-let env.package.graph.locals.(get_local, set_local)
+let env.package.graph.trees
 
-let env.package.graph.imports
+let env.package.graph.instructions
 
-let env.package.graph.host_call
+let env.package.graph.instructions.(push, truth)
 
-let env.package.graph.nans
-
-let env.package.graph.word_ops
+let env.package.graph.setting
 
 let env.package.graph.real_ops
-
-let env.package.graph.vector_ops
-
-let env.package.graph.atomic_ops
 
 let env.package.graph.table
 
@@ -51,126 +49,6 @@ let env.package.graph.table
 // has at most three open parts, one of a loop and two of a switch, so there
 // is room for all of them.
 let parts := places.own + 49152
-
-let flags := parts + 10 * 3 * 4096
-
-// Behind the tables of all tools.
-let {pub} room := places.extent
-
-let {pub} has_read : bytes -> u32 :=
-  | b -> get (b, flags)
-
-let {pub} has_write : bytes -> u32 :=
-  | b -> get (b, flags + 1)
-
-let {pub} has_room : bytes -> u32 :=
-  | b -> get (b, flags + 2)
-
-let {pub} has_spend : bytes -> u32 :=
-  | b -> get (b, flags + 3)
-
-// The number of the global that says whether code of a library runs, plus one. It is 0 if
-// the module has none. See library.lyr.
-let {pub} running : bytes -> u32 :=
-  | b -> match get (b, flags + 12) with
-    | 0 -> 0
-    | _ -> has_room b + 2 * has_spend b + 1
-
-let {pub} be_library : bytes -> u32 :=
-  | b -> put (b, flags + 12, 1)
-
-// Whether some arithmetic of the module can make a NaN.
-let counting := flags + 13
-
-// Find which actions and charges the module uses so the sections only include
-// the imports and globals that it needs.
-let {pub} scan : bytes -> u32 :=
-  | b -> (
-    let _ := cells.store4 b flags 0;
-    let _ := put (b, flags + 12, 0);
-    let _ := put (b, counting, 0);
-    let _ := imports.stop b |> scan_functions b;
-    set_io b 0 (has_read b) 0
-  )
-
-// Configure the helper function indices for read and write, and an optional
-// upper bound in bytes for user memory accesses (0 disables extra checks).
-let {pub} set_io : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b read_fn write_fn limit -> (
-    let _ := cells.store b (flags + 4) read_fn;
-    let _ := cells.store b (flags + 6) write_fn;
-    cells.store4 b (flags + 8) limit
-  )
-
-let scan_functions : bytes -> u32 -> u32 :=
-  | b at -> match at with
-    | _ when at = cells.load4 b places.code_end -> 0
-    | _ -> (
-      let list := code.blocks b at;
-      scan_blocks b (cells.load b list) (list + 2) |> scan_functions b
-    )
-
-let scan_blocks : bytes -> u32 -> u32 -> u32 :=
-  | b left at -> match left with
-    | 0 -> at
-    | _ ->
-      code.after_list b at
-        |> scan_instructions b
-        |> scan_blocks b (left - 1)
-
-let scan_instructions : bytes -> u32 -> u32 :=
-  | b at -> (
-    let next := code.after b at;
-    match next - at with
-      | 0 -> code.after_ending b at
-      | _ -> (
-        let _ := note_action b (code.operation b at) at;
-        scan_instructions b next
-      )
-  )
-
-let note_action : bytes -> u32 -> u32 -> u32 :=
-  | b op at -> match words.form_of op with
-    | words.literal  -> 0
-    | words.pair     -> 0
-    | words.single   -> 0
-    | words.calling  -> 0
-    | words.acting   -> match words.action_of op with
-      | words.load8     -> 0
-      | words.load32    -> 0
-      | words.input     -> put (b, flags, 1)
-      | words.room_left -> put (b, flags + 2, 1)
-      | words.check     -> 0
-      | words.output    -> put (b, flags + 1, 1)
-      | words.store8    -> 0
-      | words.store32   -> 0
-      | words.sending   -> unsupported "instruction"
-      | words.stopping  -> unsupported "instruction"
-      | words.load16    -> 0
-      | words.load64    -> 0
-      | words.load128   -> 0
-      | words.store16   -> 0
-      | words.store64   -> 0
-      | words.store128  -> 0
-      | words.copying   -> 0
-      | words.filling   -> 0
-    | words.charging -> match words.charge_of op with
-      | words.spend -> put (b, flags + 3, 1)
-      | words.enter -> put (b, flags + 2, 1)
-      | words.leave -> put (b, flags + 2, 1)
-    | words.on_vectors  -> match vector_ops.makes_nan b at with
-      | true  -> put (b, counting, 1)
-      | false -> 0
-    | words.on_floats   -> match real_ops.makes_nan op with
-      | true  -> put (b, counting, 1)
-      | false -> 0
-    | words.referring   -> cells.load b (at + 2) |> table.want b
-    | words.calling_ref -> 0
-    | words.atomic   -> 0
-    | words.spawning -> 0
-    | words.testing  -> 0
-    | words.joining  -> 0
-    | words.formless -> 0
 
 let {pub} part := (
   | tree
@@ -193,7 +71,7 @@ let kind_of : u32 -> part :=
     | 2 -> choice
     | _ -> close
 
-let push : bytes -> part -> u32 -> u32 -> u32 -> u32 -> u32 :=
+let enter : bytes -> part -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b kind left place from count -> (
     let at := parts + 10 * count;
     let _  := put (b, at, number_of kind);
@@ -203,35 +81,38 @@ let push : bytes -> part -> u32 -> u32 -> u32 -> u32 -> u32 :=
     count + 1
   )
 
-// Nothing has been written yet when a module turns out to be too large or
-// to have a loop without a head, so this line stands alone.
-let {pub} unsupported : bytes -> u32 :=
-  | reason -> (
-    let _ := text.show "unsupported ";
-    text.stop reason
-  )
-
-// The types, the exports and the code have this much room. An instruction that
-// starts before the end can write a little past it.
-let end := places.other_code + 1048576
-
-let {pub} checked : u32 -> u32 :=
-  | at -> match at with
-    | _ when at < end -> at
-    | _               -> unsupported "size"
-
 // Write the locals and the code of the function whose tables are filled.
 // Return the place after them.
 let {pub} body : bytes -> u32 -> u32 -> u32 :=
   | b function at -> (
-    let inputs := code.inputs b function |> cells.load b;
-    let count  := code.blocks b function |> cells.load b;
-    let _      := match get (b, counting) with
-      | 0 -> nans.skip b
-      | _ -> nans.find b count;
-    let start := locals.open b inputs count at;
-    push b tree 0 0 0 0 |> run b start 0
+    let count := code.blocks b function |> cells.load b;
+    let _     := match setting.makes_nan b with
+      | false -> nans.skip b
+      | true  -> nans.find b count;
+    let _     := setting.limit b |> trees.find b function count;
+    let start := binary.number b (groups b 0 0) at
+      |> declared b 0
+      |> locals.set_all b;
+    enter b tree 0 0 0 0 |> run b start 0
   )
+
+// The locals of each type stand together.
+let groups : bytes -> u32 -> u32 -> u32 :=
+  | b type count -> match type with
+    | 5 -> count
+    | _ -> match trees.needed b type with
+      | 0 -> groups b (type + 1) count
+      | _ -> groups b (type + 1) (count + 1)
+
+let declared : bytes -> u32 -> u32 -> u32 :=
+  | b type at -> match type with
+    | 5 -> at
+    | _ -> match trees.needed b type with
+      | 0 -> declared b (type + 1) at
+      | _ ->
+        binary.number b (trees.needed b type) at
+          |> binary.byte b (127 - type)
+          |> declared b (type + 1)
 
 // Write open parts until none is left. No path reaches the end of the
 // code, which the instruction `unreachable` tells a validator.
@@ -247,7 +128,7 @@ let run : bytes -> u32 -> u32 -> u32 -> u32 :=
           run b next deep open
         )
         | after  -> (
-          let open := push b tree 0 place 0 (count - 1);
+          let open := enter b tree 0 place 0 (count - 1);
           run b (binary.byte b 11 at) (level - 1) open
         )
         | choice -> (
@@ -265,7 +146,7 @@ let tree_of : bytes -> u32 -> u32 -> u32 -> u32 -> (u32, u32, u32) :=
     let (inside, deep, open) := match n with
       | _ when shape.is_head b n -> (
         let _ := shape.set_head_level b n (level + 1);
-        (opening b 3 at, level + 1, push b close 0 0 0 count)
+        (opening b 3 at, level + 1, enter b close 0 0 0 count)
       )
       | _                        -> (at, level, count);
     let (start, low, all) := shape.first_join b n
@@ -273,13 +154,13 @@ let tree_of : bytes -> u32 -> u32 -> u32 -> u32 -> (u32, u32, u32) :=
     let list  := flow.start b n;
     let value := cells.load b list + flow.first_value b n;
     let last  := flow.ending b n;
-    let next  := start |> instructions b (code.after_list b list) last value;
+    let next  := instructions.all b (code.after_list b list) last value start;
     ending b n last next low all
   )
 
 // `block` or `loop` without a type.
 let opening : bytes -> u32 -> u32 -> u32 :=
-  | b op at -> checked at |> binary.byte b op |> binary.byte b 64
+  | b op at -> setting.checked at |> binary.byte b op |> binary.byte b 64
 
 let open_joins : bytes -> u32 -> u32 -> u32 -> u32 -> (u32, u32, u32) :=
   | b at level count join -> match join with
@@ -287,313 +168,204 @@ let open_joins : bytes -> u32 -> u32 -> u32 -> u32 -> (u32, u32, u32) :=
     | _ -> (
       let n    := join - 1;
       let _    := shape.set_exit_level b n (level + 1);
-      let open := push b after 0 n 0 count;
+      let open := enter b after 0 n 0 count;
       shape.next_join b n |> open_joins b (opening b 2 at) (level + 1) open
     )
 
 let ending : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> (u32, u32, u32) :=
-  | b n last at level count -> match code.operation b last |> words.ending_of with
-      | words.return   -> (
-        let next := checked at
-          |> real_ops.before_end b last
-          |> values b (last + 2)
-          |> binary.byte b 15;
-        (next, level, count)
-      )
+  | b n last at level count -> match code.finish b last with
+      | words.return   -> (handed b last at |> binary.byte b 15, level, count)
       | words.jump     -> edge b n (last + 2) at level count
       | words.switch   -> (
         let cases := cells.load b (last + 4);
-        (at, level, push b choice cases (last + 6) n count)
+        (at, level, enter b choice cases (last + 6) n count)
       )
       | words.tail     -> (
         let index := cells.load b (last + 2) |> names.mark b;
-        let next  := checked at
-          |> real_ops.before_end b last
-          |> values b (last + 4)
+        let next  := handed b last at
           |> binary.byte   b 18
           |> binary.number b index;
         (next, level, count)
       )
-      | words.trap     -> (binary.byte b 0 (checked at), level, count)
-      | words.tail_ref -> (
-        let next := checked at
-          |> real_ops.before_end b last
-          |> values b (last + 6)
-          |> get_local b (cells.load b (last + 2))
-          |> table.tail_call b last;
-        (next, level, count)
-      )
+      | words.trap     -> (binary.byte b 0 (setting.checked at), level, count)
+      | words.tail_ref -> (handed b last at |> table.tail_call b last, level, count)
       | words.endless  -> (at, level, count)
 
-// Compare with one case after the other. The last edge needs no test.
+// What a function returns or hands on at its end.
+let handed : bytes -> u32 -> u32 -> u32 :=
+  | b last at ->
+    setting.checked at
+      |> real_ops.before_end b last
+      |> handed_from b last 0 (operands.last_count b last)
+
+let handed_from : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b last k count at -> match k with
+    | _ when k = count -> at
+    | _ -> push b (operands.last_nth b last k) at |> handed_from b last (k + 1) count
+
+// Compare with one case after the other. The last edge needs no test. An edge that only jumps
+// takes a `br_if`, and so does the last one behind another that does more.
 let choose : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> (u32, u32, u32) :=
   | b from place left at level count -> match left with
       | 0 -> edge b from place at level count
       | _ -> (
         let value := flow.ending b from + 2 |> cells.load b;
         let key   := cells.load4 b place;
-        let test  := checked at
-          |> get_local b value
-          |> binary.byte   b 65
-          |> binary.signed b key (binary.sign key)
-          |> binary.byte   b 70;
-        let open := count
-          |> push b choice (left - 1) (code.after_edge b (place + 4)) from
-          |> push b close 0 0 0;
-        edge b from (place + 4) (opening b 4 test) (level + 1) open
+        let next  := code.after_edge b (place + 4);
+        let start := setting.checked at;
+        match only_jumps b from (place + 4) with
+          | true  -> (
+            let to   := cells.load b (place + 4);
+            let done := is_key b value key true start
+              |> binary.byte   b 13
+              |> binary.number b (label b from to level);
+            choose b from next (left - 1) done level count
+          )
+          | false -> match left with
+            | 1 when only_jumps b from next -> (
+              let to   := cells.load b next;
+              let done := is_key b value key false start
+                |> binary.byte   b 13
+                |> binary.number b (label b from to level);
+              edge b from (place + 4) done level count
+            )
+            | _ -> (
+              let test := is_key b value key true start;
+              let open := count
+                |> enter b choice (left - 1) next from
+                |> enter b close 0 0 0;
+              edge b from (place + 4) (opening b 4 test) (level + 1) open
+            )
       )
+
+// Put an i32 on the stack that is 0 or not, just as a value is the key of a case, or just as
+// it is another one.
+let is_key : bytes -> u32 -> u32 -> bool -> u32 -> u32 :=
+  | b value key same at -> match key with
+    | 0 -> truth b value same at
+    | 1 when instructions.is_bit b value ->
+      truth b value (instructions.opposite same) at
+    | _ -> (
+      let both := push b value at
+        |> binary.byte   b 65
+        |> binary.signed b key (binary.sign key);
+      match same with
+        | true  -> binary.byte b 70 both
+        | false -> binary.byte b 71 both
+    )
+
+// Whether nothing stands on the way of an edge to a block that begins elsewhere.
+let only_jumps : bytes -> u32 -> u32 -> bool :=
+  | b from way -> (
+    let to := cells.load b way;
+    match shape.route_of b from to with
+      | shape.here -> false
+      | _ ->
+        flow.first_value b to |> moves_none b (way + 4) (code.after_edge b way)
+  )
+
+let moves_none : bytes -> u32 -> u32 -> u32 -> bool :=
+  | b at stop input -> match at with
+    | _ when at = stop -> true
+    | _ -> match stays b (cells.load b at) input with
+      | false -> false
+      | true  -> match is_repaired b input with
+        | true  -> false
+        | false -> moves_none b (at + 2) stop (input + 1)
+
+// Whether an edge makes each NaN in the input the only one.
+let is_repaired : bytes -> u32 -> bool :=
+  | b input -> match nans.is_active b with
+    | true  -> marks.is_wanted b input
+    | false -> false
+
+// Whether an input of a block has the local of the value that comes there.
+let stays : bytes -> u32 -> u32 -> bool :=
+  | b v input -> match slots.home b v with
+    | _ when slots.home b v < slots.first_local     -> false
+    | _ when slots.home b input < slots.first_local -> false
+    | _ -> slots.local b v = slots.local b input
+
+let label : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b from to level -> match shape.route_of b from to with
+    | shape.back -> level - shape.head_level b to
+    | _          -> level - shape.exit_level b to
 
 // Set the inputs of the target, then go there. All operands are on the
 // stack before the first input changes. A block with no other way to it
-// follows in place.
+// follows in place, and so does one that begins right behind this edge.
 let edge : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> (u32, u32, u32) :=
   | b from way at level count -> (
     let to    := cells.load b way;
     let first := flow.first_value b to;
-    let moved := checked at
+    let stop  := code.after_edge b way;
+    let sure  := behind_trees b (way + 4) stop;
+    let moved := setting.checked at
       |> real_ops.before_edge b way first
-      |> values b (way + 2)
-      |> set_locals b first (cells.load b (way + 2));
+      |> brought b (way + 4) stop first sure
+      |> set_inputs b (way + 4) first (cells.load b (way + 2)) sure;
     match shape.route_of b from to with
-      | shape.back -> (jump b (level - shape.head_level b to) moved, level, count)
-      | shape.out  -> (jump b (level - shape.exit_level b to) moved, level, count)
-      | shape.here -> (moved, level, push b tree 0 to 0 count)
+      | shape.here -> (moved, level, enter b tree 0 to 0 count)
+      | _ -> match comes_next b to count with
+        | true  -> (moved, level, count)
+        | false -> (
+          let next := binary.byte b 12 moved |> binary.number b (label b from to level);
+          (next, level, count)
+        )
   )
 
-let jump : bytes -> u32 -> u32 -> u32 :=
-  | b label at -> binary.byte b 12 at |> binary.number b label
-
-let values : bytes -> u32 -> u32 -> u32 :=
-  | b list at -> values_from b (list + 2) (code.after_list b list) at
-
-let values_from : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b place stop at -> match place with
-    | _ when place = stop -> at
-    | _ -> get_local b (cells.load b place) at |> values_from b (place + 2) stop
-
-// The last of so many values is on top of the stack.
-let set_locals : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b first count at -> match count with
-    | 0 -> at
-    | _ -> set_local b (first + count - 1) at |> set_locals b first (count - 1)
-
-let instructions : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b place last value at -> match place with
-    | _ when place = last -> at
+// Whether the last open part of so many ends the `block` in front of this one.
+let comes_next : bytes -> u32 -> u32 -> bool :=
+  | b to count -> match count with
+    | 0 -> false
     | _ -> (
-      let op   := code.operation b place;
-      let type := code.type      b place;
-      let stop := code.after     b place;
-      let next := checked at |> real_ops.before b place value;
-      match words.form_of op with
-        | words.literal  -> instructions b stop last (value + 1) next
-        | words.pair     -> (
-          let left  := cells.load b (place + 2);
-          let right := cells.load b (place + 4);
-          word_ops.pair b op type left right next
-            |> set_local b value
-            |> instructions b stop last (value + 1)
-        )
-        | words.single   ->
-          get_local b (cells.load b (place + 2)) next
-            |> binary.byte b (word_ops.conversion op)
-            |> set_local b value
-            |> instructions b stop last (value + 1)
-        | words.calling  -> (
-          let callee := cells.load b (place + 2);
-          let target := names.code b callee;
-          let count  := code.results b target |> cells.load b;
-          let called := match code.is_import b target with
-            | true  -> host_call.call b place (running b) next
-            | false ->
-              values b (place + 4) next
-                |> binary.byte   b 16
-                |> binary.number b (names.mark b callee);
-          set_locals b value count called
-            |> instructions b stop last (value + count)
-        )
-        | words.acting   -> (
-          let count := words.given op;
-          action b op place value next
-            |> instructions b stop last (value + count)
-        )
-        | words.charging ->
-          charge b op (cells.load4 b (place + 2)) next
-            |> instructions b stop last value
-        | words.on_vectors  -> (
-          let done := match code.is_literal b place with
-            | true  -> next
-            | false -> vector_ops.operation b place value next;
-          instructions b stop last (value + 1) done
-        )
-        | words.on_floats   ->
-          real_ops.operation b place value next
-            |> instructions b stop last (value + 1)
-        | words.referring   ->
-          table.reference b place next
-            |> set_local b value
-            |> instructions b stop last (value + 1)
-        | words.calling_ref -> (
-          let count := code.defined b place;
-          values b (place + 6) next
-            |> get_local b (cells.load b (place + 2))
-            |> table.call b place
-            |> set_locals b value count
-            |> instructions b stop last (value + count)
-        )
-        | words.atomic   ->
-          atomic_ops.operation b place value (cells.load4 b (flags + 8)) next
-            |> instructions b stop last (value + words.atomic_given op)
-        | words.spawning -> at
-        | words.testing  -> at
-        | words.joining  -> at
-        | words.formless -> at
+      let last := parts + 10 * (count - 1);
+      match kind_of (get (b, last)) with
+        | after -> cells.load4 b (last + 4) = to
+        | _     -> false
     )
 
-let action : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b op place value at -> match words.action_of op with
-      | words.load8     -> load b 45  0  place value at
-      | words.load16    -> load b 47  1  place value at
-      | words.load32    -> load b 40  3  place value at
-      | words.load64    -> load b 41  7  place value at
-      | words.load128   -> load b 256 15 place value at
-      | words.input     ->
-        binary.byte b 16 at
-          |> binary.number b (cells.load b (flags + 4))
-          |> set_local b value
-      | words.room_left ->
-        get_global b 0 at
-          |> set_local b value
-      | words.check     ->
-        get_local b (cells.load b (place + 2)) at
-          |> binary.byte b 69
-          |> opening b 4
-          |> binary.byte b 0
-          |> binary.byte b 11
-      | words.output    ->
-        get_local b (cells.load b (place + 2)) at
-          |> binary.byte   b 65
-          |> binary.signed b 255 0
-          |> binary.byte   b 113
-          |> binary.byte   b 16
-          |> binary.number b (cells.load b (flags + 6))
-      | words.store8    -> store b 58  0  place at
-      | words.store16   -> store b 59  1  place at
-      | words.store32   -> store b 54  3  place at
-      | words.store64   -> store b 55  7  place at
-      | words.store128  -> store b 267 15 place at
-      | words.copying   -> (
-        let count := cells.load b (place + 6);
-        range_check b (cells.load b (place + 2)) count at
-          |> range_check b (cells.load b (place + 4)) count
-          |> three_locals b place
-          |> bulk_op b 10
-          |> binary.byte b 0
-          |> binary.byte b 0
-      )
-      | words.filling   ->
-        range_check b (cells.load b (place + 2)) (cells.load b (place + 6)) at
-          |> three_locals b place
-          |> bulk_op b 11
-          |> binary.byte b 0
-      // note_action has refused these.
-      | words.sending   -> at
-      | words.stopping  -> at
-
-// The last byte of the access lies `pad` bytes behind its address.
-let load : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b op pad place value at -> (
-    let addr := cells.load b (place + 2);
-    bounds_check b addr pad at
-      |> get_local b addr
-      |> memory_op b op
-      |> set_local b value
-  )
-
-let store : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b op pad place at -> (
-    let addr := cells.load b (place + 2);
-    bounds_check b addr pad at
-      |> get_local b addr
-      |> get_local b (cells.load b (place + 4))
-      |> memory_op b op
-  )
-
-// When an extra page holds host scratch bytes behind user memory, check the
-// address against the module's declared byte limit before accessing memory.
-let bounds_check : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b addr pad at -> locals.must_end_below b addr pad (cells.load4 b (flags + 8)) at
-
-// The same for `count` bytes from the address on. With none of them the address can be the
-// limit itself. The end is a sum of 64 bits, so it cannot wrap.
-let range_check : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b addr count at -> (
-    let limit := cells.load4 b (flags + 8);
-    match limit with
-      | 0 -> at
-      | _ ->
-        get_local b addr at
-          |> binary.byte b 173
-          |> get_local   b count
-          |> binary.byte b 173
-          |> host_call.must_end_within b limit 0
-  )
-
-let three_locals : bytes -> u32 -> u32 -> u32 :=
-  | b place at ->
-    get_local b (cells.load b (place + 2)) at
-      |> get_local b (cells.load b (place + 4))
-      |> get_local b (cells.load b (place + 6))
-
-// `memory.copy` and `memory.fill` check their ranges before they write.
-let bulk_op : bytes -> u32 -> u32 -> u32 :=
-  | b op at -> binary.byte b 252 at |> binary.byte b op
-
-let memory_op : bytes -> u32 -> u32 -> u32 :=
-  | b op at -> (
-    let next := match op with
-      | _ when op < 256 -> binary.byte b op at
-      | _               -> vector_ops.simd b (op - 256) at;
-    binary.byte b 0 next |> binary.byte b 0
-  )
-
-let charge : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b op amount at -> match words.charge_of op with
-    | words.spend -> (
-      let budget := has_room b;
-      let trap   := budget + 1;
-      get_global b budget at
-        |> binary.byte   b 66
-        |> binary.signed b amount 0
-        |> binary.byte   b 84
-        |> opening b 4
-        |> binary.byte   b 65
-        |> binary.byte   b 20
-        |> set_global    b trap
-        |> binary.byte   b 0
-        |> binary.byte   b 11
-        |> get_global    b budget
-        |> binary.byte   b 66
-        |> binary.signed b amount 0
-        |> binary.byte   b 125
-        |> set_global    b budget
+// The place behind the last value of an edge that comes with its instruction, or the first
+// place. That one can write to a local that had no other use in front of it.
+let behind_trees : bytes -> u32 -> u32 -> u32 :=
+  | b from stop -> match stop with
+    | _ when stop = from -> from
+    | _ -> (
+      let v := cells.load b (stop - 2);
+      match slots.home b v = slots.on_stack with
+        | true  -> stop
+        | false -> behind_trees b from (stop - 2)
     )
-    | words.enter ->
-      get_global b 0 at
-        |> binary.byte   b 65
-        |> binary.signed b amount 0
-        |> binary.byte   b 73
-        |> opening b 4
-        |> binary.byte   b 0
-        |> binary.byte   b 11
-        |> get_global    b 0
-        |> binary.byte   b 65
-        |> binary.signed b amount 0
-        |> binary.byte   b 107
-        |> set_global    b 0
-    | words.leave ->
-      get_global b 0 at
-        |> binary.byte   b 65
-        |> binary.signed b amount 0
-        |> binary.byte   b 106
-        |> set_global    b 0
+
+// Whether the value at a place of the edge is in the right local when all of them are there.
+let is_there : bytes -> u32 -> u32 -> u32 -> bool :=
+  | b at input sure -> (
+    let v := cells.load b at;
+    match at < sure with
+      | false -> stays b v input
+      | true  -> match slots.is_alone b v with
+        | true  -> false
+        | false -> stays b v input
+  )
+
+let brought : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b from stop input sure at -> match from with
+    | _ when from = stop -> at
+    | _ -> (
+      let next := match is_there b from input sure with
+        | true  -> at
+        | false -> push b (cells.load b from) at;
+      brought b (from + 2) stop (input + 1) sure next
+    )
+
+// The last of so many inputs is on top of the stack.
+let set_inputs : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b from first count sure at -> match count with
+    | 0 -> at
+    | _ -> (
+      let input := first + count - 1;
+      let next  := match is_there b (from + 2 * (count - 1)) input sure with
+        | true  -> at
+        | false -> slots.keep b input at;
+      set_inputs b from first (count - 1) sure next
+    )

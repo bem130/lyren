@@ -437,7 +437,7 @@ let notice_room : bytes -> bytes -> u32 :=
 // A function that starts with less room than its callers had finds enough in this one.
 let notice_depth : bytes -> bytes -> u32 :=
   | dir name -> (
-    let old := "taken_at b at |> sum b taken |> raise";
+    let old := "demands.taken_at b at |> sum b taken |> raise";
     let _   := build_edited dir name old "0 |> sum b taken |> raise";
     let _   := optimized dir name "write frames" (module_path dir "shallow") "led.json";
     must_run dir (append_bytes dir "led.json") "100 brim" "return\n"

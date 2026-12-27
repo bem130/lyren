@@ -347,10 +347,10 @@ imports, memory or actions has no imports, no memory and no globals here either.
 "$P/compile" < coda/examples/sum.json > "$P/sum.wasm"
 ```
 
-Every value but a [literal](wire.md#constants-in-webassembly) has a local. An edge sets the
-inputs of its target last. A signed division has code around it, since WebAssembly traps
-where the smallest number is divided by -1 and Coda does not. So has an operation on
-floats that can [make a NaN](floats.md#in-webassembly). All other operations have an
+A value waits [on the stack or in a local](webassembly.md), and an edge sets the inputs of
+its target after it has read all its operands. A signed division has code around it, since
+WebAssembly traps where the smallest number is divided by -1 and Coda does not. So has an
+operation on floats that can [make a NaN](floats.md#in-webassembly). All others have an
 instruction that does the same. [References](references.md#in-webassembly) need a table, and
 [atomic forms](atomics.md#in-webassembly) an engine that knows the proposal for threads.
 
@@ -359,11 +359,11 @@ Actions and charges add only the WebAssembly sections that a module needs:
 - A module with `memory` gets one memory whose minimum and maximum are its
   page count, exported as `memory` unless an export of the module already
   has that name. Each load and store emits the one of its width, such as
-  `i32.load16_u` or `i64.store`, with alignment 1 and offset 0. `copy` and
-  `fill` emit `memory.copy` and `memory.fill`, which check before they write.
+  `i32.load16_u` or `i64.store`, with alignment 1. `copy` and `fill` emit
+  `memory.copy` and `memory.fill`, which check before they write.
 - [Start data](data.md) becomes a data section with an active segment for each of its
   own. An engine can have a limit for their number, such as 100,000.
-- `check` tests `i32.eqz` and runs `unreachable` inside an `if`.
+- `check` runs `unreachable` inside an `if` behind the opposite of its test.
 - `read` and `write` import `env.read: () -> i32` and `env.write: (i32) -> ()`
   only when used, shifting every defined function index in calls, tail calls
   and exports by the number of imports. `write` masks its operand to its low
@@ -497,8 +497,8 @@ A program of C0 needs fewer of them. The line `all` stands for `some` with these
 ```text
 ranges halt inputs inline share thread line embed uncalled fold share thread line
 embed inline uncalled loads given fold share ranges dead line embed uncalled thread
-line loads embed inline move move uncalled jumps inputs share ranges dead thread
-frames given once loads fold share ranges checks line hoist seek charges dead
+line loads embed move inline move uncalled jumps inputs share ranges dead thread
+frames fold given once loads fold share ranges checks line hoist seek charges dead
 ```
 
 `./x boot` and [`lyr build`](../arch/x64/README.md#programs-of-lyr-build) use it.
@@ -556,7 +556,7 @@ These passes change how functions call each other.
 | `inline` | Writes a function in the place of each call to it, if it has one block, at most 32 instructions, or 128 that are all literals and charges, without inputs also words made of them, no call, also none through a reference, and a `return` | [I1](../optimizations/program.md) |
 | `given` | Drops an input of a function if every call gives it the same number and it has no [reference](references.md#in-the-passes). The function gets a literal instead | [I3](../optimizations/program.md) |
 | `embed` | Writes a function with up to 20 blocks in the place of the calls to it, if it is light or [has few of them](embed.md). It may call others, but not itself, and no edge may lead back | [I1](../optimizations/program.md) |
-| `move` | Writes a function in the place of the only [tail call](tails.md) to it, if nothing else needs it | [C9](../optimizations/values.md) |
+| `move` | Writes a function in the place of the only [tail call](tails.md) to it, if nothing else needs it, or of each one if it only returns what it gets | [C9](../optimizations/values.md) |
 | `jumps`, `loop` | `jumps` replaces a [triangular sum](reduction.md#triangular-sum) with its closed form and other self tail calls with jumps. `loop` makes a jump where [that pays in WebAssembly](tails.md#loops) | [C9](../optimizations/values.md) |
 | `halt` | Ends a block with a `trap` behind a check of the literal 0 and behind a call to a function that never comes back | [C2](../optimizations/values.md), [I6](../optimizations/program.md) |
 | `uncalled` | Leaves out the functions that no export reaches through calls and [references](references.md#in-the-passes) | [I7](../optimizations/program.md) |
@@ -645,9 +645,9 @@ of `coda/graph` and its seven programs.
 | [run.lyr](run.lyr), [threads.lyr](threads.lyr), [clocks.lyr](clocks.lyr), [races.lyr](races.lyr) | The interpreter, the turns and handles of [threads](threads.md), what each knows of the others, and which accesses race |
 | [shape.lyr](shape.lyr) | The nesting of blocks for WebAssembly |
 | [binary.lyr](binary.lyr) | Numbers in the binary format |
-| [wasm.lyr](wasm.lyr), [locals.lyr](locals.lyr), [constants.lyr](constants.lyr), [word_ops.lyr](word_ops.lyr), [real_ops.lyr](real_ops.lyr), [vector_ops.lyr](vector_ops.lyr), [atomic_ops.lyr](atomic_ops.lyr), [table.lyr](table.lyr), [nans.lyr](nans.lyr), [marks.lyr](marks.lyr) | One function as WebAssembly, where it keeps its values and constants, its operations on words, on floats and on [vectors](vectors.md#in-webassembly), its [atomic forms](atomics.md#in-webassembly), its [references](references.md#in-webassembly) with their table, and which [NaN](vectors.md#one-nan) has to be the one of Coda |
+| [wasm.lyr](wasm.lyr), [trees.lyr](trees.lyr), [slots.lyr](slots.lyr), [operands.lyr](operands.lyr), [instructions.lyr](instructions.lyr), [locals.lyr](locals.lyr), [constants.lyr](constants.lyr), [spans.lyr](spans.lyr), [word_ops.lyr](word_ops.lyr), [real_ops.lyr](real_ops.lyr), [vector_ops.lyr](vector_ops.lyr), [atomic_ops.lyr](atomic_ops.lyr), [table.lyr](table.lyr), [nans.lyr](nans.lyr), [marks.lyr](marks.lyr) | One function as WebAssembly, [where its values wait](webassembly.md), its instructions with what they take from the stack, the literals that share a local, how great an address can be, its operations on words, on floats and on [vectors](vectors.md#in-webassembly), its [atomic forms](atomics.md#in-webassembly), its [references](references.md#in-webassembly) with their table, and which [NaN](vectors.md#one-nan) has to be the one of Coda |
 | [host_call.lyr](host_call.lyr), [host_type.lyr](host_type.lyr), [preview1.lyr](preview1.lyr), [wasi_start.lyr](wasi_start.lyr) | [Imports in WebAssembly](imports.md#in-webassembly): a call, their types and entries, the functions of WASI Preview 1, and F0 start services |
-| [library.lyr](library.lyr), [sections.lyr](sections.lyr), [core_module.lyr](core_module.lyr) | What an export does around its function if the module has imports, sections on their way out, and the module that `compile` or a [component](../component/README.md) writes |
+| [library.lyr](library.lyr), [sections.lyr](sections.lyr), [core_module.lyr](core_module.lyr), [setting.lyr](setting.lyr) | What an export does around its function if the module has imports, sections on their way out, the module that `compile` or a [component](../component/README.md) writes, and what every function of one module has to know about it |
 | [stand.lyr](stand.lyr) | What a pass knows about the values of a function |
 | [notes.lyr](notes.lyr) | What holds for the numbers of values in one block and those below it |
 | [interface.lyr](interface.lyr) | The inputs of all functions, and which of them go |
@@ -657,7 +657,7 @@ of `coda/graph` and its seven programs.
 | [rewrite.lyr](rewrite.lyr), [numbering.lyr](numbering.lyr), [plain.lyr](plain.lyr), [graft.lyr](graft.lyr), [detours.lyr](detours.lyr) | The function written again with that, which blocks it still has and their numbers, the instructions that only get other numbers, a function in the place of a call to it, and the edges that pass blocks |
 | [shelf.lyr](shelf.lyr), [idle.lyr](idle.lyr) | When the first pass fits the budget and reads functions, keep the blocks found during verification as space allows. The blocks and the record of passes that found nothing last until the code changes. A pass that returns 0 must leave the tables of stand.lyr as `begin` made them |
 | [fold.lyr](fold.lyr), [ranges.lyr](ranges.lyr), [dead.lyr](dead.lyr), [share.lyr](share.lyr), [pure.lyr](pure.lyr), [inputs.lyr](inputs.lyr), [line.lyr](line.lyr), [arms.lyr](arms.lyr), [thread.lyr](thread.lyr), [charges.lyr](charges.lyr), [frames.lyr](frames.lyr), [once.lyr](once.lyr), [loads.lyr](loads.lyr), [checks.lyr](checks.lyr), [hoist.lyr](hoist.lyr), [seek.lyr](seek.lyr), [eight.lyr](eight.lyr) | The passes on one function, and the blocks that `seek` adds |
-| [summary.lyr](summary.lyr), [level.lyr](level.lyr), [depth.lyr](depth.lyr), [questions.lyr](questions.lyr) | Whole-module function summaries: actions, traps and divergence, whether each function gives back its room, and [how much of it is left](frames.md#room-that-surely-is-there) when it starts |
+| [summary.lyr](summary.lyr), [level.lyr](level.lyr), [demands.lyr](demands.lyr), [depth.lyr](depth.lyr), [questions.lyr](questions.lyr) | Whole-module function summaries: actions, traps and divergence, whether each function gives back its room, and [how much of it is left](frames.md#room-that-surely-is-there) when it starts |
 | [inline.lyr](inline.lyr), [embed.lyr](embed.lyr), [move.lyr](move.lyr), [given.lyr](given.lyr), [loop.lyr](loop.lyr), [halt.lyr](halt.lyr), [uncalled.lyr](uncalled.lyr) | The passes on calls |
 | [print.lyr](print.lyr), [passes.lyr](passes.lyr), [wanted.lyr](wanted.lyr), [portion.lyr](portion.lyr), [credit.lyr](credit.lyr) | Cells as the text of a module, the words of the passes, the line in front of a module that asks for some of them, [how far the first one goes](groups.md#a-pass-in-several-requests), and what small functions [cost less](reduction.md#request-size) |
 | [halves.lyr](halves.lyr), [wide.lyr](wide.lyr), [helpers.lyr](helpers.lyr), [ink.lyr](ink.lyr) | A module [without words of 64 bits](halves.md): the walk, the operations, the functions for products and divisions, and the space for new code |

@@ -28,6 +28,15 @@ has dropped the old one, so no function is too large for it. Only two things sto
   until `uncalled` runs. All copies together have at most three quarters of the work of the
   module.
 
+A function that only returns what it gets goes to each tail call, whoever else needs it.
+The constructor of a vector is one: it takes three numbers and gives them back. Its call at
+the end of a small function kept [`inline`](README.md#passes-on-calls) from that function,
+so the usual order has a `move` in front of the last `inline`. A step of the
+[physics engines](../../lyren/examples/realworld/physics/README.md) had up to 182 calls of
+one such function. Without them it takes 4 % less time in space, 20 % less in the plane with
+AVX2, and 36 % less in space with one contact at a time. No tool of the workspace changed
+its size by more than 200 bytes.
+
 A chain of three functions needs two rounds for that reason, and `all` has two. They come
 behind the last `embed`, since a function that has taken others with it is too heavy for
 that pass.

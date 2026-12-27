@@ -33,12 +33,12 @@ These are the bytes of the components of shelf.lyr that `lyr build --world` make
 
 | World | What it exports of shelf.lyr | Bytes |
 | --- | --- | --- |
-| [add](worlds/add.wit) | A sum of two numbers | 108 |
-| [turned](worlds/turned.wit) | A choice of closures | 422 |
-| [length](worlds/length.wit) | The length of a string | 498 |
-| [greet](worlds/greet.wit) | A string in a string | 947 |
-| [say](worlds/say.wit) | The same on the standard output | 1,874 |
-| [shelf](worlds/shelf.wit) | All of these and more | 4,225 |
+| [add](worlds/add.wit) | A sum of two numbers | 102 |
+| [turned](worlds/turned.wit) | A choice of closures | 367 |
+| [length](worlds/length.wit) | The length of a string | 412 |
+| [greet](worlds/greet.wit) | A string in a string | 736 |
+| [say](worlds/say.wit) | The same on the standard output | 1,619 |
+| [shelf](worlds/shelf.wit) | All of these and more | 3,565 |
 
 ## Calls with strings
 

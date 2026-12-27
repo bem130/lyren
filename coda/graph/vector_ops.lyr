@@ -11,13 +11,9 @@ let env.package.graph.lanes
 
 let env.package.graph.code
 
-let env.package.graph.constants
-
 let env.package.graph.binary
 
-let env.package.graph.locals.(get_local, set_local)
-
-let env.package.graph.real_ops
+let env.package.graph.slots
 
 // The instruction with this number.
 let {pub} simd : bytes -> u32 -> u32 -> u32 :=
@@ -29,61 +25,47 @@ let {pub} makes_nan : bytes -> u32 -> bool :=
       | false -> false
       | true  -> code.operation b place - 76 < 5
 
-// The operation at PLACE, whose result goes to the local VALUE.
-let {pub} operation : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b place value at -> (
-    let op    := code.operation b place;
-    let shape := code.shape     b place;
-    let done  := compute b op shape place at;
-    match makes_nan b place with
-      | true  -> real_ops.set_right b value shape done
-      | false -> set_local b value done
+// The instruction for the operation at PLACE, whose operands are on the stack. Two operations
+// need theirs in locals.
+let {pub} operation : bytes -> u32 -> u32 -> u32 :=
+  | b place at -> (
+    let shape := code.shape b place;
+    match code.operation b place |> lanes.operation_of with
+      // It stands where an operand takes it.
+      | lanes.literal  -> at
+      | lanes.splat    -> simd b (15 + shape) at
+      | lanes.lane     -> simd b (reading shape) at |> binary.byte b (code.lane b place)
+      | lanes.set_lane -> simd b (writing shape) at |> binary.byte b (code.lane b place)
+      | lanes.shuffle  -> simd b 13 at |> sixteen b (place + 2)
+      | lanes.vand     -> simd b 78 at
+      | lanes.vor      -> simd b 80 at
+      | lanes.vxor     -> simd b 81 at
+      | lanes.vselect  -> simd b 82 at
+      | lanes.vadd     -> simd b (of_shape shape 110 142 174 206 228 240) at
+      | lanes.vsub     -> simd b (of_shape shape 113 145 177 209 229 241) at
+      | lanes.vmul   -> match shape with
+        | 0 -> octets b place at
+        | _ -> simd b (of_shape shape 0 149 181 213 230 242) at
+      | lanes.vdiv   -> simd b (of_shape shape 0   0   0   0   231 243) at
+      | lanes.vsqrt  -> simd b (of_shape shape 0   0   0   0   227 239) at
+      | lanes.vfmin  -> simd b (of_shape shape 0   0   0   0   234 246) at
+      | lanes.vfmax  -> simd b (of_shape shape 0   0   0   0   235 247) at
+      | lanes.vshl   -> simd b (of_shape shape 107 139 171 203 0   0)   at
+      | lanes.vshr_s -> simd b (of_shape shape 108 140 172 204 0   0)   at
+      | lanes.vshr_u -> simd b (of_shape shape 109 141 173 205 0   0)   at
+      | lanes.veq    -> simd b (of_shape shape 35  45  55  214 0   0)   at
+      | lanes.vlt_s  -> simd b (of_shape shape 37  47  57  216 0   0)   at
+      | lanes.vlt_u  -> match shape with
+        | 3 -> below b place at
+        | _ -> simd b (of_shape shape 38 48 58 0 0 0) at
+      | lanes.vfeq   -> simd b (of_shape shape 0   0   0   0   65  71)  at
+      | lanes.vflt   -> simd b (of_shape shape 0   0   0   0   67  73)  at
+      | lanes.vfle   -> simd b (of_shape shape 0   0   0   0   69  75)  at
+      | lanes.vbits  -> simd b (of_shape shape 100 132 164 196 164 196) at
   )
 
-let compute : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b op shape place at -> match lanes.operation_of op with
-    | lanes.literal  -> constants.literal b place at
-    | lanes.splat    -> input b place 0 at |> simd b (15 + shape)
-    | lanes.lane     ->
-      input b place 0 at |> simd b (reading shape) |> binary.byte b (code.lane b place)
-    | lanes.set_lane ->
-      input b place 0 at
-        |> input b place 1
-        |> simd b (writing shape)
-        |> binary.byte b (code.lane b place)
-    | lanes.shuffle  -> two b place at |> simd b 13 |> sixteen b (place + 2)
-    | lanes.vand     -> two b place at |> simd b 78
-    | lanes.vor     -> two b place at |> simd b 80
-    | lanes.vxor    -> two b place at |> simd b 81
-    | lanes.vselect ->
-      input b place 1 at |> input b place 2 |> input b place 0 |> simd b 82
-    | lanes.vadd    ->
-      two b place at |> simd b (of_shape shape 110 142 174 206 228 240)
-    | lanes.vsub    ->
-      two b place at |> simd b (of_shape shape 113 145 177 209 229 241)
-    | lanes.vmul    -> match shape with
-      | 0 -> octets b place at
-      | _ -> two b place at |> simd b (of_shape shape 0 149 181 213 230 242)
-    | lanes.vdiv    -> two b place at |> simd b (of_shape shape 0 0 0 0 231 243)
-    | lanes.vsqrt   -> input b place 0 at |> simd b (of_shape shape 0 0 0 0 227 239)
-    | lanes.vfmin   -> two b place at |> simd b (of_shape shape 0   0   0   0   234 246)
-    | lanes.vfmax   -> two b place at |> simd b (of_shape shape 0   0   0   0   235 247)
-    | lanes.vshl    -> two b place at |> simd b (of_shape shape 107 139 171 203 0   0)
-    | lanes.vshr_s  -> two b place at |> simd b (of_shape shape 108 140 172 204 0   0)
-    | lanes.vshr_u  -> two b place at |> simd b (of_shape shape 109 141 173 205 0   0)
-    | lanes.veq     -> two b place at |> simd b (of_shape shape 35  45  55  214 0   0)
-    | lanes.vlt_s   -> two b place at |> simd b (of_shape shape 37  47  57  216 0   0)
-    | lanes.vlt_u   -> match shape with
-      | 3 -> below b place at
-      | _ -> two b place at |> simd b (of_shape shape 38 48 58 0 0 0)
-    | lanes.vfeq    -> two b place at |> simd b (of_shape shape 0 0 0 0 65 71)
-    | lanes.vflt    -> two b place at |> simd b (of_shape shape 0 0 0 0 67 73)
-    | lanes.vfle    -> two b place at |> simd b (of_shape shape 0 0 0 0 69 75)
-    | lanes.vbits   ->
-      input b place 0 at |> simd b (of_shape shape 100 132 164 196 164 196)
-
 let input : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b place k at -> get_local b (cells.load b (code.first_vector b place + 2 * k)) at
+  | b place k at -> slots.fetch b (cells.load b (code.first_vector b place + 2 * k)) at
 
 let two : bytes -> u32 -> u32 -> u32 :=
   | b place at -> input b place 0 at |> input b place 1

@@ -34,7 +34,7 @@ let env.package.graph.work
 
 let env.package.graph.host_type
 
-let env.package.graph.wasm
+let env.package.graph.setting
 
 let env.package.graph.uncalled
 
@@ -355,8 +355,8 @@ let look_at_code : bytes -> u32 -> u32 :=
     let _ := match code.form b at with
       | words.acting      -> code.operation b at |> note_memory b
       | words.atomic      -> code.operation b at |> note_memory b
-      | words.spawning    -> wasm.unsupported "instruction"
-      | words.joining     -> wasm.unsupported "instruction"
+      | words.spawning    -> setting.unsupported "instruction"
+      | words.joining     -> setting.unsupported "instruction"
       | words.calling     -> cells.load b (at + 2) |> note_call b
       | words.referring   -> note_reference b
       | words.calling_ref -> note_reference b
@@ -435,8 +435,8 @@ let drop_memory : bytes -> u32 :=
 // gives and the module takes are noted there.
 let {pub} must_be_given : bytes -> u32 :=
   | b -> (
-    let _ := must_have b (wasm.has_read  b) world.stdin  "read";
-    let _ := must_have b (wasm.has_write b) world.stdout "write";
+    let _ := must_have b (setting.has_read  b) world.stdin  "read";
+    let _ := must_have b (setting.has_write b) world.stdout "write";
     given_from b imports.first
   )
 

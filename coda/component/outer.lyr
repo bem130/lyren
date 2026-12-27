@@ -14,7 +14,7 @@ let env.package.graph.binary
 
 let env.package.graph.sections
 
-let env.package.graph.wasm
+let env.package.graph.setting
 
 let env.package.graph.core_module
 
@@ -28,8 +28,8 @@ let env.package.component.wasi
 
 let {pub} write_all : bytes -> u32 :=
   | b -> (
-    let reads  := wasm.has_read  b;
-    let writes := wasm.has_write b;
+    let reads  := setting.has_read  b;
+    let writes := setting.has_write b;
     let runs   := match world.has b world.run with
       | true  -> 1
       | false -> 0;

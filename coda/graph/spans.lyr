@@ -1,0 +1,59 @@
+// How great a word can be, as far as the operations behind it tell. An access of WebAssembly
+// has room for a number that it adds to its address, and that sum has 33 bits. A sum of i32
+// begins again at 0 behind 2^32. So the number can only take the place of an addition that
+// stays below that.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.graph.cells
+
+let env.package.graph.words
+
+let env.package.graph.code
+
+let env.package.graph.bounds
+
+let env.package.graph.slots
+
+// How many operations in a row are looked at.
+let most_looks := 5
+
+let {pub} greatest : bytes -> u32 -> u32 :=
+  | b v -> (
+    let (_, high) := span b v most_looks;
+    high
+  )
+
+let span : bytes -> u32 -> u32 -> (u32, u32) :=
+  | b v left -> (
+    let at := slots.place b v;
+    match at with
+      | 0 -> (0, bounds.most)
+      | _ -> match code.operation b at with
+        | 0  -> literal b at
+        | 27 -> (0, 255)
+        | 40 -> (0, 65535)
+        | _  -> match left with
+          | 0 -> (0, bounds.most)
+          | _ -> of_pair b at (left - 1)
+  )
+
+let literal : bytes -> u32 -> (u32, u32) :=
+  | b at -> match code.type b at with
+    | 0 -> (
+      let n := cells.load4 b (at + 2);
+      (n, n)
+    )
+    | _ -> (0, bounds.most)
+
+// An operation on two words of 32 bits.
+let of_pair : bytes -> u32 -> u32 -> (u32, u32) :=
+  | b at left -> match code.operation b at |> words.is_pair with
+    | false -> (0, bounds.most)
+    | true  -> match code.type b at with
+      | 0 -> (
+        let (xl, xh) := span b (cells.load b (at + 2)) left;
+        let (yl, yh) := span b (cells.load b (at + 4)) left;
+        bounds.result (code.operation b at) xl xh yl yh
+      )
+      | _ -> (0, bounds.most)

@@ -1,0 +1,407 @@
+// The instructions of a block in WebAssembly. Those that compute the operands of another one
+// stand in front of it, each in turn, so the code of a tree comes out in one go. See trees.lyr
+// for which these are.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.graph.places
+
+let env.package.graph.cells
+
+let env.package.graph.words
+
+let env.package.graph.names
+
+let env.package.graph.code
+
+let env.package.graph.binary
+
+let env.package.graph.binary.(get_global, set_global, trap_if)
+
+let env.package.graph.operands
+
+let env.package.graph.slots
+
+let env.package.graph.spans
+
+let env.package.graph.host_call
+
+let env.package.graph.word_ops
+
+let env.package.graph.real_ops
+
+let env.package.graph.vector_ops
+
+let env.package.graph.atomic_ops
+
+let env.package.graph.table
+
+let env.package.graph.setting
+
+// Those from PLACE up to LAST that stay where they are. The first one defines the value v.
+let {pub} all : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b place last v at -> match place with
+    | _ when place = last -> at
+    | _ -> (
+      let (next, more) := code.step b place v;
+      let done := match more - v with
+        | 1 when stands_elsewhere b place v -> at
+        | _                                 -> root b place v more at;
+      all b next last more done
+    )
+
+// Whether an instruction with one result has another place, or none.
+let stands_elsewhere : bytes -> u32 -> u32 -> bool :=
+  | b place v -> match slots.home b v with
+    | _ when code.is_literal b place -> true
+    | 0 -> operands.grade b place = operands.computes
+    | 1 -> true
+    | _ -> slots.waits b v
+
+let root : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b place v stop at -> (
+    let done := tree b place v at;
+    match code.operation b place with
+      // It has set both results.
+      | 68 -> done
+      | _  -> match makes_nan b place with
+        | true  -> real_ops.set_right b v (kind b place) done
+        | false -> set_all b v stop done
+  )
+
+// The last of so many values is on top of the stack.
+let {pub} set_all : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b first stop at -> match stop with
+    | _ when stop = first -> at
+    | _                   -> slots.keep b (stop - 1) at |> set_all b first (stop - 1)
+
+let makes_nan : bytes -> u32 -> bool :=
+  | b place -> match code.form b place with
+    | words.on_floats  -> code.operation b place |> real_ops.makes_nan
+    | words.on_vectors -> vector_ops.makes_nan b place
+    | _                -> false
+
+let kind : bytes -> u32 -> u32 :=
+  | b place -> match code.form b place with
+    | words.on_floats -> code.result_type b place
+    | _               -> code.shape b place
+
+// Put a value on the stack. If its instruction waits for its first use, that is here.
+let {pub} push : bytes -> u32 -> u32 -> u32 :=
+  | b v at -> match slots.home b v with
+    | 1 -> tree b (slots.place b v) v at
+    | _ -> match slots.waits b v with
+      | false -> slots.fetch b v at
+      | true  -> (
+        let _ := slots.set_waits b v 0;
+        tree b (slots.place b v) v at |> slots.keep b v |> slots.fetch b v
+      )
+
+let taken : bytes -> u32 -> u32 -> u32 :=
+  | b place at -> push_from b place 0 (operands.count b place) at
+
+let push_from : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b place k count at -> match k with
+    | _ when k = count -> at
+    | _ -> push b (operands.nth b place k) at |> push_from b place (k + 1) count
+
+// An instruction behind those for its operands. Its result is on the stack then.
+let tree : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b place v at -> (
+    let next := setting.checked at |> real_ops.before b place v;
+    let op   := code.operation b place;
+    match words.form_of op with
+      // It stands where an operand takes it.
+      | words.literal  -> next
+      | words.pair     -> pair b place next
+      | words.single   ->
+        taken b place next |> binary.byte b (word_ops.conversion op)
+      | words.calling  -> (
+        let callee := cells.load b (place + 2);
+        match names.code b callee |> code.is_import b with
+          | true  -> host_call.call b place (setting.running b) next
+          | false ->
+            taken b place next
+              |> binary.byte   b 16
+              |> binary.number b (names.mark b callee)
+      )
+      | words.acting   -> action b op place next
+      | words.charging -> charge b op (cells.load4 b (place + 2)) next
+      | words.on_vectors  -> match operands.mode_of b place 0 with
+        | operands.from_locals -> vector_ops.operation b place next
+        | _                    -> taken b place next |> vector_ops.operation b place
+      | words.on_floats   -> real b place next
+      | words.referring   -> table.reference b place next
+      | words.calling_ref -> taken b place next |> table.call b place
+      | words.atomic   -> atomic_ops.operation b place v (setting.limit b) next
+      // kinds.lyr has refused these.
+      | words.spawning -> next
+      | words.testing  -> next
+      | words.joining  -> next
+      | words.formless -> next
+  )
+
+let pair : bytes -> u32 -> u32 -> u32 :=
+  | b place at -> (
+    let op    := code.operation b place;
+    let type  := code.type b place;
+    let left  := cells.load b (place + 2);
+    let right := cells.load b (place + 4);
+    match operands.mode_of b place 0 with
+      | operands.from_locals -> word_ops.divide b type left right at
+      | _ -> match op with
+        | 14 when is_zero b right ->
+          push b left at |> binary.byte b (word_ops.is_zero type)
+        | _ ->
+          taken b place at |> binary.byte b (word_ops.pair op type)
+  )
+
+// Whether a value is the literal 0 of a word.
+let is_zero : bytes -> u32 -> bool :=
+  | b v -> match slots.home b v with
+    | 2 -> (
+      let place := slots.place b v;
+      match cells.load4 b (place + 2) with
+        | 0 when code.high b place = 0 -> code.type b place < 2
+        | _                            -> false
+    )
+    | _ -> false
+
+// Put a word on the stack that is 0 or not just as an i32 is, or just if that is not so.
+let {pub} truth : bytes -> u32 -> bool -> u32 -> u32 :=
+  | b v turned at -> match slots.home b v with
+    | 1 -> (
+      let place := slots.place b v;
+      let op    := code.operation b place;
+      match op with
+        | 14 -> equality b place (opposite turned) at
+        | 15 -> equality b place turned at
+        | _ when op - 16 < 2 -> match turned with
+          | true  -> (
+            let type := code.type b place;
+            taken b place at |> binary.byte b (word_ops.not_less op type)
+          )
+          | false -> push b v at
+        | _                  -> push b v at |> turn b turned
+    )
+    | _ -> push b v at |> turn b turned
+
+let {pub} opposite : bool -> bool :=
+  | x -> match x with
+    | true  -> false
+    | false -> true
+
+let turn : bytes -> bool -> u32 -> u32 :=
+  | b turned at -> match turned with
+    | true  -> binary.byte b (word_ops.is_zero 0) at
+    | false -> at
+
+let equality : bytes -> u32 -> bool -> u32 -> u32 :=
+  | b place equal at -> (
+    let type := code.type b place;
+    let left := cells.load b (place + 2);
+    match cells.load b (place + 4) with
+      | _ when is_zero b (cells.load b (place + 4)) -> match type with
+        | 0            -> truth b left equal at
+        | _ when equal -> push b left at |> binary.byte b (word_ops.is_zero type)
+        | _            -> taken b place at |> binary.byte b (word_ops.unequal type)
+      | _ when equal -> taken b place at |> binary.byte b (word_ops.equal   type)
+      | _            -> taken b place at |> binary.byte b (word_ops.unequal type)
+  )
+
+// Whether a value can only be 0 or 1.
+let {pub} is_bit : bytes -> u32 -> bool :=
+  | b v -> match slots.place b v with
+    | 0 -> false
+    | _ -> (
+      let op := slots.place b v |> code.operation b;
+      match op - words.first_comparison < 4 with
+        | true  -> true
+        | false -> op - 51 < 3
+    )
+
+// The bits of a float that come from the memory or go there take no way through a word.
+let real : bytes -> u32 -> u32 -> u32 :=
+  | b place at -> (
+    let op   := code.operation   b place;
+    let from := code.input_type  b place;
+    let to   := code.result_type b place;
+    let x    := cells.load b (place + 2);
+    match moved b x with
+      | 28 when op = 55 -> loaded b (slots.place b x) 42 3 at
+      | 41 when op = 55 -> loaded b (slots.place b x) 43 7 at
+      | _ ->
+        taken b place at |> binary.byte b (real_ops.instruction op from to)
+  )
+
+// The operation whose result stays on the stack, or 255.
+let moved : bytes -> u32 -> u32 :=
+  | b v -> match slots.home b v with
+    | 1 -> slots.place b v |> code.operation b
+    | _ -> 255
+
+let action : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b op place at -> match words.action_of op with
+      | words.load8     -> loaded b place 45  0  at
+      | words.load16    -> loaded b place 47  1  at
+      | words.load32    -> loaded b place 40  3  at
+      | words.load64    -> loaded b place 41  7  at
+      | words.load128   -> loaded b place 256 15 at
+      | words.input     ->
+        binary.byte b 16 at |> binary.number b (setting.reader b)
+      | words.room_left -> get_global b 0 at
+      | words.check     -> truth b (cells.load b (place + 2)) true at |> trap_if b
+      | words.output    ->
+        taken b place at
+          |> binary.byte   b 65
+          |> binary.signed b 255 0
+          |> binary.byte   b 113
+          |> binary.byte   b 16
+          |> binary.number b (setting.writer b)
+      | words.store8    -> stored b place 58  0  at
+      | words.store16   -> stored b place 59  1  at
+      | words.store32   -> stored b place 54  3  at
+      | words.store64   -> stored b place 55  7  at
+      | words.store128  -> stored b place 267 15 at
+      | words.copying   -> (
+        let count := cells.load b (place + 6);
+        range_check b (cells.load b (place + 2)) count at
+          |> range_check b (cells.load b (place + 4)) count
+          |> taken b place
+          |> bulk_op b 10
+          |> binary.byte b 0
+          |> binary.byte b 0
+      )
+      | words.filling   ->
+        range_check b (cells.load b (place + 2)) (cells.load b (place + 6)) at
+          |> taken b place
+          |> bulk_op b 11
+          |> binary.byte b 0
+      // setting.lyr has refused these.
+      | words.sending   -> at
+      | words.stopping  -> at
+
+// The last byte of the access lies `pad` bytes behind its address.
+let loaded : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b place op pad at -> (
+    let (next, far) := addressed b (cells.load b (place + 2)) at;
+    limited b place pad next |> memory_op b op far
+  )
+
+let stored : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b place op pad at -> (
+    let x := cells.load b (place + 4);
+    let (next, far) := addressed b (cells.load b (place + 2)) at;
+    match moved b x with
+      | 54 when op - 54 < 2 -> (
+        let bits := slots.place b x;
+        real_ops.before b bits x next
+          |> taken b bits
+          |> limited b place pad
+          |> memory_op b (op + 2) far
+      )
+      | _ ->
+        push b x next |> limited b place pad |> memory_op b op far
+  )
+
+// Put an address on the stack, but for a literal that the access can add itself. Return the
+// place behind it and that literal.
+let addressed : bytes -> u32 -> u32 -> (u32, u32) :=
+  | b v at -> match moved b v with
+    | 1 -> (
+      let place := slots.place b v;
+      let left  := cells.load b (place + 2);
+      let right := cells.load b (place + 4);
+      match distance b left right with
+        | 0   -> match distance b right left with
+          | 0   -> (push b v     at, 0)
+          | far -> (push b right at, far)
+        | far -> (push b left at, far)
+    )
+    | _ -> (push b v at, 0)
+
+// The number that a literal stands for if its sum with a value stays below 2^32, or 0.
+let distance : bytes -> u32 -> u32 -> u32 :=
+  | b v other -> match slots.home b other with
+    | 2 -> (
+      let far := slots.place b other + 2 |> cells.load4 b;
+      match spans.greatest b v with
+        | _ when 4294967295 - far < spans.greatest b v -> 0
+        | _                                            -> far
+    )
+    | _ -> 0
+
+// When an extra page holds host scratch bytes behind user memory, the address must stay
+// below the module's declared byte limit.
+let limited : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b place pad at -> match operands.mode_of b place (setting.limit b) with
+    | operands.with_address ->
+      atomic_ops.stays_below b (cells.load b (place + 2)) pad (setting.limit b) at
+    | _                     -> at
+
+// The same for `count` bytes from the address on. With none of them the address can be the
+// limit itself. The end is a sum of 64 bits, so it cannot wrap.
+let range_check : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b addr count at -> (
+    let limit := setting.limit b;
+    match limit with
+      | 0 -> at
+      | _ ->
+        slots.fetch b addr at
+          |> binary.byte b 173
+          |> slots.fetch  b count
+          |> binary.byte b 173
+          |> host_call.must_end_within b limit 0
+  )
+
+// `memory.copy` and `memory.fill` check their ranges before they write.
+let bulk_op : bytes -> u32 -> u32 -> u32 :=
+  | b op at -> binary.byte b 252 at |> binary.byte b op
+
+let memory_op : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b op far at -> (
+    let next := match op with
+      | _ when op < 256 -> binary.byte b op at
+      | _               -> vector_ops.simd b (op - 256) at;
+    binary.byte b 0 next |> binary.number b far
+  )
+
+let charge : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b op amount at -> match words.charge_of op with
+    | words.spend -> (
+      let budget := setting.has_room b;
+      let trap   := budget + 1;
+      get_global b budget at
+        |> binary.byte   b 66
+        |> binary.signed b amount 0
+        |> binary.byte   b 84
+        |> binary.byte   b 4
+        |> binary.byte   b 64
+        |> binary.byte   b 65
+        |> binary.byte   b 20
+        |> set_global    b trap
+        |> binary.byte   b 0
+        |> binary.byte   b 11
+        |> get_global    b budget
+        |> binary.byte   b 66
+        |> binary.signed b amount 0
+        |> binary.byte   b 125
+        |> set_global    b budget
+    )
+    | words.enter ->
+      get_global b 0 at
+        |> binary.byte   b 65
+        |> binary.signed b amount 0
+        |> binary.byte   b 73
+        |> trap_if       b
+        |> get_global    b 0
+        |> binary.byte   b 65
+        |> binary.signed b amount 0
+        |> binary.byte   b 107
+        |> set_global    b 0
+    | words.leave ->
+      get_global b 0 at
+        |> binary.byte   b 65
+        |> binary.signed b amount 0
+        |> binary.byte   b 106
+        |> set_global    b 0

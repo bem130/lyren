@@ -18,21 +18,21 @@ let env.s0.mem.(alloc, bytes, get, get4, put, put4, size)
 // its literal or 0, the place of its results if it is a reference or 0, and its new number.
 let source := 64
 
-let values := 1572864
+let values := 2097152
 
-let order  := 2359296
+let order  := 2883584
 
 // The first value and the number of values that an item of the text defines. No two items
 // start in the same eight bytes.
-let defined := 2424832
+let defined := 2949120
 
 // The place of the name of each import and function, and behind the last one 0. So a call
 // need not go through the whole text.
-let names_at := 3997696
+let names_at := 5046272
 
 // The lists of words, each with a zero behind it. A text in the source takes new memory
 // whenever its line runs, which is too much for a line that runs for every instruction.
-let lists    := 4259840
+let lists    := 5308416
 
 let of_const := lists
 

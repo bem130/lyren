@@ -75,7 +75,8 @@ Most functions are only reached through a few calls after another. A module says
 room its frames have, 64,512 bytes in the programs of the full dialect. The deepest way
 through the optimizer that leads into no recursion takes 976 of them.
 
-So [depth.lyr](depth.lyr) counts what the calls have taken at most when a function starts:
+So [depth.lyr](depth.lyr) counts what the calls have taken at most when a function starts.
+[demands.lyr](demands.lyr) has read before what each function takes and asks on its own:
 
 ```text
 room 100
@@ -93,7 +94,7 @@ so can the two that call it. Then all charges stay.
 | That an export has a way to | The room without the most that any way to it has taken |
 | That is an export too | All of it, or less if another function calls it |
 | In a cycle of calls that takes something, or below one | Nobody knows |
-| That a `ref` names | Nobody knows |
+| That a `ref` or a `spawn` names | Nobody knows. A [thread](threads.md) starts with a room of its own |
 | That is an export, if an import can call back | Nobody knows |
 
 A cycle that takes nothing changes nothing, such as one of tail calls. The functions of a
@@ -101,10 +102,27 @@ cycle are a group, and the search of Tarjan finds the groups in an order where t
 others call come first. So one walk down gives each function the most that was taken, and one
 walk up tells who can tell.
 
+If all ways to a function have taken as much, the room is a number wherever the function
+reads it. `frames` writes that number in the place of the `room`, and `fold` computes with it.
+Then nobody can tell anything there:
+
+```text
+room 100
+near        { enter 10; call shared; leave 10; return }
+far         { enter 10; call shared; leave 10; return }
+shared      { enter 8; r = room; leave 8; return r }     // r = 82
+```
+
+With `enter 30` in `far` there are two answers, so the `room` stays and with it all charges on
+the way there. That a loop or another call stands between changes nothing, since each gives
+back what it took. The physics engines of the [examples](../../lyren/examples/realworld/physics/README.md)
+keep vectors in frames and ask for the place of each, and nothing of that is left in them.
+
 A question whose answer is sure compares with 0, for nothing is below 0. `fold` and `line`
 then take it away. To find the questions of a function has a price. If more than one of eight
-cells is a `room`, the function counts as one that can tell, and no question changes. A
-question comes with a literal, a comparison and a switch, so no producer writes that.
+cells is a `room` that is no number, the function counts as one that can tell, and no question
+changes. A question comes with a literal, a comparison and a switch, so no producer writes
+that.
 
 Callers may leave less than before to a function that cannot tell. So it has to lose its
 charges. If the verifier refuses its new code, or if it is too large to be changed, no

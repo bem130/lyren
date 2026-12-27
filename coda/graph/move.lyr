@@ -1,7 +1,10 @@
 // Write a function in the place of the only tail call to it, if nothing else needs it.
 // It has the same frame there, and no jump from one function to the next. Its blocks
 // can also turn, since they only move.
-let env.core.bool.(false, true)
+//
+// A function that only returns what it gets goes to each tail call. The function there
+// calls nothing more then, so inline.lyr can take it.
+let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes, get, put)
 let env.package.graph.places
@@ -101,17 +104,24 @@ let mark : bytes -> u32 -> u32 :=
     | 0 -> 0
     | _ -> (
       let at    := starts.at b (left - 1);
-      let count := code.blocks b at |> cells.load b;
+      let list  := code.blocks b at;
+      let count := cells.load b list;
       let f     := cells.load b at;
       let next  := starts.after b (left - 1);
-      let _     := match get (b, needs + f) with
-        | 1 -> (
+      let goes  := match get (b, needs + f) with
+        | 1 -> true
+        | _ -> code.after_list b (list + 2) |> only_returns b;
+      let _ := match goes with
+        | false -> 0
+        | true  -> (
           let _ := (next - at) / 2 + 16 * count |> names.set_values b f;
           names.set_mark b f (graft.moves + count)
-        )
-        | _ -> 0;
+        );
       mark b (left - 1)
     )
+
+let only_returns : bytes -> u32 -> bool :=
+  | b at -> code.operation b at = 22
 
 // Return how many tail calls go: all to such functions, or none if they make the
 // function too large.
