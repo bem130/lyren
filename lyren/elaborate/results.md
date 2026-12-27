@@ -276,13 +276,19 @@ it. The value of `e` is discarded.
 `with (defer e) (body)` says the same for a body in parentheses. Any other place of
 `defer`, as `let x := with defer e;`, names nothing.
 
-The form holds for a rest and an `e` that each end with a value or with one known
-failure. The checker reports unsupported `effects` for what it would get wrong, see
+The rest and `e` may each raise [several failures](#several-failures). The two
+generated `?` nodes restore each effect separately. For example, if the rest can
+fail with a `bool` or a `u32`, the original payload still reaches the corresponding
+`attempt bool` or `attempt u32` after cleanup. A `?` written in the source raises
+the entire error, including a sum, as [EFF.FAIL.297](../.x/tests/effects/failure/sums.lyr)
+shows.
+
+The checker reports unsupported `effects` in these cases, see
 [kept_work.lyr](kept_work.lyr):
 
 | What | Why |
 | --- | --- |
-| A rest or an `e` with failures of several types, or of one that nothing tells | `r?` or `w?` would raise their sum |
+| An unknown failure type or a single anonymous sum payload | Cleanup cannot distinguish it from the sum that `attempt` builds |
 | A rest or an `e` that may suspend | A cancelled task would leave without `e` |
 | A rest or an `e` with an operation that never comes back | It passes every `attempt` |
 | A rest or an `e` with the effects of a callback | They may be any of these |
@@ -290,3 +296,5 @@ failure. The checker reports unsupported `effects` for what it would get wrong, 
 The [destructor of a local](declarations.md#destructors) uses the same scopes.
 [EFF.FAIL](../.x/tests/effects/failure/deferred.lyr) shows the rules of `defer`.
 [RUN.PROG](../.x/tests/evaluation/programs/endings.lyr) checks their order together.
+[RUN.PROG.395–397](../.x/tests/evaluation/programs/owned_inputs.lyr) check typed
+failures on both sides of an ownership transfer.

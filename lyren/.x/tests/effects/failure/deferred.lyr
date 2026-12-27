@@ -375,13 +375,14 @@ let two_failures := (
           | false -> 2
     """,
   check := (
-    status := pending,
+    status := pass,
+    checker := next,
     verdict := accept,
   ),
   execute := (
-    status := pending,
+    status := pass,
     trace := ("last",),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -512,5 +513,35 @@ let duty_left_by_work := (
     rule := linear_exit,
     at := (line := 9, text := "(fail"),
     message := "The failure of the work leaves the ticket unused.",
+  ),
+)
+
+// A failed cleanup replaces a value but never an earlier failure.
+let two_work_failures := (
+  id := "EFF.FAIL.388",
+  source := raw """
+    let cleanup : u32 -> () / log, fail bool, fail u32 :=
+      | 0 -> (log "bool"; fail true)
+      | _ -> (log "number"; fail (u32 7))
+
+    let use : u32 -> u32 / log, fail bool, fail u32 :=
+      | n ->
+        let _ := with defer (cleanup n)
+        match n with
+          | 2 -> fail false
+          | _ -> 3
+
+    let main :=
+      | () -> (with attempt (use 0), with attempt (use 1), with attempt (use 2))
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(err (inl true), err (inr 7), err (inl false))",
+    native := pass,
   ),
 )

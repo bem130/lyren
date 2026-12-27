@@ -123,6 +123,7 @@ let kept_binding :=
 let raised_by :=
   | (b : bytes) (name shown : u32) : u32 -> (
     let tried := new_node b tree_try 63 (node_start b shown) (node_end b shown);
+    let _     := put (b, tried + 3, cleanup_result);
     copy_node b name |> hold b tried
   )
 

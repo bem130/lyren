@@ -296,7 +296,9 @@ let synth_scope :=
   | (b e : bytes) (node how expected : u32) : u32 -> (
     let handler := first_child b node;
     let written := scope_body_of b node;
-    let body    := one_body written;
+    let body    := match node_fact b node = cleanup_prefix with
+      | true  -> kept_before written
+      | false -> one_body written;
     let at      := node_start b node;
     let named   := prelude_handler b e (unwrapped b handler);
     let around  := open_given e;
@@ -332,10 +334,11 @@ let check_count :=
 // run first and what it runs after that are expressions with the row of the computation
 // around the scope, see kept_work.lyr.
 let protected := (
-  | one_body   u32
-  | rest_from  (u32, u32)
-  | kept_rest  (u32, u32)
-  | kept_after (u32, u32)
+  | one_body    u32
+  | rest_from   (u32, u32)
+  | kept_rest   (u32, u32)
+  | kept_after  (u32, u32)
+  | kept_before u32
 )
 
 // The prelude word of the handler that a scope names, or zero for any other
@@ -372,13 +375,14 @@ let scope_within :=
     let saved  := body_effects e;
     let _      := restore_effects e marker;
     let ty     := scope_body b e body how expected;
-    handled_scope b e marker saved ty at effect keep_at
+    handled_scope b e body marker saved ty at effect keep_at
   )
 
 // The type that a scope gives, whose body has the type ty and left its effects
 // in the word of the computation after marker, once those of saved are back.
 let handled_scope :=
-  | (b e : bytes) (marker saved ty at effect keep_at : u32) : u32 -> (
+  | (b e : bytes) (body : protected) (marker saved ty at effect keep_at : u32)
+    : u32 -> (
     let latent  := body_effects e - marker;
     let _       := restore_effects e saved;
     let handled := handled_effects e latent effect at;
@@ -392,7 +396,7 @@ let handled_scope :=
           | _ when effect = effect_unsafe -> ty
           | _ when 0 < task_scope e ty    -> unsupported e missing_region at
           | _ -> (
-            let err := caught_type b e latent effect at keep_at;
+            let err := caught_type b e body latent effect at keep_at;
             new_type e type_result ty err 0 at
           )
       )
@@ -414,6 +418,7 @@ let scope_body :=
       | _ when descend_by e 6 (node_start b first) ->
         ascend_by e 6 (rest_scope b e first trailing expected)
       | _                                          -> 0
+    | kept_before node -> scope_body b e (one_body node) how expected
     | kept_rest (node, row)  -> (
       let _ := tell_row e row;
       scope_body b e (one_body node) how expected

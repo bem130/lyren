@@ -403,15 +403,22 @@ let lower_fail :=
 // result is a type error.
 let propagate :=
   | (g b : bytes) (node : u32) : (u32, u32) -> (
-    let at := node_start b node;
+    let at   := node_start b node;
+    let fact := node_fact  b node;
     let (ty, operand) := lower g b (first_child b node);
     match true with
-      | _ when generation_failed g -> (0, 0)
-      | _ when raises_owner g ty   -> not_lowered g at
-      | _ when is_either g ty      -> mistyped g b (first_child b node)
-      | _ when is_outcome ty       -> given_or_raised g b ty operand at
-      | _ when printable ty        -> mistyped g b (first_child b node)
-      | _                          -> not_lowered g at
+      | _ when generation_failed g    -> (0, 0)
+      | _ when fact = cleanup_failure -> match owns_texts g ty with
+        | false -> not_lowered g at
+        | true  -> (
+          let _ := raise_error g b ty operand fact at;
+          (type_never, 0)
+        )
+      | _ when raises_owner g ty -> not_lowered g at
+      | _ when is_either g ty    -> mistyped g b (first_child b node)
+      | _ when is_outcome ty     -> given_or_raised g b ty operand fact at
+      | _ when printable ty      -> mistyped g b (first_child b node)
+      | _                        -> not_lowered g at
   )
 
 // A failure carries nothing that owns storage.
@@ -421,11 +428,11 @@ let raises_owner :=
     | false -> false
 
 let given_or_raised :=
-  | (g b : bytes) (ty operand at : u32) : (u32, u32) -> (
+  | (g b : bytes) (ty operand fact at : u32) : (u32, u32) -> (
     let cause := part_type g ty 1;
     let _     := match cause = type_never with
       | true  -> 0
-      | false -> raise_error g b cause operand at;
+      | false -> raise_error g b cause operand fact at;
     let value := open_carried g ty 0 operand;
     match words_of value with
       | 0 -> (value, 0)
@@ -433,29 +440,20 @@ let given_or_raised :=
   )
 
 let raise_error :=
-  | (g b : bytes) (cause operand at : u32) : u32 -> (
-    let words := words_of cause;
-    let fits  := match fixed_failure cause with
-      | true  -> true
-      | false -> may_raise g cause;
-    let _ := match fits with
-      | true  -> note_failing g cause
-      | false -> lacking g lacking_expression at;
+  | (g b : bytes) (cause operand fact at : u32) : u32 -> (
     let _ := note_effect g;
     let _ := note_never  g;
     let (status, _) := begin_step g at;
-    let _ := emit_text g "match ";
-    let _ := emit_operand g b operand;
-    let _ := emit_text g " with | 0 -> (0, 0) | _ -> ";
-    let _ := match cause with
-      | _ when fixed_failure cause -> emit_failed g (fixed_reason cause)
-      | _                          -> open_failure g cause;
-    let _ := push_words g cause (operand + 1) 0 0 at;
-    let _ := leave_words g b (unwind_count g - words + 1) 0 words;
-    let _ := match fixed_failure cause with
-      | true  -> 0
-      | false -> emit_byte g 41;
-    let _ := pop_unwind g words;
+    let _ := match fact = cleanup_failure with
+      | true  -> emit_rethrow g b cause operand at
+      | false -> (
+        let _ := emit_text g "match ";
+        let _ := emit_operand g b operand;
+        let _ := emit_text g " with | 0 -> (0, 0) | _ -> ";
+        match fact = cleanup_result with
+          | true  -> emit_rethrow g b cause (operand + 1) at
+          | false -> emit_error   g b cause (operand + 1) at
+      );
     end_step g status at
   )
 

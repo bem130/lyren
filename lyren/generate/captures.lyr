@@ -128,3 +128,33 @@ let emit_captured_word :=
       | true  -> emit_byte g 41
       | false -> emit_captured_word g ty word (index + 1)
   )
+
+// Invert emit_captured_word at a generated cleanup. The tag selects
+// the original failure code and the payload starts just after it.
+let emit_rethrow :=
+  | (g b : bytes) (ty operand at : u32) : u32 -> match is_either g ty with
+    | false -> emit_error g b ty operand at
+    | true  -> (
+      let _ := emit_text g "(match ";
+      let _ := emit_operand g b operand;
+      let _ := emit_text g " with | 0 -> ";
+      let _ := emit_error g b (part_type g ty 0) (operand + 1) at;
+      let _ := emit_text g " | _ -> ";
+      let _ := emit_rethrow g b (part_type g ty 1) (operand + 1) at;
+      emit_byte g 41
+    )
+
+let emit_error :=
+  | (g b : bytes) (ty operand at : u32) : u32 -> (
+    let _ := note_failing g ty;
+    match true with
+      | _ when fixed_failure ty          -> emit_failed g (fixed_reason ty)
+      | _ when opposite (may_raise g ty) -> lacking g lacking_expression at
+      | _ -> (
+        let _     := open_failure g ty;
+        let words := push_words g ty operand 0 0 at;
+        let _     := leave_words g b (unwind_count g - words + 1) 0 words;
+        let _     := emit_byte g 41;
+        pop_unwind g words
+      )
+  )

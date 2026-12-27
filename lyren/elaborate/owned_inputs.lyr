@@ -143,11 +143,12 @@ let transfer_after :=
     match true with
       | _ when opens_rest b next unit ->
         before_deferred_call b link first prior next call
-      | _ when tight b 22 start -> 0
+      | _ when tight b 21 start -> 0
       | _ -> (
         let group := cleanup_steps b first prior;
         let _     := put (b, first_child b group + 3, cleanup_prefix);
         let scope := new_node b tree_scope 0 start (node_end b group);
+        let _     := put (b, scope + 3, cleanup_prefix);
         let named := new_word b 40 start;
         let _     := store_word b (named + 16) group;
         let _     := hold b scope named;
@@ -204,9 +205,8 @@ let failed_transfer :=
     let work  := new_node b tree_apply 0 at end;
     let _     := put (b, work + 3, cleanup_failure);
     let _     := hold b work head;
-    let fail  := new_word b 15 at;
-    let _     := store_word b (fail + 16) (copy_node b cause);
-    let raise := new_node b tree_apply 0 at end;
-    let _     := store_word b (work + 16) (hold b raise fail);
+    let raise := new_node b tree_try 63 at end;
+    let _     := put (b, raise + 3, cleanup_failure);
+    let _     := store_word b (work + 16) (hold b raise (copy_node b cause));
     grouped b tree_sequence work
   )

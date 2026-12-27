@@ -18,7 +18,11 @@ that owns its input, the constructor applications and the calls that take
 each owner let the checker verify cleanup against resolved declarations.
 A match on the preceding calls has a marked failure arm for the caller's
 `drop`. The checker and generator skip this arm when the error type is
-`never`. A separate fact marks calls before a deferred transfer, which
+`never`. Two facts on `tree_try` distinguish the unconditional re-raise
+of the payload in this arm (`cleanup_failure`) and a generated `?` on a
+[delayed result](results.md#delayed-cleanup) (`cleanup_result`). Only
+these restore the individual failure types of an implicit `attempt`.
+A separate fact marks calls before a deferred transfer, which
 must reach the registration. See [owned_inputs.lyr](owned_inputs.lyr).
 
 In a complete tree the filter also gives each clause under a signature what it leaves

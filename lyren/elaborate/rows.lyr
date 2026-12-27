@@ -592,7 +592,7 @@ let used_name :=
 // captures.lyr, and an unknown otherwise. Payloads that were apart may have become one
 // type since.
 let caught_type :=
-  | (b e : bytes) (latent caught at keep_at : u32) : u32 -> (
+  | (b e : bytes) (body : protected) (latent caught at keep_at : u32) : u32 -> (
     let payloads := payloads_of e latent;
     match true with
       | _ when 0 < names_of caught -> payload_at e (names_of caught)
@@ -600,7 +600,7 @@ let caught_type :=
         new_type e type_never 0 0 0 at
       | _ when payloads = 0 -> fresh_meta e at
       | _ when one_payload e (first_name e payloads) (more_payloads e payloads) ->
-        payload_at e payloads
+        single_caught e body (payload_at e payloads) at
       | _ -> several_caught b e payloads at keep_at
   )
 

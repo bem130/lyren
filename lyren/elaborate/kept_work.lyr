@@ -3,9 +3,8 @@
 //   (let r := with attempt (rest); let w := with attempt (e;); let v := r?; w?; v)
 //
 // see cleanups.lyr. No attempt stands for a handler of the source. So the rest keeps
-// the type and the row that are expected of the whole, and what leaves it in another way
-// than by its end or by one failure would leave e behind. The types of several failures
-// would become a sum, which r? would raise instead of what was raised.
+// the type and the row expected of the whole. A generated ? re-raises each
+// failure in its own type, even when attempt kept several as a sum.
 
 // The type and one more than the row that the next such scope starts with, or zero.
 let kept_goal := 83552
@@ -62,7 +61,7 @@ let attempt_kept :=
     let saved  := body_effects e;
     let _      := restore_effects e marker;
     let ty     := match prelude_head b e handler word_attempt with
-      | true  -> attempt_within b e handler body use_consume goal at
+      | true  -> attempt_within b e handler body use_consume goal (node_start b scope)
       | false -> unsupported e missing_expression at;
     let left := body_effects e - marker;
     let _    := restore_effects e saved;
@@ -70,9 +69,9 @@ let attempt_kept :=
     match true with
       | _ when elaborate_failed e -> 0
       | _ when may_abandon e left -> unsupported e missing_effect_set at
-      | _ when hides_raised e (type_second e (resolve e ty)) ->
+      | _ when unknown_failure e (type_second e (resolve e ty)) ->
         unsupported e missing_effect_set at
-      | _                                                    -> ty
+      | _                                                       -> ty
   )
 
 // Whether a computation that handles its failures may still end without a result: an
@@ -130,22 +129,28 @@ let skips_cleanup :=
             let _ := unsupported e missing_destructor (node_start b work);
             true
           )
-          | _ when hides_raised e error    -> (
+          | _ when unknown_failure e error -> (
             let _ := unsupported e missing_destructor (node_start b clause);
             true
           )
           | _                              -> false
       )
 
-// Whether r? may raise something else than the rest did: a sum of several failures or
-// one whose type nothing tells.
-let hides_raised :=
-  | (e : bytes) (error : u32) : bool -> (
-    let known := resolve e error;
-    match is_either e known with
-      | true  -> true
-      | false -> type_kind e known = type_meta
-  )
+let unknown_failure :=
+  | (e : bytes) (error : u32) : bool -> type_kind e (resolve e error) = type_meta
+
+// Only the sums made by several_caught may be split on re-raise. Decline
+// a single sum payload in a generated scope, where it looks just like one.
+let single_caught :=
+  | (e : bytes) (body : protected) (error at : u32) : u32 ->
+    match is_either e (resolve e error) with
+      | false -> error
+      | true  -> match body with
+        | kept_rest _   -> unsupported e missing_effect_set at
+        | kept_after _  -> unsupported e missing_effect_set at
+        | kept_before _ -> unsupported e missing_destructor at
+        | rest_from _   -> error
+        | one_body _    -> error
 
 // e is an element whose value is discarded, so its scope gives (). An effect that the row
 // around the rest leaves out is an error at e.

@@ -65,7 +65,8 @@ let propagate :=
       | true  -> value_first v value - result_base
       | false -> 0;
     match word with
-      | _ when run_halted v    -> 0
+      | _ when run_halted v -> 0
+      | _ when node_fact b node = cleanup_failure -> raise v value at
       | _ when word = word_ok  -> value_second v value
       | _ when word = word_err -> raise v (value_second v value) at
       | _                      -> lacking v lacking_expression at

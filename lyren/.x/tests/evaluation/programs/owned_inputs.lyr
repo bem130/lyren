@@ -477,3 +477,122 @@ let missing_read_failure := (
     message := "The call of read can still fail before the file moves.",
   ),
 )
+
+// Both failures leave the duty here. Only success enters the callee.
+let typed_before_transfer := (
+  id := "RUN.PROG.395",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "close${n}"
+
+    let read : ref file -> () / log :=
+      | _ -> log "read"
+
+    let probe : u32 -> () / fail u32, fail bool :=
+      | 0 -> fail (u32 7)
+      | 1 -> fail true
+      | _ -> ()
+
+    let consume : file -> u32 / log :=
+      | f -> (log "work"; u32 8)
+
+    let run : u32 -> u32 / log, fail u32, fail bool :=
+      | n ->
+        let f := file n
+        read f
+        probe n
+        let result := consume f
+        log "back"
+        result
+
+    let catch :=
+      | (n : u32) -> match with (attempt bool) (with (attempt u32) (run n)) with
+        | ok (err e) -> (log "number${e}"; e)
+        | ok (ok v) -> v
+        | err true -> (log "boolean"; u32 1)
+        | err false -> u32 0
+
+    let main :=
+      | () -> (catch 0, catch 1, catch 2)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("read", "close0", "number7", "read", "close1", "boolean",
+              "read", "work", "close2", "back"),
+    drops := ("drop", "drop", "drop"),
+    destroys := ("file", "file", "file"),
+    native := pass,
+  ),
+)
+
+// Two nested cleanups pass the last of three alternatives to the caller.
+let typed_after_transfer := (
+  id := "RUN.PROG.396",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "close${n}"
+
+    let work : u32 -> u32 / fail bool, fail u32, fail u8 :=
+      | 0 -> fail true
+      | 1 -> fail (u32 7)
+      | _ -> fail (u8 9)
+
+    let consume : file -> u32 / log, fail bool, fail u32, fail u8 :=
+      | f ->
+        let inner := file 2
+        log "work"
+        work 1
+
+    let main :=
+      | () -> with attempt (consume (file 1))
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "err (inr (inr 7))",
+    drops := ("drop", "drop"),
+    destroys := ("file", "file"),
+    native := pass,
+  ),
+)
+
+// Naming just one failure of the prefix does not discharge the other.
+let missing_typed_failure := (
+  id := "RUN.PROG.397",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log := | _ -> log "close"
+
+    let probe : ref file -> () / fail u32, fail bool := | _ -> ()
+
+    let consume : file -> u32 / log := | f -> u32 8
+
+    let run : () -> u32 / log, fail u32 :=
+      | () ->
+        let f := file 1
+        probe f
+        consume f
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 9, text := ":"),
+    message := "The call of probe can also fail with a bool.",
+  ),
+)

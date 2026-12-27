@@ -103,7 +103,9 @@ without a type stays unsupported.
 - Around [failures of several types](../elaborate/results.md#several-failures) `e` is a
   sum, whose order the checker hands over, see [captures.lyr](captures.lyr). The machine
   noted which failure it kept, so one comparison with each type but the last chooses the
-  tags, and the words of the payload follow them.
+  tags, and the words of the payload follow them. When a
+  [cleanup](../elaborate/results.md#delayed-cleanup) re-raises the error,
+  the tags select the original failure code and the words to pass on.
 - Any other division counts as a failure, even where the program excluded a divisor of
   zero. Beside a failure with a value it is left out, since the checker keeps no
   attempt that can fail in both ways.

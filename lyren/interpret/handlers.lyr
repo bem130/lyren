@@ -15,6 +15,7 @@ let tree_scope := 28
 let result_use := (
   | result_kept
   | result_dropped
+  | result_rethrown
 )
 
 // An element of a sequence, discarded when another follows it or a
@@ -36,7 +37,16 @@ let run_scoped :=
     let body := scope_body_of b scope;
     let at   := node_start b scope;
     match named_handler b v scope with
-      | 40 -> caught b v (evaluate b v body take_consume) (taken_type b scope) use at
+      | 40 -> (
+        // An implicit attempt only holds the failure for re-raise.
+        // Keep its payload directly, without packing it in a user sum.
+        let keep := match true with
+          | _ when node_fact b scope = cleanup_prefix -> result_rethrown
+          | _ when node_detail b scope = scope_keeps  -> result_rethrown
+          | _ when node_detail b scope = scope_works  -> result_rethrown
+          | _                                         -> use;
+        caught b v (evaluate b v body take_consume) (taken_type b scope) keep at
+      )
       | 50 -> evaluate b v body how
       | 79 -> match counted b v (first_child b scope |> inside_parentheses b) with
         | false -> 0
@@ -146,8 +156,9 @@ let scope_result :=
       | 0 -> 0
       | _ -> resume v;
     match use with
-      | result_dropped -> payload
-      | result_kept    -> match failure with
+      | result_dropped  -> payload
+      | result_rethrown -> made_result v word payload at
+      | result_kept     -> match failure with
         | 0          -> made_result v word payload at
         | _ when all -> kept_error v (captured_error b v failure at) at
         | _          -> made_result v word payload at

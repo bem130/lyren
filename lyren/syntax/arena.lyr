@@ -158,11 +158,14 @@ let cleanup_transfer := 5
 // The steps before a transfer and the match on their outcome.
 let cleanup_prefix := 6
 
-// The arm and the call that close the owner if those steps fail.
+// The arm, destructor call and unconditional re-raise of its error.
 let cleanup_failure := 7
 
 // The steps before a deferred transfer have no failure arm.
 let before_registration := 8
+
+// A generated ? on the result of the rest or the delayed work.
+let cleanup_result := 9
 
 // Two places of (x, y) := e; share storage, see lyren/elaborate/together.lyr.
 let places_overlap := 1
