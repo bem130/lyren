@@ -44,6 +44,7 @@ ok goes up before it comes down
 | `with (it title) (body)` | A case with the expectations of `body` |
 | `with suite (cases)` | The report, and the `exit` for `main`: a failure if a case was wrong or if there was none |
 | `missed (found, wanted)` | The operation behind `expect` when the texts differ |
+| `note line` | The operation that says something about the case. The report has it only if something was missed |
 | `ended right` | The operation at the end of a case |
 
 - **Everything runs.** A case goes on after something was missed, and so does the suite
@@ -52,6 +53,12 @@ ok goes up before it comes down
 - **The types tell.** A function that expects something has `missed` in its row, so one
   that a suite uses in several cases writes `/ missed`. `main` has nobody who answers, so
   a case outside of `suite` is an error of the checker and not a test that never ran.
+  `note` is such a word of a row, too.
+- **Notes explain.** `note "for ${n}"` says with which values a loop or a
+  [sample](sample.md) got to a wrong expectation. Those before the first miss stand
+  below the title and those after it where they come. A case that is right shows none.
+- **Many inputs.** [env.std.testing.sample](sample.md) draws the inputs of a case and
+  finds a small one that goes wrong.
 - **Other effects pass.** A case may ask a [state](handlers.md) that is open around it or
   within it, and the operations of the host. A failure that no case answers with
   `attempt` leaves the program, which names it and ends there with status 1.

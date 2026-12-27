@@ -395,6 +395,11 @@ let proven : ∀ (xs : list u8) -> reversed_twice xs := reverse_reverse
 - A proof of the same claim replaces the test. The claim does not change, so
   a project can start with tests and prove its laws one by one.
 
+The next dialect has [this without the claim](next/sample.md): `draw` is an operation, so
+a body that has it in its row is a sample, and `each` finds the smallest row that misses
+something. The body says with `missed` what does not hold, where the target decides a
+proposition.
+
 ## Streams
 
 Streams need no design of their own. The specification has
@@ -478,7 +483,7 @@ more:
 | `container` | `container`, `both`, `via` and the laws of a `map` | `effects`, `dictionaries`, `proofs` | 6 | [Functions](next/README.md#containers) that take the `map`, in the next dialect |
 | `iter` | sources, stages and sinks | see the [plan](surface.md#collections-iteration-and-sorting) | 6 | [Word traversals](iter/README.md) in S0 |
 | `parser` | `parser`, tokens, `many`, `chain`, `within` | `failure`, `views`, `closures` | 8 | None |
-| `testing.sample` | `sample`, `check`, `outcome` | `random` of step 8, `proofs` for the refutation | 9 | None |
+| `testing.sample` | `sample`, `check`, `outcome` | `proofs` for the refutation | 9 | [Draws](next/sample.md) and the smallest sample, without a proof, in the next dialect |
 | `text.layout` | documents that fit a width, joined by a monoid | `storage`, `dictionaries` | 9 | A tool: the [formatter](../fmt/README.md) |
 | derived `fold`, derived focus of a field | code from the description of a type | `comptime` | 16 | None |
 | `bag` | `bag`, finite sets, quotients by a relation | `quotients`, `proofs` | after 17 | None |

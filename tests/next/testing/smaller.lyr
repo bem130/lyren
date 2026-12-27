@@ -1,0 +1,107 @@
+// Cases that go wrong for some samples, and the smallest samples that show it.
+let env.std.state.(get, put, run)
+let env.std.testing.(ended, it, missed, note, suite)
+let env.std.testing.sample.(between, character, draw, each, fill, flag, up_to)
+let env.std.text.builder
+let env.std.vector
+
+let main :=
+  | () -> with suite (
+    with (it "a number stays below 1000")    (each 1000 stays);
+    with (it "a number stays below 10")      (each 1000 nears);
+    with (it "two numbers make 150 at most") (each 1000 sums);
+    with (it "no number is larger than the one before") (each 1000 falls);
+    with (it "no text has a capital letter") (each 1000 small);
+    with (it "one of three switches is off") (each 1000 switches);
+    with (it "a number is even") (each 1000 even);
+    let ((), runs) := again ();
+    log "that ran ${runs} times"
+  )
+
+let stays : () -> () / draw, missed :=
+  | () -> match up_to 100000 with
+    | n when n < 1000 -> ()
+    | n               -> missed ("${n}", "less than 1000")
+
+// The simplest number is the one that is nearest to zero.
+let nears : () -> () / draw, missed :=
+  | () -> match between (-50) 50 with
+    | n when n < 10 -> ()
+    | n             -> missed ("${n}", "less than 10")
+
+let sums : () -> () / draw, missed, note :=
+  | () -> (
+    let a := up_to 100;
+    let b := up_to 100;
+    note "the numbers are ${a} and ${b}";
+    match a + b with
+      | n when n ≤ 150 -> ()
+      | n              -> missed ("${n}", "150 at most")
+  )
+
+// The numbers live in storage of this sample alone.
+let falls : () -> () / draw, missed, alloc, fail oom, diverge :=
+  | () -> (
+    let r  := arena 1000;
+    let xs := mut (vector.empty_in r ());
+    fill 20 (| () -> up_to 100) xs;
+    rises 100 0 xs
+  )
+
+let rises : u64 -> u32 -> ref (vector u64) -> () / missed, diverge :=
+  | before i xs when i < vector.len xs -> (
+    match before < xs[i] with
+      | true  -> missed ("${xs[i]} behind ${before}", "no larger one")
+      | false -> rises (xs[i] + 0) (i + 1) xs
+  )
+  | _ _ _ -> ()
+
+let small : () -> () / draw, missed, alloc, fail oom, diverge :=
+  | () -> (
+    let r := arena 1000;
+    let b := mut (builder.empty_in r);
+    letters 12 b;
+    capitals (str.bytes (builder.view b)) 0
+  )
+
+let letters :
+  u32 -> mut {r} builder.builder -> () / draw, alloc, fail oom, state r, diverge :=
+  | 0 _ -> ()
+  | n b -> match flag () with
+    | false -> ()
+    | true  -> (
+      builder.add_char (character ()) b;
+      letters (n - 1) b
+    )
+
+let capitals : bytes -> u32 -> () / missed, diverge :=
+  | octets i when i < slice.len octets -> (
+    match u32 octets[i] - 65 with
+      | n when n < 26 -> missed ("letter ${n + 1} of them at ${i}", "small ones")
+      | _             -> capitals octets (i + 1)
+  )
+  | _ _ -> ()
+
+let switches : () -> () / draw, missed :=
+  | () -> match (flag (), flag (), flag ()) with
+    | (true, true, true) -> missed ("all are on", "one that is off")
+    | _                  -> ()
+
+let even : () -> () / draw, missed :=
+  | () -> match up_to 1 with
+    | 0 -> ()
+    | n -> missed ("${n}", "an even one")
+
+// The third run is wrong, whatever it draws, so the smallest sample is fine later on.
+let third : () -> () / missed, get u32, put u32 :=
+  | () -> (
+    let runs := get ();
+    put (runs + 1);
+    match runs with
+      | 2 -> missed ("run 3", "another one")
+      | _ -> ()
+  )
+
+let again : () -> ((), u32) / ended, log, alloc, diverge :=
+  | () ->
+    with (run (u32 0)) (with (it "a sample tells all that happens") (each 1000 third))

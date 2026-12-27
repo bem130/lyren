@@ -295,7 +295,7 @@ only they need: `proofs`, `effects`, `eta` and `quotients`.
 | `state`, `reader`, `writer` | A value to replace, a value to ask for and a list of notes, as requests | Next dialect: [three operations and their handlers](next/handlers.md) | `effects` | caller's, alloc for `collect` | small |
 | `focus` | Paths to the parts of nested data | None | `effects`, `closures` | caller's | medium |
 | `parser` | Parsers for text and bytes | Tool: [next-dialect parser](../syntax/README.md) | `failure`, `views`, `closures` | caller's | medium |
-| `testing.sample` | Tests that draw values and shrink failures | Tool: [fuzzer](../fuzz/README.md) | `proofs`, `random` module | none | medium |
+| `testing.sample` | Tests that draw values and shrink failures, Go `testing/quick` | Next dialect: [draws, and the smallest sample that misses something](next/sample.md). Tool: [fuzzer](../fuzz/README.md) | `proofs` for the refutation | none | medium |
 | `text.layout` | Text that adapts to a width | Tool: [formatter](../fmt/README.md) | `storage`, `dictionaries` | caller's | medium |
 | `bag` | Collections without an order, by type | None | `quotients`, `proofs` | none | medium |
 

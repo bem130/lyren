@@ -1,0 +1,426 @@
+// env.std.testing.sample: tests that draw their inputs, see sample.md.
+//
+// A test asks for each number with draw, and each answers. A sample is the row of the
+// numbers that it drew. A sample that misses something runs again on shorter rows and
+// on rows with smaller numbers for as long as one of them misses something, too, so no
+// type needs a function that makes a value smaller. What comes out of such a row went
+// through the same draws, so it is a value that the test could have drawn.
+let env.std.hash
+let env.std.num.u64.(width)
+let env.std.testing.(missed, note)
+let env.std.vector
+
+// A number from 0 to the first one, both included. The second one is zero, or 0 comes
+// once in so many draws and any other number as often as each of them.
+let {pub} draw : u64 -> u32 -> u64 / draw
+
+// Where the answers come from: a generator, or the numbers that are planned and zeros
+// behind them. made has what this sample drew so far, and least the smallest row of
+// numbers that missed something, which found counts. tries is how many more may run to
+// find a smaller one.
+let choices := (
+  fresh : bool,
+  state : u64,
+  tries : u32,
+  found : u32,
+  plan  : vector u64,
+  made  : vector u64,
+  least : vector u64,
+)
+
+// So many samples at most run to find a smaller one.
+let most_tries := u32 5000
+
+// Run a test on so many samples, and once more on the smallest one that missed
+// something, whose answers go on to the case around.
+let {pub} each :
+  u32 -> (() -> () / (missed, note, draw, e)) -> () / missed, note, alloc, diverge, e :=
+  | count body -> seeded 0 count body
+
+// The same with other samples. One seed gives the same ones each time.
+let {pub} seeded :
+  u64 -> u32 -> (() -> () / (missed, note, draw, e)) ->
+    () / missed, note, alloc, diverge, e :=
+  | seed count body -> (
+    let storage := arena 262144;
+    let c       := mut (empty_in storage (hash.mix seed));
+    match first_missed 0 count body c with
+      | n when n < count -> (
+        shrink body c;
+        note "sample ${n + 1} of ${count} drew ${row 0 (vector.view c.least) ""}";
+        replay body c
+      )
+      | _                -> ()
+  )
+
+let empty_in : provider -> u64 -> choices :=
+  | p seed ->
+    choices (
+      fresh := true,
+      state := seed,
+      tries := most_tries,
+      found := 0,
+      plan  := vector.empty_in p (),
+      made  := vector.empty_in p (),
+      least := vector.empty_in p (),
+    )
+
+// How many samples missed nothing before one did.
+let first_missed :
+  u32 -> u32 -> (() -> () / (missed, note, draw, e)) -> mut {r} choices ->
+    u32 / alloc, state r, diverge, e :=
+  | n count body c when n < count -> (
+    match misses body c with
+      | true  -> (
+        keep c;
+        n
+      )
+      | false -> first_missed (n + 1) count body c
+  )
+  | n _ _ _ -> n
+
+// Whether the next sample misses something. Nobody hears what and what it notes.
+let misses :
+  (() -> () / (missed, note, draw, e)) -> mut {r} choices -> bool / alloc, state r, e :=
+  | body c -> (
+    vector.truncate 0 c.made;
+    let quiet : bool -> (
+      () -> () / (missed, note, draw, e)
+    ) -> bool / alloc, state r, e :=
+      | _ (missed _ k)          -> k true  ()
+      | found (note _ k)        -> k found ()
+      | found (draw most one k) -> k found (answer most one c)
+      | found _                 -> found;
+    with (quiet false) (body ())
+  )
+
+// The smallest sample again, and everybody hears. A test that asks something else than
+// draw may do other things this time.
+let replay :
+  (() -> () / (missed, note, draw, e)) -> mut {r} choices ->
+    () / alloc, state r, missed, note, e :=
+  | body c -> (
+    plan_least c;
+    vector.truncate 0 c.made;
+    let open : bool -> (
+      () -> () / (missed, note, draw, e)
+    ) -> bool / missed, note, alloc, state r, e :=
+      | _ (missed texts k)  -> (
+        missed texts;
+        k true ()
+      )
+      | found (note line k) -> (
+        note line;
+        k found ()
+      )
+      | found (draw most one k) -> k found (answer most one c)
+      | found _                 -> found;
+    match with (open false) (body ()) with
+      | true  -> ()
+      | false -> missed ("nothing wrong when it ran again", "the same each time")
+  )
+
+// What the last sample drew is the smallest row so far.
+let keep : mut {r} choices -> () / state r :=
+  | c -> (
+    c.fresh := false;
+    c.found := c.found + 1;
+    mem.swap c.made c.least
+  )
+
+// Look for a smaller row until nothing gets smaller or the tries are used up. A round
+// first leaves numbers out and then makes each one smaller.
+let shrink :
+  (() -> () / (missed, note, draw, e)) -> mut {r} choices ->
+    () / alloc, state r, diverge, e :=
+  | body c -> (
+    let before := c.found;
+    cut 8 (vector.len c.least) body c;
+    lower 0 body c;
+    match 0 < c.tries with
+      | true when c.found = before -> ()
+      | true  -> shrink body c
+      | false -> ()
+  )
+
+// Leave out so many numbers in front of a place, then in front of the ones before it,
+// and then fewer at a time. An item of a list and the number that asks for it go
+// together, so more than one number at a time has to go.
+let cut :
+  u32 -> u32 -> (() -> () / (missed, note, draw, e)) -> mut {r} choices ->
+    () / alloc, state r, diverge, e :=
+  | 0 _ _ _ -> ()
+  | size end body c when end < size -> cut (size - 1) (vector.len c.least) body c
+  | size end body c -> (
+    plan_without (end - size) end c;
+    match improves body c with
+      | true  -> cut size (smaller (end - size) (vector.len c.least)) body c
+      | false -> cut size (end - 1) body c
+  )
+
+let smaller : u32 -> u32 -> u32 :=
+  | a b when a < b -> a
+  | _ b            -> b
+
+let plan_without : u32 -> u32 -> mut {r} choices -> () / alloc, state r :=
+  | from to c -> (
+    vector.truncate 0 c.plan;
+    copy_row 0 from c;
+    copy_row to (vector.len c.least) c
+  )
+
+let copy_row : u32 -> u32 -> mut {r} choices -> () / alloc, state r :=
+  | i end c when i < end -> (
+    let _ := vector.push (number_at i c.least) c.plan;
+    copy_row (i + 1) end c
+  )
+  | _ _ _ -> ()
+
+let number_at : u32 -> ref (vector u64) -> u64 :=
+  | i xs when i < vector.len xs -> xs[i]
+  | _ _ -> 0
+
+let plan_least : mut {r} choices -> () / alloc, state r :=
+  | c -> plan_without 0 0 c
+
+// Whether the planned row misses something and is a smaller one. Then it is the new
+// smallest row.
+let improves :
+  (() -> () / (missed, note, draw, e)) -> mut {r} choices ->
+    bool / alloc, state r, diverge, e :=
+  | body c -> match c.tries with
+    | 0 -> false
+    | n -> (
+      c.tries := n - 1;
+      match misses body c with
+        | true  -> keep_smaller c
+        | false -> false
+    )
+
+let keep_smaller : mut {r} choices -> bool / state r, diverge :=
+  | c -> match less c.made c.least with
+    | true  -> (
+      keep c;
+      true
+    )
+    | false -> false
+
+// The shorter one of two rows is the smaller one, and the first number that differs
+// tells for two of one length.
+let less : ref (vector u64) -> ref (vector u64) -> bool / diverge :=
+  | a b when vector.len a < vector.len b -> true
+  | a b when vector.len a = vector.len b -> less_from 0 a b
+  | _ _ -> false
+
+let less_from : u32 -> ref (vector u64) -> ref (vector u64) -> bool / diverge :=
+  | i a b when i < vector.len a -> (
+    let wanted := number_at i b;
+    match number_at i a with
+      | n when n = wanted -> less_from (i + 1) a b
+      | n when n < wanted -> true
+      | _                 -> false
+  )
+  | _ _ _ -> false
+
+// Make each number as small as it can be with the others as they are: zero, or the
+// least one that a search between zero and the number finds.
+let lower :
+  u32 -> (() -> () / (missed, note, draw, e)) -> mut {r} choices ->
+    () / alloc, state r, diverge, e :=
+  | i body c when i < vector.len c.least -> (
+    let n := number_at i c.least;
+    match 0 < n with
+      | true  -> lower_one i n body c
+      | false -> ();
+    lower (i + 1) body c
+  )
+  | _ _ _ -> ()
+
+let lower_one :
+  u32 -> u64 -> (() -> () / (missed, note, draw, e)) -> mut {r} choices ->
+    () / alloc, state r, diverge, e :=
+  | i n body c -> match put_at i 0 body c with
+    | true  -> ()
+    | false -> between_two i 0 n body c
+
+// The first number misses nothing at this place, and the second one does.
+let between_two :
+  u32 -> u64 -> u64 -> (() -> () / (missed, note, draw, e)) -> mut {r} choices ->
+    () / alloc, state r, diverge, e :=
+  | i low high body c when low + 1 < high -> (
+    let middle := low + ((high - low) >> 1);
+    match put_at i middle body c with
+      | true  -> between_two i low    middle body c
+      | false -> between_two i middle high   body c
+  )
+  | _ _ _ _ _ -> ()
+
+let put_at :
+  u32 -> u64 -> (() -> () / (missed, note, draw, e)) -> mut {r} choices ->
+    bool / alloc, state r, diverge, e :=
+  | i n body c -> (
+    plan_least c;
+    match i < vector.len c.plan with
+      | true  -> (
+        c.plan[i] := n;
+      )
+      | false -> ();
+    improves body c
+  )
+
+// The numbers of a row as a text, the first ones of a long row.
+let row : u32 -> slice u64 -> string -> string / diverge :=
+  | 0 xs _ when slice.len xs = 0 -> "nothing"
+  | 0 xs _ when 0 < slice.len xs -> row 1 xs "${xs[0]}"
+  | 24 _ text -> "${text}, ..."
+  | i xs text when i < slice.len xs -> row (i + 1) xs "${text}, ${xs[i]}"
+  | _ _ text -> text
+
+let answer : u64 -> u32 -> mut {r} choices -> u64 / alloc, state r :=
+  | most one c -> (
+    let n := match c.fresh with
+      | true  -> fresh_number most one c
+      | false -> planned most c;
+    match vector.push n c.made with
+      | ok _  -> n
+      | err _ -> 0
+  )
+
+// Behind the end of a row stand zeros, since nothing makes a sample simpler. A sample
+// whose row has no room for more goes on with them, too, as a run on that row will.
+let planned : u64 -> ref choices -> u64 :=
+  | most c -> match number_at (vector.len c.made) c.plan with
+    | n when n < most -> n
+    | _               -> most
+
+let step : u64 := 0x9e3779b97f4a7c15
+
+// One in eight numbers is the first, the second, the last or the one before it, since
+// that is where a program goes wrong. Three in eight have any count of digits, and so
+// are often small, and the others are each as likely as any other. Few numbers need
+// none of this.
+let fresh_number : u64 -> u32 -> mut {r} choices -> u64 / state r :=
+  | most 0 c   -> (
+    c.state := c.state + step;
+    let word := hash.mix c.state;
+    match word >> 61 with
+      | _ when most < 16 -> within most word
+      | 0                -> edge most (word & 3)
+      | n when n < 4     -> within most (hash.mix word >> (some_digits most word & 63))
+      | _ -> within most ((word & 0x1fffffffffffffff) | (hash.mix word << 61))
+  )
+  | most one c -> (
+    c.state := c.state + step;
+    let word := hash.mix c.state;
+    match within (u64 one - 1) (word >> 32) with
+      | 0 -> 0
+      | _ -> 1 + within (most - 1) (hash.mix word)
+  )
+
+// How far to the right a word goes that keeps as many digits as a number up to this one
+// may have, each count as often.
+let some_digits : u64 -> u64 -> u64 :=
+  | most word -> 63 - within (u64 (width most) - 1) (word >> 32)
+
+let edge : u64 -> u64 -> u64 :=
+  | _ 0    -> 0
+  | _ 1    -> 1
+  | most 2 -> most - 1
+  | most _ -> most
+
+let within : u64 -> u64 -> u64 :=
+  | most word -> match most + 1 with
+    | 0     -> word
+    | count -> mod word count
+
+// A number from 0 to most.
+let {pub} up_to : u64 -> u64 / draw :=
+  | most -> draw most 0
+
+// A place among so many, for xs[index (vector.len xs)]. Without any it is 0.
+let {pub} index : u32 -> u32 / draw :=
+  | 0     -> 0
+  | count -> u32 (draw (u64 count - 1) 0 & 0xffffffff)
+
+let {pub} flag : () -> bool / draw :=
+  | () -> match draw 1 0 with
+    | 0 -> false
+    | _ -> true
+
+// A number from the first one to the last. The simplest one is that nearest to zero,
+// and of two that are as near the one above. With the last one below the first it is
+// the first one.
+let {pub} between : i64 -> i64 -> i64 / draw :=
+  | first last when last ≤ first -> first
+  | first last when 0    ≤ first -> first + signed (draw (distance first last) 0)
+  | first last when last ≤ 0     -> last - signed (draw (distance first last) 0)
+  | first last -> around first last (draw (distance first last) 0)
+
+// How far one number is above another, also where no i64 can say that.
+let distance : i64 -> i64 -> u64 :=
+  | low high -> unsigned (high - low)
+
+// Zero, one, minus one, two and so on, and then what is left on the longer side.
+let around : i64 -> i64 -> u64 -> i64 :=
+  | first last n -> (
+    let below := unsigned (0 - first);
+    let above := unsigned last;
+    match n with
+      | _ when below < above ∧ below * 2 < n -> signed (n - below)
+      | _ when above ≤ below ∧ above * 2 < n -> 0 - signed (n - above)
+      | _ when n & 1 = 1 -> signed (n >> 1) + 1
+      | _                -> 0 - signed (n >> 1)
+  )
+
+// The numbers with the same bits.
+let unsigned : i64 -> u64 :=
+  | x when 0 ≤ x -> u64 x
+  | x            -> u64 (x & 0x7fffffffffffffff) + 0x8000000000000000
+
+let signed : u64 -> i64 :=
+  | n -> match n >> 63 with
+    | 0 -> i64 (n & 0x7fffffffffffffff)
+    | _ -> i64 (n & 0x7fffffffffffffff) - 0x7fffffffffffffff - 1
+
+// The number of a character of Unicode. It is a letter most of the time, or another one
+// of ASCII that has a form, and one in four times any. The simplest one is an a.
+let {pub} character : () -> u32 / draw :=
+  | () -> match draw 3 0 with
+    | 3 -> any_character (index 1112064)
+    | _ -> printed (index 95)
+
+let printed : u32 -> u32 :=
+  | n when n < 26 -> 97 + n
+  | n when n < 91 -> 32 + (n - 26)
+  | n             -> 32 + n
+
+// No character has a number from 55296 to 57343.
+let any_character : u32 -> u32 :=
+  | n when n < 55296 -> n
+  | n                -> n + 2048
+
+// Put items behind those of a vector, at most so many and often about half of that.
+// Each item is drawn behind a number that says that it comes, so a shorter row has the
+// same items without some of them.
+let {pub} fill :
+  u32 -> (() -> a / e) -> mut {r} (vector a) ->
+    () / draw, alloc, fail oom, state r, diverge, e :=
+  | most item xs -> fill_from most (div most 2 + 1) item xs
+
+let fill_from :
+  u32 -> u32 -> (() -> a / e) -> mut {r} (vector a) ->
+    () / draw, alloc, fail oom, state r, diverge, e :=
+  | 0 _ _ _ -> ()
+  | most one item xs -> match draw 1 one with
+    | 0 -> ()
+    | _ -> (
+      put (item ()) xs;
+      fill_from (most - 1) one item xs
+    )
+
+let put : a -> mut {r} (vector a) -> () / alloc, fail oom, state r :=
+  | x xs -> match vector.push x xs with
+    | ok _  -> ()
+    | err _ -> fail (oom ())
+
+let env.module := env.std.testing.sample

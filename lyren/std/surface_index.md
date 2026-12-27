@@ -357,7 +357,7 @@ Annex K go where the function without the suffix goes.
 | [`testing/cryptotest`](https://pkg.go.dev/testing/cryptotest@go1.27.5) | [`crypto`](surface.md#cryptography) |
 | [`testing/fstest`](https://pkg.go.dev/testing/fstest@go1.27.5) | [`testing.fake`](surface.md#testing-logging-and-tools) |
 | [`testing/iotest`](https://pkg.go.dev/testing/iotest@go1.27.5) | [`testing.fake`](surface.md#testing-logging-and-tools) |
-| [`testing/quick`](https://pkg.go.dev/testing/quick@go1.27.5) | [`testing`](surface.md#testing-logging-and-tools) |
+| [`testing/quick`](https://pkg.go.dev/testing/quick@go1.27.5) | [`testing.sample`](surface.md#functional-library) |
 | [`testing/slogtest`](https://pkg.go.dev/testing/slogtest@go1.27.5) | [`testing.fake`](surface.md#testing-logging-and-tools) |
 | [`testing/synctest`](https://pkg.go.dev/testing/synctest@go1.27.5) | [`testing`](surface.md#testing-logging-and-tools) |
 | [`text/scanner`](https://pkg.go.dev/text/scanner@go1.27.5) | [`text.scan`](surface.md#text) |

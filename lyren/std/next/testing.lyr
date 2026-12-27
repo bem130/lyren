@@ -1,9 +1,13 @@
-// env.std.testing: cases that say what they expect. A case asks with missed and ended,
-// and suite is one answer to them. A program may have another one.
+// env.std.testing: cases that say what they expect. A case asks with missed, note and
+// ended, and suite is one answer to them. A program may have another one.
 let env.std.host.(exit, failure, success)
+let env.std.text
 
 // Something was other than expected: what it was and what it should have been.
 let {pub} missed : (string, string) -> () / missed
+
+// What the report of a case says beside that if the case misses something.
+let {pub} note : string -> () / note
 
 // A case has ended, and whether all was as expected.
 let {pub} ended : bool -> () / ended
@@ -19,24 +23,33 @@ let alike : str -> str -> bool :=
   | _ _            -> false
 
 // A case with its title. It goes on after something was missed, so the report has all.
-let {pub} it : string -> (() -> () / (missed, e)) -> () / log, ended, e :=
-  | title body -> with (watched title 0) (body ()) |> ended
+let {pub} it : string -> (() -> () / (missed, note, e)) -> () / log, ended, e :=
+  | title body -> with (watched title "" 0) (body ()) |> ended
 
-let watched : string -> u32 -> (() -> () / (missed, e)) -> bool / log, e :=
-  | title 0 (missed (found, wanted) k) -> (
+// Notes wait for the first line of the report, which an expectation that was missed
+// starts.
+let watched :
+  string -> string -> u32 -> (() -> () / (missed, note, e)) -> bool / log, e :=
+  | title notes 0 (note line k) -> k title "${notes}${line}\n" 0 ()
+  | title notes n (note line k) -> (
+    log "  ${line}";
+    k title notes n ()
+  )
+  | title notes 0 (missed (found, wanted) k) -> (
     log "FAIL ${title}";
+    text.lines (| () line -> log "  ${line}") () (string.view notes);
     log "  expected ${wanted}, found ${found}";
-    k title 1 ()
+    k title "" 1 ()
   )
-  | title n (missed (found, wanted) k) -> (
+  | title notes n (missed (found, wanted) k) -> (
     log "  expected ${wanted}, found ${found}";
-    k title n ()
+    k title notes n ()
   )
-  | title 0 _ -> (
+  | title _ 0 _ -> (
     log "ok ${title}";
     true
   )
-  | _ _ _     -> false
+  | _ _ _ _     -> false
 
 // Run the cases of a program, and give the status with which it ends.
 let {pub} suite : (() -> () / (ended, e)) -> exit / log, e :=
