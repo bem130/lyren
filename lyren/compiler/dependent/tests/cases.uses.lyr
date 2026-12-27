@@ -70,6 +70,7 @@ let source_case : u32 -> bytes :=
   | 208 -> source_case 193
   | 211 -> source_case 199
   | 212 -> source_case 199
+  | id when 232 < id -> source_case 199
   | id when 217 < id -> source_case 188
   | id when 212 < id -> source_case 171
   | _                -> "let main := | (x @ 1 : nat) -> x * 0"
@@ -278,8 +279,12 @@ let {super} tamper : bytes -> u32 -> u32 -> u32 :=
   | b id entry -> match true with
     | _ when id < 168 -> damage_normal b id entry
     | _ when id < 213 -> damage_source b id (first b entry)
-    | _ when id < 218 -> change_context b id (first b (first b entry))
-    | _               -> change_lookup b id (first b entry)
+    | _ when id < 218 -> change_context b id (first b (first b entry)) 0
+    | _ when id < 233 -> change_lookup b id (first b entry)
+    | _ -> (
+      let value := first b entry;
+      change_context b id (first b value) (first b (third b value))
+    )
 
 let damage_normal : bytes -> u32 -> u32 -> u32 :=
   | b id entry -> (
@@ -355,20 +360,22 @@ let damage_source : bytes -> u32 -> u32 -> u32 :=
       | _                -> store32 b (local + 16) 0
   )
 
-// A nested erased argument must restore the surrounding symbolic
-// multiplier. Corrupt either side of the inner return.
-let change_context : bytes -> u32 -> u32 -> u32 :=
-  | b id q -> (
+// On return from zero or r, restore the surrounding q. Corrupt
+// either side of the inner return, including a swap of two keys.
+let change_context : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b id q inner -> (
     let parent := uses.push b q;
-    let child  := uses.push b 0;
+    let child  := uses.push b inner;
     let _      := match id with
       | 214 -> store32 b 56 q
       | 215 -> store32 b 56 1
+      | 234 -> store32 b 56 q
       | _   -> 0;
     let _ := uses.pop b child;
     let _ := match id with
       | 216 -> store32 b 56 0
       | 217 -> store32 b 56 1
+      | 235 -> store32 b 56 inner
       | _   -> 0;
     uses.pop b parent
   )

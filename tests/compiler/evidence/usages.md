@@ -133,7 +133,7 @@ Rows 204 to 207 give K. The other eight give E38@0.
 
 ## Lexical scope and nested multipliers
 
-Rows 213 to 232 exercise the [checks during elaboration](../../../lyren/compiler/dependent/trusted.md#source-demand).
+Rows 213 to 235 exercise the [checks during elaboration](../../../lyren/compiler/dependent/trusted.md#source-demand).
 The name tests use the spelling of x with the hash of y. Both have the
 same type and usage. The controls give K and the faults give E38@0.
 
@@ -151,6 +151,8 @@ same type and usage. The controls give K and the faults give E38@0.
 | 229, 230 | Extend that scope with a nearer x and supply the new or old binding |
 | 231 | Find the original key through the new binding |
 | 232 | Find y again after looking up x |
+| 233 | Enter a context at r from q and restore q |
+| 234, 235 | Use q inside the context at r or leave r in place of q after return |
 
 To reproduce a missed lookup, replace `terms.lookup b env 0 term` in
 `synthesize` with zero in a test build. Check
