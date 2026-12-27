@@ -80,10 +80,23 @@ that is checked against a parameter keeps the actual box region on its
 node. Each call builds its own result type. See the
 [examples and controls](../.x/tests/ownership/allocation/products.lyr).
 
-This rule covers a direct call with one product input and a product of
-names as its body. Each component that can keep storage must be a box
-whose payload keeps none. A local function, alternative bodies or an
-uncertain source still require the conservative check below.
+A direct call can also return a product from a `match` on a `u32` input.
+For example, let `both r s 0` put the box in `r` first and the box in `s`
+second, and let every other input reverse them. If `s` ends first, keep
+the first box of `both r s 0` or the second of `both r s 2`. A whole
+product still needs every arena its boxes reach, even in a nested pair.
+
+The [arm selection](literal_arms.lyr) follows a literal argument to the
+input of a single clause. It tries numeral and wildcard patterns in order
+and can decide a guard of the form `5 < n` on the same input. One `let`
+can bind boxes before the match or name its result. Unifying the arms
+can erase a provider from their common type, so the checker keeps each
+original box type and substitutes the caller's providers for the chosen
+arm alone. See the [cases](../.x/tests/ownership/allocation/matches.lyr).
+
+Both rules require a known source for every box and a payload that keeps
+no storage. A local callee, an unknown selector or an undecided guard
+still requires the conservative check below.
 
 ## What is unsupported
 
@@ -103,7 +116,7 @@ unsupported `region`, also in some correct programs:
   providers, gives back a box that it was given, requests from the scope
   around it, or gives a result, an option or a sum of a box.
 - Two values with boxes from different providers share a type, as where the arms of a
-  match give `(box in r, box in s)` and `(box in s, box in r)`. The same holds for two
+  match that the call cannot decide give `(box in r, box in s)` and `(box in s, box in r)`. The same holds for two
   arguments of a generic function, and for a write or an exchange of a place. The type
   names no provider for such a box then, so a caller takes it to lie in any arena that
   the call was given. It may not leave the first of them to end, also where this very

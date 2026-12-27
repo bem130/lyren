@@ -552,6 +552,13 @@ value. Status 1 means it failed and already dropped what it held.
   `e`, closes after it and is called `arena` in the events. That of
   `let h := alloc (arena 1);` lasts for the rest of the sequence. Any other `arena n`
   without a name is unsupported, as an argument is.
+  For a product with several owners, [result places](result_places.lyr)
+  keep a mask per word. A direct call that
+  [selects an arm](../elaborate/regions.md#boxes-returned-in-a-product)
+  of a word match uses the masks of that arm in this function instance.
+  The whole result keeps the function summary. When the arm is unknown
+  or its masks did not fit in the table, each word keeps the union over
+  the arms.
 - **Local state.** `cell e` evaluates `e` and calls `cell_new`, which keeps the value in
   a record of the machine's table. A cell is a place of its computation and no slot, so
   it requests nothing, prints no event and counts under neither `no_heap` nor

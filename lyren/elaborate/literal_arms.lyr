@@ -1,0 +1,117 @@
+// A direct call can choose a match arm when a u32 input is a literal.
+// Both the checker and the generator use the same first-match rule. They
+// supply the binding test, numeral reader and work limit for their phase.
+// Zero means that the call must keep the union of all possible arms.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+
+let literal_arm : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b state input argument body -> (
+    let binding := match node_kind b body with
+      | 10 -> first_child b body
+      | _  -> 0;
+    let decision := match binding with
+      | 0 -> body
+      | _ -> bound_match b state binding;
+    let subject := match decision with
+      | 0 -> 0
+      | _ -> first_child b decision;
+    match true with
+      | _ when subject = 0 -> 0
+      | _ when opposite (node_with b decision 17 0)                -> 0
+      | _ when opposite (node_kind b subject = tree_name)          -> 0
+      | _ when opposite (selector_visible b state binding subject) -> 0
+      | _ -> (
+        let number := selector_literal b state input argument subject 0;
+        let (known, value) := match number with
+          | 0 -> (false, 0)
+          | _ -> selector_word b number;
+        match known with
+          | false -> 0
+          | true  -> (
+            let first := first_child b (next_sibling b subject);
+            matching_arm b state first subject value
+          )
+      )
+  )
+
+// A let can introduce the boxes before a match or name the whole
+// result of the match and return it unchanged.
+let bound_match : bytes -> bytes -> u32 -> u32 :=
+  | b state binding -> (
+    let last     := next_sibling b binding;
+    let patterns := first_child b binding;
+    let name     := first_child b patterns;
+    match true with
+      | _ when opposite (node_with b binding tree_binding 0) -> 0
+      | _ when last = 0                -> 0
+      | _ when 0 < next_sibling b last -> 0
+      | _ when node_kind b last = 17   -> last
+      | _ when opposite (node_kind b last = tree_name) -> 0
+      | _ when opposite (node_kind b name = tree_name) -> 0
+      | _ when 0 < next_sibling b name                 -> 0
+      | _ when selector_binds b state name last ->
+        unwrapped b (next_sibling b patterns)
+      | _                                       -> 0
+  )
+
+// Require one argument per named input. No partial application, shadowed
+// input or pattern introducing additional names can select an arm.
+let selector_literal : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b state input argument subject found -> match true with
+    | _ when input + argument = 0 -> found
+    | _ when input = 0            -> 0
+    | _ when argument = 0         -> 0
+    | _ when opposite (selector_step state (node_start b input)) -> 0
+    | _ -> (
+      let name := input_name b input;
+      let next := next_sibling b input;
+      let more := next_sibling b argument;
+      match true with
+        | _ when name = 0 -> 0
+        | _ when opposite (node_kind b name = tree_name) -> 0
+        | _ when opposite (selector_binds b state name subject) ->
+          selector_literal b state next more subject found
+        | _ when 0 < found -> 0
+        | _ -> selector_literal b state next more subject (unwrapped b argument)
+    )
+
+// Only a definite mismatch permits continuing. In particular a wildcard
+// with an unknown guard is not a reason to take the following arm.
+let matching_arm : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b state arm subject value -> match true with
+    | _ when arm = 0 -> 0
+    | _ when opposite (selector_step state (node_start b arm)) -> 0
+    | _ -> (
+      let patterns := first_child b arm;
+      let pattern  := first_child b patterns;
+      let slot     := next_sibling b patterns;
+      let next     := next_sibling b arm;
+      let (known, number) := selector_word b pattern;
+      let fits := match known with
+        | true  -> value = number
+        | false -> selector_wildcard b pattern;
+      match true with
+        | _ when 0 < next_sibling b pattern -> 0
+        | _ when opposite fits -> match known with
+          | false -> 0
+          | true  -> matching_arm b state next subject value
+        | _ when opposite (node_kind b slot = tree_guard) -> arm
+        | _ -> (
+          let test := unwrapped b (first_child b slot);
+          match node_with b test tree_infix 60 with
+            | false -> 0
+            | true  -> (
+              let left  := first_child b test;
+              let right := next_sibling b left;
+              let (literal, threshold) := selector_word b left;
+              match true with
+                | _ when opposite literal -> 0
+                | _ when opposite (node_kind b right = tree_name)       -> 0
+                | _ when opposite (same_selector b state subject right) -> 0
+                | _ when threshold < value -> arm
+                | _                        -> matching_arm b state next subject value
+            )
+        )
+    )

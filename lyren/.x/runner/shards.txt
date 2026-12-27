@@ -318,6 +318,7 @@ operations/unicode/ranges.lyr
 operations/unicode/units.lyr
 ownership/allocation/callbacks.lyr
 ownership/allocation/escapes.lyr
+ownership/allocation/matches.lyr
 ownership/allocation/owners.lyr
 ownership/allocation/products.lyr
 ownership/allocation/storage.lyr

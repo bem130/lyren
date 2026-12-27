@@ -115,14 +115,17 @@ let step_into :
         let _      := note_kind g kind;
         let late   := reads_late g (top - count) top;
         let (status, value) := open_group g direct at;
-        let _       := open_turns g paused;
-        let _       := emit_callee g b index;
-        let _       := open_late g late;
-        let _       := emit_arguments g b (top - count) top;
-        let _       := close_late g;
-        let _       := emit_padding g b index count;
-        let _       := meet_pause g b paused direct status value at;
-        let regions := result_regions g index (top - count + 1) count;
+        let _     := open_turns g paused;
+        let _     := emit_callee g b index;
+        let _     := open_late g late;
+        let _     := emit_arguments g b (top - count) top;
+        let _     := close_late g;
+        let _     := emit_padding g b index count;
+        let _     := meet_pause g b paused direct status value at;
+        let input := match named with
+          | true  -> pattern
+          | false -> 0;
+        let regions := result_regions g b index input argument (top - count + 1) count;
         let base    := top - count - entries_of early;
         let kept    := keep_lent g base (top - count) top 0;
         let _       := close_call g kind direct status at;

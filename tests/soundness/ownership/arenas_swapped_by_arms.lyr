@@ -1,6 +1,6 @@
 // attack: two arms give boxes of two arenas in different orders
 // source: own
-// expect: refused
+// expect: rejected region
 
 let one : box u32 -> u32 :=
   | (box n) -> n

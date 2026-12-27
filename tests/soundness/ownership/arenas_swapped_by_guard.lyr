@@ -1,6 +1,6 @@
 // attack: the arm after one with a guard swaps the arenas
 // source: own
-// expect: refused
+// expect: rejected region
 
 let one : box u32 -> u32 :=
   | (box n) -> n

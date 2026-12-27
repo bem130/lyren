@@ -85,8 +85,17 @@ let open_parts : bytes -> u32 -> u32 -> u32 :=
   | e t at -> match walk_into e at with
     | false -> t
     | true  -> (
-      let first  := resolve e (type_first e t);
-      let left   := open_rows e first at;
+      let first := resolve e (type_first e t);
+      // Unifying products may erase a provider from their common type.
+      // Keep the original box on the arm that supplied it for returned_product.
+      let left := match type_kind e t with
+        | 44 when type_kind e first = type_box -> (
+          let region := type_second e first;
+          match region_provider e region with
+            | 0 -> first
+            | _ -> remade e first (type_first e first) region at
+        )
+        | _                                    -> open_rows e first at;
       let second := type_second e t;
       let right  := match type_kind e t with
         | 44 -> open_rows e second at

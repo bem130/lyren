@@ -1,6 +1,6 @@
 // attack: the arms name two boxes in different orders
 // source: own
-// expect: refused
+// expect: rejected region
 
 let one : box u32 -> u32 :=
   | (box n) -> n

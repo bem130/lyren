@@ -50,6 +50,7 @@ lyren/generate/joins.lyr
 lyren/generate/away.lyr
 lyren/generate/loops.lyr
 lyren/generate/regions.lyr
+lyren/elaborate/literal_arms.lyr
 lyren/generate/result_places.lyr
 lyren/generate/boxes.lyr
 lyren/generate/counts.lyr
