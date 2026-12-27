@@ -336,8 +336,8 @@ let loan_free :=
 // see stores.lyr: a place that takes a loan in what somebody else lends, and a loan
 // that leads to one. a_place is any loan but a text, which no region names, see
 // caught_loans.lyr. A bound value is one that a duty or an address keeps at its place:
-// a linear value, a future, a task, a provider and an atomic. No vector takes an outsider: a loan or a vector, unless a type
-// parameter stands for it, see ask_elements.
+// a linear value, a future, a task, a provider and an atomic. No vector takes an
+// outsider: a loan, also one in a vector, unless a type parameter stands for it.
 let sought := (
   | any_loan
   | a_function
@@ -537,7 +537,7 @@ let free_vector :=
     let element := type_first e t;
     match what with
       | a_vector       -> 0
-      | an_outsider    -> 0
+      | an_outsider    -> free_within e element what inside depth left
       | any_loan       -> free_within e element what inside depth left
       | a_place        -> free_within e element what inside depth left
       | a_function     -> free_within e element what inside depth left

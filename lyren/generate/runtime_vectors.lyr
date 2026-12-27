@@ -5,8 +5,8 @@
 //   1   how many elements it has
 //   2   its capacity
 //   3   the provider that empty_in fixed
-//   4   what an element owns: nothing, a slot, a cell, a block, a text or, from 256 on,
-//       the texts among its words, see text_layout in vector_sizes.lyr
+//   4   what an element owns: nothing, a slot, a cell, a block, a text, a vector or, from
+//       256 on, the texts among its words, see text_layout in vector_sizes.lyr
 //
 // The elements stand one after another, as in an array. The runtime of a test and that
 // of a user each say how a provider grants the slots, see grant_room.
@@ -286,6 +286,7 @@ let drop_elements :=
         | 1 -> slot_drop m element
         | 2 -> end_cell m element
         | 4 -> text_drop m element
+        | 5 -> vector_drop m element
         | _ -> end_row m element;
       drop_elements m vector owns stop (left - 1)
     )

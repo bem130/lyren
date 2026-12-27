@@ -52,6 +52,10 @@ say of them. The expected events and values come from the rules of
 | vector_named_many | 4,000 rounds copy an array for a name of a let and one of an arm. | `heap 0` and `value (8001, 1)` |
 | vector_part_late | A failure of `e` in `xs[0].b := e;` leaves the old box. | `log e runs` twice, `heap-2`, `fail bounds` |
 | vector_part_past | The index of `xs[i].n := e;` is past the end, so `e` never runs. | `heap-2`, `fail bounds`, no log |
+| vector_inner | Vectors in a vector grow, lend two of them to one call, take a write from one another, and go whole in a write, an exchange, a replacement and a pop. The end drops the last one first. | each `r+` has its `r-`, `heap 0` and `value ((10, 27, 8, 9), 20, 2, 1, 1, 4)` |
+| vector_inner_parts | A record beside a text and a box, an option and a sum bring a vector into a vector. A write in the element replaces the inner one, a pattern reads it and a truncate drops it with its neighbors. | `heap-6 r-[1]` before `log options`, `heap 2`, `value ((2, 1), (7, 1), (1, 12))` |
+| vector_inner_letters | Generic functions put a vector behind others, make an empty one in place, change each one through a function value and choose between loans of two. Another argument tells what an empty vector holds. An option lends one or tells that there is none. The last vector has three levels. | `heap 0`, `value ((5, 2, 1, 9), (2, 77), 2, 1, (2, 1, 1, 6))` |
+| vector_inner_failure | A push without room gives the inner vector back, whose match drops it. A call fails after it changed one element and before it makes another one. | `q![4] r-[1]`, `r+[4] r-[2] r+[1] r-[1]` before `log ends`, `value (1, false, true, 2, 3, 9)` |
 | box_wide | Boxes of a `u64`, a bool, a `u8` and an `option u32`, which a slot holds in its two words. Each event shows the first one. | `r+2`, `r+1`, `r+7`, `r+2`, `r-2`, `r-7`, `r-1`, `r-2` |
 
 The checker accepts vector_words, failure, index, picked, loop, cells, rows, given and

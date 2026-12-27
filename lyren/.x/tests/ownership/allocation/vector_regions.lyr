@@ -414,8 +414,8 @@ let moved_vector := (
   ),
 )
 
-// No type of an element tells the region of a vector in it, so all of these are
-// unsupported.
+// The type of out does not name the region of the vector in a record, so the checker
+// leaves this one open. A vector of the arena that serves out may stand there.
 let record_vector := (
   id := "MEM.ALLOC.152",
   source := raw """
@@ -460,7 +460,12 @@ let payload_vector := (
         3
       )
     """,
-  check := (status := pending, verdict := accept),
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "3", native := pass),
 )
 
 let cell_vector := (
@@ -475,5 +480,10 @@ let cell_vector := (
         3
       )
     """,
-  check := (status := pending, verdict := accept),
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "3"),
 )

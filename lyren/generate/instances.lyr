@@ -112,6 +112,7 @@ let fit_argument :=
       | _ when guarded_fin g b argument ty expected -> expected
       | _ when 0 < aliased_arrow g b written -> take_function g b row pattern ty at
       | _ when opposite named                -> checked_type g b argument ty expected
+      | _ when takes_vector g ty expected    -> expected
       | _ when match_type g b row written argument ty expected at -> ty
       | _ when generation_failed g -> 0
       | _ when lent                -> checked_type g b argument ty expected
@@ -217,10 +218,13 @@ let match_type :=
       | _ when whole        -> owned found
       | _ when written = unwrapped b place -> false
       | _                                  -> owned ty;
-    let lent := slice_letter g b written ty;
+    let lent    := slice_letter g b written ty;
+    let changed := match is_storage ty with
+      | true  -> true
+      | false -> lends_letter g b written ty;
     let fits := match true with
-      | _ when is_storage ty -> true
-      | _ when 0 < app       -> true
+      | _ when changed -> true
+      | _ when 0 < app -> true
       | _ when 0 < first_part b written -> is_product ty
       | _ when 0 < template             -> instance_of g ty (template - 1)
       | _ when 0 < inner                -> is_option  ty
@@ -236,16 +240,16 @@ let match_type :=
       | _ when moves         -> false
       | _ when 0 < app ->
         match_applied_letter g b row app (next_sibling b app) ty at
-      | _ when is_storage ty -> match true with
+      | _ when changed -> match true with
         | _ when opposite applied -> bind_letter g b row written ty at
         | _ when 0 < expected     -> ty = expected
         | _                       -> match_place g b row written ty at
-      | _ when 0 < template  ->
+      | _ when 0 < template ->
         match_arguments g b row (declared_meaning g (template - 1)) first ty at
-      | _ when 0 < inner     -> match_known g b row inner  (option_payload g ty) at
-      | _ when 0 < boxed     -> match_known g b row boxed  (box_held       g ty) at
-      | _ when 0 < vector    -> match_known g b row vector (vector_element g ty) at
-      | _ when 0 < first     ->
+      | _ when 0 < inner    -> match_known g b row inner  (option_payload g ty) at
+      | _ when 0 < boxed    -> match_known g b row boxed  (box_held       g ty) at
+      | _ when 0 < vector   -> match_known g b row vector (vector_element g ty) at
+      | _ when 0 < first    ->
         match_parts g b row first (first_part b given) ty 0 at
       | _ when opposite applied -> bind_letter g b row written  ty   at
       | _ when 0 < lent         -> bind_letter g b row argument lent at
@@ -257,19 +261,6 @@ let match_type :=
           | false -> owner_of held;
         bind_letter g b row argument own at
       )
-  )
-
-// A place against mut a, which tells what a stands for before any argument names a place,
-// as where a function from mut u32 comes first.
-let match_place :=
-  | (g b : bytes) (row written ty at : u32) : bool -> (
-    let head  := first_child b written;
-    let inner := match prelude_code b head = word_mut with
-      | true  -> lent_node b head (next_sibling b head)
-      | false -> 0;
-    match inner with
-      | 0 -> false
-      | _ -> match_known g b row inner (owned_in ty) at
   )
 
 // The arguments of a sum that is written against those of the instance ty.
@@ -339,6 +330,9 @@ let bind_letter :=
             | 0 -> false
             | _ -> replace_letter g b (row_record row) name taken at 0
         )
+      | _ when takes_vector g bound given ->
+        replace_letter g b (row_record row) name given at 0
+      | _ when takes_vector g given bound -> true
       | _ when 0 < bound -> bound = given
       | _ when opposite (stands_for_letter given) -> false
       | _ when opposite (filling g row)           -> false

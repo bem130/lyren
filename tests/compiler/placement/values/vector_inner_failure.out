@@ -1,0 +1,27 @@
+r+[1]
+q+[1]
+r+[1]
+q+[2]
+q-[1]
+r+[1]
+q![4]
+r-[1]
+log given back
+r+[2]
+r-[1]
+r+[1]
+r+[1]
+r-[1]
+r-[1]
+log past the end
+r+[4]
+r-[2]
+r+[1]
+r-[1]
+log ends
+r-[1]
+r-[4]
+q-[2]
+heap 0
+success
+value (1, false, true, 2, 3, 9)

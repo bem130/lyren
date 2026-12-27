@@ -354,6 +354,7 @@ let write_captures :=
 //   13 an array of a known length, by its length, and the type of its elements
 //   14 fin n for a known n, by it
 //   15 a function, whose parts are its inputs and its result
+//   16 vector t
 //
 // left bounds how much a type may write that names the same part more than once.
 let write_type :=
@@ -416,6 +417,10 @@ let write_type :=
       | 11 -> write_head 9 0     0
       | 29 -> (
         let _ := write_head 10 0 1;
+        write_type e first (left - 1)
+      )
+      | _ when type_kind e t = type_vector -> (
+        let _ := write_head 16 0 1;
         write_type e first (left - 1)
       )
       | 50 -> write_head 9 0 0

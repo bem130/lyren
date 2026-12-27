@@ -29,6 +29,7 @@ let vector_type :=
 let vector_contents :=
   | (ty : u32) : bool -> match true with
     | _ when is_cell ty       -> true
+    | _ when is_vector ty     -> true
     | _ when ty = type_string -> true
     | _ when printable ty     -> words_of ty < row_words
     | _ when in_block ty      -> words_of ty < row_words
@@ -51,13 +52,15 @@ let written_vector :=
       | _                              -> lacking g feature (node_start b argument)
   )
 
-// Whether a value of type ty is the vector that is expected, as an empty one is
-// whose elements nothing told.
+// Whether a value of type ty is the vector that is expected, as an empty one is whose
+// elements nothing told, or one that holds such vectors.
 let takes_vector :=
   | (g : bytes) (ty expected : u32) : bool -> match true with
     | _ when opposite (is_vector ty)       -> false
     | _ when opposite (is_vector expected) -> false
-    | _                                    -> vector_element g ty = 0
+    | _ -> match vector_element g ty with
+      | 0 -> true
+      | _ -> takes_vector g (vector_element g ty) (vector_element g expected)
 
 // The values that a write changes where they are. A local of any other type that
 // changes takes a new value, so its entry needs no mark.
@@ -104,23 +107,26 @@ let shared_type :=
 let lent_inside :=
   | (ty : u32) : u32 -> shared_type ty - type_loan_base
 
-// Whether a type is a shared loan of an owner: the handle of a slot, or the words of a
-// product with owners. Nothing drops either, so an option may hold it.
+// Whether a type is a shared loan of an owner: the handle of a slot, the word of a
+// vector, or the words of a product with owners. Nothing drops these, so an option may
+// hold one.
 let shows_owner :=
   | (ty : u32) : bool -> match true with
-    | _ when shows_product ty      -> true
-    | _ when opposite (is_loan ty) -> false
-    | _ when is_exclusive ty       -> false
-    | _                            -> in_slot (lent_inside ty)
+    | _ when shows_product ty         -> true
+    | _ when opposite (is_loan ty)    -> false
+    | _ when is_exclusive ty          -> false
+    | _ when in_slot (lent_inside ty) -> true
+    | _                               -> is_vector (lent_inside ty)
 
-// Whether a type is a shared loan of a text or a box, which copies and nobody drops,
-// so a type parameter may stand for it.
+// Whether a type is a shared loan of a text, a box or a vector, which copies and nobody
+// drops, so a type parameter may stand for it.
 let letter_loan :=
   | (ty : u32) : bool -> match true with
     | _ when opposite (is_loan ty)      -> false
     | _ when is_exclusive ty            -> false
     | _ when ty = loan_type type_string -> true
-    | _                                 -> is_box (lent_inside ty)
+    | _ when is_box (lent_inside ty)    -> true
+    | _                                 -> is_vector (lent_inside ty)
 
 let array_element :=
   | (g : bytes) (ty : u32) : u32 ->

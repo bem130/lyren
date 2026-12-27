@@ -102,9 +102,16 @@ let main :=
   `vector.capacity xs` as an index of the same `xs`, since no element stands
   there. A numeral above the greatest `u32` is unsupported.
 - **Elements.** An element stays in the vector past the call that put it there.
-  One that may hold a loan, a future, a provider or another vector, also in a
-  record, a sum or a cell, is unsupported, since the type of the vector has no
-  place for its region.
+  One that may hold a loan, a future or a provider, also in a record, a sum or a
+  cell, is unsupported, since the type of the vector has no place for its region.
+- **Vectors of vectors.** A `vector (vector t)` owns the vectors in it, and so does one
+  whose elements are records, options or sums with vectors. Each vector has the arena of
+  its own provider, which must last as long as the vector that it goes into. `vector.push
+  e xs[i]`, `xs[i][j] := e;` and `f xs[i]` for a `mut (vector t)` lend `xs` as above, so
+  `xs` cannot grow meanwhile, and `vector.len xs[i]` and `xs[i][j]` read it. A guard on
+  `vector.len xs` proves `xs[i]`. None proves the `j` of `xs[i][j]`, which requests `fail
+  bounds`. Lend `xs[i]` to a function whose own guard does. `xs[i][j][k] := e;` and a
+  range such as `xs[i][1..2]` are unsupported.
 - **Functions.** The type `u32 -> u32` does not tell what a function captured. So
   `vector.push f xs` takes a function only where the program shows that it holds
   nothing of the kind: `f` is a declared function, or a clause without effects whose
@@ -114,9 +121,9 @@ let main :=
 - **Generic functions.** A type parameter may be such an element, so
   `add : a -> mut (vector a) -> ()` may push its `a`. Each use of a function whose type
   names a `vector a`, or an `f a` where `f` may be `vector`, asks what `a` is once the
-  declaration around it is checked. A loan or a vector is unsupported there. A sum or a
-  record that has a `vector a` in it asks as well. `mem.swap xs[i] xs[j]` works on the
-  `vector a` of a caller, as [updates](updates.md#replacing-and-swapping) say.
+  declaration around it is checked. A loan is unsupported there, and a vector of
+  elements that a vector may have is not. A sum or a record that has a `vector a` in it
+  asks as well. `mem.swap xs[i] xs[j]` works on the `vector a` of a caller, as [updates](updates.md#replacing-and-swapping) say.
 
 ## Proofs about a length
 
@@ -176,7 +183,10 @@ an arena. Those of [slices](../.x/tests/ownership/allocation/vector_appends.lyr)
 which one an append takes, those of
 [lengths](../.x/tests/ownership/allocation/vector_truncates.lyr) what a `truncate` needs,
 and those of [functions](../.x/tests/ownership/allocation/vector_functions.lyr)
-which function may be an element. Those of [bounds](../.x/tests/ownership/allocation/vector_bounds.lyr)
+which function may be an element. Those of
+[vectors of vectors](../.x/tests/ownership/allocation/vector_inner.lyr) and the attacks
+`inner_vector_*` show what happens to one in another. Those of
+[bounds](../.x/tests/ownership/allocation/vector_bounds.lyr)
 show which index is refuted, and those of
 [loans](../.x/tests/ownership/allocation/vector_lent.lyr) which element may be lent.
 Those of [fields](../.x/tests/ownership/allocation/vector_fields.lyr) show a write in an
