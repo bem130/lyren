@@ -10,7 +10,7 @@ some_in_the_middle | embedded | - | some 1 given | ! malformed request
 some_number_alone | sum | - | some 7 | ! malformed request
 some_long_number | sum | - | some 12345 fold | ! unknown pass
 all_fit | sum | - | all | = sum
-all_are_left | limit | r70 | all | < some halt inputs inline share thread line embed uncalled fold share thread line embed inline uncalled loads given fold share ranges dead line embed uncalled thread line loads embed inline move move uncalled jumps inputs share ranges dead thread frames fold given once loads fold share ranges checks line hoist seek charges dead
+all_are_left | limit | r70 | all | < some halt inputs inline share thread line embed uncalled fold share thread line embed inline uncalled loads given fold share ranges dead line embed uncalled thread line loads embed move inline move uncalled jumps inputs share ranges dead thread frames fold given once loads fold share ranges checks line hoist seek charges dead
 all_gives_twice | summed | - | all | = summed_less
 all_and_more | sum | - | all fold | ! malformed request
 rules | rules | - | write fold | = rules_folded
@@ -196,6 +196,7 @@ moved | moved | - | write move uncalled jumps | = moved_less
 moved_counted | moved | - | report move uncalled jumps | move start 1; move second 1; move turning 1; uncalled second 1; uncalled turns 1; jumps around 1; cells 223 207
 moved_exported | moved | "exports":[ => "exports":["third", | report move | move start 1; move turning 1; cells 223 277
 moved_referred | moved | [["call","asked",0]],"end":["tail","asked",1] => [["call","asked",0],["ref","third"]],"end":["tail","asked",1] | report move | move start 1; move turning 1; cells 226 280
+moved_only_returns | moved | [["add",0,0]],"end":["return",1] => [],"end":["return",0] | report move | move start 1; move second 1; move turning 1; move left 1; move right 1; cells 220 277
 all_words | hash | - | report inline inline loop uncalled line inputs fold share dead | inline mix 2; inline step 1; uncalled rotate 1; uncalled mix 1; fold step 2; share step 1; dead step 3; cells 135 103
 all_on_loop | series | - | report inline inline loop uncalled line inputs fold share dead | loop series 1; inputs series 3; cells 95 100
 long_report | limit | f3000 | report uncalled | > cells 18000 6

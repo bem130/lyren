@@ -497,7 +497,7 @@ A program of C0 needs fewer of them. The line `all` stands for `some` with these
 ```text
 ranges halt inputs inline share thread line embed uncalled fold share thread line
 embed inline uncalled loads given fold share ranges dead line embed uncalled thread
-line loads embed inline move move uncalled jumps inputs share ranges dead thread
+line loads embed move inline move uncalled jumps inputs share ranges dead thread
 frames fold given once loads fold share ranges checks line hoist seek charges dead
 ```
 
@@ -556,7 +556,7 @@ These passes change how functions call each other.
 | `inline` | Writes a function in the place of each call to it, if it has one block, at most 32 instructions, or 128 that are all literals and charges, without inputs also words made of them, no call, also none through a reference, and a `return` | [I1](../optimizations/program.md) |
 | `given` | Drops an input of a function if every call gives it the same number and it has no [reference](references.md#in-the-passes). The function gets a literal instead | [I3](../optimizations/program.md) |
 | `embed` | Writes a function with up to 20 blocks in the place of the calls to it, if it is light or [has few of them](embed.md). It may call others, but not itself, and no edge may lead back | [I1](../optimizations/program.md) |
-| `move` | Writes a function in the place of the only [tail call](tails.md) to it, if nothing else needs it | [C9](../optimizations/values.md) |
+| `move` | Writes a function in the place of the only [tail call](tails.md) to it, if nothing else needs it, or of each one if it only returns what it gets | [C9](../optimizations/values.md) |
 | `jumps`, `loop` | `jumps` replaces a [triangular sum](reduction.md#triangular-sum) with its closed form and other self tail calls with jumps. `loop` makes a jump where [that pays in WebAssembly](tails.md#loops) | [C9](../optimizations/values.md) |
 | `halt` | Ends a block with a `trap` behind a check of the literal 0 and behind a call to a function that never comes back | [C2](../optimizations/values.md), [I6](../optimizations/program.md) |
 | `uncalled` | Leaves out the functions that no export reaches through calls and [references](references.md#in-the-passes) | [I7](../optimizations/program.md) |
