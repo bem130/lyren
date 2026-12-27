@@ -92,9 +92,8 @@ prose, returns unsupported. Report the two pipelines separately.
 rejection unless the first diagnostic is E30 or E31, which are syntax
 errors, or E32, an unknown name. Those, a crash and a timeout count as
 unsupported, so a missing feature never passes a negative case. A
-rejection still does not show its reason. `0b102` and `42u32` pass
-because lyr reads a second argument (E36), not because it checks the
-literal.
+rejection still does not show its reason. `0b102` and `42u32` are
+unsupported: a letter behind digits is a syntax error (E31).
 
 `compiler next DIR` checks modules with `DIR/next-parse`,
 `DIR/next-groups`, `DIR/next-check` and `DIR/next-settle`. These are links

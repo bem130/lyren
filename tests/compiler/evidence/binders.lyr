@@ -159,6 +159,7 @@ let usage_rejection : u32 -> (bytes, bytes) :=
     let shut := "let l := opaque | (n : nat) : n = n -> refl\n";
     (append_bytes shut "let t := | (x : nat) : nat -> (x", "E31@76")
   )
+  | 14 -> ("let x := 42u32", "E31@9")
   | _  -> ("", "")
 
 // Run the CLI filter on a request byte and a source. Keep stdout in

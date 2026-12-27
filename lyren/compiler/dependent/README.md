@@ -269,7 +269,7 @@ means nothing.
   against `nat` keeps its exact value there, as in `let big : nat :=
   4294967296`. Elsewhere it inhabits `u32`, including when nothing is
   expected, so `let n := 7` gives `n : u32`. Use `let zero : level := 0`
-  for a named level.
+  for a named level. No letter follows the digits: `42u32` is wrong as a whole (E31).
 - `type u` inhabits `type (u + 1)`. `u32` and `bool` inhabit `type 0`.
   Pi formation takes the maximum of the domain and codomain levels, the
   same level that `max` writes. A maximum drops a level that the other
