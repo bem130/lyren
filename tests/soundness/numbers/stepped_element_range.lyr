@@ -1,0 +1,47 @@
+// attack: a function takes the loan of a range with the known element
+// source: own
+// expect: unsupported expression
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (| s -> true) (
+  | old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done))
+)
+
+let code : run -> u32 :=
+  | idle    -> 0
+  | running -> 1
+  | done    -> 2
+
+let turn : mut run -> () / state :=
+  | q -> match q with
+    | idle -> (
+      q := running;
+    )
+    | _    -> ()
+
+let first : mut (slice run 2) -> () / state :=
+  | ys -> match ys[0] with
+    | idle -> (
+      ys[0] := running;
+    )
+    | _    -> ()
+
+let go : mut (array run 2) -> () / state :=
+  | xs -> match xs[0] with
+    | idle -> (
+      first xs[0..2];
+      xs[0] := running;
+    )
+    | _    -> ()
+
+let main :=
+  | () -> (
+    let xs : array run 2 := mut [idle, idle];
+    go xs;
+    (code xs[0], code xs[1])
+  )
