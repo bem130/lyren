@@ -417,6 +417,11 @@ The [value programs](README.md#value-programs), output, checks and evaluation.
 | array_pairs | Elements that are tuples, a `fin` among their parts. | `value [(4294967296, 0x1.8p+0, (2, "4294967296")), (3, 1, (0, "b"))]` |
 | array_passed | Calls take and give arrays. | `value 339` |
 | array_order | Elements and an index that log, and an array that no local holds. | `log note 4`, `log note 5`, `log note 7`, then `value 5` |
+| array_box_cancel | A child pauses in element three. | `heap-2 heap-1` between `log win` and `log returned`, then `value 4` |
+| array_box_exchange, array_box_option | Replace and swap move the boxes. A successful write drops the old box, and an empty option owns nothing. | `value 1245` and `value 3` |
+| array_box_failure | Neither a failing array initializer nor a failing element write changes the destination. | `heap-5 heap-4` before `log caught`, then `heap-3 heap-2 heap-1` and `value 12` |
+| array_box_tail, array_box_temporary | A final call and a call borrowing a temporary both precede cleanup. | `log called` or `log read` before `heap-2 heap-1` |
+| array_box_whole | Swap two arrays, replace one and overwrite the other. | `heap-4 heap-3` at the write, then `value 258` |
 | array_held | A request fails while a local, a literal and a call hold arrays. | `r+1 r!2 r-1 r!2 r!3`, then `value 6` |
 | array_turns | 9,000 turns that each make an array for a call. | `value 9000` |
 | array_frame | A literal of 32 elements in one function. | `value 32` |

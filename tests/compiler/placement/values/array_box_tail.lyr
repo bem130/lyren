@@ -1,0 +1,8 @@
+let done : () -> u32 / log :=
+  | () -> (log "called"; u32 7)
+
+let main :=
+  | () -> (
+    let xs := [box (u32 1), box 2];
+    done ()
+  )

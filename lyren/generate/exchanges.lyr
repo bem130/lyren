@@ -1,7 +1,7 @@
 // mem.replace x e gives what the place x held and puts e there, and mem.swap x y lets
 // two places change what they hold. A place is a local, a field, what an exclusive
 // loan lends or a call gives, an element or a field of one. An element of an array or a
-// slice holds words, and any other place may hold owners. Nothing drops. For a whole
+// slice can hold a box. The exchange transfers ownership without dropping it. For a whole
 // array see whole_arrays.lyr.
 //
 // The places and e run in their order, and what they do is done before the first read.
@@ -199,11 +199,11 @@ let exchanged_in_buffer : bytes -> bytes -> u32 -> (u32, u32, u32, u32) :=
 
 // An element of words or a row of arrays, which read_inner copies out of its block.
 let trades_element : bytes -> u32 -> bool :=
-  | g element -> match is_array element with
-    | true  -> true
-    | false -> match lies_flat g element with
-      | true  -> true
-      | false -> holds_words g element
+  | g element -> match true with
+    | _ when is_array element     -> true
+    | _ when boxed_item g element -> true
+    | _ when lies_flat g element  -> true
+    | _                           -> holds_words g element
 
 let read_held : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | g b held block start place at -> match block with
@@ -211,7 +211,13 @@ let read_held : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
       let (_, value) := read_place g (place_of_type held) place at;
       value
     )
-    | _ -> read_element g b block start place held at
+    | _ when boxed_array g held -> take_boxes g held block at
+    | _ when boxed_item g held  -> (
+      let old := read_element g b block start place held at;
+      let _   := reach_value g held old (region_of g block);
+      old
+    )
+    | _                         -> read_element g b block start place held at
 
 // The records reach what their old and their new contents do.
 let reach_place : bytes -> u32 -> u32 -> u32 -> u32 :=

@@ -25,7 +25,7 @@ let takes_copy : bytes -> bytes -> u32 -> u32 -> bool :=
 let arrays_own : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
   | g b ty index around left -> match true with
     | _ when opposite (owned ty) -> true
-    | _ when is_array ty         -> true
+    | _ when is_array ty         -> opposite (boxed_array g ty)
     | _ when left = 0            -> false
     | _ when ty = around         -> false
     | _ when is_nominal g b ty   -> false
@@ -63,7 +63,7 @@ let constructor_after : bytes -> u32 -> u32 -> u32 :=
 let words_copy : bytes -> u32 -> u32 -> u32 -> bool :=
   | g ty index left -> match true with
     | _ when opposite (owned ty) -> true
-    | _ when is_array ty         -> true
+    | _ when is_array ty         -> opposite (boxed_array g ty)
     | _ when left = 0            -> false
     | _ when sum_kind ty ->
       slots_copy g ty (constructor_after g (sum_index g ty) (sum_index g ty)) left
@@ -285,6 +285,7 @@ let copied_word : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
 let emit_copied : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | g b ty index operand i at -> match true with
     | _ when opposite (owned ty) -> emit_operand g b (operand + i)
+    | _ when boxed_array g ty    -> lacking g lacking_expression at
     | _ when is_array ty   -> (
       let extent := elements_size g (array_element g ty) (array_length g ty);
       let _      := emit_text g "(block_copy m ";

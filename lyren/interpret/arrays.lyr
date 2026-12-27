@@ -62,28 +62,43 @@ let reserve_elements : bytes -> bytes -> u32 -> u32 -> u32 :=
 // scalar that the first number with one shows, or zero. An array keeps no loan, as
 // no other value does. One that owns something has a hidden owner, which drops it when
 // a later element halts, until the array takes all.
-let fill_elements : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b v array element row scalar -> match element with
-    | 0 -> scalar
-    | _ when run_halted v -> 0
+let fill_elements :
+  bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> (u32, u32) :=
+  | b v array element row scalar open given -> match element with
+    | 0 -> (scalar, 0)
+    | _ when run_halted v -> (0, 0)
     | _ -> (
-      let value := evaluate b v element take_consume;
-      let at    := node_start b element;
-      let _     := match value_kind v value with
-        | _ when run_halted v -> 0
-        | 19 -> lacking v lacking_loan at
-        | _ when holds_future v value   -> lacking v lacking_expression at
-        | _ when bears_resource v value -> (
-          let _ := bind_value v 0 value held_owner at;
-          let _ := mark_run v mark_began;
-          store_element v array row value
+      let value := match given with
+        | _ when given = not_given -> (
+          let _ := hand_open v open element;
+          evaluate b v element take_consume
         )
-        | _                             -> store_element v array row value;
-      let _     := raise_height v array (value_height v value);
-      let shown := match scalar with
-        | 0 -> shown_scalar v value
-        | _ -> scalar;
-      fill_elements b v array (next_sibling b element) (row + 16) shown
+        | _                        -> given;
+      let at := node_start b element;
+      match paused v value with
+        | true  -> (
+          let cursor := new_value v value_rest element row    scalar at;
+          let rest   := new_value v value_rest array   cursor open   at;
+          (0, pause_step v step_array rest value at)
+        )
+        | false -> (
+          let _ := match value_kind v value with
+            | _ when run_halted v -> 0
+            | 19 -> lacking v lacking_loan at
+            | _ when holds_future v value   -> lacking v lacking_expression at
+            | _ when bears_resource v value -> (
+              let _ := bind_value v 0 value held_owner at;
+              let _ := mark_run v mark_began;
+              store_element v array row value
+            )
+            | _                             -> store_element v array row value;
+          let _     := raise_height v array (value_height v value);
+          let shown := match scalar with
+            | 0 -> shown_scalar v value
+            | _ -> scalar;
+          let next := next_sibling b element;
+          fill_elements b v array next (row + 16) shown open not_given
+        )
     )
 
 // The record of an element holds the value and the array, whose height a later
@@ -131,25 +146,49 @@ let size_elements : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
 
 let evaluate_array : bytes -> bytes -> u32 -> u32 :=
   | b v node -> (
-    let first  := first_element b node;
-    let rows   := load_word v 12;
-    let count  := reserve_elements b v first 0;
-    let at     := node_start b node;
-    let array  := new_value v value_array rows count 0 at;
-    let base   := run_binding_count v;
-    let scalar := fill_elements b v array first rows 0;
-    let _      := match true with
-      | _ when run_halted v -> 0
-      | _ when admits_height v (value_height v array) -> 0
-      | _                                             -> exceeded v exceeded_depth at;
-    let _ := match run_halted v with
-      | true  -> release b v base at
-      | false -> store_word v 16 base;
-    match scalar with
-      | _ when run_halted v -> 0
-      | 0 -> array
-      | _ -> size_elements v array 0 scalar at
+    let first := first_element b node;
+    let rows  := load_word v 12;
+    let count := reserve_elements b v first 0;
+    let at    := node_start b node;
+    let array := new_value v value_array rows count 0 at;
+    let base  := run_binding_count v;
+    let open  := open_node v node;
+    let (scalar, pause) := fill_elements b v array first rows 0 open not_given;
+    finish_array b v array base scalar pause at
   )
+
+// Restoring the hidden owners before the inner step gives failure and cancellation
+// the same cleanup order as an uninterrupted literal.
+let resume_array : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b v pause at -> (
+    let rest   := value_first  v pause;
+    let array  := value_first  v rest;
+    let cursor := value_second v rest;
+    let open   := value_third  v rest;
+    let base   := run_binding_count v;
+    let _      := restore_rows v (value_second v pause) at;
+    let given  := resume_pause b v (value_third v pause) at;
+    let (scalar, next) := fill_elements b v array (value_first v cursor)
+      (value_second v cursor) (value_third v cursor) open given;
+    finish_array b v array base scalar next (node_start b open)
+  )
+
+let finish_array : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b v array base scalar pause at -> match pause with
+    | 0 -> (
+      let _ := match true with
+        | _ when run_halted v -> 0
+        | _ when admits_height v (value_height v array) -> 0
+        | _                                             -> exceeded v exceeded_depth at;
+      let _ := match run_halted v with
+        | true  -> release b v base at
+        | false -> store_word v 16 base;
+      match scalar with
+        | _ when run_halted v -> 0
+        | 0 -> array
+        | _ -> size_elements v array 0 scalar at
+    )
+    | _ -> end_scope b v base pause at
 
 // The array that stack.array t n places in the frame. Its elements start as the
 // default of t, which is 0 for an integer. A record of the scalar of t links one for

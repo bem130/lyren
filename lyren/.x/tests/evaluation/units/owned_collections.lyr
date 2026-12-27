@@ -501,3 +501,84 @@ let push_input := (
     buffers := "r+[1] r+[2] r-[1] r-[2]",
   ),
 )
+
+// Each turn continues at the pending element without repeating the prefix.
+let array_resumes := (
+  id := "RUN.UNIT.369",
+  source := raw """
+    let peek : ref (box u32) -> u32 :=
+      | (box n) -> n + 0
+
+    let give_turn : () -> () / async
+
+    let child : () -> u32 / async, log, alloc, fail oom :=
+      | () -> (
+        let xs := [
+          box (u32 1),
+          (log "first"; give_turn (); box 2),
+          (log "second"; give_turn (); log "third"; box 3)
+        ];
+        peek xs[0] + peek xs[2]
+      )
+
+    let main :=
+      | () -> (
+        let other := future (log "other"; give_turn (); u32 8);
+        let (a, b) := (join (future (child ()), other)).await;
+        a + b
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("first", "other", "second", "third"),
+    drops := ("child", "child", "child"),
+    destroys := ("box", "box", "box"),
+    native := pass,
+  ),
+)
+
+// Cancellation at the second pause drops just the two completed boxes.
+let array_cancelled := (
+  id := "RUN.UNIT.370",
+  source := raw """
+    let peek : ref (box u32) -> u32 :=
+      | (box n) -> n + 0
+
+    let give_turn : () -> () / async
+
+    let child : () -> u32 / async, log, alloc, fail oom :=
+      | () -> (
+        let xs := [
+          box (u32 1),
+          (log "first"; give_turn (); box 2),
+          (log "second"; give_turn (); log "third"; box 3)
+        ];
+        peek xs[0] + peek xs[2]
+      )
+
+    let main :=
+      | () -> (
+        let other := future (log "other"; give_turn (); log "won"; u32 8);
+        let n := (race (future (child ()), other)).await;
+        log "returned";
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("first", "other", "second", "won", "returned"),
+    drops := ("child", "child"),
+    destroys := ("box", "box"),
+    native := pass,
+  ),
+)

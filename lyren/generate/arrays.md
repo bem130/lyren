@@ -22,10 +22,11 @@ let main :=
 ## Types
 
 - `n` is an index that [indices.lyr](indices.lyr) computes, as `4` or
-  `2 * size`. The elements are of a type that copies and reaches
+  `2 * size`. A copying element has a type that reaches
   no provider: a number, a `fin`, `bool`, `()`, `str`, `string`, a
-  [function](stored.md) or an option, a tuple or a record of these. An array of another
-  type is unsupported.
+  [function](stored.md) or an option, a tuple or a record of these. An owning element
+  can be a `box t` or `option (box t)`. A type letter in `array a n` binds the
+  element type and the instance still checks the length.
 - An array and a `fin` may be the type of an input, of a result and of a
   binding, and `ref (array t n)` that of an input. A constructor, a [box](holders.md), a
   tuple and an option may hold an array. A cell may hold one whose elements
@@ -50,6 +51,15 @@ The binding releases the block after those calls. No source-level index
 can request this transfer. The evaluator clears the slot before the call
 so its structural walk does not destroy that value a second time.
 
+For boxes, the block itself owns the slots. Each finished element waits on the
+unwind stack until the entire literal succeeds. Failure or cancellation drops
+only those elements, last first. The evaluator restores the same prefix when a
+[task resumes](../interpret/ownership.md#turns-of-tasks).
+The block header records the stride, one word for a box or two with an option
+tag. `block_drop` walks back by that stride and skips empty slots. See
+[runtime_elements.lyr](runtime_elements.lyr) and the
+[event order tests](../../tests/compiler/placement/lists/array.txt).
+
 - **Literals.** `[x, y, z]` runs its elements from left to right. They wait
   on the unwind stack until the last one ran, and only then `block_new` makes
   the array and `block_put` fills it, so a failure never finds half an array.
@@ -64,7 +74,9 @@ so its structural walk does not destroy that value a second time.
   A use by value takes the block itself if it is the last use: the result of the
   function, or where nothing else in the function names the array but elements read or
   written before. An element in the same call as the use counts as a name, as the call
-  may lend it. Any other use makes a block with `block_copy`. A function value that uses
+  may lend it. Other uses of copying elements make a block with `block_copy`.
+  An array of boxes moves as a whole. A mutable local retains its empty block for
+  a later write, and the destination takes all the slots. A function value that uses
   an array by value owns a copy, and a use of that function, as a call, copies what it
   owns. [moves.lyr](moves.lyr) decides which it is. If the function also writes the
   array, it borrows it instead, and each use by value there makes a copy, see
@@ -93,8 +105,8 @@ so its structural walk does not destroy that value a second time.
   drops it with `block_drop`. It is no slot of a provider: making one requests
   nothing, prints nothing and counts under neither `no_heap` nor `no_alloc`. An
   array that main gives prints as its literal, as in `value [7, 5, 12]`.
-- **The last call.** Giving a block back is no event, so an array ends before the call
-  that ends its body or arm, and a loop that makes one in each turn keeps no frame. It
+- **The last call.** An array without boxes ends before the call that ends its
+  body or arm, and a loop that makes one in each turn keeps no frame. It
   ends after the call if an owner with an event, as a box, lives beside it, or if the
   call takes what may lead into a block or a text that ends there. An argument counts by
   the locals that it names, and a `string` ends before the call by the same rule, see
@@ -105,8 +117,11 @@ so its structural walk does not destroy that value a second time.
   The rules are those of the [loan of a cell](lowering.md): the local stays
   where it is and may not move while the later arguments run, and an array made
   for the call is dropped after it.
-- **Elements.** `xs[i]` lends `xs`, runs `i` and copies the element. The array that a
-  call gives, as in `(make ())[0]`, is dropped after that. An array in a record, as in
+- **Elements.** `xs[i]` lends `xs`, runs `i` and reads the element. Boxes and optional
+  boxes stay on loan, including through `slice.get` and `slice.at`. A call borrowing
+  a box from a temporary array keeps the block until the call ends, even on failure.
+  For an element that copies, the array that a call gives, as in `(make ())[0]`,
+  drops just after the read. An array in a record, as in
   `p.xs[i]`, stays there while its element is read. The array keeps the texts of an
   element, so `xs[i]` and `xs[i].name` with a `string` are loans, see `lent_texts`.
 
@@ -223,8 +238,10 @@ elements into the block that the array already has, see
 - **Loans.** The block and the operand of `a` stay, so every loan of `a` reads the new
   elements, and nothing has to record which block `a` names.
 - **Order.** `e` runs first and may read `a`. If it fails, `a` keeps its elements.
-- **Drops.** The block of `e` goes after the copy. The old elements of `mem.replace` get a
-  block of their own before it.
+- **Drops.** The block of `e` goes after the transfer. For boxes it takes the old slots
+  and drops them in reverse order. `mem.replace` returns the old owners and `mem.swap`
+  transfers both sets without dropping either. A single element write also waits for
+  its right side to succeed before dropping the old box.
 - **Fields.** `p.xs := e;` puts the new block into the record of the field and drops the
   old one, as for any owner in a [place](owners.md#places). `mem.replace p.xs e` and
   `mem.swap p.xs q.xs` change the records too, and no element moves. A `mut` input gets
@@ -271,7 +288,7 @@ let main :=
 
 - **Order.** `i` runs, then `e`, and the write comes last, as one `let _ :=` for
   all words of the element. `i` is proved or checked as that of a read, before `e`
-  runs. Elements copy, so the old one needs no drop.
+  runs. A write drops the old box after `e` succeeds and before storing the new one.
 - **Places.** `xs` is a local that `let xs := mut e;` bound to an array, or an
   exclusive loan. The first is marked in its local's record. A write
   to another array that a local owns is an ownership error, and one through a shared
@@ -512,7 +529,8 @@ limit 14.
   array is as deep as it has turns.
 - An index in hex.
 - An array in an option, a result or a sum that `main` gives.
-- Arrays of owned elements.
+- Nested arrays of boxes, returning an array of boxes from `main`, and other
+  owning element layouts beyond the generated scalar cleanup above.
 - `mem.swap` and `mem.replace` of an array in an element, as `cs[i].xs`, and an array of
   such records that `main` gives.
 - A call that borrows an inner array and gives back what may lead into it, as a slice or

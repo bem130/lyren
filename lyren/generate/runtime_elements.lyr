@@ -95,3 +95,39 @@ let clear_words : bytes -> u32 -> u32 -> u32 :=
 
 let block_new : bytes -> u32 -> u32 :=
   | m count -> bytes_new m (count * 4)
+
+// The last word of each element holds a box. Zero stands for none or
+// an element already moved to another block. Drop from the end.
+let drop_box_words : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | m block left width -> match left with
+    | 0 -> 0
+    | _ -> (
+      let _ := match block_word m block (left - 1) with
+        | 0    -> 0
+        | slot -> slot_drop m slot;
+      drop_box_words m block (left - width) width
+    )
+
+// Leave the block of a mutable place in scope. Its next write may fill
+// it again. No operation can fail between moving and clearing the words.
+let take_box_block : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | m words width source -> (
+    let block := box_block m words width;
+    let from  := block_start m source;
+    let _     := copy_words m from (block_start m block) words;
+    let _     := clear_words m from (from + words * 4);
+    block
+  )
+
+// A whole assignment preserves the address of the destination. The
+// source block takes the old elements and drops them.
+let replace_box_block : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | m target source left -> match left with
+    | 0 -> block_drop m source
+    | _ -> (
+      let i   := left - 1;
+      let old := block_word m target i;
+      let _   := block_put m target i (block_word m source i);
+      let _   := block_put m source i old;
+      replace_box_block m target source i
+    )

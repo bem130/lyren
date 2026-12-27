@@ -318,7 +318,7 @@ let store_contents : bytes -> bytes -> u32 -> u32 -> u32 -> (u32, u32) :=
 // caller keeps, and a copy as a dead one. The evaluator drops such a cell with the
 // callee's inputs, the last first, and the caller drops it after them. That
 // is the same order unless an owned argument stands before the cell, which
-// is unsupported if the drop of the cell can be seen. That of an array never can.
+// is unsupported if the drop of the cell or of an array's elements can be seen.
 let waiting_action : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | g found expected count at -> (
     let lent := match takes_loan expected with
@@ -328,9 +328,12 @@ let waiting_action : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
     match true with
       | _ when opposite (owned found) -> 0
       | _ when opposite lent          -> drop_action found
-      | _ when is_array found         -> unwind_block_lent
-      | _ when silent found           -> unwind_lent
-      | _ when found = type_string    -> unwind_text_lent
+      | _ when boxed_array g found -> match owned_waiting g (top - count) top with
+        | true  -> lacking g lacking_expression at
+        | false -> unwind_block_lent
+      | _ when is_array found      -> unwind_block_lent
+      | _ when silent found        -> unwind_lent
+      | _ when found = type_string -> unwind_text_lent
       | _ when owned_waiting g (top - count) top -> lacking g lacking_expression at
       | _ when is_mutex found  -> unwind_mutex_lent
       | _ when is_guard found  -> unwind_guard_lent
@@ -466,8 +469,8 @@ let keep_lent : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
         | 0 -> keep_lent g base (entry + 1) top kept
         | _ -> (
           let word := unwind_operand g (entry + 1);
-          let _ := store_word g (record + 4) (word - lent_offset action);
-          let _ := store_word g record drop;
+          let _    := store_word g (record + 4) (word - lent_offset action);
+          let _    := store_word g record drop;
           keep_lent g base (entry + 1) top (kept + 1)
         )
     )

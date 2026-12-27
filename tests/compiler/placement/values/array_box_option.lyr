@@ -1,0 +1,13 @@
+let peek : ref (box u32) -> u32 :=
+  | (box n) -> n + 0
+
+let main :=
+  | () -> (
+    let xs := mut [some (box (u32 1)), none, some (box 3)];
+    mem.swap xs[0] xs[1];
+    let old := mem.replace xs[2] none;
+    xs[1] := some (box 4);
+    match old with
+      | some b -> peek b
+      | none -> 0
+  )

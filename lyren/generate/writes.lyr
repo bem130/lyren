@@ -203,7 +203,7 @@ let lower_lent : bytes -> bytes -> u32 -> u32 -> (u32, u32) :=
     | _                                             -> lower g b argument
 
 // xs[i] := e; checks i, runs e and writes last, as chapter 10 reads the right side
-// first. So e may read xs or write to it. The elements copy, so nothing drops.
+// first. Only then may the old element drop, just before the store.
 let lower_write : bytes -> bytes -> u32 -> (u32, u32) :=
   | g b node -> (
     let target := unwrapped b (first_child b node);
@@ -401,6 +401,12 @@ let write_element : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> (u32, u32) :=
         let (_, block) := match field with
           | true  -> lend_field g b root
           | false -> (0, first);
+        let _ := match boxed_item g element with
+          | false -> 0
+          | true  -> (
+            let old := read_element g b block start place element at;
+            discard g element old at
+          );
         let _ := fill_element g b element block start place value at;
         (type_unit, 0)
       )
@@ -411,8 +417,13 @@ let fill_element : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u
   | g b element block start place value at -> (
     let _     := note_effect g;
     let width := words_of element;
+    let _     := match boxed_item g element with
+      | false -> 0
+      | true  -> set_region g block (union_of (region_of g block)
+        (value_region g element value));
     match width with
       | 0 -> 0
+      | _ when boxed_array g element -> replace_boxes g b element block value at
       | _ when is_array element -> store_inner g b block start place element value at
       | _ -> (
         let _ := reserve_wildcard g at;

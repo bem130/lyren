@@ -1,11 +1,96 @@
 // A whole array as a place: a := e;, mem.replace a e and mem.swap a c, where a is a local
 // or an input with an exclusive loan. An array never changes its length, so the new
 // elements go into the block that a has. Its operand and every loan of it stay as they
-// are, and nothing records which block a names. store_inner copies the elements, as it
-// does for a row of an array of arrays.
-let env.core.bool.(false, true)
+// are, and nothing records which block a names. store_inner copies plain elements.
+// A block with boxes transfers its slots instead.
+let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
+
+// A call borrowing a box from a temporary array keeps the block until it returns.
+// Treat the block and the borrowed words as a pair. The call takes the second
+// field and the caller releases the first, as for a field of a temporary record.
+let borrows_box_item : bytes -> bytes -> u32 -> u32 -> u32 -> bool :=
+  | g b argument expected early -> match true with
+    | _ when opposite (takes_loan expected) -> false
+    | _ when is_exclusive expected          -> false
+    | _ when opposite (boxed_item g (owner_of expected)) -> false
+    | _ when opposite (selects_element b argument)       -> false
+    | _ when 0 < early -> false
+    | _ -> (
+      let source := unwrapped b (first_child b (unwrapped b argument));
+      match node_kind b source = tree_array with
+        | true  -> true
+        | false -> node_kind b source = tree_apply
+    )
+
+let pass_box_item :
+  bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | g b row pattern argument expected count at -> (
+    let node   := unwrapped b argument;
+    let source := first_child b node;
+    let index  := child_of b (next_sibling b source);
+    let (found, block) := lend_holder g b source;
+    match true with
+      | _ when generation_failed g            -> 0
+      | _ when opposite (boxed_array g found) -> lacking g lacking_expression at
+      | _ -> (
+        let _     := push_unwind g unwind_block block at;
+        let place := lower_proved g b node index (fixed_limit (array_length g found));
+        let _     := pop_unwind g 1;
+        let item  := array_element g found;
+        let taken := fit_argument g b row pattern argument (loan_of item) expected;
+        let kept  := fresh_variable g at;
+        let _     := emit_binding  g kept;
+        let _     := emit_variable g block;
+        let _     := emit_byte     g 59;
+        let first := begin_words g (words_of item) at;
+        let _     := read_words g b (block, 0, place) item 0 (words_of item) 0;
+        let _     := reach_words g first (words_of item) (region_of g block);
+        let _     := wait_part g found at;
+        let _     := wait_part g (loan_of item) at;
+        let pair  := close_product g 0 2 lacking_expression at;
+        push_call_field g pair kept 1 taken expected count (node_start b node) at
+      )
+  )
+
+let emit_box_block : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | g op words width -> (
+    let _ := emit_text    g op;
+    let _ := emit_decimal g words;
+    let _ := emit_byte    g 32;
+    emit_decimal g width
+  )
+
+// The name of a mutable array always denotes the same block. Transferring
+// its elements leaves the name empty until the next whole assignment.
+let take_boxes : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | g ty block at -> (
+    let width := words_of (array_element g ty);
+    let made  := fresh_variable g at;
+    let _     := emit_binding g made;
+    let _     := emit_box_block g "take_box_block m " (array_length g ty * width) width;
+    let _     := emit_byte     g 32;
+    let _     := emit_variable g block;
+    let _     := emit_byte     g 59;
+    let _     := set_region g made (region_of g block);
+    made
+  )
+
+let replace_boxes : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | g b ty block value at -> (
+    let words := array_length g ty * words_of (array_element g ty);
+    let _     := note_effect g;
+    let _     := reserve_wildcard g at;
+    let _     := emit_on_line g 0 "let _ := replace_box_block m ";
+    let _     := emit_operand g b block;
+    let _     := emit_byte g 32;
+    let _     := emit_operand g b value;
+    let _     := emit_byte    g 32;
+    let _     := emit_decimal g words;
+    let _     := emit_byte    g 59;
+    set_region g block (union_of (region_of g block) (region_of g value))
+  )
 
 // The type of the array that such a place holds, or zero.
 let whole_array_type : bytes -> bytes -> u32 -> u32 :=
@@ -59,7 +144,7 @@ let write_whole : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> (u32, u32) :=
       | _ when opposite (still_lent g b target) ->
         failed_pair (refuse g violated_ownership (node_start b target))
       | _ -> (
-        let _ := store_inner g b block 0 0 held value at;
+        let _ := fill_element g b held block 0 0 value at;
         (type_unit, 0)
       )
   )

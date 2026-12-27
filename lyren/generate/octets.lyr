@@ -136,7 +136,8 @@ let length_word : bytes -> u32 -> u32 -> u32 -> u32 :=
     | _                                  -> lacking g lacking_expression at
 
 // slice.get i xs runs i and then xs, and xs first where a pipeline gives it. The option
-// has the words of the element behind its tag. A row is a copy, as for f g[i], which
+// has the words of the element behind its tag. A box remains on loan
+// from the block, also inside some. A row is a copy, as for f g[i], which
 // nobody can tell from the loan. The arm or the call that takes it drops it.
 let find_element : bytes -> bytes -> u32 -> u32 -> u32 -> (u32, u32) :=
   | g b node index at -> (
@@ -147,9 +148,9 @@ let find_element : bytes -> bytes -> u32 -> u32 -> u32 -> (u32, u32) :=
       | _ when generation_failed g -> 0
       | _ when is_slice ty         -> slice_element g ty
       | _                          -> type_u8;
-    let found := match true with
-      | _ when generation_failed g -> 0
-      | _                          -> option_type g element lacking_expression at;
+    let found := match generation_failed g with
+      | true  -> 0
+      | false -> option_type g (slice_read g element) lacking_expression at;
     match generation_failed g with
       | true  -> (0, 0)
       | false -> (
@@ -211,9 +212,15 @@ let select_element : bytes -> bytes -> u32 -> u32 -> u32 -> (u32, u32) :=
           | true  -> bounded_numeral g b written (slice_extent g ty - 1) at
           | false -> place;
         let element := slice_element g ty;
-        generated g element (read_element g b whole (whole + 1) place element at)
+        let given   := slice_read    g element;
+        generated g given (read_element g b whole (whole + 1) place element at)
       )
   )
+
+let slice_read : bytes -> u32 -> u32 :=
+  | g element -> match boxed_item g element with
+    | true  -> loan_of element
+    | false -> element
 
 let found_words : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | g b ty whole place width i -> match i = width with

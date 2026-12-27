@@ -475,6 +475,8 @@ let pass_whole :
         pass_row g b row pattern argument expected at
       | _ when borrows_call_field b argument expected early ->
         pass_call_field g b row pattern argument expected count at
+      | _ when borrows_box_item g b argument expected early ->
+        pass_box_item g b row pattern argument expected count at
       | _ -> pass_value g b row pattern argument expected count at early
 
 let pass_value :

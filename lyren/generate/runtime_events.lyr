@@ -143,6 +143,15 @@ let bytes_new : bytes -> u32 -> u32 :=
 let bytes_sized : bytes -> u32 -> u32 -> u32 :=
   | m extent _ -> bytes_new m extent
 
+// Above the byte extent keep the stride of elements that end in a box.
+let box_block : bytes -> u32 -> u32 -> u32 :=
+  | m words width -> (
+    let block := block_new m words;
+    let info  := words * 4 + width * machine_block_room;
+    let _     := set_word m (block_record block + 4) info;
+    block
+  )
+
 let block_record : u32 -> u32 :=
   | handle -> machine_block_base + handle % block_places * 4
 
@@ -160,7 +169,7 @@ let block_start : bytes -> u32 -> u32 :=
 let block_spot : bytes -> u32 -> u32 -> u32 :=
   | m handle offset -> (
     let start := block_start m handle;
-    match offset < word_at m (block_record handle + 4) with
+    match offset < word_at m (block_record handle + 4) % machine_block_room with
       | true  -> start + offset
       | false -> machine_fault m "index past the end of an array"
   )
@@ -201,12 +210,16 @@ let block_drop : bytes -> u32 -> u32 :=
     | false -> machine_fault m "drop of an array that is not live"
     | true  -> (
       let record := block_record handle;
-      let extent := word_at m (record + 4);
-      let power  := block_size (extent / 4 + (extent % 4 + 3) / 4) 0 1;
-      let head   := machine_block_base + power * 4;
-      let _      := set_word m record (word_at m record + 1);
-      let _      := set_word m (record + 4) (word_at m head);
-      let _      := set_word m head (handle % block_places);
+      let info   := word_at m (record + 4);
+      let extent := info % machine_block_room;
+      let _      := match info / machine_block_room with
+        | 0     -> 0
+        | width -> drop_box_words m handle (extent / 4) width;
+      let power := block_size (extent / 4 + (extent % 4 + 3) / 4) 0 1;
+      let head  := machine_block_base + power * 4;
+      let _     := set_word m record (word_at m record + 1);
+      let _     := set_word m (record + 4) (word_at m head);
+      let _     := set_word m head (handle % block_places);
       set_word m 60 (word_at m 60 - 1)
     )
 
@@ -574,10 +587,8 @@ let slot_tag : bytes -> u32 -> u32 :=
     | _ when opposite_live m handle -> machine_fault m "read of a slot that is not live"
     | _                             -> get (m, slot_record handle + 2)
 
-// The final check accounts for each handle in the result. Use the
-// structural walk so a row or a vector also accounts for its fields. The
-// last strong handle reaches the payload once. Any count left over keeps
-// its slot live for no_live_slot. Claims produce no release events.
+// Claim result handles recursively without release events. The last strong handle
+// reaches the payload once. Leftover counts keep slots live for no_live_slot.
 let claim : bytes -> u32 -> u32 :=
   | m handle -> (
     let _ := set_word m 48 1;

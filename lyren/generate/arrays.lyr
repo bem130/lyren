@@ -27,7 +27,7 @@ let lower_array : bytes -> bytes -> u32 -> (u32, u32) :=
       | _ when written = 0 -> infer_elements g b node first count at
       | _ when opposite (array_length g written = count) ->
         failed_pair (refuse g violated_type at)
-      | _ when opposite (holds_items g (array_element g written)) -> not_lowered g at
+      | _ when opposite (array_accepts g (array_element g written)) -> not_lowered g at
       | _ -> fill_array g b first (array_element g written) count at
   )
 
@@ -35,10 +35,10 @@ let infer_elements : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> (u32, u32) :=
   | g b node first count at -> (
     let told := listed_type g b node 0 at;
     match true with
-      | _ when generation_failed g -> (0, 0)
-      | _ when told = 0            -> guess_elements g b first count at
-      | _ when holds_items g told  -> fill_array g b first told count at
-      | _                          -> guess_elements g b first count at
+      | _ when generation_failed g  -> (0, 0)
+      | _ when told = 0             -> guess_elements g b first count at
+      | _ when array_accepts g told -> fill_array g b first told count at
+      | _                           -> guess_elements g b first count at
   )
 
 let guess_elements : bytes -> bytes -> u32 -> u32 -> u32 -> (u32, u32) :=
@@ -55,8 +55,8 @@ let guess_elements : bytes -> bytes -> u32 -> u32 -> u32 -> (u32, u32) :=
         let (found, value) := lower g b typed;
         let (ty, operand)  := kept_value g b typed found value;
         match true with
-          | _ when generation_failed g         -> (0, 0)
-          | _ when opposite (holds_items g ty) -> not_lowered g (node_start b typed)
+          | _ when generation_failed g           -> (0, 0)
+          | _ when opposite (array_accepts g ty) -> not_lowered g (node_start b typed)
           | _ -> (
             let _ := match ty = type_string with
               | true  -> guess_type g ty
@@ -90,8 +90,8 @@ let leaves_open : bytes -> bytes -> u32 -> bool :=
         | true  -> names_constructor g b (unwrapped b element)
         | false -> false
 
-// The elements wait on the unwind stack as dead entries until all of them ran. Then
-// the block is made and filled, so no failure can find it half full.
+// The elements wait on the unwind stack until all of them ran. A box
+// keeps its drop action until the block takes all the words together.
 let fill_array : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> (u32, u32) :=
   | g b first element count at ->
     fill_behind g b (start_literal g) first element 0 0 count at
@@ -120,9 +120,10 @@ let fill_flat :
           | 0 -> 0
           | _ -> put_words g b element block entry 0 words;
         let _    := pop_unwind g words;
-        let made := match holds_owner element with
-          | true  -> block
-          | false -> end_literal g before block at;
+        let made := match true with
+          | _ when boxed_item g element -> block
+          | _ when holds_owner element  -> block
+          | _                           -> end_literal g before block at;
         (array_type g element count at, made)
       )
   )
@@ -218,9 +219,12 @@ let lower_elements : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
       let taken := match generation_failed g with
         | true  -> 0
         | false -> checked_type g b node found element;
+      let action := match boxed_item g taken with
+        | true  -> drop_action taken
+        | false -> 0;
       let words := match taken with
         | 0 -> 0
-        | _ -> push_words g taken value 0 0 at;
+        | _ -> push_words g taken value action 0 at;
       lower_elements g b (next_sibling b node) element early operand (count + words)
     )
 
@@ -231,8 +235,10 @@ let new_block : bytes -> u32 -> u32 -> u32 -> u32 :=
   | g element words at -> (
     let block := fresh_variable g at;
     let _     := emit_binding g block;
-    let _     := emit_block g element words;
-    let _     := emit_byte g 59;
+    let _     := match boxed_item g element with
+      | true  -> emit_box_block g "box_block m " words (words_of element)
+      | false -> emit_block g element words;
+    let _ := emit_byte g 59;
     match words with
       | 0 -> block
       | _ -> (
@@ -246,7 +252,12 @@ let put_words : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | g b ty block entry index words -> match index = words with
     | true  -> emit_byte g 59
     | false -> (
-      let _ := put_word g b ty block index (unwind_operand g entry);
+      let operand := unwind_operand g entry;
+      let _       := match boxed_item g ty with
+        | true  ->
+          set_region g block (union_of (region_of g block) (region_of g operand))
+        | false -> 0;
+      let _ := put_word g b ty block index operand;
       put_words g b ty block (entry + 1) (index + 1) words
     )
 
@@ -265,7 +276,7 @@ let put_word : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
 
 // xs[i] selects the array or the slice, runs i and reads the element where it is. A
 // local lends its array meanwhile. An array that no local holds, as a call's result,
-// belongs to the expression, which drops it once it has the element or when i fails.
+// belongs to the expression. A loan of a box needs it through the call, see pass_box_item.
 let lower_index : bytes -> bytes -> u32 -> (u32, u32) :=
   | g b node -> match passes_loan g b (unwrapped b (first_child b node)) with
       | true  -> lend_place g b node
@@ -317,7 +328,8 @@ let read_index : bytes -> bytes -> u32 -> (u32, u32) :=
       | _ when 0 < next_sibling b index -> not_lowered g at
       | _ when found = type_bytes       -> lower_octets g b node index place at
       | _ when is_vector (unlent found) -> select_vector g b node index found place at
-      | _ when ty = 0 -> unindexed g found (node_start b index)
+      | _ when ty = 0              -> unindexed g found (node_start b index)
+      | _ when boxed_array g found -> not_lowered g at
       | _ when node_with b index tree_infix operator_range ->
         lower_range g b node index found place at
       | _ when is_array found -> (
@@ -363,12 +375,12 @@ let lower_element : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> (u32, u
     (lent_texts g element, read_element g b place first picked element at)
   )
 
-// The type of an element or a part of one that is read where it lies. The array keeps the
-// texts in it, so the reader has a loan.
+// The array keeps the boxes and texts it holds, so the reader has a loan.
 let lent_texts : bytes -> u32 -> u32 :=
-  | g ty -> match owns_texts g ty with
-    | true  -> loan_of ty
-    | false -> ty
+  | g ty -> match true with
+    | _ when boxed_item g ty -> loan_of ty
+    | _ when owns_texts g ty -> loan_of ty
+    | _                      -> ty
 
 // What an index reads through a value of type found whose operand is place: its type
 // without a loan, that of its elements, its length counted from one, or zero where

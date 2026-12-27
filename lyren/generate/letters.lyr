@@ -129,12 +129,30 @@ let generic_within : bytes -> bytes -> u32 -> u32 :=
     let first   := first_written g b node;
     let inner   := unwrapped b (option_argument g b node);
     let applied := applied_letter_head g b node;
+    let item    := array_letter g b node;
     match true with
       | _ when 0 < applied -> applied
+      | _ when 0 < item    -> item
       | _ when first = 0   -> match free_letter g b inner with
         | true  -> inner
         | false -> 0
       | _                  -> generic_among g b first
+  )
+
+// Only the element of array a n is a type parameter. The length may be
+// a name too, but is an index that the instance must check separately.
+let array_letter : bytes -> bytes -> u32 -> u32 :=
+  | g b node -> (
+    let head := prelude_head g b node;
+    match head with
+      | 0 -> 0
+      | _ when prelude_code b head = word_array -> (
+        let item := unwrapped b (next_sibling b head);
+        match free_letter g b item with
+          | true  -> item
+          | false -> 0
+      )
+      | _                                       -> 0
   )
 
 // The written type without its parentheses, or t for ref t where a loan is a copy of

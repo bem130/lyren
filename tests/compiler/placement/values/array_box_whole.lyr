@@ -1,0 +1,12 @@
+let peek : ref (box u32) -> u32 :=
+  | (box n) -> n + 0
+
+let main :=
+  | () -> (
+    let xs := mut [box (u32 1), box 2];
+    let ys := mut [box (u32 3), box 4];
+    mem.swap xs ys;
+    let old := mem.replace ys [box 5, box 6];
+    xs := [box 7, box 8];
+    peek old[1] * 100 + peek ys[0] * 10 + peek xs[1]
+  )

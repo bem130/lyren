@@ -10,8 +10,8 @@ let generate_inputs := 58348
 
 // A call that ends a body or an arm is the last to use what these hold. A place of words
 // alone has no destructor, so it ends before such a call, which then takes no frame.
-// The arguments were read by then. So do an array and a text, whose drop gives a room
-// back and is no event. In the program of a user that is so of a vector and a box too,
+// The arguments were read by then. So do texts and arrays without boxes, whose
+// drop is silent. In the program of a user that is so of a vector and a box too,
 // see owns_rooms. This holds back as soon as something else is still live from
 // entry down, which has to drop after the call, or if the call takes the record of a
 // place or what may lead into a block or a text.
@@ -66,6 +66,7 @@ let owns_silently : bytes -> u32 -> bool :=
     let ty := local_type g index;
     match true with
       | _ when opposite (local_owns g index) -> false
+      | _ when boxed_array g ty              -> false
       | _ when is_array ty               -> true
       | _ when ty = type_string          -> true
       | _ when tells_no_drop g           -> owns_rooms g ty

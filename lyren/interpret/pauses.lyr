@@ -6,7 +6,7 @@
 // A level can do so only where all levels around it can. The node of the next one is
 // then open: run_open_node holds it just before it is evaluated, as run_last does with
 // the node in last position. The body of a future is open, and of an open node the
-// expression in its parentheses, the elements of its sequence, the initializers of its
+// expression in its parentheses, the elements of a sequence or array, the initializers of
 // locals, the subject of its match, the body of the arm that the match selects, the
 // body of the clause that its call runs and the future that it awaits. Nothing else is.
 //
@@ -48,6 +48,9 @@ let step_scope := 6
 
 // A match whose subject pauses holds a rest: its node and whether it is in last position.
 let step_subject := 7
+
+// The array and the cursor of the element in progress. Its bindings own the prefix.
+let step_array := 8
 
 // What run_open_node holds between the start of an open call and its clause.
 let in_open := 1
@@ -185,6 +188,7 @@ let resume_pause : bytes -> bytes -> u32 -> u32 -> u32 :=
         )
         | 6 -> run_slots b v (value_first v pause) (value_third v pause) in_open at
         | 7 -> resume_subject b v pause at
+        | 8 -> resume_array   b v pause at
         | _ -> go_on_turn b v (value_first v pause) at
     )
 
