@@ -30,7 +30,8 @@ words with those of an assembler, which takes no part in a build.
 
 ## Operations
 
-[forms.lyr](forms.lyr) says which literal an instruction can hold. A division by
+[forms.lyr](forms.lyr) says which literal an instruction can hold. For a sum, a difference
+and a comparison that is a number below 4096 or a multiple of 4096 below 2^24. A division by
 zero is a trap in Coda and zero on this processor, so there is a test in front of it.
 It is left out only for a literal other than zero. An operation without a use
 has no code, except for the test of a division.

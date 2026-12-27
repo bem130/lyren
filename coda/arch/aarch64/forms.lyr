@@ -14,8 +14,8 @@ let env.package.machine.constants
 
 // What an instruction does to a value with the number that it holds: add,
 // subtract, shift, keep so many of the lowest bits, or compare. The number
-// is below 4096 or below the width. The number of a division is any other word above 2,
-// and quotients.lyr has the instructions for it.
+// is below 4096, so many pages, or below the width. The number of a division is any other
+// word above 2, and quotients.lyr has the instructions for it.
 let {pub} form := (
   | absent
   | plus         u32
@@ -127,7 +127,8 @@ let difference : bytes -> u32 -> form :=
     | below n -> plus n
     | far     -> absent
 
-// How far a number is from zero, if that is less than 4096.
+// How far a number is from zero, if an instruction can hold that: a number below 4096, or
+// as many pages of 4096, which encoder.pages has behind it.
 let range := (
   | above u32
   | below u32
@@ -138,7 +139,10 @@ let distance : bytes -> u32 -> range :=
   | b v -> (
     let low := constants.low b v;
     match constants.high b v with
-      | 0 when low < 4096 -> above low
+      | 0 when low < 4096     -> above low
+      | 0 when low < 16777216 -> match low % 4096 with
+        | 0 -> above (4096 + low / 4096)
+        | _ -> far
       | 0 when 4294963200 < low -> match constants.type b v with
         | 0 -> below (0 - low)
         | _ -> far
