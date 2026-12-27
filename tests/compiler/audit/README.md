@@ -22,6 +22,24 @@ a product overwrites the factor of the sum around it: Tono takes 3 alone, ...
 
 [faults.lyr](faults.lyr) lists them. The first one is the mistake of 25 December 2026.
 
+Before introducing mistakes, the suite gives the unmodified pair another
+320 certificates from [bounded.lyr](bounded.lyr). Command 12 replays each
+one directly. The expected answer follows from the rule and the constants
+`k` and `m`, each ranging from 0 through 7.
+
+| Rule | When the certificate is valid | Refusal by the pair |
+| --- | --- | --- |
+| 1 | The assumption and its citation have the same identity, `k = m` | `41` |
+| 2 and 11 separately | The constant comparison holds, `k <= m` | `51` |
+| 13 | `x < m` or `k <= x` covers every natural, `k <= m` | `51` |
+| 9 with 12 | Both arms may cite the same hypothesis, `k = m` | `81` |
+
+Two schemas accept 8 pairs each and three accept 36 each, giving 124
+acceptances and 196 refusals. A wrong refusal code or an unknown answer
+fails the run. The suite keeps the last batch in `bounded-frames` and
+`bounded-answers`. This checks [#3990](https://github.com/ubugeeei-prod/lyren/issues/3990)
+for these five schemas. Completeness for arbitrary proofs remains open.
+
 At last the suite builds the [settling filter](../../../lyren/elaborate/README.md) of
 `lyr check` as it is and once more with a Tono that reads `<` as `<=`. A program whose
 guard allows one element too many has to be rejected by the one and has to get

@@ -1,0 +1,53 @@
+// Five certificate schemas for each pair of small naturals. Construct the
+// sessions directly so search cannot filter out a legal derivation.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.compiler.audit.changes.(concat)
+let env.package.compiler.native.checks.(digits)
+
+let {super} derivations : u32 -> u32 -> [(bytes, bytes, [bytes])] :=
+  | k m -> match m with
+    | 8 -> []
+    | _ -> (
+      let a          := digits k;
+      let b          := digits m;
+      let pair       := concat [" k=", a, " m=", b];
+      let le         := verdict (k < m + 1) "51";
+      let comparison := concat ["1 1 9 3 1 ", a, " 3 1 ", b, " 7 0 1 "];
+      let goal       := concat ["7 7 2 1 ", a, " 2 1 ", b];
+      let hyp        := concat ["7 7 1 1 0 2 1 ", a];
+      [
+        // Rule 1 needs the identity of the assumption, even for a true inequality.
+        (concat ["assumption", pair], verdict (k = m) "41", [
+          comparison, "8 ", digits (k + 1), " 2 12 2 16 1 1 9 1 1 0 1 ",
+          digits (m + 1), " ", goal,
+        ]),
+        // Rules 2 and 11 compare constants with no premises, by a direct
+        // combination and by refuting the negation respectively.
+        (concat ["linear", pair], le, [
+          comparison, "12 2 15 1 1 9 1 2 0 0 ", goal,
+        ]),
+        (concat ["bound", pair], le, [
+          comparison, "12 2 19 1 1 9 1 11 0 4 1 0 0 17 ", goal,
+        ]),
+        // Rule 13 covers all x by x < m or k <= x exactly when k <= m.
+        (concat ["coverage", pair], le, [
+          "1 1 9 2 1 3 1 ", b, " 3 1 ", a, " 6 0 1 7 2 0 13 12 3 4 12 5 23 ",
+          "1 1 9 1 13 0 0 15 12 6 1 1 0 2 1 ", b, " 7 2 1 ", a, " 1 1 0",
+        ]),
+        // Both arms cite x <= k by rule 9. Rule 12 can close that hypothesis
+        // on the right only if it is the actual right arm, x <= m.
+        (concat ["case arms", pair], verdict (k = m) "81", [
+          "1 1 9 2 1 3 1 ", a, " 3 1 ", b, " 7 0 1 7 0 2 13 12 3 4 8 7 5 ",
+          "12 3 60 1 1 9 4 1 0 1 7 15 12 7 1 1 0 2 1 ", a, " 7 1 1 0 2 1 ", b,
+          " 9 0 0 ", hyp, " 9 0 0 ", hyp, " 12 3 0 1 2 0 ", hyp,
+        ]),
+        ..derivations k (m + 1)
+      ]
+    )
+
+let verdict : bool -> bytes -> bytes :=
+  | legal refusal -> match legal with
+    | true  -> "00"
+    | false -> refusal
