@@ -26,7 +26,7 @@ let semantic_parts : u32 -> bytes :=
   | _ -> (
     let tools  := "native/compiler native/clauses native/tooling native/models ";
     let cases  := "semantics/examples semantics/negative semantics/tests ";
-    let probes := "native/guards semantics/traps semantics/main";
+    let probes := "native/guards semantics/traps semantics/tally semantics/main";
     append_bytes tools (append_bytes cases probes) |> older
   )
 

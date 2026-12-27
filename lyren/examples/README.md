@@ -56,6 +56,13 @@ Start with a monic irreducible polynomial over the rationals. Use the
 composition table to find two maps whose order matters, then compare the
 fixed fields of the subgroups they generate.
 
+## [tally](tally/README.md)
+
+Keep a report correct while the evidence behind it changes.
+
+Remove one of two witnesses and see the same report. Then remove a pair
+together and compare it with the sum of both single changes.
+
 ## [physics](realworld/physics/README.md)
 
 Stack boxes in the plane and in space with the solver design of Box2D v3 and
