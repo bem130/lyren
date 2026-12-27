@@ -1,0 +1,195 @@
+// A ledger gives every rule exactly one class. The cache holds the four counts
+// (both, one, model, none). When one rule changes its class, delta reads the
+// cache and the two classes and no row. delta_fresh shows that it then equals a
+// fresh tally of the new ledger in all four counts at once.
+let class : type 0 := (
+  | both
+  | one
+  | model
+  | none
+)
+
+let ledger : type 0 := (
+  | blank
+  | entry (class, ledger)
+)
+
+let choose : nat -> nat -> nat -> nat -> class -> nat :=
+  | b o m n c -> elim (| (k : class) -> nat) b o m n c
+
+// Each is 1 for its own class and 0 for the other three.
+let in_both : class -> nat := choose 1 0 0 0
+
+let in_one : class -> nat := choose 0 1 0 0
+
+let in_model : class -> nat := choose 0 0 1 0
+
+let in_none : class -> nat := choose 0 0 0 1
+
+// The table of one class, in the sense of the theorem above.
+let marks : (class -> nat) -> ledger -> table :=
+  | want rows -> elim (| (t : ledger) -> table) empty (| x r -> row (want x.0, r)) rows
+
+let tally : (class -> nat) -> ledger -> nat :=
+  | want rows -> total (marks want rows)
+
+let counts : type 0 := (nat, nat, nat, nat)
+
+let fresh : ledger -> counts :=
+  | rows -> (
+    tally in_both  rows,
+    tally in_one   rows,
+    tally in_model rows,
+    tally in_none  rows
+  )
+
+let amid : ledger -> class -> ledger -> ledger :=
+  | before x after ->
+    elim (| (t : ledger) -> ledger) (entry (x, after)) (| y r -> entry (y.0, r)) before
+
+let symm : ∀ {x y : nat} -> x = y -> y = x := opaque
+  | h -> elim (| (z : nat) (q : x = z) -> z = x) refl h
+
+// The table of one class has the edited row at the same place.
+let marked :
+  ∀ (want : class -> nat) (before after : ledger) (x : class) ->
+    tally want (amid before x after)
+      = total (around (marks want before) (want x) (marks want after)) :=
+  opaque
+    | want before after x ->
+      elim (
+        | (t : ledger) ->
+          tally want (amid t x after)
+            = total (around (marks want t) (want x) (marks want after))
+      ) refl (| y r -> cong (| k -> shown (want y.0) + k) r) before
+
+let four :
+  ∀ {a e : nat} ->
+    a = e ->
+    ∀ {b f : nat} ->
+    b = f ->
+    ∀ {c g : nat} -> c = g -> ∀ {d h : nat} -> d = h -> (a, b, c, d) = (e, f, g, h) :=
+  opaque
+    | p q r s ->
+      elim (| (w : nat) (k : a = w) -> (a, b, c, d) = (w, f, g, h)) (
+        elim (| (w : nat) (k : b = w) -> (a, b, c, d) = (a, w, g, h)) (
+          elim (| (w : nat) (k : c = w) -> (a, b, c, d) = (a, b, w, h)) (
+            elim (| (w : nat) (k : d = w) -> (a, b, c, d) = (a, b, c, w)) refl s
+          ) r
+        ) q
+      ) p
+
+let size : counts -> nat :=
+  | c -> c.0 + c.1.0 + c.1.1.0 + c.1.1.1
+
+// The class of a rule from its counts: compiler witnesses that accept, compiler
+// witnesses that reject, and all other witnesses. It is defined for all counts.
+let classify : nat -> nat -> nat -> class :=
+  | accept reject other ->
+    elim (| (k : nat) -> class) (
+      elim (| (k : nat) -> class) (
+        elim (| (k : nat) -> class) none (| k r -> model) other
+      ) (| k r -> one) reject
+    ) (| k r -> elim (| (j : nat) -> class) one (| j s -> both) reject) accept
+
+let bump : class -> counts -> counts :=
+  | x n -> (
+    shown (in_both x) + n.0,
+    shown (in_one x) + n.1.0,
+    shown (in_model x) + n.1.1.0,
+    shown (in_none  x) + n.1.1.1
+  )
+
+let lift_counts : ∀ (f : counts -> counts) {a b : counts} -> a = b -> f a = f b :=
+  opaque
+    | f h -> elim (| (z : counts) (q : a = z) -> f a = f z) refl h
+
+let chain_counts : ∀ {a b : counts} -> a = b -> ∀ {c : counts} -> b = c -> a = c :=
+  opaque
+    | h k -> elim (| (z : counts) (q : b = z) -> a = z) h k
+
+let reverse_counts : ∀ {a b : counts} -> a = b -> b = a := opaque
+  | h -> elim (| (z : counts) (q : a = z) -> z = a) refl h
+
+let add_counts : counts -> counts -> counts :=
+  | a b -> (a.0 + b.0, a.1.0 + b.1.0, a.1.1.0 + b.1.1.0, a.1.1.1 + b.1.1.1)
+
+let tally_at :
+  ∀ (want : class -> nat) (p s : ledger) (c : class) ->
+    tally want (amid p c s) = shown (want c) + (tally want p + tally want s) := opaque
+      | want p s c ->
+        trans (marked want p s c) (symm (apart (marks want p) (marks want s) (want c)))
+
+let total_at :
+  ∀ (p s : ledger) (c : class) ->
+    fresh (amid p c s) = bump c (add_counts (fresh p) (fresh s)) := opaque
+      | p s c ->
+        four (tally_at in_both p s c) (tally_at in_one p s c) (
+          tally_at in_model p s c
+        ) (tally_at in_none p s c)
+
+// Subtract by applying predecessor once per unit removed.
+let subtract : nat -> nat -> nat :=
+  | x y -> elim (| (n : nat) -> nat -> nat) (| z -> z) (| n f z -> f (pred z)) y x
+
+let cancel : ∀ (rest old : nat) -> subtract (rest + old) old = rest := opaque
+  | rest old -> elim (| (n : nat) -> subtract (rest + n) n = rest) refl (| n h -> h) old
+
+let step : nat -> nat -> nat -> nat :=
+  | cache old new -> subtract (cache + new) old
+
+let flags : class -> counts :=
+  | x -> (in_both x, in_one x, in_model x, in_none x)
+
+let split : ∀ (rest : counts) (x : class) -> bump x rest = add_counts rest (flags x) :=
+  opaque
+    | rest x ->
+      elim (
+        | (k : class) -> bump k rest = add_counts rest (flags k)
+      ) refl refl refl refl x
+
+let delta : counts -> class -> class -> counts :=
+  | c old new -> (
+    step c.0 (in_both old) (in_both new),
+    step c.1.0 (in_one old) (in_one new),
+    step c.1.1.0 (in_model old) (in_model new),
+    step c.1.1.1 (in_none  old) (in_none  new)
+  )
+
+let replace_flags :
+  ∀ (rest : counts) (old new : class) ->
+    delta (add_counts rest (flags old)) old new = add_counts rest (flags new) := opaque
+      | rest old new ->
+        four (cancel (rest.0 + in_both new) (in_both old)) (
+          cancel (rest.1.0 + in_one new) (in_one old)
+        ) (
+          cancel (rest.1.1.0 + in_model new) (in_model old)
+        ) (cancel (rest.1.1.1 + in_none new) (in_none old))
+
+let isolated :
+  ∀ (p s : ledger) (x : class) ->
+    fresh (amid p x s) = add_counts (add_counts (fresh p) (fresh s)) (flags x) := opaque
+      | p s x ->
+        chain_counts (total_at p s x) (split (add_counts (fresh p) (fresh s)) x)
+
+let delta_fresh :
+  ∀ (p s : ledger) (old new : class) (c : counts) ->
+    fresh (amid p old s) = c -> delta c old new = fresh (amid p new s) := opaque
+      | p s old new c correct ->
+        chain_counts (
+          lift_counts (| z -> delta z old new) (
+            chain_counts (reverse_counts correct) (isolated p s old)
+          )
+        ) (
+          chain_counts (
+            replace_flags (add_counts (fresh p) (fresh s)) old new
+          ) (reverse_counts (isolated p s new))
+        )
+
+// A rule with one accepting compiler witness and a literal has class one. Without
+// the compiler witness it has class model. Here it sits between five other rules.
+let above : ledger := entry (both, entry (none, blank))
+
+let below : ledger := entry (model, entry (none, entry (both, blank)))
+
+let small : fresh (amid above (classify 1 0 1) below) = (2, 1, 1, 2) := refl

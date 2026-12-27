@@ -91,7 +91,8 @@ from the second instead leaves one. Giving the third rule its first witness
 brings the original count to three. The proof assumes a correct initial count
 and covers any replacement in any finite table. The
 [report](../../../.x/coverage.md#rules-and-their-evidence) also distinguishes
-stages and sides, which this example leaves out.
+stages and sides, which this example leaves out. The
+[tally proofs](../../../tests/dependent/tally/README.md) add them.
 
 The [transcript](dependent/transcript.txt) holds each command with its exact
 output, and the [tests of the command line](../../build/tests/README.md) replay

@@ -1,0 +1,8 @@
+// The same side and stage give the same counts, even for a different key.
+let wrong : witness := (3282, accepts, compiled 92)
+
+let different : sheet := keep_slot ((wrong, absent), evidence)
+
+let indistinguishable : measure remaining = measure different := refl
+
+let changed_key : keys original = keys different := refl

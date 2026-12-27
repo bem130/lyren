@@ -1,0 +1,82 @@
+let arithmetic_update :
+  ∀ (rest old new : nat) ->
+    step (shown old + rest) (shown old) (shown new)
+      = update (shown old + rest) old new :=
+  opaque
+    | rest old new ->
+      trans (cancel (rest + shown new) (shown old)) (symm (replaced rest old new))
+
+let arithmetic_cache :
+  ∀ (p s : table) (old new cache : nat) ->
+    total (around p old s) = cache ->
+    step cache (shown old) (shown new) = update cache old new := opaque
+      | p s old new cache correct ->
+        elim (
+          | (c : nat) (q : shown old + (total p + total s) = c) ->
+            step c (shown old) (shown new) = update c old new
+        ) (
+          arithmetic_update (total p + total s) old new
+        ) (trans (apart p s old) correct)
+
+let delta_moved :
+  ∀ (p s : ledger) (old new : class) (c : counts) ->
+    fresh (amid p old s) = c -> delta c old new = moved c old new := opaque
+      | p s old new c correct ->
+        chain_counts (delta_fresh p s old new c correct) (
+          reverse_counts (partition_move p s old new c correct)
+        )
+
+let enough : counts -> counts -> type 0 :=
+  | need have -> (
+    need.0 ≤ have.0,
+    need.1.0 ≤ have.1.0,
+    need.1.1.0 ≤ have.1.1.0,
+    need.1.1.1 ≤ have.1.1.1
+  )
+
+let can_remove :
+  ∀ (p s : ledger) (old new : class) (c : counts) ->
+    fresh (amid p old s) = c -> enough (flags old) (add_counts c (flags new)) := opaque
+      | p s old new c correct ->
+        elim (
+          | (z : counts)
+            (q : add_counts (add_counts (fresh p) (fresh s)) (flags old) = z) ->
+              enough (flags old) (add_counts z (flags new))
+        ) (refl, refl, refl, refl) (
+          chain_counts (reverse_counts (isolated p s old)) correct
+        )
+
+let at_most : ∀ {x y : nat} -> x = y -> x ≤ y := opaque
+  | h -> elim (| (z : nat) (q : x = z) -> x ≤ z) refl h
+
+let can_add :
+  ∀ (rows : ledger) (new : class) (c : counts) ->
+    fresh rows = c -> length rows < 1000 -> size (add_counts c (flags new)) ≤ 1000 :=
+  opaque
+    | rows new c correct limit ->
+      at_most (trans (size_of (reverse_counts correct)) (whole rows))
+        + at_most (exclusive new)
+        + limit
+
+let fits : counts -> type 0 :=
+  | c -> (c.0 ≤ 1000, c.1.0 ≤ 1000, c.1.1.0 ≤ 1000, c.1.1.1 ≤ 1000)
+
+let each_fits : ∀ (c : counts) -> size c ≤ 1000 -> fits c := opaque
+  | c h -> (h, h, h, h)
+
+let safe_move :
+  ∀ (p s : ledger) (old new : class) (c : counts) ->
+    fresh (amid p old s) = c -> length (amid p old s) < 1000 ->
+    (fits (add_counts c (flags new)), enough (flags old) (add_counts c (flags new))) :=
+  opaque
+    | p s old new c correct limit -> (
+      each_fits (add_counts c (flags new)) (can_add (amid p old s) new c correct limit),
+      can_remove p s old new c correct
+    )
+
+let sole_to_absent : delta (0, 1, 0, 0) one model = (0, 0, 1, 0) :=
+  delta_fresh blank blank one model (0, 1, 0, 0) refl
+
+let peak : add_counts (999, 0, 0, 0) (flags both) = (1000, 0, 0, 0) := refl
+
+let same_class : delta (999, 0, 0, 0) both both = (999, 0, 0, 0) := refl

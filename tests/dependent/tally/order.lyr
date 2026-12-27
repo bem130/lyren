@@ -1,0 +1,162 @@
+let shift_slot :
+  ∀ (l m r : sheet) (x y : slot) -> place l x (place m y r) = place (place l x m) y r :=
+  opaque
+    | l m r x y ->
+      elim (
+        | (t : sheet) -> place t x (place m y r) = place (place t x m) y r
+      ) refl (| v h -> push_slot v.0 h) l
+
+let later :
+  ∀ (l m r : sheet) (x : slot) (b : request) ->
+    edited b (place l x (place m (prior b) r)) (place l x (place m (subsequent b) r)) :=
+  opaque
+    | l m r x b -> (
+      place l x m,
+      r,
+      shift_slot l m r x (prior b),
+      shift_slot l m r x (subsequent b)
+    )
+
+let state : type 0 := (counts, counts)
+
+let matches : (slot -> counts) -> ledger -> ledger -> sheet -> state -> type 0 :=
+  | pay p s t z -> consistent pay p s t z.0 z.1
+
+let same_state :
+  ∀ (pay : slot -> counts) (p s : ledger) (t : sheet) (x y : state) ->
+    matches pay p s t x -> matches pay p s t y -> (x.0 = y.0, x.1 = y.1) := opaque
+      | pay p s t x y h k -> (
+        chain_counts (reverse_counts h.0) k.0,
+        chain_counts (
+          reverse_counts (recount pay p s t x.0 x.1 h)
+        ) (recount pay p s t y.0 y.1 k)
+      )
+
+let applies : (slot -> counts) -> request -> state -> state -> type 0 :=
+  | pay a z y -> (amend pay z.0 a = y.0, delta z.1 (zone z.0) (zone y.0) = y.1)
+
+let apply_edit :
+  ∀ (pay : slot -> counts) (p s : ledger) (t u : sheet) (a : request) (z y : state) ->
+    matches pay p s t z -> edited a t u -> applies pay a z y -> matches pay p s u y :=
+  opaque
+    | pay p s t u a z y ok e h ->
+      pull (| v -> matches pay p s v y) e.1.1.1 (
+        advance pay p s t e.0 e.1.0 a z.0 z.1 y.0 y.1 ok e.1.1.0 h.0 h.1
+      )
+
+let operation : type 1 := request -> state -> state -> type 0
+
+// Unfolding four copies of the update inside commute exhausts the checker.
+// Keep both conversions so that the statement covers exactly these updates.
+let sealed :
+  ∀ (pay : slot -> counts) ->
+    (
+      run : operation,
+      (
+        ∀ (a : request) (z y : state) -> applies pay a z y -> run a z y,
+        ∀ (a : request) (z y : state) -> run a z y -> applies pay a z y
+      )
+    ) :=
+  opaque
+    | pay -> (applies pay, (| a z y h -> h), (| a z y h -> h))
+
+let run : (slot -> counts) -> operation :=
+  | pay -> (sealed pay).0
+
+let perform :
+  ∀ (pay : slot -> counts) (a : request) (z : state) -> (y : state, run pay a z y) :=
+  opaque
+    | pay a z -> (
+      (amend pay z.0 a, modify pay z.0 z.1 a),
+      (sealed pay).1.0 a z (amend pay z.0 a, modify pay z.0 z.1 a) (refl, refl)
+    )
+
+let twice :
+  ∀ (pay : slot -> counts) (p s : ledger) (t u v : sheet) (a b : request)
+      (z x y : state) ->
+    matches pay p s t z -> edited a t u -> edited b u v -> run pay a z x ->
+    run pay b x y -> matches pay p s v y := opaque
+      | pay p s t u v a b z x y ok e f h k ->
+        apply_edit pay p s u v b x y (
+          apply_edit pay p s t u a z x ok e ((sealed pay).1.1 a z x h)
+        ) f ((sealed pay).1.1 b x y k)
+
+// The slots lie on either side of m, which can be empty. Each step
+// classifies the actual result of the preceding step.
+let commute :
+  ∀ (pay : slot -> counts) (p s : ledger) (l m r : sheet) (a b : request)
+      (z x y ab ba : state) ->
+    matches pay p s (place l (prior a) (place m (prior b) r)) z ->
+    (run pay a z x, run pay b x ab) -> (run pay b z y, run pay a y ba) ->
+    (ab.0 = ba.0, ab.1 = ba.1) := opaque
+      | pay p s l m r a b z x y ab ba ok forward backward ->
+        same_state pay p s (place l (subsequent a) (place m (subsequent b) r)) ab ba (
+          twice pay p s (place l (prior a) (place m (prior b) r)) (
+            place l (subsequent a) (place m (prior b) r)
+          ) (
+            place l (subsequent a) (place m (subsequent b) r)
+          ) a b z x ab ok (
+            l,
+            place m (prior b) r,
+            refl,
+            refl
+          ) (later l m r (subsequent a) b) forward.0 forward.1
+        ) (
+          twice pay p s (place l (prior a) (place m (prior b) r)) (
+            place l (prior a) (place m (subsequent b) r)
+          ) (
+            place l (subsequent a) (place m (subsequent b) r)
+          ) b a z y ba ok (later l m r (prior a) b) (
+            l,
+            place m (subsequent b) r,
+            refl,
+            refl
+          ) backward.0 backward.1
+        )
+
+let start_pair : state := ((1, 0, 1, 0), (2, 1, 1, 2))
+
+let just_literal : state := ((0, 0, 1, 0), (2, 0, 2, 2))
+
+let just_claim : state := ((1, 0, 0, 0), (2, 1, 1, 2))
+
+let erased : state := ((0, 0, 0, 0), (2, 0, 1, 3))
+
+let record : ∀ (a : request) (x y : state) -> applies worth a x y -> run worth a x y :=
+  opaque (sealed worth).1.0
+
+let lose_claim : run worth remove_claim start_pair just_literal :=
+  opaque record remove_claim start_pair just_literal (refl, refl)
+
+let lose_literal : run worth remove_literal start_pair just_claim :=
+  opaque record remove_literal start_pair just_claim (refl, refl)
+
+let last_literal : run worth remove_literal just_literal erased :=
+  opaque record remove_literal just_literal erased (refl, refl)
+
+let last_claim : run worth remove_claim just_claim erased :=
+  opaque record remove_claim just_claim erased (refl, refl)
+
+// The two removals from the example, whatever each step returns.
+let removals :
+  ∀ (z x y ab ba : state) ->
+    matches worth above below (
+      place bare (prior remove_claim) (place bare (prior remove_literal) bare)
+    ) z ->
+    (run worth remove_claim z x, run worth remove_literal x ab) ->
+    (run worth remove_literal z y, run worth remove_claim y ba) ->
+    (ab.0 = ba.0, ab.1 = ba.1) :=
+  opaque commute worth above below bare bare bare remove_claim remove_literal
+
+let either_order :
+  ∀ (out : state) ->
+    run worth remove_claim just_claim out -> (erased.0 = out.0, erased.1 = out.1) :=
+  opaque
+    | out finish ->
+      removals start_pair just_literal just_claim erased out prepared (
+        lose_claim,
+        last_literal
+      ) (lose_literal, finish)
+
+let agrees : (erased.0 = (0, 0, 0, 0), erased.1 = (2, 0, 1, 3)) :=
+  opaque either_order erased last_claim

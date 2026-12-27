@@ -1,0 +1,63 @@
+let stage : grade -> nat :=
+  | g -> elim (| (k : grade) -> nat) 1 2 (| n -> n + 4) g
+
+let sides : verdict -> nat -> nat -> counts :=
+  | v strong weak ->
+    elim (| (x : verdict) -> counts) (strong, 0, weak, 0) (0, strong, 0, weak) v
+
+let rate : verdict -> grade -> counts :=
+  | v g ->
+    elim (| (k : grade) -> counts) (sides v 0 1) (sides v 0 1) (| n -> sides v 1 0) g
+
+let threshold : verdict -> nat -> counts :=
+  | v n -> sides v (shown (pred (pred (pred n)))) (if_zero (pred (pred (pred n))) 1 0)
+
+let at_stage : ∀ (v : verdict) (g : grade) -> rate v g = threshold v (stage g) := opaque
+  | v g ->
+    elim (| (k : grade) -> rate v k = threshold v (stage k)) refl refl (| n -> refl) g
+
+let weight : witness -> counts :=
+  | w -> rate w.1.0 w.1.1
+
+let worth : slot -> counts :=
+  | x -> elim (| (z : presence) -> counts) zeroes (weight x.0) x.1
+
+let measure : sheet -> counts := collect worth
+
+let boundary_weak : weight (42, rejects, adapter) = (0, 0, 0, 1) := refl
+
+let boundary_strong : weight (42, rejects, compiled 0) = (0, 1, 0, 0) := refl
+
+let identity : witness -> (nat, verdict, nat) :=
+  | x -> (x.0, x.1.0, stage x.1.1)
+
+let claim : witness := (3281, accepts, compiled 92)
+
+let literal : witness := (10994, accepts, adapter)
+
+let evidence : sheet := keep_slot ((literal, present), bare)
+
+let original : sheet := keep_slot ((claim, present), evidence)
+
+let remove_claim : request := (claim, erase)
+
+let remove_literal : request := (literal, erase)
+
+let remaining : sheet := keep_slot ((claim, absent), evidence)
+
+let prepared : consistent worth above below original (1, 0, 1, 0) (2, 1, 1, 2) :=
+  opaque (refl, small)
+
+let changed : consistent worth above below remaining (0, 0, 1, 0) (2, 0, 2, 2) :=
+  opaque checked_edit worth above below original bare evidence remove_claim (
+    1, 0, 1, 0
+  ) (2, 1, 1, 2) prepared refl
+
+let recounted : fresh (amid above (zone (measure remaining)) below) = (2, 0, 2, 2) :=
+  opaque recount worth above below remaining (0, 0, 1, 0) (2, 0, 2, 2) changed
+
+let put_back : consistent worth above below original (1, 0, 1, 0) (2, 1, 1, 2) :=
+  opaque checked_edit worth above below remaining bare evidence (
+    claim,
+    insert
+  ) (0, 0, 1, 0) (2, 0, 2, 2) changed refl
