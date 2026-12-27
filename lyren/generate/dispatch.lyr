@@ -238,21 +238,63 @@ let keep_inputs_of :=
       keep_inputs_of g b row (next_sibling b pattern) (count + 1) at
     )
 
+// The node around this code whose function goes into a place, or zero. The word stands
+// behind generate_entry_floor of arena.lyr.
+let generate_kept_node := 58356
+
+// Enter a node. What a call gives in one that was told of a place is the function itself,
+// so no call inside the node may end the arm or the body with its own value, see
+// step_into. Return the node around this one for leave_place.
+let enter_place :=
+  | (g b : bytes) (node : u32) : u32 -> (
+    let around := load_word g generate_kept_node;
+    let _      := match is_stored (marked_type g b node) with
+      | true  -> store_word g generate_kept_node node
+      | false -> 0;
+    around
+  )
+
+let leave_place :=
+  | (g : bytes) (around : u32) : u32 -> store_word g generate_kept_node around
+
+// The body of a function that is typed at a call does not lie inside such a node.
+let own_body :=
+  | (g b : bytes) (index : u32) : u32 -> (
+    let around := load_word g generate_kept_node;
+    let _      := store_word g generate_kept_node 0;
+    let ty     := function_body g b index;
+    let _      := leave_place g around;
+    ty
+  )
+
+let keeps_call :=
+  | (g b : bytes) (ty argument : u32) : bool -> (
+    let node := load_word g generate_kept_node;
+    match true with
+      | _ when node = 0 -> false
+      | _ when opposite (is_function ty)                 -> false
+      | _ when node_start b argument < node_start b node -> false
+      | _ -> node_end b argument < node_end b node + 1
+  )
+
 // A function value goes into the place that its node was told of, if any.
 let into_place :=
   | (g b : bytes) (node ty operand : u32) : (u32, u32) -> match is_function ty with
     | false -> (ty, operand)
     | true  -> (
       let wanted := marked_type g b node;
-      match is_stored wanted with
-        | true  -> store_function g b node ty operand wanted
-        | false -> (ty, operand)
+      match true with
+        | _ when wanted = any_place -> kept_value g b node ty operand
+        | _ when is_stored wanted   -> store_function g b node ty operand wanted
+        | _                         -> (ty, operand)
     )
 
 // A value of another type where one of the place expected stands. The checker compared
-// them, but not each function that comes here could tell its types.
+// them, but not each function that comes here could tell its types. A call of the function
+// itself gives an arrow until a pass has found its result, see recursive_type.
 let outside_place :=
   | (g b : bytes) (node ty expected : u32) : u32 -> match true with
+    | _ when is_arrow ty          -> expected
     | _ when function_or_arrow ty -> lacking g lacking_expression (node_start b node)
     | _ when is_stored ty         -> lacking g lacking_expression (node_start b node)
     | _                           -> mismatched g b node ty expected

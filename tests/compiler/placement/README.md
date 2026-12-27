@@ -519,6 +519,8 @@ Each of these changes made the replay fail when it was tried.
   is unsupported `expression`, or `input` at `_`.
 - A recursive call reads no function that an earlier pass found: closure_inner
   and closure_swapped print `value 9` and closure_instance `value 34`.
+- A call that ends an arm gives its own value where the arm gives a place: chosen_call
+  prints `value (11, 11)`.
 - An instance that nothing calls stays in the program: closure_same is
   unsupported `recursion` at `same`.
 - An arrow asks no clause for its result: closure_widths is unsupported

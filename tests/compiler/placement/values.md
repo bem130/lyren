@@ -361,7 +361,7 @@ The [value programs](README.md#value-programs), output, checks and evaluation.
 | closure_unread | A generic function that a binding names without an arrow. | unsupported instance at `f` |
 | closure_owner | A clause that takes an owned tree. | `value 5` |
 | closure_provider | A clause that names a handler. | unsupported input at `h` |
-| closure_choice | A match whose arms give two functions. | unsupported expression at the second |
+| closure_choice | A match whose arms give two functions. | `value 2` |
 | closure_wide | A function returns a clause that holds two words. | `value 19` |
 | closure_spread | A match gives a function that holds four values, a scope a clause and five tail calls another. | `r+3 r-3`, `log three` twice, then `value 5000000001` |
 | closure_attempt | `attempt` around a function value. | unsupported handler at `with` |
@@ -372,9 +372,9 @@ The [value programs](README.md#value-programs), output, checks and evaluation.
 | closure_word | `inc + 1`. | rejected type at `inc` |
 | closure_input | A word for a function of a bool. | unsupported instance at `3` |
 | closure_recursive | Recursive functions that give a function, with the base arm first and last. | `value 610` |
-| closure_inner | A match inside such a function puts its call beside another function. | unsupported expression at `right` |
-| closure_swapped | The same with the outer arms in the other order. | unsupported expression at `right` |
-| closure_instance | The same inside an instance, for a function that was an argument. | unsupported expression at `inc` |
+| closure_inner | A match inside such a function puts its call beside another function. | `value 6` |
+| closure_swapped | The same with the outer arms in the other order. | `value 6` |
+| closure_instance | The same inside an instance, for a function that was an argument. | `value 40` |
 | closure_widths | A `u8` from the function beside it and a `u64` from an arrow type the numerals. | `log 0`, then `value 4294967296` |
 | closure_wider | Clauses that hold a `u8` and both words of a `u64`, as stages of pipelines. | `log 44`, then `value 4294967302` |
 | closure_apart | Clauses with `_` and with inputs that have the names of an owned local and of a second word. | `heap+3 heap+4 heap-4 heap-3`, then `value 196` |
@@ -615,7 +615,7 @@ closure_growth unsupported, whose recursion nothing certifies, closure_failure a
 closure_attempt for their handlers and closure_word at the same offset, and it rejects
 closure_input for type at its `3`. The evaluator gives
 the same value and logs for the others that pass. It also gives values for
-closure_choice, unread, provider, inner, swapped, instance and literal,
+closure_unread, provider and literal,
 whose verdicts are the generator's own.
 
 It accepts tuple_tail, tuple_long and tuple_owner. The evaluator reaches limit 7

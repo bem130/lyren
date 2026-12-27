@@ -1,0 +1,38 @@
+// A match whose arms give different functions, as match b with | true -> inc | false ->
+// dec. The type of a function value names its code, so no such type fits both arms. The
+// value is one of a place then, see stored.lyr: the first arm that gives a function
+// tells the arrow, and the other arms put theirs into a place of that type.
+//
+// The first arm is lowered before another one shows this. So the first run ends there,
+// and the next one knows the match by the row that note_taken adds, whose clause is the
+// first arm and whose name is the number below, see taken.lyr. An arm that differs in
+// one instance of a function makes the value of every instance one of a place.
+let keeps_choice := 4
+
+let other_function :=
+  | (ty expected : u32) : bool -> match true with
+    | _ when ty = expected -> false
+    | _ when opposite (is_function expected) -> false
+    | _ when is_stored ty -> true
+    | _                   -> is_function ty
+
+let ask_choice :=
+  | (g : bytes) (first at : u32) : u32 -> (
+    let _ := match generation_failed g with
+      | true  -> 0
+      | false -> (
+        let _ := store_word g (generate_taken_base + 4) first;
+        store_word g (generate_taken_base + 8) keeps_choice
+      );
+    lacking g lacking_expression at
+  )
+
+// The arms of such a match before one tells the arrow go into the place of the function
+// that they give.
+let expect_arm :=
+  | (g b : bytes) (first body agreed : u32) : u32 -> match true with
+    | _ when takes_name g first keeps_choice -> match is_stored agreed with
+      | true  -> expect g b body agreed
+      | false -> expect g b body any_place
+    | _ when agreed = 0 -> 0
+    | _                 -> expect g b body agreed

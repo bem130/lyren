@@ -1,0 +1,17 @@
+// The first function takes a captured box, so it may run only once.
+let inc :=
+  | (x : u32) : u32 -> x + 1
+
+let main :=
+  | () -> (
+    let b := box (u32 4);
+    let f := match u32 1 with
+      | 1 -> (
+        | (x : u32) -> (
+          let _ := b;
+          x
+        )
+      )
+      | _ -> inc;
+    f 2
+  )
