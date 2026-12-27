@@ -86,10 +86,11 @@ let input_value :=
     let ty   := marked_type b e written;
     let step := match ty with
       | 0 -> steps.add_unread p
-      | _ when type_kind e ty = type_fin -> read_fin p (index_of e ty)
-      | _ when 0 < integer_form e ty     -> steps.add_free p (integer_form e ty)
-      | _ when is_measured e ty          -> some_length e p ty
-      | _                                -> steps.add_unread p;
+      | _ when type_kind e ty = type_fin   -> read_fin p (index_of e ty)
+      | _ when refines_product b e written -> some_product e p ty
+      | _ when 0 < integer_form e ty       -> steps.add_free p (integer_form e ty)
+      | _ when is_measured e ty            -> some_length e p ty
+      | _                                  -> steps.add_unread p;
     know_refined b e p written step
   )
 
@@ -348,7 +349,9 @@ let read_call :=
   | (b e p : bytes) (node : u32) : u32 -> (
     let before := load_word e sized_passed;
     let start  := steps.count p;
-    let step   := match owed_by b e (first_child b node) with
+    let head   := first_child b node;
+    let step   := match owed_by b e head with
+      | _ when 0 < refined_row e head -> keep_refined b e p node head
       | 0 -> read_plain_call  b e p node
       | _ -> read_proved_call b e p node;
     let _ := end_passing b e p node before start;

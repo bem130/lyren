@@ -71,9 +71,18 @@ let evaluate_atomic :=
           | true  -> 0
           | false -> update_atomic v operator cell operand at
       )
-      | compares_atomic -> lacking v lacking_call at
+      | compares_atomic -> (
+        let (cell, expected) := atomic_operand b v argument at;
+        let third   := next_sibling b (next_sibling b argument);
+        let desired := match run_halted v with
+          | true  -> 0
+          | false -> evaluate b v third take_consume;
+        match run_halted v with
+          | true  -> 0
+          | false -> compare_cell v cell expected desired at
+      )
       | fences_memory   -> shared_value shared_unit
-      | no_atomic       -> lacking v lacking_call at
+      | no_atomic -> lacking v lacking_call at
   )
 
 // The cell that the first operand lends and the value of the second one.
@@ -119,6 +128,29 @@ let store_atomic :=
       | _ -> lacking v lacking_expression at
   )
 
+// Write the desired number if the cell holds the expected one, and give the old number
+// under ok or error. The weak form may fail for equal numbers and never does so here.
+let compare_cell :=
+  | (v : bytes) (cell expected desired at : u32) : u32 -> (
+    let old   := value_first v cell;
+    let width := match value_second v old with
+      | 0 -> value_second v expected
+      | _ -> value_second v old;
+    let _ := settled_operand v old width at;
+    let _ := match run_halted v with
+      | true  -> 0
+      | false -> settled_operand v expected width at;
+    match true with
+      | _ when run_halted v -> 0
+      | _ when same_number v old expected -> (
+        let _ := store_atomic v cell desired at;
+        match run_halted v with
+          | true  -> 0
+          | false -> made_result v word_ok old at
+      )
+      | _                                 -> made_result v word_err old at
+  )
+
 // Replace the number of a cell and give the one before it. A swap only stores.
 // Any other update needs the scalar of the two numbers, which either of them may
 // show, since its result wraps at the width and an order needs the sign. Where
@@ -153,4 +185,24 @@ let updated_number :=
       | 62 when number_order v old operand = order_below -> operand
       | 62 -> old
       | _  -> operate v operator old operand width at
+  )
+
+// Whether head is an operation of the prelude's cell, vector, atomic or mutex that is
+// lent an argument, the first one but for vector.push.
+let prelude_set :=
+  | (b v : bytes) (head node : u32) : bool -> (
+    let atom  := first_child b head;
+    let lends := match word_code b atom with
+      | 22 -> lends_cell b atom
+      | 97 -> names_exchange b atom
+      | 46 -> true
+      | 81 -> lends_atomic b (next_sibling b atom)
+      | 0  -> lends_mutex b head
+      | _  -> false;
+    match true with
+      | _ when opposite lends       -> false
+      | _ when local_place b v atom -> false
+      | _ when 0 < lookup_declaration b v atom -> false
+      | _ when bound_in_body b v atom node     -> false
+      | _                                      -> opposite (binds_name b node atom)
   )

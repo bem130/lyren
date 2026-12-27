@@ -1,6 +1,6 @@
 # Refinements
 
-A refinement is an integer type with a condition on its values:
+A refinement is an integer type, or a product of integers, with a condition on its values:
 
 ```lyren
 let positive := refine u32 (| x -> x > 0)
@@ -17,6 +17,21 @@ let halves : u32 -> u32 :=
 it was made. [refinements.lyr](refinements.lyr) checks the types,
 [carriers.lyr](carriers.lyr) reads them and [predicates.lyr](predicates.lyr) tells the
 [prover](../prove/README.md) what they say.
+
+The condition of a product relates its components. It names each of them:
+
+```lyren
+let ledger :=
+  refine (u32, u32) (| (free, used) -> (free + used = 8) ∧ (free < 9) ∧ (used < 9))
+
+let take : ledger -> ledger :=
+  | (free, used) when 0 < free -> (free - 1, used + 1)
+  | p                          -> p
+```
+
+A pattern that opens a `ledger` gives plain numbers, and the prover knows what relates
+them. So `take` has to give back what it took. Without `used < 9` the prover does not
+find that `used + 1` cannot wrap, and `take` stays unsupported.
 
 ## What the specification decides
 
@@ -75,6 +90,9 @@ name of its carrier, so a value costs what one of the carrier does, and the divi
 anything itself. It refuses a unit with a refinement as an `unsupported declaration`
 unless the settling filter says that the checker accepted it.
 
+An `atomic positive` keeps its predicate [for every
+thread](atomics.md#conditions-that-hold-for-every-thread).
+
 ## Open in the specification
 
 No chapter decides these, so the checker reports them as unsupported.
@@ -93,8 +111,10 @@ relation, itself a refinement, as its carrier.
 
 ## Not yet
 
-- A refinement of anything but an integer type. The book also refines `type u` and
-  `a -> b`, whose predicates are propositions.
+- A refinement of anything but an integer type or a product of them without labels, such
+  as a record or a product in a product. The book also refines `type u` and `a -> b`,
+  whose predicates are propositions.
+- What a loan of a product says about its parts, as in a match on a `ref ledger`.
 - `refine` inside another type. Give it a declaration.
 - Predicates that are named, call functions or have several clauses.
 - An open numeral that meets the type after it was read, as in `let x := some 3` before
@@ -103,7 +123,6 @@ relation, itself a refinement, as its carrier.
   unless its result is expected to be a refinement.
 - `twice step 3` where a `u32` is expected and `step` takes a `small`: the type that is
   expected makes the parameter a `u32`. Write `twice {a := small} step 3`.
-- `atomic positive`, whose sums would write unproved numbers.
 - Proofs that the prover does not find, such as `mod (x + 2) 2 = 0` from
   `mod x 2 = 0`.
 

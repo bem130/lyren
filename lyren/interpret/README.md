@@ -108,7 +108,8 @@ join these files in this order.
     gives it. [pauses.lyr](pauses.lyr) leaves a task that gives its
     [turn](ownership.md#turns-of-tasks) and goes on with it later, and
     [loops.lyr](loops.lyr) one that waits for a time.
-31. [atomics.lyr](atomics.lyr) runs the operations on atomic cells.
+31. [atomics.lyr](atomics.lyr) runs the operations on atomic cells, and
+    [mutexes.lyr](mutexes.lyr) those on a mutex and its guard.
 32. [vectors.lyr](vectors.lyr) runs [growable vectors](storage.md#vectors),
     [appends.lyr](appends.lyr) puts a slice behind one, and
     [general.lyr](general.lyr) runs the general `len`. [features.lyr](features.lyr) answers a
@@ -552,7 +553,7 @@ Native B0 code runs on a fixed fuel of B0 records, 75 billion for 15 MiB, and st
 once it is spent. A step of a plain call takes about 35,500 of them. The run writes its
 trace at the end, 230 for each byte of up to 14 MB. So behind 1,880,000 steps
 the run takes another one for each 128 bytes that the trace has by then, and one for
-each 80 bytes behind the first 8 MiB. With
+each 40 bytes behind the first 8 MiB. With
 [call_budget](../../tests/compiler/execution/cases/call_budget.lyr) of the execution
 suite 5% of the fuel is left when the run has ended, and
 [fuel.lyr](../../tests/compiler/execution/fuel.lyr) fails there once it is less than 3%.
