@@ -44,27 +44,43 @@ let taken_among :=
     | _ when load_word g (taken_record row + 4) = name -> true
     | _ -> taken_among g clause name (row + 1)
 
-// The declarations lie behind the other tables, and those behind them start with zeros.
-let declared_bytes := generate_group_base - generate_declaration_base
-
-// Lower the loaded unit. Before that, keep what a second run needs: the tables, and
-// the nodes, which lowering marks with the types of numerals.
+// Lower the loaded unit. Before that, keep what another run needs, see tables.
 let lower_unit :=
   | (g b : bytes) (last : ending) : u32 -> (
-    let nodes  := load_word b 20 - syntax_node_base;
-    let tables := alloc (generate_taken_base + declared_bytes);
-    let tree   := alloc nodes;
-    let _      := copy_between g tables 0 0 generate_taken_base;
-    let _      :=
-      copy_between g tables generate_declaration_base generate_taken_base
-        declared_bytes;
-    let _      := copy_between b tree syntax_node_base 0 nodes;
-    let _      := clear_registers g generate_taken_base generate_output_base;
-    run_again g b tables tree last
+    let rows     := row_record (instance_count g + 1);
+    let uses     := 4 + load_word g generate_use_base * 16;
+    let texts    := load_word g 116 * 12;
+    let octets   := (load_word g 120 + 3) / 4 * 4;
+    let declared := declared_count g * 28;
+    let nodes    := load_word b 20;
+    let marks    := first_kept + rows + uses + texts + octets + declared;
+    let kept     := alloc (marks + (nodes - syntax_node_base) / 20);
+    let _        := store_word kept 0  rows;
+    let _        := store_word kept 4  uses;
+    let _        := store_word kept 8  texts;
+    let _        := store_word kept 12 octets;
+    let _        := store_word kept 16 declared;
+    let _        := store_word kept 20 nodes;
+    let _        := store_word kept 24 marks;
+    let _        := move_tables g kept false;
+    let _        := keep_marks b kept syntax_node_base marks;
+    run_again g b kept last
   )
 
+// What every run starts with: the tables that the collect filter wrote, as far as they
+// go, and one byte of each node, which lowering gives the types of numerals. The rest of
+// the tables is zero then. Where these parts of g end or how long they are, where the
+// nodes end and where their bytes start comes first:
+//
+//   0    the registers and the tables up to the last row of a type
+//   4    the indexes that uses give to declarations
+//   8    the records of the texts, and 12 their bytes
+//   16   the declarations
+//   20   the end of the nodes, and 24 the first of their bytes
+let first_kept := 28
+
 let run_again :=
-  | (g b tables tree : bytes) (last : ending) : u32 -> (
+  | (g b kept : bytes) (last : ending) : u32 -> (
     let _     := lower_loaded g b last;
     let again := match note_taken g b with
       | true  -> true
@@ -72,16 +88,52 @@ let run_again :=
     match again with
       | false -> 0
       | true  -> (
-        let _ := copy_between tables g 0 0 generate_taken_base;
-        let _ :=
-          copy_between tables g generate_taken_base generate_declaration_base
-            declared_bytes;
-        let _ := clear_registers g generate_group_base (generate_filler_base + 4);
-        let _ :=
-          copy_between tree b 0 syntax_node_base (load_word b 20 - syntax_node_base);
-        run_again g b tables tree last
+        let behind := declaration_record (load_word kept 16 / 28);
+        let _      := clear_registers g (load_word kept 0) generate_taken_base;
+        let _      := clear_registers g behind (generate_filler_base + 4);
+        let _      := move_tables g kept true;
+        let _      := mark_again b kept syntax_node_base (load_word kept 24);
+        run_again g b kept last
       )
   )
+
+let move_tables :=
+  | (g kept : bytes) (back : bool) : u32 -> (
+    let rows   := load_word kept 0;
+    let uses   := load_word kept 4;
+    let texts  := load_word kept 8;
+    let octets := load_word kept 12;
+    let second := first_kept + rows;
+    let third  := second + uses;
+    let fourth := third + texts;
+    let last   := fourth + octets;
+    let _      := move_part g kept 0 first_kept rows back;
+    let _      := move_part g kept generate_use_base second uses back;
+    let _      := move_part g kept generate_text_base third texts back;
+    let _      := move_part g kept generate_text_bytes fourth octets back;
+    move_part g kept generate_declaration_base last (load_word kept 16) back
+  )
+
+let move_part :=
+  | (g kept : bytes) (place at count : u32) (back : bool) : u32 -> match back with
+    | true  -> copy_between kept g at place count
+    | false -> copy_between g kept place at count
+
+let keep_marks :=
+  | (b kept : bytes) (node at : u32) : u32 -> match node < load_word kept 20 with
+    | false -> 0
+    | true  -> (
+      let _ := put (kept, at, get (b, node + 2));
+      keep_marks b kept (node + 20) (at + 1)
+    )
+
+let mark_again :=
+  | (b kept : bytes) (node at : u32) : u32 -> match node < load_word kept 20 with
+    | false -> 0
+    | true  -> (
+      let _ := put (b, node + 2, get (kept, at));
+      mark_again b kept (node + 20) (at + 1)
+    )
 
 // Whether the run ended with a move that the next one may allow. Each run adds a row,
 // so the limit ends the runs too.

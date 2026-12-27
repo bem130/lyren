@@ -152,20 +152,22 @@ let note_applied :=
 
 let find_applied :=
   | (g b : bytes) (template row index : u32) : u32 -> (
-    let kind := declared_kind g template;
-    let ours := match true with
-      | _ when index = declared_count g -> false
-      | _ when opposite (declared_next g index = template + 1) -> false
-      | _ when opposite (declared_kind g index = kind)         -> false
-      | _ -> 0 < applied_row g index;
-    let same := match ours with
-      | true  -> same_row g b row (applied_row g index) 0
-      | false -> false;
+    let place := applied_after g template index (declared_count g);
     match true with
-      | _ when index = declared_count g -> index
-      | _ when same -> index
-      | _           -> find_applied g b template row (index + 1)
+      | _ when place = declared_count g                 -> place
+      | _ when same_row g b row (applied_row g place) 0 -> place
+      | _ -> find_applied g b template row (place + 1)
   )
+
+// The next instance of a template from a declaration on, or stop.
+let applied_after :=
+  | (g : bytes) (template index stop : u32) : u32 -> match true with
+    | _ when index = stop -> stop
+    | _ when opposite (declared_next g index = template + 1) ->
+      applied_after g template (index + 1) stop
+    | _ when applied_row g index = 0 -> applied_after g template (index + 1) stop
+    | _ when declared_kind g index = declared_kind g template -> index
+    | _ -> applied_after g template (index + 1) stop
 
 let make_applied :=
   | (g b : bytes) (template row at : u32) : u32 -> (

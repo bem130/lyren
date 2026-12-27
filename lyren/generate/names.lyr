@@ -59,16 +59,6 @@ let find_chain :=
       | true  -> link
       | false -> find_chain g b name (declared_next g (link - 1))
 
-// The declaration index plus one, or zero. No node, as the qualifier of a head
-// that is a plain name, has no declaration. Its span would be the whole source.
-let find_declared :=
-  | (g b : bytes) (name : u32) : u32 -> match name with
-    | 0 -> 0
-    | _ -> (
-      let denoted := denoted_name b name;
-      find_chain g b denoted (bucket_head g (bucket_of b denoted))
-    )
-
 // The name that a name stands for once those of let word := u32 are followed. So a
 // refinement stands for its carrier. One of uint 8 stands for itself. A local of this name is no matter here.
 let meant_name :=
@@ -131,24 +121,24 @@ let hex_digit :=
 let arena_value :=
   | (b : bytes) (value : u32) : bool -> match node_kind b value = tree_apply with
     | false -> false
-    | true  -> spelled b (first_child b value) 5 (packed 97 114 101 110) 97
+    | true  -> prelude_code b (first_child b value) = 48
 
 // The prelude's option, some and none, which a declaration of the same
 // name hides.
 let option_word :=
   | (b : bytes) (node : u32) : bool ->
-    spelled b node 6 (packed 111 112 116 105) (packed 111 110 0 0)
+    prelude_code b node = 8
 
 let some_word :=
-  | (b : bytes) (node : u32) : bool -> spelled b node 4 (packed 115 111 109 101) 0
+  | (b : bytes) (node : u32) : bool -> prelude_code b node = 1
 
 let none_word :=
-  | (b : bytes) (node : u32) : bool -> spelled b node 4 (packed 110 111 110 101) 0
+  | (b : bytes) (node : u32) : bool -> prelude_code b node = 2
 
 // The prelude's bool, true and false, which a declaration of the same name
 // hides.
 let bool_word :=
-  | (b : bytes) (node : u32) : bool -> spelled b node 4 (packed 98 111 111 108) 0
+  | (b : bytes) (node : u32) : bool -> prelude_code b node = 5
 
 // The parse filter writes a true of its own, which no source spells, so its code tells
 // it, see text_arms.lyr in lyren/elaborate.
@@ -163,16 +153,15 @@ let true_word :=
 let code_of_true := 3
 
 let false_word :=
-  | (b : bytes) (node : u32) : bool -> spelled b node 5 (packed 102 97 108 115) 101
+  | (b : bytes) (node : u32) : bool -> prelude_code b node = 4
 
 // The prelude's text types, str and string, which a declaration of the
 // same name hides, or zero.
 let text_type :=
-  | (b : bytes) (node : u32) : u32 -> match true with
-    | _ when spelled b node 3 (packed 115 116 114 0) 0 -> type_str
-    | _ when spelled b node 6 (packed 115 116 114 105) (packed 110 103 0 0) ->
-      type_string
-    | _                                                                     -> 0
+  | (b : bytes) (node : u32) : u32 -> match prelude_code b node with
+    | 7  -> type_string
+    | 27 -> type_str
+    | _  -> 0
 
 // A text value of either type.
 let is_text :=
@@ -182,7 +171,7 @@ let is_text :=
 
 // The prelude's log, which a declaration of the same name hides too.
 let log_word :=
-  | (b : bytes) (node : u32) : bool -> spelled b node 3 (packed 108 111 103 0) 0
+  | (b : bytes) (node : u32) : bool -> prelude_code b node = 12
 
 let drop_name :=
   | (b : bytes) (node : u32) : bool -> spelled b node 4 (packed 100 114 111 112) 0
@@ -218,7 +207,9 @@ let fused_name :=
 let prelude_code :=
   | (b : bytes) (node : u32) : u32 -> match node with
     | 0 -> 0
-    | _ when node_kind b node = tree_name -> node_fact b (denoted_name b node)
+    | _ when node_kind b node = tree_name -> match node_fact b node with
+      | 255 -> node_fact b (first_child b node)
+      | _   -> node_fact b node
     | _                                   -> 0
 
 let word_u32 := 6

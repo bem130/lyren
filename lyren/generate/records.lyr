@@ -248,7 +248,7 @@ let name_fields :=
       let kept := match owned own with
         | true  -> local_storage + 1
         | false -> 0;
-      let _ := push_local g label own operand kept (node_start b field);
+      let _ := push_local g b label own operand kept (node_start b field);
       match written with
         | true -> name_fields g b ty (index + 1) next (next_sibling b given) (entry + 1)
         | false -> name_fields g b ty (index + 1) next given entry

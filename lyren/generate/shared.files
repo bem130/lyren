@@ -5,6 +5,7 @@ lyren/elaborate/tree.lyr
 lyren/generate/arena.lyr
 lyren/generate/names.lyr
 lyren/generate/declarations.lyr
+lyren/generate/written_types.lyr
 lyren/generate/products.lyr
 lyren/generate/labels.lyr
 lyren/generate/places.lyr

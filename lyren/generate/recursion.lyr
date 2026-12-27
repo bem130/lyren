@@ -12,8 +12,8 @@
 // callee's number, its arguments and zeros for the inputs it lacks.
 //
 // Two tables hold a word for each declaration: the leader it was joined
-// to, and the function whose call had it typed, each as its index plus
-// one, or zero.
+// to, which for the leader of a group is itself, and the function whose call had it
+// typed, each as its index plus one, or zero.
 let group_joined :=
   | (index : u32) : u32 -> generate_group_base + index * 4
 
@@ -26,7 +26,8 @@ let group_leader :=
     let joined := load_word g (group_joined index);
     match joined with
       | 0 -> index
-      | _ -> group_leader g (joined - 1)
+      | _ when joined = index + 1 -> index
+      | _                         -> group_leader g (joined - 1)
   )
 
 // The function being lowered calls index. When the leader of index is still
@@ -35,9 +36,14 @@ let group_leader :=
 let join_group :=
   | (g : bytes) (index : u32) : u32 -> (
     let leader := group_leader g index;
-    match being_lowered g leader with
-      | true  -> join_chain g (load_word g 92 - 1) leader
-      | false -> 0
+    let caller := load_word g 92 - 1;
+    match true with
+      | _ when opposite (being_lowered g leader) -> 0
+      | _ when caller = leader                   -> 0
+      | _ -> (
+        let _ := store_word g (group_joined leader) (leader + 1);
+        join_chain g caller leader
+      )
   )
 
 let join_chain :=
@@ -146,7 +152,7 @@ let group_width :=
 let grouped :=
   | (g : bytes) (index : u32) : bool -> match generation_quiet g with
     | true  -> false
-    | false -> 1 < group_size g index
+    | false -> 0 < load_word g (group_joined index)
 
 // lr_f m, or lr_first m 1 with the number of a group's member.
 let emit_callee :=

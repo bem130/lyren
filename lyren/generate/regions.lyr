@@ -297,7 +297,7 @@ let open_local :=
       | false -> (
         let opened := open_provider g b pattern capacity bit at;
         let mark   := local_count g;
-        let _      := push_local g pattern kind opened 0 at;
+        let _      := push_local g b pattern kind opened 0 at;
         let (ty, operand) := lower_sequence g b rest trailing;
         let _ := store_word g 20 mark;
         let _ := close_provider g opened (value_region g ty operand) bit at;

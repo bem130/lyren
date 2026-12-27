@@ -513,7 +513,7 @@ let bind_parts :=
 let bind_copy :=
   | (g b : bytes) (name ty operand : u32) : u32 -> match wildcard_name b name with
     | true  -> 0
-    | false -> push_place g name ty operand (node_start b name)
+    | false -> push_place g b name ty operand (node_start b name)
 
 // The arm owns the value that variable handle holds. A binder names it. A
 // constructor pattern with a handle's binder inside reads each handle field
@@ -542,7 +542,7 @@ let take_sum :=
         let _ := push_unwind g unwind_drop handle at;
         bind_place g b pattern ty handle whole
       )
-      | _ when own = 0 -> push_local g head ty handle 0 at
+      | _ when own = 0 -> push_local g b head ty handle 0 at
       | _ -> (
         let _ := take_field g b left  first  handle (payload_start g index 1);
         let _ := take_field g b right second handle (payload_start g index 2);
@@ -628,7 +628,7 @@ let bind_field :=
       | _ when asks_place b pattern -> bind_inside g b head ty handle above word
       | _ -> (
         let value := read_field g b handle above word (words_of ty) at;
-        show_whole g head ty value (region_of g handle) at
+        show_whole g b head ty value (region_of g handle) at
       )
   )
 

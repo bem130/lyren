@@ -288,7 +288,7 @@ let holds_in_cell :=
     | _                   -> cell_contents ty
 
 let cell_word :=
-  | (b : bytes) (node : u32) : bool -> spelled b node 4 (packed 99 101 108 108) 0
+  | (b : bytes) (node : u32) : bool -> prelude_code b node = word_cell
 
 let written_cell :=
   | (g b : bytes) (argument feature : u32) : u32 -> (
@@ -341,7 +341,7 @@ let opens_slot :=
     | false -> is_box ty
 
 let box_word :=
-  | (b : bytes) (node : u32) : bool -> spelled b node 3 (packed 98 111 120 0) 0
+  | (b : bytes) (node : u32) : bool -> prelude_code b node = 45
 
 // What a box may hold: what a field of a sum does, but unit. Two words of a value that
 // copies lie in the slot and more of them in a block.

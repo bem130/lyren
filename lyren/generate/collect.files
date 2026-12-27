@@ -8,4 +8,5 @@ lyren/generate/literals.lyr
 lyren/generate/reach.lyr
 lyren/generate/measures.lyr
 lyren/generate/rooms.lyr
+lyren/generate/asked.lyr
 lyren/generate/collect.lyr

@@ -56,6 +56,78 @@ let keeps_what_it_gets := (
   execute := (status := pass, value := "(4, \"b\")", native := pass),
 )
 
+// The generator finds only while it lowers last that a clause takes what put holds, and
+// starts again. The clause of show that it chose before is a function of its own then.
+let starts_again_with_a_callback := (
+  id := "EFF.HANDLE.154",
+  source := raw """
+    let put : s -> () / put s
+
+    let keep : s -> (() -> a / (put s, e)) -> (a, s) / e :=
+      | _ (put t k) -> k t ()
+      | s x         -> (x, s)
+
+    let last : t -> t -> t :=
+      | v w -> (
+        let (_, r) := with (keep v) (put w);
+        r
+      )
+
+    let lend : a -> (a -> b / e) -> b / e :=
+      | x f -> f x
+
+    let show :=
+      | (n : u32)    -> n
+      | (s : string) -> (
+        log s;
+        1
+      )
+
+    let main : () -> (u32, u32, string) / log :=
+      | () -> (lend 2 show + lend "a" show, last 3 4, last "a" "b")
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "(3, 4, \"b\")", native := pass),
+)
+
+// The second run needs the lengths too that the checker found for the uses of at.
+let starts_again_with_lengths := (
+  id := "EFF.HANDLE.155",
+  source := raw """
+    let put : s -> () / put s
+
+    let keep : s -> (() -> a / (put s, e)) -> (a, s) / e :=
+      | _ (put t k) -> k t ()
+      | s x         -> (x, s)
+
+    let last : t -> t -> t :=
+      | v w -> (
+        let (_, r) := with (keep v) (put w);
+        r
+      )
+
+    let at :=
+      | {n @ 0 : nat} (xs : ref (array u32 n)) (i : u32) {h @ 0 : i < n} : u32 -> xs[i]
+
+    let main : () -> (u32, u64, string) :=
+      | () ->
+        let few  : array u32 2 := [1, 5]
+        let many : array u32 4 := [1, 2, 3, 4]
+        let wide : u64 := last 3 4
+        (at few 1 + at many 3 + last 3 4, wide, last "a" "b")
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "(13, 4, \"b\")", native := pass),
+)
+
 // two hands its input on, so it asks the same of its type as one.
 let answers_further_in := (
   id := "EFF.HANDLE.150",

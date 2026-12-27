@@ -243,6 +243,31 @@ The two versions of each program took turns, 300 and 150 times, on a shared virt
 machine whose medians vary more than this. A part of the first row comes from tests that
 the checker no longer makes twice.
 
+### What the generator asks again
+
+`next_generate` lowers a function two or three times, and each time it asked the same
+about the same nodes. A build of a program with a map looked up the declaration of a name
+89,000 times. Now [known.lyr](../../lyren/generate/known.lyr) remembers for each node which
+declaration it names, the sum of its spelling and the parts of a written type. The words
+of the prelude are told apart by the codes that the parse filter wrote, not by their
+letters, and a written type is asked only what its first word leaves open. The other gain
+is in the start: the generator cleared 1 MB of new memory, which is zero anyway, and
+copied all of its tables for a second run that few units need.
+
+| `next_generate` on | `9a7ace5f6` | The next one | Instructions, millions | Page faults |
+| --- | ---: | ---: | ---: | ---: |
+| a program with a map | 13.2 ms | 7.7 ms | 132.2 → 69.4 | 627 → 348 |
+| one that splits a text | 1.9 ms | 1.1 ms | 12.0 → 5.3 | 478 → 157 |
+| 384 programs of the library and the examples | 2,063 ms | 1,301 ms | | |
+
+The two versions took turns, 150 times for the first two rows and 9 times for the last
+one, which adds the medians. No program of the 384 became slower: the ratios lie between
+0.33 and 0.84. All filters of a native build together took 70.1 ms and take 64.2 for the
+map, and 29.1 and 28.1 for the split, where `optimize` is the longest one.
+
+A type that a node stands for is not remembered. That saved another 4 % of the
+instructions and no time, and a row that gives type parameters their types may change.
+
 ## Linux measurements · 2026-12-21
 
 Blacksmith Linux x86-64, four vCPUs. Each column links to a separate

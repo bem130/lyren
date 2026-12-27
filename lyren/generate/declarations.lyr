@@ -380,15 +380,16 @@ let words_of :=
 // finds a literal where a type is expected. A sequence in parentheses is
 // the sequence node.
 let unwrapped :=
-  | (b : bytes) (node : u32) : u32 -> (
-    let inner := child_of b node;
-    match true with
-      | _ when opposite (node_kind b node = tree_group) -> node
-      | _ when opposite (node_detail b node = 40)       -> node
-      | _ when inner = 0                -> node
-      | _ when 0 < next_sibling b inner -> node
-      | _                               -> unwrapped b inner
-  )
+  | (b : bytes) (node : u32) : u32 -> match true with
+    | _ when opposite (node_kind b node = tree_group) -> node
+    | _ when opposite (node_detail b node = 40)       -> node
+    | _ -> (
+      let inner := first_child b node;
+      match true with
+        | _ when inner = 0                -> node
+        | _ when 0 < next_sibling b inner -> node
+        | _                               -> unwrapped b inner
+    )
 
 // The arrow that a written type is, in any parentheses, or zero.
 let arrow_of :=
@@ -400,150 +401,6 @@ let arrow_of :=
         | true  -> inner
         | false -> 0
     )
-
-// A written type is an integer of at most 64 bits, bool, provider, str,
-// string, option u32, a cell of what a cell may own, an array, fin n, a loan of
-// a cell or an array, an arrow or a declared sum, applied to its arguments. The
-// prelude's other types take no argument, so u32 u32 is unsupported, as the
-// checker reads it. A type parameter is what it stands for in the instance
-// being lowered. feature names what is unsupported when the type is not one
-// of these. Parentheses around it mean nothing.
-let value_type :=
-  | (g b : bytes) (place feature : u32) : u32 -> (
-    let node    := unwrapped b place;
-    let applied := node_kind b node = tree_apply;
-    let written := match applied with
-      | true  -> first_child b node
-      | false -> node;
-    let head     := meant_name g b written;
-    let declared := find_declared g b head;
-    let at       := node_start b node;
-    let rest     := packed 105 100 101 114;
-    let prelude  := match true with
-      | _ when 0 < number_word b head -> noted_type g (number_word b head)
-      | _ when spelled b head 8 (packed 112 114 111 118) rest -> type_provider
-      | _ when bool_word b head                 -> type_bool
-      | _ when prelude_code b head = word_bytes -> type_bytes
-      | _ when prelude_code b head - word_oom < 5 ->
-        type_fixed_base + (prelude_code b head - word_oom)
-      | _                                         -> text_type b head;
-    let argument := match applied with
-      | true  -> next_sibling b written
-      | false -> 0;
-    let of_words := match argument = 0 with
-      | true  -> false
-      | false -> sibling_of b argument = 0;
-    let makes_cell := match of_words with
-      | true  -> cell_word b head
-      | false -> false;
-    let makes_box := match of_words with
-      | true  -> box_word b head
-      | false -> false;
-    let lent  := lent_node b head argument;
-    let given := match node_kind b node = tree_name with
-      | true  -> found_type g b (environment g % environment_open) node
-      | false -> 0;
-    match true with
-      | _ when 0 < given             -> given
-      | _ when 0 < arrow_of b node   -> type_arrow_base + arrow_of b node
-      | _ when 0 < first_part b node -> product_type g b node feature
-      | _ when chains_bars b node    -> lacking g feature at
-      | _ when node_with b node tree_infix infix_bar   ->
-        written_result_type g b (first_child b node) either_owner feature at
-      | _ when opposite (node_kind b head = tree_name) -> lacking g feature at
-      | _ when 0 < declared -> declared_type g b (declared - 1) argument feature at
-      | _ when 0 < prelude  -> match argument with
-        | 0 -> prelude
-        | _ -> lacking g feature at
-      | _ when prelude_code b head = word_float -> match of_words with
-        | false -> lacking g feature at
-        | true  -> match float_width b argument with
-          | 0 -> lacking g feature at
-          | _ -> noted_type g (float_width b argument)
-      | _ when 0 < written_width g b node -> written_width g b node
-      | _ when option_word b head -> match true with
-        | _ when opposite of_words -> lacking g feature at
-        | _ -> (
-          let payload := element_type g b argument feature;
-          option_type g payload feature at
-        )
-      | _ when 0 < result_arguments g b node ->
-        written_result_type g b (result_arguments g b node) outcome_owner feature at
-      | _ when 0 < lent   -> match prelude_code b head = word_mut with
-        | true  -> changed_type g b lent feature at
-        | false -> lent_type g b lent feature at
-      | _ when makes_cell -> written_cell g b argument feature
-      | _ when makes_box  -> written_box  g b argument feature
-      | _ when prelude_code b head = word_array   ->
-        written_array g b argument feature at
-      | _ when prelude_code b head = word_slice   ->
-        written_slice g b argument feature at
-      | _ when prelude_code b head = word_vector  ->
-        written_vector g b argument feature at
-      | _ when prelude_code b head = word_fin     -> written_fin g b argument feature at
-      | _ when prelude_code b head = word_ptr     ->
-        written_pointer g b type_pointer_base argument feature at
-      | _ when prelude_code b head = word_ptr_mut ->
-        written_pointer g b type_writer_base argument feature at
-      | _ when 0 < applied_letter_head g b node   ->
-        applied_letter_type g b node feature at
-      | _ when parameter_letter b head -> match applied with
-        | true  -> lacking g feature at
-        | false -> letter_type g b head at
-      | _ when some_word b head                -> refuse g violated_scope at
-      | _ when log_word b head                 -> refuse g violated_scope at
-      | _ when prelude_code b head = word_unit -> lacking g feature at
-      | _                                      -> out_of_scope g b head
-  )
-
-// Whether a sum without a name has more than two alternatives in one row, which no chapter
-// groups.
-let chains_bars :=
-  | (b : bytes) (node : u32) : bool -> match node_with b node tree_infix infix_bar with
-    | true  -> node_with b (first_child b node) tree_infix infix_bar
-    | false -> false
-
-// result t e or (t | e), where each of both types may be never.
-let written_result_type :=
-  | (g b : bytes) (value owner feature at : u32) : u32 -> (
-    let first  := alternative_type g b value feature;
-    let second := alternative_type g b (next_sibling b value) feature;
-    match generation_failed g with
-      | true  -> 0
-      | false -> tagged_type g owner first second feature at
-  )
-
-let alternative_type :=
-  | (g b : bytes) (node feature : u32) : u32 -> (
-    let written := unwrapped b node;
-    match true with
-      | _ when opposite (prelude_code b written = word_never) ->
-        kept_written g b written feature
-      | _ when 0 < find_declared g b written -> kept_written g b written feature
-      | _                                    -> type_never
-  )
-
-// The type that a declaration of the unit names. Only a sum or a record takes an
-// argument.
-let declared_type :=
-  | (g b : bytes) (index argument feature at : u32) : u32 -> (
-    let kind := declared_kind g index;
-    match true with
-      | _ when kind = kind_sum     -> applied_type g b index argument feature at
-      | _ when is_template g index -> applied_type g b index argument feature at
-      | _ when 0 < argument        -> lacking g feature at
-      | _ when kind = kind_record  -> record_type g b index
-      | _ when kind = kind_nominal -> record_type g b index
-      | _ when kind = kind_alias -> match arrow_of b (declared_value g index) with
-        | 0 -> known_width g (written_width g b (declared_value g index)) feature at
-        | _ -> type_arrow_base + arrow_of b (declared_value g index)
-      | _                        -> lacking g feature at
-  )
-
-let known_width :=
-  | (g : bytes) (ty feature at : u32) : u32 -> match ty with
-    | 0 -> lacking g feature at
-    | _ -> ty
 
 // The result that a function writes, without the effects that may follow it,
 // as in u32 / state r or u32 / log, diverge. log and state have a meaning

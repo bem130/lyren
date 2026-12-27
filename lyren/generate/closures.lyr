@@ -185,8 +185,10 @@ let clause_value :=
 // Every name inside the clause that is a local around it, held once.
 let hold_names :=
   | (g b : bytes) (draft clause node : u32) : u32 -> match true with
-    | _ when opposite (node < load_word b 20) -> 0
-    | _ when generation_failed g              -> 0
+    | _ when opposite (node < load_word b 20)  -> 0
+    | _ when opposite (may_hold b clause node) ->
+      hold_names g b draft clause (node + 20)
+    | _ when generation_failed g -> 0
     | _ -> (
       let local := outer_local g b clause node;
       let part  := copied_part g b clause node;
@@ -209,6 +211,14 @@ let hold_names :=
         );
       hold_names g b draft clause (node + 20)
     )
+
+// Whether a node within a clause is a name or a path to a part.
+let may_hold :=
+  | (b : bytes) (clause node : u32) : bool -> match true with
+    | _ when node_start b node < node_start b clause -> false
+    | _ when node_end b clause < node_end b node     -> false
+    | _ when node_kind b node = tree_name            -> true
+    | _                                              -> part_path b node
 
 // The local around a clause that a node in it names, as its index plus one,
 // or zero. The clause's own inputs hide the names that they bind.

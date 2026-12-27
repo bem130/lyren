@@ -285,5 +285,5 @@ let keep_value :=
         | true  -> marks
         | false -> 0
       | _                       -> 0;
-    push_local g pattern ty operand (entry + flags) at
+    push_local g b pattern ty operand (entry + flags) at
   )

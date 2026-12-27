@@ -465,12 +465,11 @@ let open_among :=
 // The arrow that a written type or a type alias stands for, or zero.
 let aliased_arrow :=
   | (g b : bytes) (node : u32) : u32 -> (
-    let direct := arrow_of b node;
-    let inner  := match node with
+    let inner := match node with
       | 0 -> 0
       | _ -> unwrapped b node;
     match true with
-      | _ when 0 < direct -> direct
+      | _ when node_with b inner tree_infix 10          -> inner
       | _ when opposite (node_kind b inner = tree_name) -> 0
       | _ -> (
         let declared := find_declared g b (meant_name g b inner);
@@ -588,9 +587,7 @@ let lent_node :=
       | _ when argument = 0 -> 0
       | _ when node_with b argument tree_group 123 -> next_sibling b argument
       | _                                          -> argument;
-    let lends := match spelled b head 3 (packed 114 101 102 0) 0 with
-      | true  -> true
-      | false -> prelude_code b head = word_mut;
+    let lends := prelude_code b head - word_ref < 2;
     match true with
       | _ when opposite lends          -> 0
       | _ when 0 < sibling_of b target -> 0

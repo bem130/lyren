@@ -531,11 +531,6 @@ let main :=
   | (_ : u32) -> (
     let b    := alloc syntax_arena_size;
     let g    := alloc generate_reach_base;
-    let _    := clear_registers g 0 generate_register_end;
-    let _    := clear_registers g generate_bucket_base generate_bucket_end;
-    let _    := clear_registers g generate_instance_base (row_record 1);
-    let _    := clear_ctors g;
-    let _    := clear_registers g generate_product_base (product_word 0);
     let root := load_tree b;
     let _    := store_word b 52 root;
     let _    := erase_proofs b syntax_node_base;

@@ -30,7 +30,8 @@ writes the program. The lists [collect.files](collect.files) and
 Both start with the parser's arena, the tree loader and [shared.files](shared.files):
 [arena.lyr](arena.lyr), which holds the registers, tables, limits and
 verdicts, [names.lyr](names.lyr), which finds names and reads numerals and the
-prelude's words, [declarations.lyr](declarations.lyr), which reads written types,
+prelude's words, [declarations.lyr](declarations.lyr), which reads the results and fields
+that the unit writes, [written_types.lyr](written_types.lyr), which reads written types,
 [rows.lyr](rows.lyr), which keeps what type parameters stand for,
 [applied.lyr](applied.lyr), which makes the instances of sums with type parameters,
 [kinds.lyr](kinds.lyr), which interns and applies type constructors for `{f : type -> type}`,
@@ -49,6 +50,7 @@ output and a verdict. These files follow.
 | [literals.lyr](literals.lyr) decodes the literals of texts and of `bytes`. | |
 | [sums.lyr](sums.lyr) reads the [sums](sums.md), their constructors and fields and finds those that copy. | |
 | [reach.lyr](reach.lyr) finds the declarations that `main` needs, and [collect.lyr](collect.lyr) collects their names, reads providers, writes the table and is the filter. | |
+| [asked.lyr](asked.lyr) finds the declaration of a name anew each time, since declarations still come. | [known.lyr](known.lyr) remembers it for each node, with the sum of its spelling and the parts of a written type. |
 | | [expressions.lyr](expressions.lyr) lowers names, literals, groups and sequences, and emits the steps that can fail. |
 | | [locals.lyr](locals.lyr) lowers the elements of a sequence and binds its names, and [openings.lyr](openings.lyr) a binding by pattern. |
 | | [parts.lyr](parts.lyr) goes on with a long sequence in [another function](parts.md). |

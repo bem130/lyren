@@ -236,8 +236,8 @@ let bind_input :=
       | _                      -> admit_words g ty first words at;
     let _ := match true with
       | _ when name = 0 -> 0
-      | _ when node_kind b name = tree_name -> push_local g name ty first entry at
-      | _ when part_path b name             -> push_local g name ty first entry at
+      | _ when node_kind b name = tree_name -> push_local g b name ty first entry at
+      | _ when part_path b name             -> push_local g b name ty first entry at
       | _ when owned ty -> (
         let _ := forget_entry g entry;
         bind_product g b name ty first
@@ -508,25 +508,9 @@ let reads_record :=
 
 // Generate a parsed unit, whose program ends as asked. A recovered tree is
 // unsupported unless a scope lacks its body. Return the verdict, zero when the
-// whole program was generated.
+// whole program was generated. The arena g is new, so all that nothing wrote is zero.
 let generate_unit :=
   | (g b : bytes) (root restriction : u32) (last : ending) : u32 -> (
-    let _     := clear_registers g 0 generate_register_end;
-    let _     := clear_registers g generate_bucket_base generate_bucket_end;
-    let _     := clear_registers g generate_group_base  generate_filler_base;
-    let _     := clear_registers g generate_instance_base (row_record 1);
-    let _     := clear_ctors g;
-    let _     := clear_registers g generate_product_base (product_word 0);
-    let _     := enter_attempt g 0;
-    let _     := clear_registers g generate_given_base (given_row 0 0);
-    let _     := clear_registers g generate_spread_base (generate_spread_base + 184);
-    let _     := clear_registers g generate_helper_base generate_output_base;
-    let _     := store_word g generate_mark_base     0;
-    let _     := store_word g generate_helper_base   0;
-    let _     := store_word g generate_evidence_base 0;
-    let _     := clear_registers g generate_answer_base (answer_row 0);
-    let _     := clear_registers g generate_failure_base (generate_failure_base + 20);
-    let _     := clear_registers g generate_arena_size (wrapper_record 0);
     let _     := store_word g 64 restriction;
     let _     := store_word b 52 root;
     let rooms := match last with
@@ -534,8 +518,6 @@ let generate_unit :=
       | value_reported  -> 0
       | program_ended _ -> 1;
     let _ := store_word g generate_call_rooms rooms;
-    let _ := store_word g generate_floats     0;
-    let _ := store_word g generate_asks       0;
     let _ := match true with
       | _ when root = 0 -> lacking g lacking_tree 0
       | _ when opposite (syntax_complete b)    -> recovered_unit g b

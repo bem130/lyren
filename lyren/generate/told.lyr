@@ -333,16 +333,28 @@ let fill_parameters :=
 // Give a row what the use whose name starts at from gives its parameters. Return how
 // many of them have a type here that no letter can stand for or that is not known.
 let fill_told :=
-  | (g b : bytes) (record from at i left : u32) : u32 -> match true with
-    | _ when generation_failed g  -> left
-    | _ when told_words g < i + 1 -> left
-    | _ -> (
+  | (g b : bytes) (record from at start left : u32) : u32 -> (
+    let found := told_from g from start (told_words g);
+    match true with
+      | _ when generation_failed g -> left
+      | _ when found = 0           -> left
+      | _                          -> fill_one g b record from at (found - 1) left
+  )
+
+// The first row for an offset from the place i on, plus one, or zero.
+let told_from :=
+  | (g : bytes) (from i count : u32) : u32 -> match i < count with
+    | false -> 0
+    | true  -> match told_at g i = from with
+      | true  -> i + 1
+      | false -> told_from g from (told_at g (i + 2)) count
+
+let fill_one :=
+  | (g b : bytes) (record from at i left : u32) : u32 -> (
       let next  := told_at g (i + 2);
-      let ours  := told_at g i = from;
-      let known := match true with
-        | _ when opposite ours                   -> false
-        | _ when leaves_unsettled g (i + 3) next -> false
-        | _                                      -> told_known g b (i + 3) next;
+      let known := match leaves_unsettled g (i + 3) next with
+        | true  -> false
+        | false -> told_known g b (i + 3) next;
       let (ty, _) := match known with
         | true  -> told_type g b (i + 3) at
         | false -> (0, 0);
@@ -352,10 +364,9 @@ let fill_told :=
       let filled := match fits with
         | true  -> fill_row g record (told_at g (i + 1)) ty at 0
         | false -> false;
-      let more := match true with
-        | _ when filled -> 0
-        | _ when ours   -> 1
-        | _             -> 0;
+      let more := match filled with
+        | true  -> 0
+        | false -> 1;
       fill_told g b record from at next (left + more)
     )
 

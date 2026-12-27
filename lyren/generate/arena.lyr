@@ -74,9 +74,16 @@ let generate_output_limit := 524288
 // The registers end here.
 let generate_register_end := 128
 
-let generate_bucket_base  := 7296
+// The sum of the name of each local, see find_local.
+let generate_local_sums := 128
 
-let generate_bucket_end   := 8320
+// 1 for each sum, but for its high bits, that the name of some local had. Most names
+// that stand before arguments never were a local.
+let generate_local_marks := 2176
+
+let generate_bucket_base := 7296
+
+let generate_bucket_end  := 8320
 
 // The newest local with a name of each bucket and the one before each local in its
 // bucket, as their indexes plus one, see parts.lyr. The 1,024 bytes after them are
@@ -255,7 +262,7 @@ let generate_filler_base := 2024564
 // What the inputs of each one reach, 64 bytes, see regions.lyr.
 let generate_reach_base := 2028664
 
-// Free: 7,168 from 128, 6,164 from 23,040, 8,672 from 40,660 and 1,020 from 58,352.
+// Free: 4,096 from 3,200, 6,164 from 23,040, 8,672 from 40,660 and 1,020 from 58,352.
 let generate_arena_size := 2094200
 
 // Verdicts. A rejection names the violated rule. Unsupported input and an exhausted limit
@@ -530,7 +537,7 @@ let declared_next :=
 // operand that holds the value and the unwind entry of an owned value, plus
 // local_changes for one that let x := mut e; bound, or local_borrows for a loan that
 // a clause holds of a local around it. A
-// moved local keeps its record with its entry cleared.
+// moved local keeps its record with its entry cleared. push_local adds one.
 let local_record :=
   | (index : u32) : u32 -> generate_local_base + index * 16
 
@@ -571,21 +578,6 @@ let local_borrowed :=
 let local_stored :=
   | (g : bytes) (index : u32) : bool ->
     local_storage < load_word g (local_record index + 12)
-
-let push_local :=
-  | (g : bytes) (name ty operand entry at : u32) : u32 -> (
-    let index := local_count g;
-    match index < generate_local_limit with
-      | false -> exceeded g exceeded_locals at
-      | true  -> (
-        let record := local_record index;
-        let _      := store_word g record name;
-        let _      := store_word g (record + 4)  ty;
-        let _      := store_word g (record + 8)  operand;
-        let _      := store_word g (record + 12) entry;
-        store_word g 20 (index + 1)
-      )
-  )
 
 // The unwind stack lists what a failure must undo, in acquisition order:
 // an owned handle to drop, a provider binding to restore, a local

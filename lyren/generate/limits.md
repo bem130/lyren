@@ -98,11 +98,13 @@ programs took 55 to 77 million of them for each kilobyte of code that they becam
 the 20 billion of 4 MiB ended at 270 KB, and a program of limit 8 needs up to 40. With
 15 MiB the [interpreter of Coda](../../coda/graph/README.md), which has as much itself,
 could not hold the generator. The arena takes 2.1 MB beside the 1 MB of the syntax
-arena, with room for the program, and a second run keeps the tables and the nodes as
-well, up to 0.9 MB. The generator copies each text that goes into the program, so one as
-large as limit 8 allows takes at most 1 MiB for them. A unit of 240 small functions
-gives 98 KB of code. One that reads and writes JSON gives 203 and takes 297 of the rows
-of limit 1, and [one with CSV, base64, sums and a map](../../tests/next/units/many.lyr)
+arena, with room for the program, and what [known.lyr](known.lyr) remembers of the nodes
+0.7 MB behind it. [A second run](taken.lyr) keeps the tables as far as they are in use
+and a byte of each node, up to 0.3 MB. The generator copies each text that goes into the
+program, so one as large as limit 8 allows takes at most 1 MiB for them. A unit of 240
+small functions gives 98 KB of code. One that reads and writes JSON gives 203 and takes
+297 of the rows of limit 1, and
+[one with CSV, base64, sums and a map](../../tests/next/units/many.lyr)
 as well gives 315 and takes 500. The generator's joined unit has about 56 % of the
 1,310,719 input bytes and 46 % of the 327,678 tokens that the [wide
 compiler](../bootstrap/c0/core/README.md#units-with-more-tokens) reads, and the collect

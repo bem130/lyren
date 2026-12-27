@@ -257,7 +257,7 @@ let mark_below :=
 // The innermost local of a name, or of the path that a clause has a copy under.
 let mark_named :=
   | (g b : bytes) (name : u32) : u32 ->
-    mark_among g b name (load_word g (newest_place b name))
+    mark_among g b name (load_word g (newest_place g b name))
 
 let mark_among :=
   | (g b : bytes) (name local : u32) : u32 -> match local with
@@ -272,7 +272,8 @@ let mark_local :=
     mark_words g (local_operand g index) (kept_words (local_type g index))
 
 let newest_place :=
-  | (b : bytes) (name : u32) : u32 -> generate_newest_base + bucket_of b name * 4
+  | (g b : bytes) (name : u32) : u32 ->
+    generate_newest_base + name_sum g b name % generate_bucket_count * 4
 
 // Note the names of the locals and mark the words of those that hold a value which the
 // part takes over.
@@ -287,7 +288,7 @@ let mark_locals :=
       let _ := match given with
         | true  -> mark_local g index
         | false -> 0;
-      let place := newest_place b (local_name g index);
+      let place := newest_place g b (local_name g index);
       let _     := store_word g (generate_earlier_base + index * 4) (load_word g place);
       let _     := store_word g place (index + 1);
       mark_locals g b (index + 1) first
