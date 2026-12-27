@@ -8,7 +8,7 @@
 // The functions with a type and no value are operations of chapter 28.
 let env.core.array.(vector)
 let env.core.bool.(bool, false, true)
-let env.core.effect.(attempt, fail, state)
+let env.core.effect.(fail, state)
 let env.core.failure.(oom)
 let env.core.mem.(alloc, mut, ref)
 let env.core.num.(u8, u32, u64)
@@ -56,21 +56,16 @@ let {pub} handle := (
   | opened u32
 )
 
-// Open a file, lend it to the function and close it once that comes back or has no room.
-// So no program forgets that. What the function gives is the answer, and it can tell that
-// a read failed. If it fails in another way, the file stays open.
+// Lend the file to the function and close it on every exit. The answer
+// and any failure belong to the function, even if closing reports an error.
 let {pub} open :
   ref string -> (ref handle -> result a io_error / (fail oom, state, e)) ->
     result a io_error / (fail oom, fs.read, state, e) :=
   | path body -> match open_file path with
     | err cause -> err (named cause)
     | ok number -> (
-      let file   := opened number;
-      let answer := with (attempt oom) (body (ref file));
-      let _      := close_file number;
-      match answer with
-        | ok given -> given
-        | err _    -> fail (oom ())
+      let file := opened number;
+      with (defer (close_file number)) (body (ref file))
     )
 
 let open_file : ref string -> result u32 u32 / fs.read
