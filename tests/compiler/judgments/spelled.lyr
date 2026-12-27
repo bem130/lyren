@@ -180,8 +180,8 @@ let refused_row : u32 -> (bytes, bytes) :=
     | 3 -> ("let target : u8 := true\n", "rejected type@11\n")
     | _ -> ("let target := (\n", "unsupported tree@0\n")
 
-let spelled_line : bytes -> bytes -> bytes -> bytes -> bool :=
-  | dir buffer source expected -> (
+let spelled_line : bytes -> bytes -> bytes -> bytes -> bytes -> bool :=
+  | dir buffer request source expected -> (
     let path  := append_bytes dir "case-spelled";
     let fd    := checked (open_file path 577 384) path;
     let _     := write_part fd source 0 (size source);
@@ -191,7 +191,7 @@ let spelled_line : bytes -> bytes -> bytes -> bytes -> bool :=
     let _     := run dir parse (request_input dir buffer "I" path) image 0;
     let said  := append_bytes dir "case-said";
     let _     := check_image dir buffer "judgments" image said;
-    let _     := settle_image dir buffer "judgments" "T" image said;
+    let _     := settle_image dir buffer "judgments" request image said;
     let line  := alloc 1024;
     let n     := checked (read_file said line) said;
     match n with
@@ -205,7 +205,7 @@ let spelled_from : bytes -> bytes -> u32 -> u32 :=
     | _ -> (
       let (source, expected) := spelled_row row;
       let _ := match row with
-        | _ when spelled_line dir buffer source expected -> 0
+        | _ when spelled_line dir buffer "T" source expected -> 0
         | _ -> (
           let _ := show source;
           fail "request T gives another line"
@@ -213,8 +213,51 @@ let spelled_from : bytes -> bytes -> u32 -> u32 :=
       spelled_from dir buffer (row + 1)
     )
 
+// A square of length 16 fixes n even when the result has no written type.
+// The neighboring length has no witness. A later failure hides earlier uses.
+let check_index_lines : bytes -> bytes -> u32 :=
+  | dir buffer -> (
+    let shape := "let shape := {n @ 0 : nat} -> array u8 (n * n) -> array u8 n\n";
+    let head  := append_bytes shape "let target := | (f : shape) (x : array u8 ";
+    let good  := append_bytes head  "16) -> f x\n";
+    let bad   := append_bytes head  "15) -> f x\n";
+    let line  := "accepted\nuse@110 n@14 = 4\n";
+    let _     := require (spelled_line dir buffer "I" good line) "square witness";
+    let _ := require (spelled_line dir buffer "I" bad "rejected type@112\n") "square";
+    let first := "let first : {n : nat} -> ref (array u32 (n + 1)) -> u32 := ";
+    let xs    := append_bytes first "| xs -> xs[0]\nlet xs : array u32 1 := [5]\n";
+    let ys    := append_bytes xs    "let ys : array u32 3 := [4, 5, 6]\n";
+    let calls := "let main := | () -> first xs + first ys\n";
+    let twice := append_bytes ys calls;
+    let both  := "accepted\nuse@155 n@13 = 0\nuse@166 n@13 = 2\n";
+    let _     := require (spelled_line dir buffer "I" twice both) "two uses";
+    let none  := append_bytes xs   "let ys : array u32 0 := []\n";
+    let later := append_bytes none calls;
+    let error := "rejected type@165\n";
+    require (spelled_line dir buffer "I" later error) "a refusal has no witnesses"
+  )
+
+// Only the later argument gives m, then n * 3 = 12 gives n. A product
+// written in braces keeps its grouping even when its factors are sums.
+let index_products : bytes -> bytes -> u32 :=
+  | dir buffer -> (
+    let shape := "let shape := {n @ 0 : nat} -> {m @ 0 : nat} -> array u8 (n * m) -> ";
+    let types := append_bytes shape "array u8 m -> array u8 n\n";
+    let call  := "let target := | (f : shape) (x : array u8 12) (y : array u8 3) -> ";
+    let unit  := append_bytes types (append_bytes call "f x y\n");
+    let lines := "accepted\nuse@158 m@31 = 3\nuse@158 n@14 = 4\n";
+    let _     := require (spelled_line dir buffer "I" unit lines) "two factors";
+    let f     := "let f : {n : nat} -> u32 -> u32 := | x -> x\n";
+    let head  := "let target : {k : nat} -> u32 -> u32 := | x -> ";
+    let use   := append_bytes head "f {n := (k + 1) * (k + 2)} x\n";
+    let text  := "accepted\nuse@91 n@9 = (k + 1) * (k + 2)\n";
+    require (spelled_line dir buffer "I" (append_bytes f use) text) "sum factors"
+  )
+
 let spelled_types : bytes -> bytes -> bytes :=
   | dir buffer -> (
     let _ := spelled_from dir buffer 0;
+    let _ := check_index_lines dir buffer;
+    let _ := index_products dir buffer;
     "37 types of target are spelled whole, and 24 units give a verdict alone\n"
   )

@@ -221,6 +221,10 @@ can show a differing constant, a term on only one side or a differing
 coefficient even when terms and factors move. It looks up at most one
 product per side, so a later difference can still escape the preview.
 
+In the full dialect, request `I` of the settling filter shows the
+[index at each use](../lyren/elaborate/indices.md#reading-the-index-of-a-use)
+after a unit checks. The two offsets point to the use and the binder.
+
 Ownership, dependent types and effects come first. The
 [roadmap](../lyren/.x/roadmap.md) says in which order they are finished and then
 used in the tools, and [the ticks](../lyren/.x/tests/finish.md) say what has to
