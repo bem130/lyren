@@ -380,6 +380,25 @@ parse_in b (shown_in b x) = ok x
 [many.lyr](../../../tests/next/num/big/many.lyr) compares 2,820 answers with those of
 Python. None of the laws has a proof yet.
 
+## Samples that a test draws
+
+In `env.std.testing.sample` a body is a function of the numbers that `draw` gives it.
+`row` is what a sample drew, and shorter comes before longer, then the lesser number at the
+first difference.
+
+```text
+draw most one <= most, and between first last lies between both, for first <= last
+index n < n, for n > 0
+each n body misses nothing if no sample of the n does
+each n body = seeded 0 n body, and each seed gives the same rows in every run
+the row that is shown misses something, and comes no later than the first one that did
+a row that is shown is one that the body drew, so every value came through its draws
+```
+
+The last two hold for a body that keeps nothing from one run to the next.
+[ranges.lyr](../../../tests/next/testing/ranges.lyr) and
+[smaller.lyr](../../../tests/next/testing/smaller.lyr) test them. None has a proof.
+
 ## Sums and texts of data
 
 `env.std.checksum.crc32` and `env.std.checksum.adler32` have the same names. x and y are

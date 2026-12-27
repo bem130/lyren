@@ -1,0 +1,13 @@
+// The last function stands where a process has the clock. Read whether to ask for the
+// time, and give the last digits of both numbers to the output.
+let main :=
+  | (_ : u32) -> match read 0 with
+    | 4294967295 -> write 45
+    | _ -> (
+      let (seconds, rest) := host_monotonic 0;
+      let _ := write (seconds % 10 + 48);
+      write (rest % 10 + 48)
+    )
+
+let host_monotonic :=
+  | (n : u32) : (u32, u32) -> (n / 0, n)

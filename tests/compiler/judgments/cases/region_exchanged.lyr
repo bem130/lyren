@@ -1,0 +1,16 @@
+// tried runs a function that puts the storage of the arena into an older vector.
+let r := arena 9
+
+let tried : (mut (vector u8) -> () / e) -> mut (vector u8) -> () / e :=
+  | f xs -> f xs
+
+let main :=
+  | () -> (
+    let old : vector u8 := mut (vector.empty_in r ());
+    let () := (
+      let q  := arena 9;
+      let xs := mut (vector.empty_in q ());
+      tried (| (ys : mut (vector u8)) -> mem.swap ys old) xs
+    );
+    vector.len old
+  )

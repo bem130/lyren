@@ -300,6 +300,7 @@ operations/unicode/joining.lyr
 operations/unicode/proofs.lyr
 operations/unicode/ranges.lyr
 operations/unicode/units.lyr
+ownership/allocation/callbacks.lyr
 ownership/allocation/escapes.lyr
 ownership/allocation/owners.lyr
 ownership/allocation/storage.lyr
@@ -384,6 +385,7 @@ ownership/places/inward_loans.lyr
 ownership/places/origins.lyr
 ownership/places/reborrows.lyr
 ownership/places/temporaries.lyr
+ownership/places/told_later.lyr
 ownership/pointers/access.lyr
 ownership/projections/defaults.lyr
 ownership/projections/kept.lyr

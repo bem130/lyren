@@ -1,0 +1,141 @@
+// Laws that hold for every sample: of the division of large integers, of base64, of a
+// heap, and of a deque beside a vector to which the same is done.
+let env.std.cmp.(ordering, words)
+let env.std.deque
+let env.std.encoding.base64
+let env.std.encoding.hex
+let env.std.heap
+let env.std.num.big
+let env.std.testing.(expect, it, missed, note, suite)
+let env.std.testing.sample.(between, draw, each, fill, index, up_to)
+let env.std.vector
+
+let main :=
+  | () -> with suite (
+    with (it "a quotient and a remainder give the number back") (each 1000 divides);
+    with (it "base64 gives the octets back")      (each 1000 encodes);
+    with (it "a heap gives its items in order")   (each 1000 orders);
+    with (it "a deque has the items of a vector") (each 1000 rows)
+  )
+
+let divides : () -> () / draw, missed, note, alloc, fail oom, diverge :=
+  | () -> (
+    let x := some_big ();
+    let y := some_big ();
+    note "${big.shown x} over ${big.shown y}";
+    match with (attempt zero_divisor) (big.over y x) with
+      | err _ -> expect (big.shown y) "0"
+      | ok (whole := q, rest := m) -> (
+        let product := big.times y q;
+        expect (big.shown (big.plus m product)) (big.shown x)
+      )
+  )
+
+// Up to five words behind a small number.
+let some_big : () -> big.big / draw, alloc, fail oom, diverge :=
+  | () -> grown (index 5) (big.of (between (-9) 9))
+
+let grown : u32 -> big.big -> big.big / draw, alloc, fail oom, diverge :=
+  | 0 x -> x
+  | n x -> (
+    let high := big.doubled 64 x;
+    let low  := big.of_u64 (up_to 0xffffffffffffffff);
+    grown (n - 1) (big.plus low high)
+  )
+
+let encodes : () -> () / draw, missed, note, alloc, fail oom, diverge :=
+  | () -> (
+    let r    := arena 100000;
+    let data := mut (vector.empty_in r ());
+    let back := mut (vector.empty_in r ());
+    fill 70 octet data;
+    let form := match index 2 with
+      | 0 -> base64.standard
+      | _ -> base64.url;
+    let text := base64.encode form (vector.view data);
+    note "the text is ${text}";
+    match with (attempt base64.problem) (base64.into form back (string.view text)) with
+      | ok _    -> ()
+      | err why -> note (base64.message why);
+    let hexed := hex.encode hex.lower (vector.view data);
+    expect (hex.encode hex.lower (vector.view back)) hexed
+  )
+
+let octet : () -> u8 / draw :=
+  | () -> u8 (up_to 255 & 255)
+
+// A heap and a vector that a sort puts in order have the same items.
+let orders : () -> () / draw, missed, alloc, fail oom, state, diverge :=
+  | () -> (
+    let r  := arena 100000;
+    let xs := mut (vector.empty_in r ());
+    fill 40 (| () -> index 30) xs;
+    let h := mut (heap.empty_in r);
+    vector.each (| (x : ref u32) -> heap.push least (x + 0) h) xs;
+    vector.sort least xs;
+    vector.each (
+      | (x : ref u32) -> match heap.pop least h with
+        | some y -> expect "${y}"    "${x}"
+        | none   -> expect "nothing" "${x}"
+    ) xs;
+    expect "${heap.size h}" "0"
+  )
+
+let least : ref u32 -> ref u32 -> ordering :=
+  | a b -> words (a + 0) (b + 0)
+
+// Each step pushes or pops at one of the two ends.
+let rows : () -> () / draw, missed, note, alloc, fail oom, state, diverge :=
+  | () -> (
+    let r  := arena 100000;
+    let xs := mut (vector.empty_in r ());
+    let d  := mut (deque.empty_in r);
+    steps (index 60) xs d
+  )
+
+let steps :
+  u32 -> mut (vector u32) -> mut (deque.deque u32) ->
+    () / draw, missed, note, alloc, fail oom, state, diverge :=
+  | 0 xs d -> (
+    expect "${deque.size d}" "${vector.len xs}";
+    same 0 xs d
+  )
+  | n xs d -> (
+    match index 4 with
+      | 0 -> (
+        note "push_back ${n}";
+        let _ := vector.push n xs;
+        deque.push_back n d
+      )
+      | 1 -> (
+        note "push_front ${n}";
+        let _ := vector.push n xs;
+        vector.rotate (vector.len xs - 1) xs;
+        deque.push_front n d
+      )
+      | 2 -> (
+        note "pop_back";
+        alike (deque.pop_back d) (vector.pop xs)
+      )
+      | _ -> (
+        note "pop_front";
+        alike (deque.pop_front d) (vector.remove 0 xs)
+      );
+    steps (n - 1) xs d
+  )
+
+let alike : option u32 -> option u32 -> () / missed :=
+  | a b -> expect (shown a) (shown b)
+
+let shown : option u32 -> string :=
+  | some n -> "${n}"
+  | none   -> "nothing"
+
+let same : u32 -> ref (vector u32) -> ref (deque.deque u32) -> () / missed, diverge :=
+  | i xs d when i < vector.len xs -> (
+    match deque.at i d with
+      | some x -> expect "${x}"    "${xs[i]}"
+      | none   -> expect "nothing" "${xs[i]}";
+    same (i + 1) xs d
+  )
+  | _ _ _ -> ()

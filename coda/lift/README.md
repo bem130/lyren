@@ -47,7 +47,7 @@ function `main` for the entry, `alloc` for the routine that takes memory, and
 | The function of programs of S0 that [multiplies two words](../../lyren/generate/lowering.md) in parts of 16 bits and gives both halves, 92 records | `extend_u` of both, `mul`, `wrap` for the low half, `shr_u` by 32 and `wrap` for the high one |
 | The function of programs of S0 that gives [2 to a power](../../lyren/generate/bits.lyr) below 32 as a factor for each bit of it | `shl` of the literal 1. The function takes the power modulo 32, as `shl` does |
 | A function that only [copies](copies.lyr) bytes or words of a value, a turn for each, behind an `F` | A way in front of the loop with one `copy`, where both parts end inside of the value and no turn reads what one before it wrote. Else the loop runs as it is, a trap included |
-| One of the [twelve functions](#words-of-64-bits) of programs of S0 that compute with the halves of a `u64`, behind an `F` | One instruction for words of 64 bits, with `extend_u`, `shl` by 32 and `or` around its inputs and `wrap` and `shr_u` by 32 behind it. The function has no `enter` and no `leave` |
+| One of the [fourteen functions](#words-of-64-bits) of programs of S0 that compute with the halves of a `u64`, behind an `F` | One instruction for words of 64 bits, with `extend_u`, `shl` by 32 and `or` around its inputs and `wrap` and `shr_u` by 32 behind it. The function has no `enter` and no `leave` |
 | A byte that is stored or written | A `check` that it is less than 256 before it |
 | A word of a sum or a list in the arena | `load32` or `store32` |
 | The two bytes at address 0 that count the free bytes for frames | A room of 64,512 bytes, with `enter N` and `leave N` for a frame of N bytes, and `room` where `slack ()` reads them |
@@ -72,6 +72,7 @@ one first, and calls a function of its
 | Function | Instruction |
 | --- | --- |
 | `wide_sum`, `wide_difference`, `wide_product` | `add`, `sub`, `mul` |
+| `wide_quot`, `wide_rem` | `div_u`, `rem_u`, which trap at a divisor of 0 as the function does |
 | `wide_below`, `wide_same` | `lt_u`, `eq` |
 | `wide_and`, `wide_or`, `wide_xor` | `and`, `or`, `xor` |
 | `wide_up`, `wide_down` | `shl`, `shr_u`, whose count is modulo 64 as in the function |
@@ -81,7 +82,10 @@ The ways through one of them run different numbers of records, and the instructi
 counts none. So only a module without a budget has them, which is one behind an `F`. A
 function that differs in one record stays what it is, as
 [halves.lyr](../../tests/compiler/coda/lift/programs/halves.lyr) shows for each of the
-twelve. [`fold`](../graph/shorter.md#halves-of-a-word) then takes the halves away
+others. The two of the division go through twelve more, and
+[shapes.lyr](shapes.lyr) has the records of all of these as texts. If one of them is not
+as it stands there, the division stays, too, as
+[quotients.lyr](../../tests/compiler/coda/lift/programs/quotients.lyr) shows. [`fold`](../graph/shorter.md#halves-of-a-word) then takes the halves away
 wherever one instruction hands its result to the next one.
 
 ## Processes
@@ -89,12 +93,18 @@ wherever one instruction hands its result to the next one.
 The image of a program that calls the system has a
 [table](../../lyren/compiler/backends/native/process_table.lyr) in front, with the first
 record of each import. An import has a body that traps, and a linker puts its own code
-there. The lifter writes a function for the two that a module can do:
+there. The lifter writes a function for the three that a module can do:
 
 | Import | In the module |
 | --- | --- |
 | 4, `process_exit` | `stop` |
 | 8, `host_write` | Two checks that the bytes are inside of the value, and `send` |
+| 15, `host_monotonic` | A call of `clock_gettime`, which the module [imports](../graph/imports.md) as `["linux",228]`, a `check` that it gave 0, and two `load32` |
+
+The number 228 is that of Linux on x86-64, the one system whose process linker has a
+lowerer beside it. Another target refuses a module with this import. One of a program
+that never asks for the time has no import. The system writes the time to addresses 16
+to 31, where the image has frames and a module has nothing.
 
 It looks through all calls first and refuses a program that uses another import. One that
 only has it in the table is fine, as each generated program has all of them there.
@@ -152,6 +162,7 @@ module can stand before it.
 | [functions.lyr](functions.lyr) | Finds the functions, their inputs and their results |
 | [body.lyr](body.lyr) | Walks through a function, once to find joins and segments, and once to write |
 | [copies.lyr](copies.lyr) | Finds the functions that only copy, and writes their way without a loop |
+| [shapes.lyr](shapes.lyr) | The records of functions that call each other, as texts, for the division of words of 64 bits |
 | [wide.lyr](wide.lyr) | Finds the functions that compute with [words of 64 bits](#words-of-64-bits), and writes their instruction |
 | [joins.lyr](joins.lyr) | The places where ways meet |
 | [values.lyr](values.lyr) | What stands in the slots and on the stack |

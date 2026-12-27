@@ -275,6 +275,18 @@ rechecked_others_2 | rechecked | 100 others 1 65529 | trap
 rechecked_copies_1 | rechecked | 100 copies 65529 | trap
 rechecked_copies_2 | rechecked | 100 copies 65528 | return 0
 rechecked_wide | rechecked | 100 wide 100 | return 104
+rechecked_items_1 | rechecked | 100 items 16378 | return 0
+rechecked_items_2 | rechecked | 100 items 16379 | trap
+rechecked_items_3 | rechecked | 100 items 1073741821 | return 0
+rechecked_items_4 | rechecked | 100 items 1073741820 | trap
+rechecked_nested_1 | rechecked | 100 nested 16381 | return 0
+rechecked_nested_2 | rechecked | 100 nested 16382 | trap
+rechecked_nested_3 | rechecked | 100 nested -1 | trap
+rechecked_scales_1 | rechecked | 100 scales 8191 | return 0
+rechecked_scales_2 | rechecked | 100 scales 8192 | trap
+rechecked_factors_1 | rechecked | 100 factors 65532 1 | trap
+rechecked_factors_2 | rechecked | 100 factors 3 1431655765 | trap
+rechecked_factors_3 | rechecked | 100 factors 65531 1 | return 0
 memory_top | top | 100 across16 | inconclusive room
 embedded_ten_of_light | measured | 200 ten_of_light 1 | return 1410065408
 embedded_four_of_eleven | measured | 200 four_of_eleven 1 | return 14641

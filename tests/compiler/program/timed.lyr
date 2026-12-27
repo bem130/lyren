@@ -1,0 +1,25 @@
+// A program that reads the clock goes through Coda, too. The clock never goes back, its
+// nanoseconds stay below a second, and work between two looks at it takes some of them.
+let take_time : () -> (u32, u32) / clock
+
+let main : () -> (u32, u32) / clock, diverge, log :=
+  | () -> (
+    let start  := take_time ();
+    let sum    := turned 2000000 1;
+    let middle := take_time ();
+    let end    := take_time ();
+    log "${sum}";
+    (later start middle, later middle end + 2 * later end middle)
+  )
+
+let turned : u32 -> u32 -> u32 / diverge :=
+  | 0 x -> x
+  | n x -> turned (n - 1) (x * 5 + n)
+
+// 1 if the second time is behind the first one, 0 if they are the same or it is before
+// that, and 9 if one of them is no time.
+let later : (u32, u32) -> (u32, u32) -> u32 :=
+  | (_, part) (_, rest) when 999999999 < part ∨ 999999999 < rest -> 9
+  | (now, _) (then, _) when now < then -> 1
+  | (now, part) (then, rest) when (now = then) ∧ part < rest -> 1
+  | _ _ -> 0

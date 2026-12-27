@@ -1,0 +1,98 @@
+// MEM.PLACE - 21, places whose type a later use tells
+
+// A call puts an item into the row, and that tells what the row holds.
+let row_told := (
+  id := "MEM.PLACE.120",
+  source := raw """
+    let row := | a -> (items : vector a,)
+
+    let empty_in : provider -> row a :=
+      | p -> row (items := vector.empty_in p (),)
+
+    let add : a -> mut {r} (row a) -> () / alloc, state r :=
+      | x xs -> (
+        vector.push x xs.items;
+        ()
+      )
+
+    let main :=
+      | () -> (
+        let r  := arena 100;
+        let xs := mut (empty_in r);
+        add (u8 4) xs;
+        add 5 xs;
+        (vector.len xs.items, xs.items[1])
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "(2, 5)", native := pass),
+)
+
+// The exchange gives both places one type, and the second one tells it.
+let pair_told := (
+  id := "MEM.PLACE.121",
+  source := raw """
+    let kept := | a -> (first : option a, more : u32)
+
+    let kept_none : u32 -> kept a :=
+      | n -> kept (first := none, more := n)
+
+    let tells : a -> mut (kept a) -> () :=
+      | _ _ -> ()
+
+    let main :=
+      | () -> (
+        let x := mut (kept_none 3);
+        let y := mut (kept_none 4);
+        mem.swap x y;
+        tells (u8 1) y;
+        (x.more, y.more)
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "(4, 3)", native := pass),
+)
+
+// The call may store the loan of n, which ends before the place does.
+let loan_told := (
+  id := "MEM.PLACE.122",
+  source := raw """
+    let kept := | a -> (first : option a, more : u32)
+
+    let kept_none : u32 -> kept a :=
+      | n -> kept (first := none, more := n)
+
+    let look : ref a -> ref a :=
+      | x -> x
+
+    let tells : a -> mut (kept a) -> () / state :=
+      | _ _ -> ()
+
+    let main :=
+      | () -> (
+        let x := mut (kept_none 3);
+        (
+          let n := u32 5;
+          tells (look n) x;
+          ()
+        );
+        x.more
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := escaping_loan,
+    at := (line := 17, text := "(look n)"),
+    message := "x may keep the loan of n, which ends first.",
+  ),
+)

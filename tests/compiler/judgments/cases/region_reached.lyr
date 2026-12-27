@@ -1,0 +1,14 @@
+// No input of the function has room for a box, but it gives the older cell.
+let put_in : (() -> cell (option (box u32)) / e) -> box u32 -> () / e, state :=
+  | f b -> cell.set (f ()) (some b)
+
+let main :=
+  | () -> (
+    let c := cell none;
+    let () := (
+      let q := arena 9;
+      let b := with (alloc q) (box (u32 3));
+      put_in (| () -> c) b
+    );
+    2
+  )

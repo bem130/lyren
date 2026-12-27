@@ -1,0 +1,6 @@
+// row callback_product: the pair names no letter, and the last argument tells what n is.
+let apart : ((u8, u8) -> a -> b / e) -> (u8, u8) -> a -> b / e :=
+  | f pair last -> f pair last
+
+let main :=
+  | () -> apart (| (x, y) n -> x + y + n) (1, 2) (u8 39)

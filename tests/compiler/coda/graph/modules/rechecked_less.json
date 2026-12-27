@@ -1,4 +1,4 @@
-{"version":1,"memory":1,"room":100,"exports":["row","fill_row","stricter","at_literal","gives_back","halves","negative","again","in_arms","lower","tells","reads","pays","takes","same","asks","divides","loose","elsewhere","counted","high","apart","others","copies","wide"],"functions":[
+{"version":1,"memory":1,"room":100,"exports":["row","fill_row","stricter","at_literal","gives_back","halves","negative","again","in_arms","lower","tells","reads","pays","takes","same","asks","divides","loose","elsewhere","counted","high","apart","others","copies","wide","items","nested","scales","factors"],"functions":[
   {"name":"row","results":["i32"],"blocks":[
     {"args":["i32"],"body":[["const","i32",65533],["const","i32",65525],["lt_u",0,2],["check",3],["load32",0],["const","i32",4],["add",0,5],["const","i32",65533],["lt_u",6,7],["load32",6],["add",4,9],["const","i32",8],["add",0,11],["const","i32",65533],["lt_u",12,13],["load32",12],["add",10,15]],"end":["return",16]}
   ]},
@@ -78,5 +78,17 @@
   ]},
   {"name":"wide","results":["i32"],"blocks":[
     {"args":["i32"],"body":[["extend_u",0],["const","i64",100,1],["lt_u",1,2],["check",3],["const","i64",4,0],["add",1,4],["lt_u",5,2],["check",6],["wrap",5]],"end":["return",7]}
+  ]},
+  {"name":"items","results":["i32"],"blocks":[
+    {"args":["i32"],"body":[["const","i32",4],["const","i32",3],["add",0,2],["mul",3,1],["const","i32",65533],["const","i32",65525],["lt_u",4,6],["check",7],["load32",4],["const","i32",5],["add",9,0],["mul",1,10],["const","i32",65533],["lt_u",11,12],["load32",11],["mul",0,1],["const","i32",12],["add",15,16],["load8",17],["add",8,14],["add",19,18]],"end":["return",20]}
+  ]},
+  {"name":"nested","results":["i32"],"blocks":[
+    {"args":["i32"],"body":[["const","i32",2],["mul",0,1],["mul",2,1],["const","i32",65533],["const","i32",65527],["lt_u",3,5],["check",6],["load32",3],["const","i32",3],["add",2,8],["mul",9,1],["const","i32",65533],["lt_u",10,11],["load32",10],["add",7,13]],"end":["return",14]}
+  ]},
+  {"name":"scales","results":["i32"],"blocks":[
+    {"args":["i32"],"body":[["const","i32",4],["mul",0,1],["const","i32",65533],["lt_u",2,3],["check",4],["load32",2],["const","i32",8],["mul",0,6],["const","i32",65533],["lt_u",7,8],["check",9],["load32",7],["add",5,10]],"end":["return",11]}
+  ]},
+  {"name":"factors","results":["i32"],"blocks":[
+    {"args":["i32","i32"],"body":[["mul",0,1],["const","i32",65533],["lt_u",2,3],["check",4],["load32",2],["const","i32",1],["add",0,6],["mul",7,1],["const","i32",65533],["lt_u",8,9],["check",10],["load32",8],["add",5,11]],"end":["return",12]}
   ]}
 ]}

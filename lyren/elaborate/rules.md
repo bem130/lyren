@@ -626,9 +626,9 @@ of a `mut` input, `ptr.from_mut x`, a range `mut xs[a..b]`, `xs[i] := e;` and th
   `set (id x) 7` lends `x`. So it does into a block and each arm of a match, whose loan
   may be of any arm's place. `let q : mut u32 := x;` lends `x` too, but no tuple does yet.
 - The value may be a number, a truth value, a text, a product, a record, a sum, an
-  option, a result, a cell, a box, an atomic cell, an owner of a nominal type, an
-  array, a vector or a [function](updates.md#functions-in-a-place). It may hold no loan,
-  for a write could store another one there, which nothing follows yet.
+  option, a result, a cell, a box, an atomic cell, an owner of a nominal type, an array,
+  a vector or a [function](updates.md#functions-in-a-place), and its type may be
+  [told later](updates.md#types-told-later). It may hold no loan, which a write could store.
 - Unsupported are a place for a future, a task, a provider or a value of a type
   parameter, and `mut p.0`. `ptr.write` through `ptr.from_mut x` changes a number or
   a truth value, and other types only pass the checker.

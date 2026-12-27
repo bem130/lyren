@@ -628,3 +628,29 @@ those now. No test had passes behind a group that was undone.
 
 One idea did not pay. The front of a function up to its first change could be copied as it
 is, but only a fifth of the code stands there.
+
+## Where functions begin · 2026-12-27
+
+The machine is the one above. After [`checks`](../../coda/graph/checks.md#one-check-for-two)
+had learned products, three programs that lost instructions took 3 to 6 percent longer.
+`search` had the same instructions one by one, only 72 bytes further in front, since a
+function before its loop got shorter. The processor takes code in pieces of 32 bytes, so a
+loop is faster or slower by where it stands. Now each function [begins at a multiple of
+32](../../coda/arch/x64/README.md#places-of-code), and what happens to its loops depends on
+nothing in front of it. The shortest of 5 runs in turn, in milliseconds, with the compiler
+of `6e5eaa10`, with the changes of [the library](performance.md#tests-that-draw-values--2026-12-27)
+and with those and the new places:
+
+| Program | Before | Changed code | New places |
+| --- | ---: | ---: | ---: |
+| `search` | 224 | 237 | 222 |
+| `stable` | 219 | 231 | 226 |
+| `documents` | 286 | 298 | 285 |
+| `rows` | 315 | 324 | 309 |
+| `timers` | 200 | 209 | 197 |
+| `letters` | 188 | 187 | 178 |
+| `lines` | 137 | 139 | 140 |
+
+`stable` and `lines` still take 2 to 3 percent longer than before, with as many
+instructions and with 3 percent fewer. A loop deep in a long function can stand badly as before. The tools of
+the workspace have 10.9 MB and get 2.1 percent larger, and `optimize` takes as long.

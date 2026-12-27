@@ -70,6 +70,7 @@ let start :=
     let _ := image.memory b / 65536 |> text.decimal;
     let _ := text.show ",\"room\":";
     let _ := text.decimal runtime.frame_bytes;
+    let _ := imports.asked_for b;
     let _ := text.show ",\"exports\":[\"main\"],\"functions\":[\n";
     let _ := text.show "  {\"name\":\"main\",\"results\":[],\"blocks\":[\n";
     let _ := text.show "    {\"args\":[],\"body\":[";

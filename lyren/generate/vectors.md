@@ -171,8 +171,8 @@ local provider is a fault while a vector that it serves lives, see
 - `mem.swap` and `mem.replace` of `xs[i]` where the element takes no storage though its
   value has words, as `fin 1`, and a function that gives a loan of `xs[i]` back.
 - `main` cannot give a vector.
-- A generic function takes no vector whose elements nothing told before the call, as
-  `count (vector.empty_in r ())`.
+- A generic function takes no vector whose elements neither what comes before the call
+  nor an earlier argument told, as `count (vector.empty_in r ())`.
 - What the checker does not read: `reserve`, `try_push`, `fixed`,
   `spare`, `write`, `put`, `finish` and `collect_in`.
 

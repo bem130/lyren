@@ -213,9 +213,9 @@ let count_input :=
       | _ when opposite (is_arrow e own) -> 0
       | _ when own = stated              -> 0
       | _                                -> set_runs e own asked;
-    match capture_floor e with
-      | 0 -> mark_inputs e word mark
-      | _ -> mark_inputs e (word + clause_input) mark
+    match may_capture e with
+      | false -> mark_inputs e word mark
+      | true  -> mark_inputs e (word + clause_input) mark
   )
 
 let mark_inputs :=

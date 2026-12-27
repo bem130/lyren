@@ -1,0 +1,37 @@
+// 1,000,000 samples of a row of at most 20 numbers, turned round twice, and as many of
+// two numbers.
+let env.std.testing.(it, missed, note, suite)
+let env.std.testing.sample.(draw, each, fill, up_to)
+let env.std.vector
+
+let main :=
+  | () -> with suite (
+    with (it "a row turned round twice") (each 1000000 turns);
+    with (it "the order of two numbers") (each 1000000 adds)
+  )
+
+let turns : () -> () / draw, missed, alloc, fail oom, state, diverge :=
+  | () -> (
+    let r  := arena 100;
+    let xs := mut (vector.empty_in r ());
+    fill 20 (| () -> up_to 1000) xs;
+    let before := digest 0 0 xs;
+    vector.reverse xs;
+    vector.reverse xs;
+    match digest 0 0 xs with
+      | after when after = before -> ()
+      | after -> missed ("${after}", "${before}")
+  )
+
+let digest : u32 -> u64 -> ref (vector u64) -> u64 / diverge :=
+  | i sum xs when i < vector.len xs -> digest (i + 1) (sum * 31 + xs[i]) xs
+  | _ sum _ -> sum
+
+let adds : () -> () / draw, missed :=
+  | () -> (
+    let a := up_to 0xffffffffffffffff;
+    let b := up_to 0xffffffffffffffff;
+    match a + b with
+      | sum when sum = b + a -> ()
+      | sum -> missed ("${sum}", "${b + a}")
+  )

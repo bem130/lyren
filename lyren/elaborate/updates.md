@@ -119,6 +119,15 @@ function that calls `f` lends it.
 - The evaluator runs all of these. The generator writes a record with a function if an
   owner stands beside it, and says unsupported for the rest.
 
+## Types told later
+
+`let h := mut (heap.empty_in r);` leaves the type of an item open, and a
+`heap.push order (u32 3) h;` further on tells it. So whether the value may hold a loan is
+asked again where the place ends, by [places.lyr](places.lyr). If it may, or if nothing has
+told the type by then, the place is unsupported. A call on the way that may store a
+loan which ends first is an ownership error there, see
+[told_later.lyr](../.x/tests/ownership/places/told_later.lyr).
+
 ## Writes in a function value
 
 `| n -> (x := n;)` and `future (x := 5;)` may write a place around them. By [chapter

@@ -22,7 +22,7 @@ Read on 2026-12-26: the standard library of go1.27.5, `core`, `alloc` and `std` 
 | 5 | [`deque`](next/deque.md) | `container/ring` | `VecDeque` | `deque` | The [queue](next/queue.md) makes a cell for each item and takes from one end alone | done |
 | 6 | [`checksum`](next/checksum.md), [`encoding.base64`](next/encoding.md#base64), [`encoding.csv`](next/csv.md), [`encoding.json`](next/json.md) | `encoding/...`, `hash/crc32` | none | `encoding/...`, `json` | Programs trade data with others | done |
 | 7 | [`num.big`](next/big.md) | `math/big` | none | `bigint` | [Exact numbers](next/exact.md) stop at 128 bits | done |
-| 8 | `testing.sample`, `testing.bench` | `testing/quick`, `testing.B` | none | `quickcheck`, `bench` | The programs that measure the steps above keep their own clocks | next |
+| 8 | [`testing.sample`](next/sample.md), [`testing.bench`](next/bench.md) | `testing/quick`, `testing.B` | none | `quickcheck`, `bench` | The programs that measure the steps above keep their own clocks | done |
 
 What the three have and `lyren/std` has too: options and results, orders, lists, sets and
 maps in order, queues, texts with `split`, `trim` and `replace`, reading and writing of
@@ -40,25 +40,27 @@ in brackets the median, in milliseconds.
 
 | Program | Lyren | Go | Rust | MoonBit |
 | --- | ---: | ---: | ---: | ---: |
-| `sort`: `sort_unstable` of 1,000,000 numbers | 175.6 (176.5) | 150.6 (165.0) | 19.5 (20.2) | 105.2 (105.7) |
-| `stable`: `sort` of 500,000 records by a key | 215.1 (220.5) | 153.0 (165.0) | 9.8 (10.2) | 95.3 (98.2) |
-| `search`: 2,000,000 searches in 100,000 numbers | 224.0 (226.7) | 227.4 (229.5) | 33.1 (33.5) | 257.8 (258.9) |
-| `sweep`: `retain`, `reverse`, `rotate` and `dedup` of 3,000,000 numbers | 63.1 (63.5) | 112.0 (158.0) | 21.5 (22.6) | 33.5 (34.2) |
-| `tally`: 4,000,000 counts of 500,000 numbers in a map, then looks and removals | 322.3 (324.4) | 236.5 (238.7) | 158.2 (170.1) | 265.2 (267.1) |
-| `names`: 3,000,000 looks for texts in a map of 200,000 | 591.6 (646.5) | 293.8 (317.6) | 371.9 (511.6) | 463.9 (545.5) |
-| `lines`: a text of 1,500,000 lines of words and a number | 131.2 (133.3) | 400.4 (507.9) | 44.2 (44.4) | 195.2 (198.6) |
-| `timers`: 2,000,000 times the first of 100,000 numbers out of a heap and a later one in | 202.1 (203.4) | 404.8 (409.1) | 93.7 (95.4) | 674.3 (679.0) |
-| `window`: the greatest of each 1,000 neighbors among 4,000,000 numbers, then 4,000,000 times the first of 100,000 to the end | 130.1 (130.4) | 50.6 (51.3) | 45.1 (45.3) | 96.1 (96.9) |
-| `sums`: the CRC-32 and the Adler-32 of 64,000,000 bytes | 134.7 (135.2) | 29.6 (29.9) | 159.3 (160.0) | 166.4 (167.6) |
-| `letters`: 3,000,000 bytes as Base64 and back, 16 times | 186.0 (186.6) | 77.1 (81.6) | | 926.0 (932.9) |
-| `rows`: a CSV table of 500,000 rows with five cells, written and read | 309.2 (311.8) | 262.1 (366.3) | | 310.9 (316.3) |
-| `documents`: a JSON text of 100,000 objects, read, added up and written again | 276.5 (281.2) | 532.9 (587.3) | | 230.0 (239.3) |
-| `digits`: the first 3,000 digits of pi, on numbers of up to 50,000 bits | 515.9 (518.5) | 151.4 (154.0) | | 126.0 (126.4) |
-| `powers`: 3^200,000 as a decimal text and back, then 24 powers of numbers of 2,048 bits, divided by a third one | 329.9 (330.1) | 28.2 (29.2) | | 55.6 (55.9) |
+| `sort`: `sort_unstable` of 1,000,000 numbers | 177.6 (178.6) | 144.4 (161.9) | 19.6 (20.4) | 105.8 (106.9) |
+| `stable`: `sort` of 500,000 records by a key | 228.2 (229.4) | 146.7 (164.8) | 10.5 (10.9) | 99.7 (102.7) |
+| `search`: 2,000,000 searches in 100,000 numbers | 221.9 (224.5) | 227.6 (232.7) | 33.4 (33.5) | 257.4 (259.8) |
+| `sweep`: `retain`, `reverse`, `rotate` and `dedup` of 3,000,000 numbers | 65.2 (66.8) | 122.1 (161.3) | 22.2 (23.2) | 35.3 (35.7) |
+| `tally`: 4,000,000 counts of 500,000 numbers in a map, then looks and removals | 330.4 (341.7) | 249.8 (252.7) | 167.9 (186.1) | 275.1 (300.8) |
+| `names`: 3,000,000 looks for texts in a map of 200,000 | 733.2 (840.1) | 340.9 (411.5) | 557.1 (712.7) | 591.6 (628.5) |
+| `lines`: a text of 1,500,000 lines of words and a number | 139.6 (144.1) | 386.6 (459.2) | 45.4 (46.8) | 199.1 (205.5) |
+| `timers`: 2,000,000 times the first of 100,000 numbers out of a heap and a later one in | 197.6 (199.2) | 408.0 (423.3) | 93.8 (96.9) | 678.1 (689.6) |
+| `window`: the greatest of each 1,000 neighbors among 4,000,000 numbers, then 4,000,000 times the first of 100,000 to the end | 128.9 (129.8) | 49.9 (51.1) | 45.0 (45.4) | 96.1 (97.4) |
+| `sums`: the CRC-32 and the Adler-32 of 64,000,000 bytes | 132.7 (133.9) | 28.9 (29.8) | 159.3 (160.5) | 167.2 (170.3) |
+| `letters`: 3,000,000 bytes as Base64 and back, 16 times | 180.9 (181.7) | 80.5 (87.1) | | 946.7 (968.7) |
+| `rows`: a CSV table of 500,000 rows with five cells, written and read | 307.2 (308.4) | 278.0 (345.4) | | 321.6 (331.1) |
+| `documents`: a JSON text of 100,000 objects, read, added up and written again | 277.4 (282.5) | 502.8 (549.6) | | 243.5 (251.1) |
+| `digits`: the first 3,000 digits of pi, on numbers of up to 50,000 bits | 516.1 (520.1) | 150.6 (159.1) | | 126.0 (126.6) |
+| `powers`: 3^200,000 as a decimal text and back, then 24 powers of numbers of 2,048 bits, divided by a third one | 328.6 (329.8) | 27.5 (28.7) | | 55.7 (55.9) |
+| `samples`: 1,000,000 rows of up to 20 numbers that a test draws, then 1,000,000 pairs | 547.3 (553.1) | 605.9 (639.2) | | 418.7 (424.3) |
 
-The library of Rust has no checksums, no encodings and no long numbers, and that of
-MoonBit no checksums.
-Their `sums` are loops with a table of 256 numbers.
+The library of Rust has no checksums, no encodings, no long numbers and no samples, and
+that of MoonBit no checksums. Their `sums` are loops with a table of 256 numbers. The
+machine is a shared one. `names` waits for the memory most of all, and took 16 to 50
+percent longer in each of the four than in the table of step 7.
 
 Before step 1 the first four took 1,409, 2,153, 2,297 and 276 ms. The reports on
 [step 1](../../.x/bench/performance.md#a-vector-in-place--2026-12-26),
@@ -66,8 +68,10 @@ Before step 1 the first four took 1,409, 2,153, 2,297 and 276 ms. The reports on
 [step 3](../../.x/bench/performance.md#a-text-that-grows--2026-12-26),
 [step 4](../../.x/bench/optimizer.md#the-first-of-many--2026-12-26),
 [step 5](../../.x/bench/optimizer.md#a-row-with-two-ends--2026-12-26),
-[step 6](../../.x/bench/optimizer.md#data-for-others--2026-12-26) and
-[step 7](../../.x/bench/optimizer.md#words-of-64-bits--2026-12-27) say what changed.
+[step 6](../../.x/bench/optimizer.md#data-for-others--2026-12-26),
+[step 7](../../.x/bench/optimizer.md#words-of-64-bits--2026-12-27) and
+[step 8](../../.x/bench/performance.md#tests-that-draw-values--2026-12-27) say what
+changed.
 
 What is left, in the order of what it costs:
 
@@ -93,6 +97,11 @@ What is left, in the order of what it costs:
 - A number from a table takes a shift, an addition and a load, where the processor has one
   instruction for all three. `sums` reads eight of them for each four bytes. Go has the
   processor multiply polynomials there.
+- A program that reads a file or its arguments goes [without the
+  passes](../generate/program.md) of Coda, since the lifter knows no more of the system
+  than to write, to end and to ask for the time. Its own work takes two to six times as long.
+- `draw` is an operation, so each number of a sample goes to a handler and back, through
+  a call of a function that nobody knows before the program runs.
 - A hash of a text asks for each byte by its number, and each of these calls looks up where
   the text stands and how long it is.
 
@@ -120,6 +129,10 @@ What is left, in the order of what it costs:
 - **A text with a hole as a `str`.** `parse "${n}"` is unsupported where `parse` takes a
   `str`, since nothing would own the text. A `let` gives it a name, and `string.view` lends
   it.
+- **A value that has to be made.** Nothing takes a value of any type and keeps the compiler
+  from leaving out the work behind it. So `bench.run` wants a `u64` that depends on the work.
+- **An end to one case.** A `missed` returns to the test that said it. A test that goes on
+  misses more, and `sample` runs each body to its end.
 - **Long programs.** A unit has at most 32,760 [nodes](../syntax/README.md#limits-and-cost),
   and `json` with all that it imports had 30,600. Since step 6 a long unit goes
   [without what it does not name](../build/next.md#modules-and-files).

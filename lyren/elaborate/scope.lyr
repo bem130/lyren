@@ -437,6 +437,12 @@ let scope_floor :=
 let capture_floor :=
   | (e : bytes) : u32 -> load_half e 88
 
+// Whether a clause value or a future around the place that is checked has bindings to
+// capture. The check of a declaration may start within that of another one, whose
+// bindings are none of these.
+let may_capture :=
+  | (e : bytes) : bool -> scope_floor e < capture_floor e
+
 // Start the body of a clause value or a future, which captures every
 // binding made so far and is in no scope of tasks yet, and return what to
 // restore.

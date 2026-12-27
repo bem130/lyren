@@ -128,15 +128,21 @@ let overload_asks :=
 // parts of a product that takes it apart write theirs or not.
 let input_asks :=
   | (b e : bytes) (ty pattern letter : u32) : bool -> (
-    let t      := resolve e ty;
-    let domain := resolve e (type_first e t);
+    let t := resolve e ty;
     match true with
       | _ when pattern = 0 -> false
       | _ when opposite (type_kind e t = type_arrow) -> false
       | _ when opposite (elaborate_step e 0)         -> false
       | _ when 0 < input_type b pattern ->
         input_asks b e (type_second e t) (next_sibling b pattern) letter
-      | _ when domain = letter -> true
-      | _ when type_kind e domain = type_product -> holds e domain letter
+      | _ when letter_input e (type_first e t) letter -> true
       | _ -> input_asks b e (type_second e t) (next_sibling b pattern) letter
+  )
+
+let letter_input :=
+  | (e : bytes) (ty letter : u32) : bool -> (
+    let domain := resolve e ty;
+    match type_kind e domain = type_product with
+      | true  -> holds e domain letter
+      | false -> domain = letter
   )

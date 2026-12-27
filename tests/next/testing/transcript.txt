@@ -51,3 +51,87 @@ FAIL wrong
 ok right again
 value "+-+"
 [0]
+$ exec --native ranges.lyr
+ok a number is at most the bound
+ok a number lies between two
+ok a place exists
+ok a character is one of Unicode
+ok a row has at most so many items
+ok a seed tells the samples
+6 passed
+[0]
+$ exec --native samples.lyr
+ok a quotient and a remainder give the number back
+ok base64 gives the octets back
+ok a heap gives its items in order
+ok a deque has the items of a vector
+4 passed
+[0]
+$ exec smaller.lyr
+FAIL a number stays below 1000
+  sample 1 of 1000 drew 1000
+  expected less than 1000, found 1000
+FAIL a number stays below 10
+  sample 1 of 1000 drew 19
+  expected less than 10, found 10
+FAIL two numbers make 150 at most
+  sample 2 of 1000 drew 83, 68
+  the numbers are 83 and 68
+  expected 150 at most, found 151
+FAIL no number is larger than the one before
+  sample 1 of 1000 drew 1, 0, 1, 1, 0
+  expected no larger one, found 1 behind 0
+FAIL no text has a capital letter
+  sample 12 of 1000 drew 1, 0, 59, 0
+  expected small ones, found letter 1 of them at 0
+FAIL one of three switches is off
+  sample 5 of 1000 drew 1, 1, 1
+  expected one that is off, found all are on
+FAIL a number is even
+  sample 1 of 1000 drew 1
+  expected an even one, found 1
+FAIL a sample tells all that happens
+  sample 3 of 1000 drew nothing
+  expected the same each time, found nothing wrong when it ran again
+that ran 4 times
+0 passed, 8 failed
+[1]
+$ exec --native smaller.lyr
+FAIL a number stays below 1000
+  sample 1 of 1000 drew 1000
+  expected less than 1000, found 1000
+FAIL a number stays below 10
+  sample 1 of 1000 drew 19
+  expected less than 10, found 10
+FAIL two numbers make 150 at most
+  sample 2 of 1000 drew 83, 68
+  the numbers are 83 and 68
+  expected 150 at most, found 151
+FAIL no number is larger than the one before
+  sample 1 of 1000 drew 1, 0, 1, 1, 0
+  expected no larger one, found 1 behind 0
+FAIL no text has a capital letter
+  sample 12 of 1000 drew 1, 0, 59, 0
+  expected small ones, found letter 1 of them at 0
+FAIL one of three switches is off
+  sample 5 of 1000 drew 1, 1, 1
+  expected one that is off, found all are on
+FAIL a number is even
+  sample 1 of 1000 drew 1
+  expected an even one, found 1
+FAIL a sample tells all that happens
+  sample 3 of 1000 drew nothing
+  expected the same each time, found nothing wrong when it ran again
+that ran 4 times
+0 passed, 8 failed
+[1]
+$ exec --native timings.lyr
+ok a round has runs for 5 ms
+ok a long run is a round
+ok five rounds at least
+ok most rounds take longer
+ok units
+1.23 µs (1.23 µs)  48 x 5082  work
+ok a line
+6 passed
+[0]

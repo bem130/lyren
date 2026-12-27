@@ -9,10 +9,12 @@ Each program here makes its input itself, does its work with
 [env.std.heap](../../../lyren/std/next/heap.md),
 [env.std.deque](../../../lyren/std/next/deque.md),
 [env.std.checksum](../../../lyren/std/next/checksum.md),
-[env.std.encoding](../../../lyren/std/next/encoding.md) or
-[env.std.num.big](../../../lyren/std/next/big.md) and prints a line that depends on
-every item. The report times them, alone or beside the same programs in three other languages. It
-stops if two programs of one name print different lines.
+[env.std.encoding](../../../lyren/std/next/encoding.md),
+[env.std.num.big](../../../lyren/std/next/big.md) or
+[env.std.testing.sample](../../../lyren/std/next/sample.md) and prints a line that depends
+on every item. The report times them, alone or beside the same programs in three other languages. It
+stops if two programs of one name print different lines. The numbers of `samples` are the ones that each library draws, so
+its line only says that all of them passed.
 
 | Program | Work | Lyren | Go | Rust | MoonBit |
 | --- | --- | --- | --- | --- | --- |
@@ -31,6 +33,7 @@ stops if two programs of one name print different lines.
 | `documents` | A JSON text of 100,000 objects as a value, the sum of a number in each, and the value as a text | `json.parse`, `json.member`, `json.encode` | `encoding/json` | | `json` |
 | `digits` | The first 3,000 digits of pi by the series of Gibbons, on numbers that grow to 50,000 bits | `times`, `plus`, `less`, `over` | `math/big` | | `bigint` |
 | `powers` | 3^200,000 as a decimal text and back, then 24 powers of a number of 2,048 bits, each divided by a third number | `power`, `shown`, `parse`, `power_in` | `math/big` | | `bigint` |
+| `samples` | 1,000,000 rows of up to 20 numbers that a test draws and turns round twice, then 1,000,000 pairs of numbers | `sample.each`, `sample.fill`, `sample.draw` | `testing/quick` | | `quickcheck` |
 
 All take the order or the test as a function, as programs with records do, and the
 maps of the other three hash as they do by default. Run the report
@@ -69,8 +72,9 @@ The reports tell what changed it for
 [texts](../performance.md#a-text-that-grows--2026-12-26), for
 [heaps](../optimizer.md#the-first-of-many--2026-12-26), for
 [deques](../optimizer.md#a-row-with-two-ends--2026-12-26), for
-[checksums and encodings](../optimizer.md#data-for-others--2026-12-26) and for
-[long numbers](../optimizer.md#words-of-64-bits--2026-12-27).
+[checksums and encodings](../optimizer.md#data-for-others--2026-12-26), for
+[long numbers](../optimizer.md#words-of-64-bits--2026-12-27) and for
+[tests](../performance.md#tests-that-draw-values--2026-12-27).
 
 To add a program write it here and put its name into `program_name` in
 [report.lyr](report.lyr).

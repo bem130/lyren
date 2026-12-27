@@ -32,7 +32,9 @@ lines copy apart, over each other in both directions, up to the end and past it.
 become one instruction each in such a module, and twelve that do not. The suite counts
 the instructions that split a number of 64 bits and those that join one. The lines of
 `runs.txt` have a carry and none, counts from 0 to 72, and places up to the end of the
-value and past it.
+value and past it. [quotients.lyr](programs/quotients.lyr) has the division, for which the
+lifter has to know a function through all that it calls. The last of seven functions
+differs in one number for the second quotient, so that one stays as it is.
 
 A line of [tools.txt](tools.txt) names a tool of this repository and the file
 that it reads. The tool runs in the interpreter of Coda for that.
@@ -53,7 +55,10 @@ A line of [processes.txt](processes.txt) gives [asks.lyr](programs/asks.lyr) suc
 Two of its functions become [imports](../../../../coda/lift/README.md#processes) this way:
 one writes bytes to a stream, the other ends the program. No interpreter of B0 can run that
 image, since the bodies come from a linker. So the line states what the module does, and
-it has to do the same after all passes.
+it has to do the same after all passes. [times.lyr](programs/times.lyr) calls the clock
+that way, which its module imports, so the interpreter says that it cannot run it. The
+[programs of a user](../../program/README.md) run natively, and one of them asks for the
+time.
 
 A line of [changed.txt](changed.txt) has such changes, too, but the image still
 runs. The parts behind them are the input, the output and the end. A branch enters

@@ -44,3 +44,10 @@ are correct programs that the checker cannot tell from wrong ones. region_far
 is one that it accepts, since the type of a box says that it fails with `oom`
 alone, so the storage that another function raises is no matter there. In the second and the third the box leaves the older cell before the
 arena ends, as the cell moves or another box takes its place.
+
+In the last four a call runs a function in the scope of an arena, and the older place is
+one that the function captured. In case region_exchanged a clause value names it, in case
+region_relayed the clause value calls another one that does, and in case region_waiting
+the function has the cell as its first input already. In case region_reached the function
+gives the cell to the call. The [callbacks](../../../lyren/.x/tests/ownership/allocation/callbacks.lyr)
+of the conformance suite are the accepted forms.

@@ -107,11 +107,19 @@ let {pub} function :=
     let _     := frame.in_all b |> sizes.note b (cells.load b at);
     let _     := debts.plan b reached;
     let _     := rooms.plan b reached;
-    let next  := jumps.start_function b (cells.load b at) count to
+    let next  := jumps.start_function b (cells.load b at) count (filled b to)
       |> frame.enter b room
       |> arrive b 0 (cells.load b list);
     blocks b room reached 0 next |> debts.close b
   )
+
+// A function begins at a multiple of 32, behind bytes that trap, since nobody runs them.
+// The processor takes code in pieces of 32 bytes. So how fast a loop runs depends on its
+// own function, and not on how long the ones in front of it are.
+let filled :=
+  | (b : bytes) (to : u32) : u32 -> match to % 32 with
+    | 0 -> to
+    | _ -> encoder.byte b 204 to |> filled b
 
 // Take values that a call or a return passes. Those without a register come
 // last, since their spots can be registers that others leave first.
