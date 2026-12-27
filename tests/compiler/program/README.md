@@ -19,7 +19,7 @@ its program stop the replay, and it prints how many runs passed.
 On Linux on x86-64 each program is built a second time [through
 Coda](../../../lyren/generate/program.md#through-coda) and has to do the same. The lifter
 has to refuse those that start programs or use workers. The suite fails if fewer than
-79 runs go through Coda. Raise the number in replay.lyr when new programs do.
+80 runs go through Coda. Raise the number in replay.lyr when new programs do.
 
 The generator writes each program twice, with request `P` and with `p`, which takes no
 [draft](../../../lyren/generate/drafts.lyr) of an earlier pass. The two have to be the
@@ -76,6 +76,8 @@ Each of these changes makes the suite fail:
 - [count_join.lyr](count_join.lyr) checks that a sibling failure releases
   a held result, a suspended child and an unstarted child in input order.
   A weak upgrade of the held result must fail after the join closes.
+- [count_row.lyr](count_row.lyr) checks that a join releases both handles
+  of a nine-word result in reverse order and preserves a two-word error.
 - [count_attempt.lyr](count_attempt.lyr) checks all four exits of one
   function. Each failure leaves a different set of handles for the caller
   to release after its log.

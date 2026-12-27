@@ -64,6 +64,21 @@ let call_drop_row :=
     block_drop m saved
   )
 
+// A completed child that the caller did not take will never be resumed.
+// Reuse its block for the ordinary drop row, followed by the first result
+// word and the further words. Save the header before copying over it.
+// copy_words walks forward, so even overlapping rows are safe here.
+let drop_child_result :=
+  | (m : bytes) (child : u32) : u32 -> match block_word m child 2 with
+    | 0 -> 0
+    | _ -> (
+      let start := block_start m child;
+      let _     := block_put m child 0 (block_word m child 2 - 1);
+      let _     := block_put m child 1 (block_word m child 7);
+      let _     := copy_words m (start + 36) (start + 8) (block_word m child 8);
+      drop_row m child
+    )
+
 let count_clone :=
   | (m : bytes) (handle : u32) : (u32, u32) -> count_retain m handle 0
 

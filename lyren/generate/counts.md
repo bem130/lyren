@@ -107,3 +107,8 @@ first child has returned a handle and the second has paused when the
 third fails. The fourth never starts. The failing child drops its own
 handle first. The join releases handles 1, 2 and 4 in order before the
 caller catches the failure. A weak upgrade of handle 1 then fails.
+
+In [count_row.lyr](../../tests/compiler/program/count_row.lyr) the first
+child pauses and the second returns a tuple with handles in its last two
+fields. The first then fails. The join releases handle 2 before handle 1
+and passes both words of the failure to the caller.

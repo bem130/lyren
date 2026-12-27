@@ -272,13 +272,13 @@ let start_frame :=
     let _     := note_call g index at;
     let _     := mark_callee g index;
     let _     := refuse_pause g index pause_scopes at;
-    // Only local groups can retire a held handle if another child fails.
+    // Only local groups have a drop row for an unclaimed result.
     let _ := match true with
       | _ when copies_result g given -> 0
-      | _ when is_counted given -> match in_group with
+      | _ when in_group -> match holdable given with
         | true  -> 0
         | false -> lacking g lacking_expression at
-      | _                       -> lacking g lacking_expression at;
+      | _               -> lacking g lacking_expression at;
     let _     := add_flag g index pause_started;
     let _     := set_pause_register g 32 1;
     let count := push_words g known operand 0 0 at;

@@ -110,9 +110,7 @@ let join_part :=
   | (g : bytes) (ty operand at : u32) : u32 -> match generation_failed g with
     | true  -> 0
     | false -> (
-      let _ := match is_counted ty with
-        | true  -> wait_part g ty at
-        | false -> keep_part g ty lacking_expression at;
+      let _ := hold_part g ty lacking_expression at;
       push_words g ty operand 0 0 at
     )
 
@@ -281,9 +279,10 @@ let start_child :=
         let _     := emit_variable g frame;
         let _     := emit_byte     g 32;
         let _     := emit_decimal g (further_words given);
-        let _     := match is_counted given with
-          | true  -> emit_text g " 1"
-          | false -> emit_text g " 0";
+        let _     := emit_byte g 32;
+        let _     := match owned given with
+          | true  -> emit_decimal g (kept_row g given at + 1)
+          | false -> emit_byte g 48;
         let _ := emit_byte g 59;
         store_word g (record + 12) child
       )
@@ -357,15 +356,15 @@ let emit_joins_runtime :=
       emit_rounds_runtime g
     )
 
-// A child has no queue link. Word 2 marks a counted result until
-// child_pair transfers it. Only a successful child can hold that handle.
+// A child has no queue link. Word 2 holds the drop row plus one until
+// child_pair transfers the result. Zero means no cleanup is due.
 let emit_children_runtime :=
   | (g : bytes) : u32 -> (
     let _ := emit_text g "\nlet child_new :=\n";
-    let _ := emit_text g "  | (m : bytes) (frame further counted : u32) : u32 -> (\n";
+    let _ := emit_text g "  | (m : bytes) (frame further cleanup : u32) : u32 -> (\n";
     let _ := emit_text g "    let child := block_zeros m (further + 9);\n";
     let _ := emit_text g "    let _     := block_put m child 0 frame;\n";
-    let _ := emit_text g "    let _     := block_put m child 2 counted;\n";
+    let _ := emit_text g "    let _     := block_put m child 2 cleanup;\n";
     let _ := emit_text g "    let _     := block_put m child 5 (word_at m 0);\n";
     let _ := emit_text g "    let _     := block_put m child 8 further;\n    child\n";
     let _ := emit_text g "  )\n\nlet child_run :=\n";
@@ -394,8 +393,7 @@ let emit_children_runtime :=
     let _ := emit_text g "      let child := block_word m block (i + 3);\n";
     let _ := emit_text g "      let _     := match block_word m child 1 with\n";
     let _ := emit_text g "        | 2 -> match block_word m child 6 with\n";
-    let _ := emit_text g "          | 0 when block_word m child 2 = 1 ->\n";
-    let _ := emit_text g "            count_release m (block_word m child 7)\n";
+    let _ := emit_text g "          | 0 -> drop_child_result m child\n";
     let _ := emit_text g "          | _ -> 0\n        | _ -> (\n";
     let _ := emit_text g "          let (_, _) := child_run m child 1;\n";
     let _ := emit_text g "          0\n        );\n";

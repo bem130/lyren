@@ -57,7 +57,7 @@ awaits them has a point there as at any other call, and `resume` runs the next r
 Once the scope is decided, the results become variables, and the children that are left
 go on with a failure, as above.
 
-In a `join` a child can return a handle before another child fails. Each
+In a `join` a child can return an owner before another child fails. Each
 slot then owns either a waiting future, a suspended frame or a completed
 result. [Closing the join](../.x/spec/29-concurrency.md#closing-and-publication)
 on failure or cancellation drops the slots in argument order. On success
@@ -65,10 +65,15 @@ the caller takes the results as one tuple, including any field labels.
 
 Without pauses the unwind stack has one entry per child in reverse order.
 The entry is empty while the child runs and takes its result on success.
-With pauses, word 2 of the child block marks a counted result. A child
-has no queue link there. `child_pair` clears the mark on transfer, so
-`join_free` releases only successful results that still belong to the join.
-The [join cases](../.x/tests/ownership/sharing/joins.lyr) exercise both paths.
+With pauses, a child needs no queue link. Word 2 holds one plus the
+result's [drop row](holders.lyr), or zero if no drop is due. `child_pair`
+clears it on transfer. When `join_free` finds a successful child that
+still owns its result, [drop_child_result](runtime_counts.lyr) rearranges
+the retired block in place. Word 7 becomes the first field, followed by
+the words from 9 on. The ordinary row drop handles tags and drops fields
+in reverse order without using the machine's pending error as scratch.
+See the [single handles](../.x/tests/ownership/sharing/joins.lyr) and
+[owners inside results](../.x/tests/ownership/sharing/contents.lyr).
 
 If the first child of a `race` never pauses, it wins before the others start.
 The caller stacks the other children in reverse order and calls the first
@@ -353,9 +358,9 @@ the events that the evaluator has.
 ## What is unsupported
 
 A `join` or `race` that combines an owned capture beyond texts with a
-forked task is an unsupported `expression`. A join can hold a direct
-counted result, including a weak one. A child returning a container of
-handles remains unsupported.
+forked task is an unsupported `expression`. Local children can return
+owners that fit a product field, including nested tuples. Forked tasks
+still require results whose only owners are texts.
 
 When [a later argument fails](../.x/tests/ownership/sharing/attempts.lyr)
 while assembling the group, earlier futures drop their captures. An outer

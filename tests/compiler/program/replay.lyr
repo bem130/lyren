@@ -39,6 +39,7 @@ let main :=
     let _       := expect_leaving tools "count_cancel.lyr"  1;
     let _       := expect_leaving tools "count_race.lyr"    0;
     let _       := expect_leaving tools "count_join.lyr"    0;
+    let _       := expect_leaving tools "count_row.lyr"     0;
     let _       := expect_leaving tools "count_attempt.lyr" 0;
     let _       := expect_leaving tools "shared_counts.lyr" 5;
     let _       := expect_leaving tools "spread_texts.lyr"  7;
@@ -51,7 +52,7 @@ let main :=
     match failed with
       | 0 -> (
         let _ := match has_lowerer tools with
-          | true  -> ensure (78 < twice) "Fewer programs go through Coda.\n"
+          | true  -> ensure (79 < twice) "Fewer programs go through Coda.\n"
           | false -> 0;
         out (cat (literal "programs of a user: ") count (literal " passed\n"))
       )
