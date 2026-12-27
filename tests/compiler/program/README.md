@@ -61,6 +61,8 @@ Each of these changes makes the suite fail:
 - [mutex_tasks.lyr](mutex_tasks.lyr) makes two children add to the same
   protected word. All three children can leave. With one or four
   workers the parent must see both additions.
+- [mutex_held.lyr](mutex_held.lyr) reaches the mutex through a field of a
+  record that the children share. Both stay on its worker.
 - [shared_mutex.lyr](shared_mutex.lyr) checks both words after two updates
   through cloned handles and a final strong release on a worker.
 - [mutex_poison.lyr](mutex_poison.lyr) fails with a dirty guard inside a
