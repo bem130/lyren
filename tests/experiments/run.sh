@@ -349,6 +349,144 @@ rules() {
   done
 }
 
+# Measure the source cursor after reconstruction in two temporary builds.
+# The adapter, both replays and the original fixtures stay on disk unchanged.
+sharing() {
+  build facts
+  build adapter lyren/compiler/dependent/solver/main.lyr
+  build pair lyren/audit/tests/pair.lyr
+  sed '/let _ := print_num frame;/a\
+    let _ := write 32;\
+    let _ := print_num (solver.word b 4);
+' "$d/adapter.source" > "$d/plain.source"
+  # Replace just the coefficient and stride in the rule 2 printer.
+  sed -e '/let _ := solver.put_number b (solver.word b weights);/c\
+      let (width, total) := grouped b ps weights left 1 (solver.word b weights);\
+      let _ := solver.put_number b total;
+' -e '/premises b (ps + 1) (weights + 1) (left - 1) limit next_term/c\
+      premises b (ps + width) (weights + width) (left - width) limit next_term
+' -e "/^let times : bytes -> u32 :=$/,/^  | b -> solver.put_text/ {
+  /^  | b -> solver.put_text/r $x/weights.lyr
+}" "$d/plain.source" > "$d/group.source"
+  compile plain
+  compile group
+  local depth mode id
+  for depth in {1..13}; do
+    printf -v id 'D%02d' "$depth"
+    for mode in T F W; do
+      measure "$id$mode"
+    done
+  done > "$d/dag"
+  for mode in D01O 16ST 16SF 16DT; do
+    measure "$mode" >> "$d/dag"
+  done
+  # Keep a replay refusal separate from each adapter's own limits.
+  awk '
+    NF != 6 {exit 1}
+    /^D[0-9][0-9]T / {
+      n = substr($1, 2, 2) + 0
+      if ($2 != (n < 12 ? "00" : "01")) exit 1
+      if ($4 != (n < 7 ? "K" : n < 10 ? "fuel" : "U8")) exit 1
+      if ($6 != (n < 13 ? "K" : "fuel") || $5 >= $3) exit 1
+      print
+    }
+    /^D[0-9][0-9][FW] / {
+      n = substr($1, 2, 2) + 0
+      if ($2 != "51" || $4 != (n < 10 ? "E37" : "U8") || $6 != "E37") exit 1
+    }
+    END {if (NR != 43) exit 1}
+  ' "$d/dag"
+  cmp "$d/D01O.plain" "$d/D01O.group"
+  cmp "$d/16DT.plain" "$d/16DT.group"
+  grep -Eq '^D01O 51 [0-9]+ E37 [0-9]+ E37$' "$d/dag"
+  grep -Eq '^16DT 00 [0-9]+ K [0-9]+ K$' "$d/dag"
+  grep -Eq '^16ST 00 [0-9]+ K [0-9]+ K$' "$d/dag"
+  grep -Eq '^16SF 51 [0-9]+ E37 [0-9]+ E37$' "$d/dag"
+  # One direct weight still fits in u32 for each of these powers of two.
+  for depth in {1..31}; do
+    printf -v id 'D%02d' "$depth"
+    measure "${id}S"
+    measure "${id}L"
+  done > "$d/direct"
+  test "$(grep -Ec '^D[0-9]+S 00 [0-9]+ K [0-9]+ K$' "$d/direct")" = 31
+  test "$(grep -Ec '^D[0-9]+L 51 [0-9]+ E37 [0-9]+ E37$' "$d/direct")" = 31
+  head -2 "$d/direct"
+  tail -2 "$d/direct"
+  corpus
+}
+
+reconstruct() {
+  local status=0
+  "$d/$1" < "$2.input" > "$2.$1" 2> "$2.$1.err" || status=$?
+  if [[ $status == 1 ]]; then
+    grep -Fq 'Out of fuel after 20 billion steps' "$2.$1.err"
+    echo fuel >> "$2.$1"
+  else
+    test "$status" = 0
+    test ! -s "$2.$1.err"
+  fi
+}
+
+measure() {
+  local f="$d/$1" pair variant
+  printf %s "$1" | "$d/facts" > "$f.frame"
+  pair=$("$d/pair" < "$f.frame")
+  { printf '\0\0\0\0'; cat "$f.frame"; } > "$f.input"
+  if [[ $1 == D* ]]; then
+    # The 29 words through the replay goal precede the certificate length.
+    dd if="$f.frame" bs=4 skip=1 count=29 > "$f.goal" 2>/dev/null
+    case $1 in
+      D0?S|D1[0-3]S) cmp "$f.goal" "${f%S}T.goal" ;;
+      D0?L|D1[0-3]L) cmp "$f.goal" "${f%L}F.goal" ;;
+    esac
+  fi
+  printf '%s %s' "$1" "$pair"
+  for variant in plain group; do
+    reconstruct "$variant" "$f"
+    # Drop the frame number and diagnostic position. Keep the raw output too.
+    printf ' %s' "$(sed -E 's/^0 //; s/@[0-9]+$//' "$f.$variant")"
+  done
+  # Confirm the counter did not move the observed limits.
+  case $1 in
+    D06T|D07T|D10T|D31S|D31L)
+      reconstruct adapter "$f"
+      cut -d' ' -f1,3 "$f.plain" | diff -u "$f.adapter" -
+      ;;
+  esac
+  echo
+}
+
+corpus() {
+  local i n variant count
+  build client tests/solver/main.lyr
+  build solver tono/main.lyr
+  cat tests/elaboration/solver.jsonl tests/solver/adjacent.jsonl > "$d/scenarios"
+  { printf A; cat "$d/scenarios"; } | "$d/client" > "$d/a.frames"
+  "$d/solver" < "$d/a.frames" > "$d/a.out"
+  { printf B; cat "$d/scenarios"; printf '\0'; cat "$d/a.out"; } |
+    "$d/client" > "$d/b.frames"
+  "$d/solver" < "$d/b.frames" > "$d/b.out"
+  { printf R; cat "$d/scenarios"; printf '\0'; cat "$d/a.out" "$d/b.out"; } |
+    "$d/client" > "$d/report"
+  cmp tests/solver/report.txt "$d/report"
+  tail -1 "$d/report"
+  n=$(wc -l < "$d/scenarios")
+  test "$n" -le 256
+  for variant in plain group; do
+    for ((i=0; i<n; i++)); do
+      {
+        printf '%b\0\0\0' "\\0$(printf '%03o' "$i")"
+        cat "$d/b.frames"
+      } > "$d/selected"
+      "$d/$variant" < "$d/selected"
+    done > "$d/$variant.lines"
+    cut -d' ' -f1,3 "$d/$variant.lines" | diff -u tests/solver/kernel.txt -
+  done
+  diff -u "$d/plain.lines" "$d/group.lines"
+  count=$(awk 'END {print NR}' "$d/plain.lines")
+  echo "Identical sizes and verdicts for $count replays"
+}
+
 tags() {
   local call
   # Split the same input range into batches within the evaluator step limit.
@@ -402,6 +540,7 @@ for issue in "$@"; do
     4076) costs ;;
     4077) reuse ;;
     4078) rules ;;
+    sharing) sharing ;;
     tags) tags ;;
     *) echo "Unknown experiment $issue" >&2; exit 2 ;;
   esac
