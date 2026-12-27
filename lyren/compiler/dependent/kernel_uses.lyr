@@ -20,7 +20,68 @@ let env.package.dependent.kernel.(invalid_evidence)
 let env.package.dependent.kernel_ends.(chosen, keep, kept, moving, older)
 let env.package.dependent.kernel_sums.(arguments, head_of, parameters)
 let env.package.dependent.substitution.(convertible, instance)
+let env.package.dependent.syntax.(same_bytes)
 let env.package.dependent.terms.(neutral_type)
+
+// Check a local lookup before falling back to a global or prelude name.
+// The nearest spelling wins even if the elaborator reported no local.
+// An inserted variable has a key instead of a source spelling.
+let {super} verify_lookup : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b env term found -> match nearest b env term = found with
+    | true  -> found
+    | false -> arena.reject b 38 0
+
+let nearest : bytes -> u32 -> u32 -> u32 :=
+  | b env term -> match first b term with
+    | 0 -> by_key b env term
+    | _ -> second b (named_cell b env term)
+
+// A lexical chain is fixed once its body starts. Each cell can keep
+// one match from its tail in its initially empty position word. Test
+// the head first for shadowing. On a cold search fill only one slot,
+// leaving the rest of the chain available for other spellings.
+let named_cell : bytes -> u32 -> u32 -> u32 :=
+  | b env term -> match env with
+    | 0 -> 0
+    | _ when spells b env term -> env
+    | _ -> match arena.at_pos b env with
+      | 0 -> (
+        let cell := by_name b (third b env) term;
+        let _    := arena.store32 b (env + 4) cell;
+        cell
+      )
+      | hit when spells b hit term -> hit
+      | _                          -> named_cell b (third b env) term
+
+let by_key : bytes -> u32 -> u32 -> u32 :=
+  | b env key -> match env with
+    | 0 -> 0
+    | _ when first b (second b env) = key -> second b env
+    | _                                   -> by_key b (third b env) key
+
+let by_name : bytes -> u32 -> u32 -> u32 :=
+  | b env term -> match env with
+    | 0 -> 0
+    | _ when spells b env term -> env
+    | _                        -> by_name b (third b env) term
+
+// Parsed names have positive length. Compare bytes independently of
+// the hash that lookup uses and that resolution later overwrites.
+let spells : bytes -> u32 -> u32 -> bool :=
+  | b cell term -> (
+    let id := first b cell;
+    let n  := first b term;
+    match first b id = n with
+      | true  -> same_bytes b (arena.at_pos b term) (arena.at_pos b id) n
+      | false -> false
+  )
+
+// Check each nested context on return and the root at the end of
+// a declaration. A bad restore is visible to the enclosing check.
+let {super} verify_context : bytes -> u32 -> u32 :=
+  | b expected -> match arena.load32 b 56 = expected with
+    | true  -> 0
+    | false -> arena.reject b 38 0
 
 // A restricted source input keeps its key, domain and demand on the
 // local entry. Preparation visits it before the older key, so validate

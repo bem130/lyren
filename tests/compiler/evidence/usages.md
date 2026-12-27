@@ -131,6 +131,36 @@ Rows 204 to 207 give K. The other eight give E38@0.
 | 211 | Give 1 times q the other parameter r |
 | 212 | Give r times q the parameter q instead of unrestricted |
 
+## Lexical scope and nested multipliers
+
+Rows 213 to 235 exercise the [checks during elaboration](../../../lyren/compiler/dependent/trusted.md#source-demand).
+The name tests use the spelling of x with the hash of y. Both have the
+same type and usage. The controls give K and the faults give E38@0.
+
+| Byte | Change or control |
+| --- | --- |
+| 213 | Enter an erased argument from q and restore q |
+| 214, 215 | Change zero to q or one inside the argument |
+| 216, 217 | Change the restored q to zero or one |
+| 218 | Find x behind y even with the wrong hash |
+| 219, 220 | Miss x or supply y in its place |
+| 221, 222 | Supply the hidden x or the nearer x |
+| 223, 224 | Find the original key in an inserted term or miss it |
+| 225, 226 | Report no local y or supply x where only x is in scope |
+| 227, 228 | After looking up y and x, return x or y for the spelling x |
+| 229, 230 | Extend that scope with a nearer x and supply the new or old binding |
+| 231 | Find the original key through the new binding |
+| 232 | Find y again after looking up x |
+| 233 | Enter a context at r from q and restore q |
+| 234, 235 | Use q inside the context at r or leave r in place of q after return |
+
+To reproduce a missed lookup, replace `terms.lookup b env 0 term` in
+`synthesize` with zero in a test build. Check
+`let x : nat := 3 let main := | (x @ 0 : nat) -> x * 0`. For a bad
+restore, separately make `pop` store zero and check
+`let main := | (x @ 0 : nat) -> (| (v @ 0 : nat) : nat -> 0) x + x * 0`.
+Both faults give E38@0. Without the faults E49 points to the binder.
+
 ## Normal form sharing
 
 The kernel keeps the count of each part in a cell, since records are shared. Without

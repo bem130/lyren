@@ -7,8 +7,9 @@ let env.s0.io.(write)
 let env.s0.mem.(bytes, get, put, size)
 let env.package.dependent.arena
 let env.package.dependent.arena.(at_pos, first, load32, node, second, store32, third)
-let env.package.dependent.kernel_uses.(verify_scale)
+let env.package.dependent.kernel_uses.(verify_lookup, verify_scale)
 let env.package.dependent.terms.(globals)
+let env.package.dependent.uses
 let env.package.dependent.tests.mutations.(copy_specimen)
 
 let {super} copy_case : bytes -> u32 -> u32 :=
@@ -69,7 +70,10 @@ let source_case : u32 -> bytes :=
   | 208 -> source_case 193
   | 211 -> source_case 199
   | 212 -> source_case 199
-  | _   -> "let main := | (x @ 1 : nat) -> x * 0"
+  | id when 232 < id -> source_case 199
+  | id when 217 < id -> source_case 188
+  | id when 212 < id -> source_case 171
+  | _                -> "let main := | (x @ 1 : nat) -> x * 0"
 
 // Two sums, one of them with a path in two programs. Such a path leads to a record that is
 // older than one of its parts. Then the kernel reads each term, and else only those that
@@ -272,9 +276,15 @@ let case_at : bytes -> u32 -> (u32, u32, u32) :=
   )
 
 let {super} tamper : bytes -> u32 -> u32 -> u32 :=
-  | b id entry -> match id < 168 with
-    | false -> damage_source b id (first b entry)
-    | true  -> damage_normal b id entry
+  | b id entry -> match true with
+    | _ when id < 168 -> damage_normal b id entry
+    | _ when id < 213 -> damage_source b id (first b entry)
+    | _ when id < 218 -> change_context b id (first b (first b entry)) 0
+    | _ when id < 233 -> change_lookup b id (first b entry)
+    | _ -> (
+      let value := first b entry;
+      change_context b id (first b value) (first b (third b value))
+    )
 
 let damage_normal : bytes -> u32 -> u32 -> u32 :=
   | b id entry -> (
@@ -348,6 +358,69 @@ let damage_source : bytes -> u32 -> u32 -> u32 :=
       | 182              -> 0
       | 183              -> 0
       | _                -> store32 b (local + 16) 0
+  )
+
+// On return from zero or r, restore the surrounding q. Corrupt
+// either side of the inner return, including a swap of two keys.
+let change_context : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b id q inner -> (
+    let parent := uses.push b q;
+    let child  := uses.push b inner;
+    let _      := match id with
+      | 214 -> store32 b 56 q
+      | 215 -> store32 b 56 1
+      | 234 -> store32 b 56 q
+      | _   -> 0;
+    let _ := uses.pop b child;
+    let _ := match id with
+      | 216 -> store32 b 56 0
+      | 217 -> store32 b 56 1
+      | 235 -> store32 b 56 inner
+      | _   -> 0;
+    uses.pop b parent
+  )
+
+// Use the spelling of x with the hash of y. Both locals have the
+// same type and usage. In the shadow scope the nearer name is x too,
+// but an inserted term still names the original key.
+let change_lookup : bytes -> u32 -> u32 -> u32 :=
+  | b id value -> (
+    let x      := first b value;
+    let y      := first b (third b value);
+    let left   := source_local b x (x + 20) (load32 b 20);
+    let right  := source_local b y (y + 20) (load32 b 20);
+    let name   := third b x;
+    let term   := node b 1 (at_pos b name) (first b name) 0 (third b (third b y));
+    let outer  := node b 18 0 name left 0;
+    let both   := node b 18 0 (third b y) right outer;
+    let shadow := node b 18 0 name right outer;
+    match id with
+      | _ when left = 0  -> write 256
+      | _ when right = 0 -> write 256
+      | 218              -> verify_lookup b both   term left
+      | 219              -> verify_lookup b both   term 0
+      | 220              -> verify_lookup b both   term right
+      | 221              -> verify_lookup b shadow term left
+      | 222              -> verify_lookup b shadow term right
+      | 223              -> verify_lookup b shadow x    left
+      | 224              -> verify_lookup b shadow x    0
+      | 225              -> verify_lookup b outer (third b y) 0
+      | 226              -> verify_lookup b outer (third b y) left
+      // Prime the same scope with two names before a hit, a different
+      // spelling, a shadowing binder or a key lookup.
+      | _ -> (
+        let scope := node b 18 0 0 0 both;
+        let _     := verify_lookup b scope (third b y) right;
+        let _     := verify_lookup b scope term left;
+        let inner := node b 18 0 name right scope;
+        match id with
+          | 227 -> verify_lookup b scope term left
+          | 228 -> verify_lookup b scope term right
+          | 229 -> verify_lookup b inner term right
+          | 230 -> verify_lookup b inner term left
+          | 231 -> verify_lookup b inner x    left
+          | _   -> verify_lookup b scope (third b y) right
+      )
   )
 
 // All but row 201 leave the count intact. Check a missing, duplicate
