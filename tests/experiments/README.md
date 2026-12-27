@@ -7,6 +7,7 @@ the evidence directory under `.work` before starting. On failure inspect
 the inputs and logs there, then rerun with the failing issue number.
 The historical comparison in 4076 needs the commit indicated below.
 The experiments change no compiler policy or library implementation.
+Pass `tags` to run the longer vector experiment separately.
 
 ## [4071](https://github.com/ubugeeei-prod/lyren/issues/4071) · Search contracts
 
@@ -18,11 +19,39 @@ The backwards scan violates the [first-match law](../../lyren/.x/spec/46-library
 30 times. The first witness is key 0 in [0, 0], with indices 0 and 1.
 The evaluator and native run must agree on every line.
 
-When two records compare equal, exchanging their tags is legal for
-`sort_unstable` and violates stability for `sort`. The same distinction
-is useful for `dedup` (keep the first tag of a run) and `retain`
-(preserve the order of the selected items). Those two extensions are
-not part of the sweep.
+### When keys hide an error
+
+Run `bash tests/experiments/run.sh tags`. [tags.lyr](tags.lyr) encodes
+item i as `3 * i + key`. The operations inspect just the key. Independent
+scans of the original row select each bucket in turn, the first item
+of each run or all even keys. The native run and evaluator batches
+must agree on each line. The evaluator needs smaller batches to stay
+within its step budget.
+
+The sweep covers all 364 rows of length 0 through 5 over keys 0, 1, 2.
+Another 32 cases use four patterns at lengths 12, 13, 19, 20, 21, 39,
+40 and 41 to cross the sort implementations' partition and merge
+thresholds. All four library operations passed. The table counts the
+rows on which each deliberate change produced an incorrect result.
+
+| Change | Visible from keys alone | Extra rows caught by tags | Total |
+| --- | ---: | ---: | ---: |
+| Reverse input before stable sort | 0 | 380 | 380 |
+| Keep the last item of each run | 0 | 286 | 286 |
+| Reverse the retained items | 201 | 159 | 360 |
+
+The output columns give length, input code, sort, unstable sort, dedup
+and retain. The code of a short row gives successive keys in base three,
+least significant first. The row with length 2 and code 0 exposes all
+three changes. The unstable sort also reordered ties on 21 inputs here.
+Only the key sequence and exact permutation matter for that operation.
+The count of reordered ties is deliberately left free.
+
+The [vector regression](../next/vectors/edges.lyr) uses the tens digit
+as the key. The [first-in-run rule](../../lyren/std/next/vector.md)
+requires 10, 20, 12 for 10, 11, 20, 21, 12, 13. Reversing the vector
+before and after dedup instead gives 11, 21, 13. Before adding this row
+the same mutation left both the edges and walks transcripts unchanged.
 
 ## [4072](https://github.com/ubugeeei-prod/lyren/issues/4072) · Window validation
 

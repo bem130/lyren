@@ -349,6 +349,47 @@ rules() {
   done
 }
 
+tags() {
+  local call
+  # Split the same input range into batches within the evaluator step limit.
+  for call in 'short ()' 'rows 5 81 0' 'rows 5 162 81' 'rows 5 243 162' \
+              'rows 12 4 0' 'rows 13 4 0' 'rows 19 4 0' 'rows 20 4 0' \
+              'rows 21 4 0' 'rows 39 4 0' 'rows 40 4 0' 'rows 41 4 0'; do
+    sed "s/-> all_rows ()/-> $call/" "$x/tags.lyr" > "$d/batch.lyr"
+    "$lyr" exec --dialect full "$d/batch.lyr" > "$d/batch"
+    tail -1 "$d/batch" | grep -Fxq 'value ()'
+    sed '$d' "$d/batch"
+  done > "$d/tags"
+  "$lyr" exec --dialect full --native "$x/tags.lyr" > "$d/tags.native"
+  { cat "$d/tags"; echo 'value ()'; } | diff -u - "$d/tags.native"
+  # Count mismatches seen only by the tags, then ones already visible by key.
+  # The unstable sort may legitimately return any permutation within ties.
+  awk '
+    NF != 6 || $3 !~ /^(same|tag)$/ || $4 !~ /^(same|tie)$/ ||
+    $5 !~ /^(same|tag)$/ || $6 !~ /^(same|tag|key)$/ {exit 1}
+    {
+      group = $1 < 6 ? 0 : 1
+      count[group]++
+      sort[group] += $3 == "tag"
+      dedup[group] += $5 == "tag"
+      retain[group] += $6 == "tag"
+      keys[group] += $6 == "key"
+    }
+    END {
+      for (g = 0; g <= 1; g++)
+        print count[g], sort[g], dedup[g], retain[g], keys[g]
+    }
+  ' "$d/tags" > "$d/counts"
+  diff -u - "$d/counts" <<'COUNTS'
+364 348 270 132 196
+32 32 16 27 5
+COUNTS
+  grep -E '^2 0 tag (same|tie) tag tag$' "$d/tags"
+  echo 'inputs, extra sort, extra dedup, extra retain, retain by key'
+  cat "$d/counts"
+  awk '$4 == "tie" {n++} END {print n+0, "legal changes of tie order"}' "$d/tags"
+}
+
 if [[ $# == 0 ]]; then set -- {4071..4078}; fi
 for issue in "$@"; do
   echo "Running #$issue"
@@ -361,6 +402,7 @@ for issue in "$@"; do
     4076) costs ;;
     4077) reuse ;;
     4078) rules ;;
+    tags) tags ;;
     *) echo "Unknown experiment $issue" >&2; exit 2 ;;
   esac
   echo "PASS #$issue"
