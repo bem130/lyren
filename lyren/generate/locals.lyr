@@ -69,11 +69,35 @@ let lower_steps :=
         )
         | _               -> lower g b element
       | _ -> (
-        let _ := match node_kind b element = tree_binding with
+        let past  := pause_register g 8;
+        let mark  := load_word g task_awaited_count;
+        let limit := task_register g 0;
+        let _     := match node_kind b element = tree_binding with
           | true  -> bind_element g b element rest
           | false -> discard_element g b element;
-        lower_steps g b rest place entry start trailing
+        let next := match protected_rest b element with
+          | 0 -> rest
+          | _ -> unwind_after g b rest past mark limit at;
+        lower_steps g b next place entry start trailing
       )
+  )
+
+// Both a cancelled child and a parent whose child failed must run the
+// work before propagating the exit. Only a point inside the first
+// binding of this defer can receive cancellation here.
+let unwind_after :=
+  | (g b : bytes) (work past mark limit at : u32) : u32 -> (
+    let next := next_sibling b work;
+    let _    := bind_element g b work next;
+    let _    := match past < pause_register g 8 with
+      | false -> 0
+      | true  -> (
+        let _ := emit_on_line g 0 "match w with";
+        let _ := emit_failure_arm g at;
+        open_rest g 0 at
+      );
+    let _ := pass_tasks g mark limit 0 at;
+    next
   )
 
 let discard_element :=

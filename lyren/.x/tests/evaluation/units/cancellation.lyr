@@ -1,0 +1,494 @@
+// RUN.UNIT - 26, Exit paths, and 29, Scope arbitration. A cancelled
+// task runs the registered work of its active scopes before the
+// parent observes a result. Registration starts at acquisition.
+
+// The later registration runs first. No code after the pause runs.
+let winner_waits := (
+  id := "RUN.UNIT.331",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let read : () -> u8 / async, log :=
+      | () ->
+        let f := file 1
+        let _ := with defer (log "later")
+        log "start"
+        give_turn ()
+        log "continued"
+        u8 1
+
+    let main :=
+      | () ->
+        let won := (race (future (read ()), future (log "won"; u8 2))).await
+        log "return"
+        won
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("start", "won", "later", "closed 1", "return"),
+    drops := ("drop",),
+    destroys := ("file",),
+    native := pass,
+  ),
+)
+
+// The younger owner goes first, before the parent sees its result.
+let two_files := (
+  id := "RUN.UNIT.332",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let read : () -> u8 / async, log :=
+      | () ->
+        let f := file 1
+        let g := file 2
+        log "start"
+        give_turn ()
+        log "continued"
+        u8 1
+
+    let main :=
+      | () ->
+        let won := (race (future (read ()), future (log "won"; u8 2))).await
+        log "return"
+        won
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("start", "won", "closed 2", "closed 1", "return"),
+    drops := ("drop", "drop"),
+    destroys := ("file", "file"),
+    native := pass,
+  ),
+)
+
+// The custom destructor precedes release of the box.
+let boxed_file := (
+  id := "RUN.UNIT.333",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let file := new (box u32)
+
+    let drop : file -> () / log :=
+      | _ -> log "closed"
+
+    let read :=
+      | () ->
+        let f := file (box 1)
+        log "start"
+        give_turn ()
+        log "continued"
+        u8 1
+
+    let main :=
+      | () ->
+        let won := (race (future (read ()), future (log "won"; u8 2))).await
+        log "return"
+        won
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("start", "won", "closed", "return"),
+    drops := ("drop", "drop"),
+    destroys := ("file", "box"),
+    native := pass,
+  ),
+)
+
+// The child resumes and ends normally. The loser never logs lost.
+let resumed := (
+  id := "RUN.UNIT.334",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let read : () -> u8 / async, log :=
+      | () ->
+        let f := file 1
+        log "start"
+        give_turn ()
+        log "continued"
+        u8 1
+
+    let main :=
+      | () ->
+        let won := (race (
+          future (read ()),
+          future (give_turn (); log "lost"; u8 2),
+        )).await
+        log "return"
+        won
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("start", "continued", "closed 1", "return"),
+    drops := ("drop",),
+    destroys := ("file",),
+    native := pass,
+  ),
+)
+
+// The same registration survives a second suspension.
+let second_pause := (
+  id := "RUN.UNIT.335",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let read : () -> u8 / async, log :=
+      | () ->
+        let f := file 1
+        log "start"
+        give_turn ()
+        log "mid"
+        give_turn ()
+        log "continued"
+        u8 1
+
+    let main :=
+      | () ->
+        let won := (race (
+          future (read ()),
+          future (give_turn (); log "won"; u8 2),
+        )).await
+        log "return"
+        won
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("start", "mid", "won", "closed 1", "return"),
+    drops := ("drop",),
+    destroys := ("file",),
+    native := pass,
+  ),
+)
+
+// The second child never starts. It never opens a file.
+let never_started := (
+  id := "RUN.UNIT.336",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let read : () -> u8 / async, log :=
+      | () ->
+        let f := file 1
+        log "start"
+        give_turn ()
+        log "continued"
+        u8 1
+
+    let main :=
+      | () ->
+        let won := (race (future (log "won"; u8 2), future (read ()))).await
+        log "return"
+        won
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("won", "return"),
+    drops := (),
+    native := pass,
+  ),
+)
+
+// The child starts but loses before acquiring the file.
+let before_acquisition := (
+  id := "RUN.UNIT.337",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let read : () -> u8 / async, log :=
+      | () ->
+        give_turn ()
+        let f := file 1
+        log "start"
+        give_turn ()
+        log "continued"
+        u8 1
+
+    let main :=
+      | () ->
+        let won := (race (future (read ()), future (log "won"; u8 2))).await
+        log "return"
+        won
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("won", "return"),
+    drops := (),
+    native := pass,
+  ),
+)
+
+// A sibling failure leaves the join after the suspended child closes.
+let join_failure := (
+  id := "RUN.UNIT.338",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let read : () -> u8 / async, log :=
+      | () ->
+        let f := file 1
+        log "start"
+        give_turn ()
+        log "continued"
+        u8 1
+
+    let main :=
+      | () ->
+        let r := with attempt ((join (
+          future (read ()),
+          future (fail true; u8 2),
+        )).await)
+        match r with
+          | err true -> log "caught"
+          | _ -> log "missed"
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("start", "closed 1", "caught"),
+    drops := ("drop",),
+    destroys := ("file",),
+    native := pass,
+  ),
+)
+
+// The scope cancels the first task without replacing the failure.
+let fork_failure := (
+  id := "RUN.UNIT.339",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let read : () -> u8 / async, log :=
+      | () ->
+        let f := file 1
+        log "start"
+        give_turn ()
+        log "continued"
+        u8 1
+
+    let main :=
+      | () ->
+        let r := with attempt (with scope (
+          let _ := fork (future (read ()));
+          let _ := fork (future (fail true; u8 2));
+          log "body"
+        ))
+        match r with
+          | err true -> log "caught"
+          | _ -> log "missed"
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("body", "start", "closed 1", "caught"),
+    drops := ("drop",),
+    destroys := ("file",),
+    native := pass,
+  ),
+)
+
+// A child fails while the parent gives its turn in the owning frame.
+let parent_turn := (
+  id := "RUN.UNIT.340",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let main :=
+      | () ->
+        let r := with attempt (with scope (
+          let _ := fork (future (fail true; u8 2));
+          let f := file 4;
+          log "start";
+          give_turn ();
+          log "continued";
+          u8 1
+        ))
+        match r with
+          | err true -> log "caught"
+          | _ -> log "missed"
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("start", "closed 4", "caught"),
+    drops := ("drop",),
+    destroys := ("file",),
+    native := pass,
+  ),
+)
+
+// The parent awaits a failing child. Its implicit attempt cannot catch it.
+let parent_await := (
+  id := "RUN.UNIT.341",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let main :=
+      | () ->
+        let r := with attempt (with scope (
+          let t := fork (future (fail true; u8 2));
+          let f := file 4;
+          log "start";
+          t.await;
+          log "continued";
+          u8 1
+        ))
+        match r with
+          | err true -> log "caught"
+          | _ -> log "missed"
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("start", "closed 4", "caught"),
+    drops := ("drop",),
+    destroys := ("file",),
+    native := pass,
+  ),
+)
+
+// A resumed child fails before its sibling gets another turn.
+let failure_on_resume := (
+  id := "RUN.UNIT.342",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let read : () -> u8 / async, log, fail bool :=
+      | () ->
+        let f := file 1
+        log "start"
+        give_turn ()
+        log "continued"
+        fail true
+        u8 1
+
+    let main :=
+      | () ->
+        let r := with attempt ((race (
+          future (read ()),
+          future (give_turn (); u8 2),
+        )).await)
+        match r with
+          | err true -> log "caught"
+          | _ -> log "missed"
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("start", "continued", "closed 1", "caught"),
+    drops := ("drop",),
+    destroys := ("file",),
+    native := pass,
+  ),
+)

@@ -45,7 +45,13 @@ let run_scoped :=
           | _ when node_detail b scope = scope_keeps  -> result_rethrown
           | _ when node_detail b scope = scope_works  -> result_rethrown
           | _                                         -> use;
-        caught b v (evaluate b v body take_consume) (taken_type b scope) keep at
+        let _ := match node_detail b scope = scope_keeps with
+          | true  -> hand_open v (open_node v scope) body
+          | false -> 0;
+        let value := evaluate b v body take_consume;
+        match paused v value with
+          | true  -> value
+          | false -> caught b v value (taken_type b scope) keep at
       )
       | 50 -> evaluate b v body how
       | 79 -> match counted b v (first_child b scope |> inside_parentheses b) with

@@ -36,21 +36,51 @@ let mark_cleanup_head :=
 // The elements of the sequence. Return the type of the last one.
 let run_kept :=
   | (b e : bytes) (binding expected : u32) : u32 -> (
-    let work := next_sibling b binding;
-    let _    := bind_kept b e binding expected;
-    let _    := match elaborate_failed e with
+    let work  := next_sibling b binding;
+    let rest  := bind_kept b e binding expected;
+    let after := match elaborate_failed e with
       | true  -> 0
       | false -> bind_kept b e work (prim type_unit);
-    match elaborate_failed e with
-      | true  -> 0
-      | false -> synth_sequence b e (next_sibling b work) 0 expected
+    match true with
+      | _ when elaborate_failed e -> 0
+      | _ when unsafe_on_cancel b e work rest after ->
+        unsupported e missing_effect_set (node_start b work)
+      | _ -> synth_sequence b e (next_sibling b work) 0 expected
   )
 
+// A cancelled frame has no continuation and may already be propagating
+// a sibling's failure. Its cleanup may log, but cannot ask a handler
+// for anything else. The implicit attempt hides its fail effect, so
+// check the error type of that attempt as well.
+let unsafe_on_cancel :=
+  | (b e : bytes) (work rest after : u32) : bool ->
+    match row_has rest effect_async with
+      | false -> false
+      | true  -> (
+        let scope := next_sibling b (first_child b work);
+        let ty    := noted_type e scope;
+        match true with
+          | _ when ty = 0 -> true
+          | _ when type_kind e (resolve e (type_second e ty)) = type_never ->
+            match after with
+              | 0 -> false
+              | _ -> opposite (after = effect_log)
+          | _                                                              -> true
+      )
+
+// Measure each binding separately. A suspension before this pair
+// does not make an otherwise synchronous defer cancellable.
 let bind_kept :=
   | (b e : bytes) (binding goal : u32) : u32 -> (
-    let _ := store_word e kept_goal goal;
-    let _ := store_word e kept_row (load_word e allowed_row + 1);
-    bind_local b e binding
+    let _      := store_word e kept_goal goal;
+    let _      := store_word e kept_row (load_word e allowed_row + 1);
+    let saved  := body_effects e;
+    let marker := arena_mark e;
+    let _      := restore_effects e marker;
+    let _      := bind_local b e binding;
+    let word   := body_effects e - marker;
+    let _      := restore_effects e (merge_words e saved word);
+    word
   )
 
 // The scope around the rest or around e. A local of the name defer is no such handler.
@@ -81,10 +111,18 @@ let attempt_kept :=
     let _    := restore_effects e saved;
     let _    := add_effect_word e left;
     match true with
-      | _ when elaborate_failed e -> 0
-      | _ when may_abandon e left -> unsupported e missing_effect_set at
+      | _ when elaborate_failed e           -> 0
+      | _ when holds_letter e left          -> unsupported e missing_effect_set at
+      | _ when holds_lost e (names_of left) -> unsupported e missing_effect_set at
       | _ when unknown_failure e (type_second e (resolve e ty)) ->
         unsupported e missing_effect_set at
+      // The cancelled path skips the synthetic result. Only a result
+      // with no ownership to unwind can be skipped this way.
+      | _ when row_has left effect_async -> match first with
+        | false -> unsupported e missing_effect_set at
+        | true  -> match copies_as_read e (resolve e ty) with
+          | true  -> ty
+          | false -> unsupported e missing_effect_set at
       | _ when node_fact b scope = cleanup_exit -> (
         let error := resolve e (type_second e (resolve e ty));
         match type_kind e error = type_never with

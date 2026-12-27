@@ -62,7 +62,7 @@ let tasks_within :=
             let _ := match value with
               | 0 -> 0
               | _ -> drop_value v value at;
-            drop_waiting v (value_first v scope) at
+            drop_waiting b v (value_first v scope) at
           )
       )
   )
@@ -195,15 +195,15 @@ let has_failed :=
 // The tasks that wait go in the order of their forks, which is that of their records,
 // though one that paused waits behind later ones. Its future is gone then.
 let drop_waiting :=
-  | (v : bytes) (task at : u32) : u32 -> (
+  | (b v : bytes) (task at : u32) : u32 -> (
     let oldest := oldest_waiting v task 0;
     match oldest with
       | 0 -> 0
       | _ -> (
         let held := value_first v oldest;
         let _    := store_word v (oldest + 4) 0;
-        let _    := drop_value v held at;
-        drop_waiting v task at
+        let _    := drop_pending b v held at;
+        drop_waiting b v task at
       )
   )
 

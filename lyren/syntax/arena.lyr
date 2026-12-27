@@ -141,6 +141,18 @@ let scope_keeps := 1
 // The same around the work itself.
 let scope_works := 2
 
+// Only the first generated binding of defer holds this scope. The
+// second binding is its cleanup, even when a paused task is cancelled.
+let protected_rest :=
+  | (b : bytes) (binding : u32) : u32 -> match node_kind b binding with
+    | 22 -> (
+      let scope := next_sibling b (first_child b binding);
+      match node_kind b scope with
+        | 28 when node_detail b scope = scope_keeps -> scope
+        | _                                         -> 0
+    )
+    | _  -> 0
+
 // In a unit with a destructor, distinguish its clauses, the construction
 // with a cleanup, and the call that consumes the owner. See owned_locals.lyr.
 let cleanup_type  := 1

@@ -54,6 +54,14 @@ go on with a failure, as above.
 If the first child of a `race` never pauses, it wins before the others start. Then the
 race stays a call of that child.
 
+For a [delayed cleanup](../elaborate/results.md#delayed-cleanup) a cancellation
+at a point in the protected rest crosses the first implicit `attempt`.
+[locals.lyr](locals.lyr) emits the work of the next binding before testing
+the cancellation input `w`. Only a normal resumption reads the result.
+In the parent, an await or a turn can reveal a failing child. Its scope's
+failure flag also passes the cleanup before leaving the parent. See
+[RUN.UNIT.331–342](../.x/tests/evaluation/units/cancellation.lyr).
+
 ## Tasks that wait for the host
 
 [`pass_time`](../elaborate/host.md) submits a request and pauses. The request is a block

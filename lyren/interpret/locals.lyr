@@ -87,7 +87,9 @@ let evaluate_named :=
       | true  -> made
       | false -> written_as b v written made;
     match true with
-      | _ when run_halted v    -> 0
+      // A sibling may fail while the scope's own body gives its turn.
+      // There is no saved pause for that body to unwind.
+      | _ when run_halted v    -> cancel_rest b v binding
       | _ when paused v value  -> pause_step v step_local binding value at
       | _ when wildcard b name -> value
       | _ -> (

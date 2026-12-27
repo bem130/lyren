@@ -166,8 +166,13 @@ let resume_pause :=
       match step_of v pause with
         | 1 -> resume_sequence b v pause at
         | 2 -> (
-          let given := resume_pause b v (value_third v pause) at;
-          evaluate_local b v (value_first v pause) given
+          let given   := resume_pause b v (value_third v pause) at;
+          let binding := value_first v pause;
+          let result  := match protected_rest b binding with
+            | 0 -> given
+            | _ when paused v given -> given
+            | _ -> caught b v given 0 result_rethrown (node_start b binding);
+          evaluate_local b v binding result
         )
         | 3 -> resume_arm   b v pause at
         | 4 -> resume_frame b v pause at
@@ -251,36 +256,67 @@ let resume_frame :=
     end_frame b v written types result
   )
 
-// A task that never goes on gives up what its levels hold, the innermost first, as a
-// failure at its pause would.
+// Only a suspended computation can have work to run. An unstarted
+// future has its captures, but none of its scopes are open yet.
+let drop_pending :=
+  | (b v : bytes) (value at : u32) : u32 -> match paused v value with
+    | true  -> drop_pause b v value at
+    | false -> drop_value v value at
+
+// A task that never goes on gives up what its levels hold, the innermost first.
 let drop_pause :=
-  | (v : bytes) (pause at : u32) : u32 -> (
+  | (b v : bytes) (pause at : u32) : u32 -> (
     let about := value_first v pause;
     let inner := value_third v pause;
     let base  := run_binding_count v;
     match step_of v pause with
       | 0 -> forget_request v about
       | 5 -> (
-        let _ := drop_value v inner at;
+        let _ := drop_pending b v inner at;
         drop_value v about at
       )
-      | 6 -> drop_slots v inner at
+      | 6 -> drop_slots b v inner at
       | 4 -> (
         let (floor, running, outer) :=
           swap_frame v base (value_first v about) (value_second v about);
-        let _ := drop_scope v pause base at;
+        let _ := drop_scope b v pause base at;
         let _ := swap_frame v floor running outer;
         0
       )
-      | _ -> drop_scope v pause base at
+      | _ -> drop_scope b v pause base at
   )
 
 let drop_scope :=
-  | (v : bytes) (pause base at : u32) : u32 -> (
+  | (b v : bytes) (pause base at : u32) : u32 -> (
     let _ := restore_rows v (value_second v pause) at;
-    let _ := drop_value v (value_third v pause) at;
+    let _ := drop_pending b v (value_third v pause) at;
+    let _ := match step_of v pause = step_local with
+      | true  -> cancel_rest b v (value_first v pause)
+      | false -> 0;
     release v base at
   )
+
+// The protected body has ended. Run only the work of the next binding
+// while its enclosing locals still exist. A sibling's failure belongs
+// to the parent and must survive this non-failing cleanup.
+let cancel_rest :=
+  | (b v : bytes) (binding : u32) : u32 -> match true with
+    | _ when protected_rest b binding = 0 -> 0
+    | _ when run_failed v                 -> 0
+    | _ -> (
+      let work    := next_sibling b binding;
+      let scope   := next_sibling b (first_child b work);
+      let failure := raised v;
+      let at      := raised_offset v;
+      let tasks   := load_word v run_open_tasks;
+      let _       := resume v;
+      let _       := store_word v run_open_tasks 0;
+      let _       := evaluate b v (scope_body_of b scope) take_consume;
+      let _       := store_word v run_open_tasks tasks;
+      match failure with
+        | 0 -> 0
+        | _ -> raise v failure at
+    )
 
 // Whether a paused task still keeps value, see awaits_loan.
 let pause_keeps :=

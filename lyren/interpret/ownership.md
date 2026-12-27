@@ -257,3 +257,13 @@ A round is one turn of whoever awaits the scope. In a task the task pauses after
 the body of a scope the waiting tasks then have one turn each, as after `give_turn`. A
 child that is a `join` or a `race` itself has one of its own rounds as its turn. A
 `join` of tasks alone awaits them one after another.
+
+When the [protected rest of a cleanup](../elaborate/results.md#delayed-cleanup)
+pauses, its first binding keeps the paused evaluation. A normal resumption
+finishes the implicit `attempt`. Cancellation restores the frames instead,
+from the outside in. [pauses.lyr](pauses.lyr) releases each inner scope
+before running the delayed work with the outer bindings still live. A
+parent can also encounter a failed child while giving its turn or awaiting
+the child. Its current binding then performs the same cleanup immediately.
+[RUN.UNIT.331–342](../.x/tests/evaluation/units/cancellation.lyr) compare the
+order of the calls, the drop frames and the values destroyed.

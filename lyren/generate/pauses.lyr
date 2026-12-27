@@ -318,6 +318,7 @@ let meet_pause :=
           | true  -> 0
           | false -> meet_point g b status value at
         | _ -> (
+          let _ := note_turn_scope g (task_register g 4) at;
           let _ := emit_text g "; tasks_turn m ";
           let _ := emit_variable g (pause_register g 28);
           emit_text g " s v)"

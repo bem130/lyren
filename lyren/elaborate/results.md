@@ -293,13 +293,22 @@ fail with a `bool` or a `u32`, the original payload still reaches the correspond
 the entire error, including a sum, as [EFF.FAIL.297](../.x/tests/effects/failure/sums.lyr)
 shows.
 
+A protected rest may suspend when its result and error copy and the
+cleanup is pure or only logs. The [evaluator](../interpret/ownership.md#turns-of-children)
+and [generator](../generate/turns.md#children-that-pause) run the work of
+each active scope before the winner of a race or a sibling's failure is
+visible. Neither an unstarted child nor a child cancelled before registration
+has that cleanup. See [RUN.UNIT.331–342](../.x/tests/evaluation/units/cancellation.lyr).
+
 The checker reports unsupported `effects` in these cases, see
 [kept_work.lyr](kept_work.lyr):
 
 | What | Why |
 | --- | --- |
 | An unknown failure type or a single anonymous sum payload | Cleanup cannot distinguish it from the sum that `attempt` builds |
-| A rest or an `e` that may suspend | A cancelled task would leave without `e` |
+| An `e` that may suspend | A suspended cleanup would need its own cancellation state |
+| A rest that may suspend and return or raise an owner | A cancelled frame cannot take an owner from its skipped result |
+| A rest that may suspend and work with effects beyond `log` | The cleanup must preserve the outstanding failure |
 | A non-resuming request outside the direct case above | It passes every `attempt` |
 | A fallible `e` before such a request | Its failure would replace the pending request |
 | A rest or an `e` with the effects of a callback | They may be any of these |

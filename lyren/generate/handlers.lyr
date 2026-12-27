@@ -361,12 +361,17 @@ let attempt_within :=
     let before := task_register g 0;
     let mark   := load_word g task_awaited_count;
     let (status, _) := begin_step g at;
-    let (ty, lost) := enclose g b protected rest trailing status;
+    let kept := match node_kind b scope = tree_scope with
+      | true  -> node_detail b scope = scope_keeps
+      | false -> false;
+    let (ty, lost) := enclose g b protected rest trailing kept status;
     let raised := raised_types g;
     let flags  := load_word g (generate_failure_base + 4);
     let _      := leave_failures g noted further outer node;
-    let _      := pass_tasks g mark before status at;
-    let mine   := match picked with
+    let _      := match kept with
+      | true  -> 0
+      | false -> pass_tasks g mark before status at;
+    let mine := match picked with
       | 0 -> pass_left g raised status at
       | _ -> pass_others g picked raised flags status at;
     let whole := match is_outcome given with
@@ -398,7 +403,7 @@ let attempt_within :=
 // whether an owner from outside moved in it. The variable status reaches what the value
 // does.
 let enclose :=
-  | (g b : bytes) (protected : u32) (rest trailing : bool) (status : u32)
+  | (g b : bytes) (protected : u32) (rest trailing kept : bool) (status : u32)
     : (u32, bool) -> (
     let floor       := unwind_floor g;
     let inner_floor := unwind_count g;
@@ -427,10 +432,12 @@ let enclose :=
     let _     := store_word g 36 (status + 1);
     let _     := store_word g generate_flat_words flat;
     let _     := emit_on_line g 0 ");";
-    let _     := leave_wrapper g false true status (status + 1) reached past;
-    let _     := check_attempt g status (node_start b protected);
-    let _     := set_region g status more;
-    let lost  := restore_attempt g inner_floor noted left status
+    // An ordinary attempt propagates cancellation immediately. The
+    // protected rest of defer propagates it after its work in lower_steps.
+    let _    := leave_wrapper g false (opposite kept) status (status + 1) reached past;
+    let _    := check_attempt g status (node_start b protected);
+    let _    := set_region g status more;
+    let lost := restore_attempt g inner_floor noted left status
       (node_start b protected) gone;
     let _ := close_given g outer_given;
     (ty, lost)

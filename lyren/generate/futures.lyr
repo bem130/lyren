@@ -348,6 +348,14 @@ let reaches_scope :=
 let attempt_reaches :=
   | (g : bytes) (scope : u32) : bool -> load_word g task_attempt_wall < scope
 
+// Giving the parent task's turn can expose a child failure just as
+// awaiting that child can. An inner attempt must let it through.
+let note_turn_scope :=
+  | (g : bytes) (scope at : u32) : u32 -> match true with
+    | _ when reaches_scope g scope   -> 0
+    | _ when pause_register g 28 = 0 -> 0
+    | _                              -> note_awaited_scope g scope at
+
 let note_awaited_scope :=
   | (g : bytes) (scope at : u32) : u32 -> (
     let count := load_word g task_awaited_count;
@@ -593,9 +601,13 @@ let pass_task_list :=
         | _ -> (
           let _ := note_effect g;
           let (passed, _) := begin_step g at;
-          let _ := emit_text     g "task_past m ";
-          let _ := emit_variable g status;
-          let _ := emit_byte     g 32;
+          let _ := emit_text g "task_past m ";
+          // A cleanup has already saved the outcome in its own result.
+          // In that case test the scope's failure flag unconditionally.
+          let _ := match status with
+            | 0 -> emit_byte     g 49
+            | _ -> emit_variable g status;
+          let _ := emit_byte g 32;
           let _ := emit_variable g (load_word g (scope_var_slot scope));
           end_step g passed at
         );

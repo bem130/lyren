@@ -55,10 +55,10 @@ let run_slots :=
     let _ := store_word v 16 base;
     match true with
       | _ when run_halted v -> (
-        let _ := drop_slots v slots at;
+        let _ := drop_slots b v slots at;
         0
       )
-      | _ when opposite (round = round_waits) -> end_slots v scope slots round at
+      | _ when opposite (round = round_waits) -> end_slots b v scope slots round at
       | _ when 0 < open -> pause_step v step_scope scope slots at
       | _               -> run_slots b v scope slots open at
   )
@@ -103,7 +103,7 @@ let run_slot :=
 
 // The results of a join wait as hidden owners until the product takes them.
 let end_slots :=
-  | (v : bytes) (scope slots won at : u32) : u32 -> match won with
+  | (b v : bytes) (scope slots won at : u32) : u32 -> match won with
     | 0 -> (
       let base    := run_binding_count v;
       let _       := bind_results v slots at;
@@ -117,7 +117,7 @@ let end_slots :=
     | _ -> (
       let result := value_first v won;
       let _      := store_word v (won + 4) 0;
-      let _      := drop_slots v slots at;
+      let _      := drop_slots b v slots at;
       result
     )
 
@@ -133,15 +133,15 @@ let bind_results :=
 // order, as chapter 29 orders their reports. One that never started gives up what it
 // captured.
 let drop_slots :=
-  | (v : bytes) (slot at : u32) : u32 -> match slot with
+  | (b v : bytes) (slot at : u32) : u32 -> match slot with
     | 0 -> 0
     | _ -> (
       let held := value_first v slot;
       let _    := store_word v (slot + 4) 0;
       let _    := match held with
         | 0 -> 0
-        | _ -> drop_value v held at;
-      drop_slots v (value_third v slot) at
+        | _ -> drop_pending b v held at;
+      drop_slots b v (value_third v slot) at
     )
 
 let slots_keep :=
