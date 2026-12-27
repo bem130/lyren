@@ -30,6 +30,32 @@ as sums and products, and the [lifter](../lift/README.md) knows the `and` and th
 `1 shl n` in them. The last row is the place of an element in a table: with one number
 behind the product, a load can [add it by itself](../arch/x64/README.md#distances).
 
+## Halves of a word
+
+A program of S0 has a word of 64 bits as two of 32, and the lifter
+[makes one instruction](../lift/README.md#words-of-64-bits) of a function that computes
+with such words. Around it stand the instructions that put the inputs together and take
+the result apart. `low` and `high` are the halves of v, so `wrap v` and
+`wrap (v shr_u 32)`, and [packed.lyr](packed.lyr) finds:
+
+| Word or half | Becomes |
+| --- | --- |
+| `extend_u low or (extend_u high shl 32)`, in either order | v |
+| `wrap (extend_u x or (y shl 32))` | x |
+| `(extend_u x or (y shl 32)) shr_u 32`, where the upper half of y is 0 | y |
+| `extend_u (wrap y)`, where the upper half of y is 0 | y |
+| `extend_u (wrap v) shl 32` | `v shl 32` |
+| `low / 2^k + high * 2^(32 - k)` below `high / 2^k`, as the generator writes `v >> k` | `v shr_u k` |
+| `low * 2^k` below `high * 2^k + low / 2^(32 - k)` | `v shl k` |
+
+The upper half is 0 for sure behind an `extend_u`, a mask below 2^32 and a `shr_u` by 32
+or more. The last two rows may have shifts by k or products and quotients, and the sum
+in either order. Every condition has a
+[module](../../tests/compiler/coda/graph/modules/packed.json) that breaks it alone, and
+that stays as it is.
+
+## Literals
+
 A literal right behind a comparison changes places with it. Else the zero of the first
 row would stay between the comparison and the switch wherever a later block uses it,
 and no processor could use the flags of the comparison.

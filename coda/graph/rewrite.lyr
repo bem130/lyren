@@ -377,6 +377,12 @@ let simple :=
             let rest    := cell b 0 product |> word b n |> cell b 1;
             (cell b (value + 1) rest |> cell b (value + 2), value + 4)
           )
+          | shorter.shifted (shift, place, n) -> (
+            let _     := set_number b v (value + 1);
+            let count := cell b 256 to |> word b n |> word b 0 |> cell b shift;
+            let whole := operands b place (place + 2) count;
+            (cell b value whole, value + 2)
+          )
         | _              -> (cell b name to |> operands b (at + 2) last, value + 1)
     )
     | its_number -> literal b v to value

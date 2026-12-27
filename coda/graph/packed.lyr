@@ -1,0 +1,295 @@
+// Words of 64 bits that a program takes apart and puts together again. One without such
+// words, as the generated programs are, passes each as its halves:
+//
+//   low  = wrap v          high = wrap (v shr_u 32)
+//   v    = extend_u low or (extend_u high shl 32)
+//
+// So the last line is v, and each half of what it gives is the half that went in.
+let env.package.graph.cells
+
+let env.package.graph.words
+
+let env.package.graph.code
+
+let env.package.graph.stand
+
+// What none of the questions below gives for a value.
+let {pub} nothing := 65535
+
+// The operations as the cells of the code have them, with the type of their inputs in
+// the upper byte.
+let wrap       := 274
+
+let extend     := 19
+
+let wide_left  := 267
+
+let wide_right := 268
+
+// The value whose halves the `or` of x and y puts together again, or nothing.
+let {pub} whole_of :=
+  | (b : bytes) (x y : u32) : u32 -> of_halves b x y |> unless_nothing (of_halves b y x)
+
+let unless_nothing :=
+  | (other v : u32) : u32 -> match v with
+    | 65535 -> other
+    | _     -> v
+
+let of_halves :=
+  | (b : bytes) (x y : u32) : u32 -> (
+    let low  := lower_half b x;
+    let high := raised b y |> bare b |> upper_half b;
+    match low = high with
+      | true  -> low
+      | false -> nothing
+  )
+
+// The value whose low half stands in v as a word of 64 bits, or nothing.
+let lower_half :=
+  | (b : bytes) (v : u32) : u32 -> from b extend v |> from b wrap
+
+// The word whose lower half is x and whose upper half is y, or nothing.
+let {pub} word_of :=
+  | (b : bytes) (x y : u32) : u32 -> (
+    let low := from b wrap x;
+    match low = (from b wrap y |> upper_half b) with
+      | true  -> low
+      | false -> nothing
+  )
+
+// The halves that the `or` at a place puts together, or nothing for one of them.
+let {pub} halves_at :=
+  | (b : bytes) (at : u32) : (u32, u32) -> (
+    let x    := operand b at 2;
+    let y    := operand b at 4;
+    let high := raised b y |> from b extend;
+    match high < nothing with
+      | true  -> (from b extend x, high)
+      | false -> (from b extend y, raised b x |> from b extend)
+  )
+
+// A place that names it, or 0.
+let {pub} lower_at :=
+  | (b : bytes) (v : u32) : u32 -> match lower_half b v with
+    | 65535 -> 0
+    | _     -> (from b extend v |> place b) + 2
+
+let upper_half :=
+  | (b : bytes) (v : u32) : u32 -> match counts b v with
+    | 32 -> from b wide_right v
+    | _  -> nothing
+
+// The value that v has in its upper half, above 32 bits of zero, or nothing.
+let raised :=
+  | (b : bytes) (v : u32) : u32 -> match counts b v with
+    | 32 -> from b wide_left v
+    | _  -> nothing
+
+// A value whose low half v is alone, so v itself where that is not known. It stands for
+// v under a shift by 32.
+let bare :=
+  | (b : bytes) (v : u32) : u32 -> lower_half b v |> unless_nothing v
+
+// The word that `wrap` gives for v = x or y, or nothing.
+let {pub} low_of :=
+  | (b : bytes) (v : u32) : u32 -> match place b v |> operation_at b with
+    | 265 -> (
+      let x := operand b (place b v) 2;
+      let y := operand b (place b v) 4;
+      match raised b y < nothing with
+        | true  -> from b extend x
+        | false -> match raised b x < nothing with
+          | true  -> from b extend y
+          | false -> nothing
+    )
+    | _   -> nothing
+
+// What a shift of v to the right by the number n gives if that is 32, or nothing.
+let {pub} high_of :=
+  | (b : bytes) (v n : u32) : u32 -> match place b v |> operation_at b with
+    | 265 when is_width b n -> (
+      let x := operand b (place b v) 2;
+      let y := operand b (place b v) 4;
+      above b x y |> unless_nothing (above b y x)
+    )
+    | _                     -> nothing
+
+let is_width :=
+  | (b : bytes) (n : u32) : bool -> match stand.meaning_of n with
+    | stand.known       -> stand.low b n = 32
+    | stand.other_value -> false
+
+// The word of 64 bits that `wrap` made v from if its upper half is 0, or nothing.
+let {pub} short_of :=
+  | (b : bytes) (v : u32) : u32 -> (
+    let whole := from b wrap v;
+    match is_short b whole with
+      | true  -> whole
+      | false -> nothing
+  )
+
+let above :=
+  | (b : bytes) (low high : u32) : u32 -> (
+    let v := raised b high;
+    match is_short b low with
+      | false -> nothing
+      | true  -> match is_short b v with
+        | true  -> v
+        | false -> nothing
+  )
+
+// Whether the upper half of a value of 64 bits is 0 for sure.
+let {pub} is_short :=
+  | (b : bytes) (v : u32) : bool -> (
+    let at := place b v;
+    match operation_at b at with
+      | 264 -> match operand b at 2 |> is_narrow b with
+        | true  -> true
+        | false -> operand b at 4 |> is_narrow b
+      | _   -> is_narrow b v
+  )
+
+let is_narrow :=
+  | (b : bytes) (v : u32) : bool -> match v with
+    | 65535 -> false
+    | _     -> match stand.meaning_of v with
+      | stand.known -> stand.high b v = 0
+      | stand.other_value -> match place b v |> operation_at b with
+        | 19  -> true
+        | 268 -> counts b v - 32 < 32
+        | _   -> false
+
+// A shift of a whole word that a program computes on its halves: the bits that leave
+// one of them enter the other.
+//
+//   low  = low / 2^k + high * 2^(32 - k)     high = high / 2^k
+//   high = high * 2^k + low / 2^(32 - k)     low  = low * 2^k
+let {pub} shift := (
+  | still
+  | moved (u32, u32, u32)
+)
+
+// The operation, a place that names the word, and the count.
+let {pub} shift_of :=
+  | (b : bytes) (at : u32) : shift -> (
+    let x := operand b at 2;
+    let y := operand b at 4;
+    match shift_by b x y with
+      | still     -> shift_by b y x
+      | moved how -> moved how
+  )
+
+// Only one half takes bits from the other. The other one tells the word and the count.
+let shift_by :=
+  | (b : bytes) (x y : u32) : shift -> (
+    let low  := from b extend x;
+    let high := raised b y |> from b extend;
+    let down := divided b high;
+    let up   := multiplied b low;
+    let (op, count, named) := match true with
+      | _ when 0 < down -> (
+        let v := first b high |> from b wrap |> upper_half b;
+        (wide_right, down, joined_at b low v down)
+      )
+      | _ when 0 < up   -> (
+        let v := first b low |> from b wrap;
+        (wide_left, up, joined_at b high v (32 - up))
+      )
+      | _               -> (0, 0, 0);
+    match named with
+      | 0 -> still
+      | _ -> moved (op, named, count)
+  )
+
+// Whether a word is the low half of v by 2^k and the high half times 2^(32 - k). Return
+// a place that names v, or 0.
+let joined_at :=
+  | (b : bytes) (word v k : u32) : u32 -> (
+    let at := place b word;
+    match operation_at b at with
+      | 1 when v < nothing -> (
+        let x := operand b at 2;
+        let y := operand b at 4;
+        joined_by b x y v k + joined_by b y x v k
+      )
+      | _                  -> 0
+  )
+
+let joined_by :=
+  | (b : bytes) (part rest v k : u32) : u32 -> (
+    let low  := first b part;
+    let high := first b rest;
+    match true with
+      | _ when k < divided b part -> 0
+      | _ when divided b part < k -> 0
+      | _ when multiplied b rest + k = 32 -> match from b wrap low = v with
+        | false -> 0
+        | true  -> match (from b wrap high |> upper_half b) = v with
+          | false -> 0
+          | true  -> place b low + 2
+      | _                                 -> 0
+  )
+
+// The k of a word that is another one by 2^k or times 2^k, or 0.
+let divided :=
+  | (b : bytes) (v : u32) : u32 -> match place b v |> operation_at b with
+    | 4  -> counts b v |> exponent_of 0
+    | 12 -> counts b v % 32
+    | _  -> 0
+
+let multiplied :=
+  | (b : bytes) (v : u32) : u32 -> match place b v |> operation_at b with
+    | 3  -> counts b v |> exponent_of 0
+    | 11 -> counts b v % 32
+    | _  -> 0
+
+// The k of n = 2^k, or 0.
+let exponent_of :=
+  | (k n : u32) : u32 -> match n % 2 with
+    | 0 when 0 < n -> exponent_of (k + 1) (n / 2)
+    | 1 when n = 1 -> k
+    | _            -> 0
+
+// The first operand of the operation that gives v if it is op, or nothing.
+let from :=
+  | (b : bytes) (op v : u32) : u32 -> (
+    let at := place b v;
+    match operation_at b at = op with
+      | true  -> operand b at 2
+      | false -> nothing
+  )
+
+let first :=
+  | (b : bytes) (v : u32) : u32 -> match place b v with
+    | 0 -> nothing
+    | _ -> operand b (place b v) 2
+
+// The second operand if it is a small number, or else the largest one.
+let counts :=
+  | (b : bytes) (v : u32) : u32 -> match place b v with
+    | 0 -> 4294967295
+    | _ -> (
+      let n := operand b (place b v) 4;
+      match stand.meaning_of n with
+        | stand.other_value -> 4294967295
+        | stand.known -> match stand.high b n with
+          | 0 -> stand.low b n
+          | _ -> 4294967295
+    )
+
+// The place of the instruction that defines a value, or 0 for any other and for
+// nothing.
+let place :=
+  | (b : bytes) (v : u32) : u32 -> match v with
+    | 65535 -> 0
+    | _     -> match stand.meaning_of v with
+      | stand.known       -> 0
+      | stand.other_value -> stand.definition b v
+
+let operation_at :=
+  | (b : bytes) (at : u32) : u32 -> match at with
+    | 0 -> 0
+    | _ -> cells.load b at
+
+let operand :=
+  | (b : bytes) (at i : u32) : u32 -> cells.load b (at + i) |> stand.resolve b

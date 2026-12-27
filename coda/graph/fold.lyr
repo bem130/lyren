@@ -13,6 +13,8 @@ let env.package.graph.number
 
 let env.package.graph.stand
 
+let env.package.graph.packed
+
 let env.package.graph.shorter
 
 // Return how many values and switches changed.
@@ -67,8 +69,10 @@ let single :=
         stand.set_literal b v low high
       )
       | stand.other_value -> match words.conversion_of op with
-        | words.wrap     -> narrowed b v x
-        | words.extend_u -> 0
+        | words.wrap     -> match narrowed b v x with
+          | 0 -> packed.low_of b x |> known_as b v
+          | _ -> 1
+        | words.extend_u -> packed.short_of b x |> known_as b v
         | words.extend_s -> 0
   )
 
@@ -82,6 +86,12 @@ let narrowed :=
       | _                                   -> 0
   )
 
+// The value that packed.lyr found for v, if any.
+let known_as :=
+  | (b : bytes) (v to : u32) : u32 -> match to with
+    | 65535 -> 0
+    | _     -> use b v to
+
 let pair :=
   | (b : bytes) (at v : u32) : u32 -> (
     let op   := code.operation b at;
@@ -89,7 +99,10 @@ let pair :=
     let x    := cells.load b (at + 2) |> stand.resolve b;
     let y    := cells.load b (at + 4) |> stand.resolve b;
     match simple b op type v x y with
-      | 0 -> cancel b op type v x y
+      | 0 -> match cells.load b at with
+        | 265 -> packed.whole_of b x y |> known_as b v
+        | 268 -> packed.high_of  b x y |> known_as b v
+        | _   -> cancel b op type v x y
       | _ -> 1
   )
 
@@ -324,6 +337,7 @@ let narrower :=
     | shorter.under  _ -> 1
     | shorter.joined _ -> 1
     | shorter.spread _ -> 1
+    | shorter.shifted _ -> 1
 
 let turned :=
   | (b : bytes) (at : u32) : u32 -> match shorter.subject_of b at with
