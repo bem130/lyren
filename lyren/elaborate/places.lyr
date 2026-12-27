@@ -10,6 +10,10 @@
 // known of zero, see division.lyr.
 let place_mutable := 4
 
+// This one beside it says that a part of the type was not known yet where the local
+// began, so judge_places asks what is left to ask of the type where the local ends.
+let place_open := 8
+
 let is_mutable :=
   | (e : bytes) (found : u32) : bool ->
     opposite (get (e, elaborate_open + found) < place_mutable)
@@ -322,7 +326,8 @@ let lending_type :=
 // Give a new local its bit. A write through an exclusive loan of x may store another
 // value of its type. Nothing follows the loans of that value yet, so x may hold none.
 // The elements of a vector never do, see vectors.lyr. No type tells the loans of a
-// function, but the name has those of its value here.
+// function, but the name has those of its value here. In h := mut (heap.empty_in r) a
+// later use tells what a heap a is.
 let set_mutable :=
   | (e : bytes) (index state at : u32) : u32 -> (
     let ty   := resolve e (binding_type e index);
@@ -335,8 +340,31 @@ let set_mutable :=
       | _ when loan_free e ty             -> put_mutable e index
       | _ when keeps_any e (index + 1) 0  -> unsupported e missing_region at
       | _ when only_functions e ty        -> put_mutable e index
+      | _ when holds_kind e ty type_meta  -> put_open    e index
       | _                                 -> unsupported e missing_region at
   )
+
+let put_open :=
+  | (e : bytes) (index : u32) : u32 -> (
+    let _     := put_mutable e index;
+    let place := elaborate_open + index + 1;
+    put (e, place, get (e, place) + place_open)
+  )
+
+// The locals from index on end here.
+let judge_places :=
+  | (b e : bytes) (index : u32) : u32 -> match index < binding_count e with
+    | false -> 0
+    | true  -> (
+      let open := opposite (get (e, elaborate_open + index + 1) < place_open);
+      let _    := match open with
+        | false -> 0
+        | true  -> match loan_free e (binding_type e index) with
+          | true  -> 0
+          | false ->
+            unsupported e missing_region (node_start b (binding_name e index));
+      judge_places b e (index + 1)
+    )
 
 // Whether a loan from row i on is of the name, which counts from one.
 let keeps_any :=
