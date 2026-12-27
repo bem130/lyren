@@ -1,0 +1,24 @@
+// The arm that ends with a call gives the function that the call gives, which goes into
+// the place of the option like the other one.
+let inc :=
+  | (x : u32) : u32 -> x + 1
+
+let add :=
+  | (a : u32) (b : u32) : u32 -> a * 3 + b
+
+let make : u32 -> u32 -> u32 :=
+  | a -> add a
+
+let pick : bool -> option (u32 -> u32) :=
+  | b -> some (
+    match b with
+      | true  -> make 1
+      | false -> inc
+  )
+
+let run : option (u32 -> u32) -> u32 :=
+  | (some f) -> f 10
+  | none     -> 0
+
+let main :=
+  | () -> (run (pick true), run (pick false))

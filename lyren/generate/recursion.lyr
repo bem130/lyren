@@ -77,7 +77,9 @@ let recursive_type :=
       | false -> 0;
     let found := declared_meaning g index;
     let known := match is_arrow written with
-      | true  -> is_function found
+      | true  -> match is_stored found with
+        | true  -> true
+        | false -> is_function found
       | false -> false;
     match true with
       | _ when written = 0 -> lacking g lacking_recursion at

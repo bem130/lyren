@@ -37,6 +37,12 @@ evaluator say of them.
 | stored_once | The function takes a captured box. | unsupported expression at the function |
 | stored_many | 129 functions in places. | `value 8385` |
 | stored_beside_request | Functions out of an option and a pair where a handler answers a request. | `value 16` |
+| chosen_arms | Arms of a match that give different functions, also in an arm, and a call that takes one. | `value ([8, 6, 5, 11, 10], 7, 10)` |
+| chosen_turn | A function that calls itself 50,000 times gives one of two, and a loop chooses in each turn. | `value (32, 6, 19501)` |
+| chosen_call | An arm that ends with a call gives an option a function. | `value (13, 11)` |
+| chosen_events | Choosing runs nothing. The calls ask the provider around them, and the last one fails. | `log chosen`, `r+7`, then the events of each call and `fail oom` |
+| chosen_owner | One of the functions takes a captured box. | unsupported expression at that function |
+| chosen_open | The first arm gives a function with a type parameter. | unsupported instance at that arm |
 | stored_other | A function of a text for an arrow from a number. | unsupported expression at the function |
 
 The checker rejects stored_other as a type error at the function, and accepts the
@@ -45,5 +51,5 @@ and stored_sum unsupported `generic`, and `let last := passes[1]` of stored_reco
 takes a record with a text out of the array, unsupported `expression`. For those that
 pass the evaluator gives the same values and drops, but it runs neither the calls with
 too few arguments of stored_wider and stored_partial nor the name in stored_named. It
-gives 10 for stored_inside, 32 for stored_short, 4 for stored_untold and 6 for
-stored_once.
+gives 10 for stored_inside, 32 for stored_short, 4 for stored_untold, 6 for
+stored_once, 2 for chosen_owner and 1 for chosen_open.

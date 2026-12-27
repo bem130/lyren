@@ -1,0 +1,12 @@
+log chosen
+r+7
+log once
+r+N
+log twice
+r+N
+r!N
+r-N
+r-N
+r-7
+heap 0
+fail oom

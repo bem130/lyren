@@ -52,8 +52,31 @@ in places of one arrow are such a choice.
   does. New ones turn up while the unit is typed, so its functions are lowered again
   until nothing changes, as in a [recursive group](passes.lyr).
 - A function may put itself in a place and call it from there.
-- The arms of a match may give a place different functions, also where the result of a
-  function may not.
+- The arms of a match may give a place different functions.
+- A call that ends an arm or a body gives its status and value as those of the arm. One
+  that gives a function which goes into a place does not, since the value of the place
+  has more words.
+
+## Arms that give different functions
+
+```lyren
+let pick : bool -> u32 -> u32 :=
+  | b -> match b with
+    | true  -> inc
+    | false -> dec
+```
+
+The type of a function value names its code, so no such type fits both arms. The match
+gives a value of a place then, and `pick true` in `apply (pick true) 7` is one. The first
+arm that gives a function tells the arrow.
+
+- The first arm is lowered before another one differs. So this ends the run, and the unit
+  is lowered again with that match known, as for a clause that takes an owner, see
+  [one_of.lyr](one_of.lyr) and [taken.lyr](taken.lyr). A match whose arms give one
+  function keeps the code of a direct call.
+- A run finds one such match. A program may have 32 of them, less the owners that clauses
+  take. The next one is unsupported `expression`.
+- What a place does not hold is unsupported here too, see below.
 
 ## Not yet
 
@@ -66,6 +89,8 @@ in places of one arrow are such a choice.
 | A function that holds another place with a function | unsupported `expression` |
 | A call of one with too few arguments, as `f 3` for `f : u32 -> u32 -> u32` | unsupported `input` |
 | A main that gives one | unsupported `result` |
+| A first arm that gives an open function where no result of a function tells the arrow, as `same` before `inc` | unsupported `instance` |
+| Two functions for one letter, as `choose b inc dec` with `choose : bool -> a -> a -> a` | unsupported `instance` |
 | A letter that stands for a function which its own function puts in a place, as `wrap inc` with `wrap : a -> option a` | unsupported `input` |
 
 A function that holds another place stays unsupported on purpose. A place is a row of

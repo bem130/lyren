@@ -23,6 +23,7 @@ let widest_places :=
           | true  -> most_held g b (next_sibling b (first_child b node)) 0
           | false -> 0
         | 9  -> most_held g b (first_child b node) 0
+        | 17 -> most_chosen g b (first_child b (next_sibling b (first_child b node))) 0
         | 25 -> most_held g b (first_child b node) 0
         | 29 -> most_held g b (first_child b node) 0
         | _  -> 0;
@@ -51,6 +52,24 @@ let most_held :=
       let held := words_held g b node;
       most_held g b (next_sibling b node) (larger held widest)
     )
+
+// The same for the arms of a match, which may give different functions, see one_of.lyr.
+let most_chosen :=
+  | (g b : bytes) (clause widest : u32) : u32 -> match clause with
+    | 0 -> widest
+    | _ -> (
+      let held := words_held g b (value_end b (last_child b (first_child b clause)));
+      most_chosen g b (next_sibling b clause) (larger held widest)
+    )
+
+// The step that gives a body its value, behind the others of a sequence.
+let value_end :=
+  | (b : bytes) (node : u32) : u32 -> (
+    let inner := unwrapped b node;
+    match node_kind b inner = tree_sequence with
+      | false -> inner
+      | true  -> value_end b (last_child b (first_child b inner))
+  )
 
 // The words that a function holds: a clause, a call with too few arguments, or a name
 // that the declaration bound to one of them before.

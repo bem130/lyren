@@ -92,7 +92,7 @@ output and a verdict. These files follow.
 | | [matches.lyr](matches.lyr) lowers matches on an integer, a text, a bool, an option, a result, a product or a sum, read in place or consumed, one group per arm. |
 | | [given.lyr](given.lyr) gives the arms of a match what one of them moves from outside. |
 | | [perhaps.lyr](perhaps.lyr) keeps what one arm moves and another one leaves for the code after the match. |
-| | [taken.lyr](taken.lyr) finds the owners that clauses take and lowers the unit again. |
+| | [taken.lyr](taken.lyr) finds the owners that clauses take and lowers the unit again. [one_of.lyr](one_of.lyr) does so for a match whose arms give [different functions](stored.md#arms-that-give-different-functions). |
 | | [moves.lyr](moves.lyr) tells where an array moves and copies it anywhere else. |
 | | [value_copies.lyr](value_copies.lyr) does the same for an option, a tuple, a result, a record or a sum with an array in it, also for a name that a pattern binds in an element of a vector. |
 | | [patterns.lyr](patterns.lyr) checks the patterns of a bool, an option, a result, a product or a sum and binds an arm's names. |

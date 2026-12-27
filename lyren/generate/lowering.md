@@ -423,13 +423,12 @@ value. Status 1 means it failed and already dropped what it held.
   without an arrow, as in
   `let f := same;`: the checker finds the one type of all its uses, which may
   make a `u8` of a numeral, and the generator does not look ahead.
-- **One function for a result.** Code that a call reaches is known, so a match
-  whose arms give two is unsupported `expression` but for a [place](stored.md). A
-  recursive function that gives a function is typed until its passes agree: a call of
+- **One function for a result.** Code that a call reaches is known, so a match whose arms
+  give two functions gives a value of a [place](stored.md#arms-that-give-different-functions).
+  A recursive function that gives a function is typed until its passes agree: a call of
   itself has the function that an earlier pass found, and the last pass compares
   every arm with it. So `pick m` beside `add 1` gives `add 1`, whichever arm
-  comes first, and where an inner match puts `pick k` beside another function
-  the program is unsupported.
+  comes first.
 - **Futures.** `future e` is the value of the clause `| -> e`: its type names `e`
   and its words are the copies of the locals that `e` names. So making one runs
   and requests nothing, and one that nothing awaits leaves no trace. `f.await`
@@ -438,8 +437,8 @@ value. Status 1 means it failed and already dropped what it held.
   of `future (box 1)` comes from the provider around the await. The
   call runs to its end unless it [pauses](turns.md), and an await that ends a
   body is a tail call. What a function value may not do holds for a future too:
-  one that names an owner is unsupported `input`, and two of them in the arms of
-  a match are unsupported `expression`.
+  one that names an owner is unsupported `input`. Two of them in the arms of a match are
+  a place too.
 - **Tasks.** `fork f` in `with scope (e)` writes nothing: which tasks wait is known
   where each step is written, so the generator keeps a record of each task and its
   value holds no word. As in the evaluator, the await of a task that waits calls all

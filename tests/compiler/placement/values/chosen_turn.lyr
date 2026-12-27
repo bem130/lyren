@@ -1,0 +1,26 @@
+// A function that calls itself in the last arm gives one of two functions, which hold a
+// word and none. Each call ends the function that makes it. The loop chooses in each turn.
+let inc :=
+  | (x : u32) : u32 -> x + 1
+
+let add :=
+  | (a : u32) (b : u32) : u32 -> a * 3 + b
+
+let turn : u32 -> u32 -> u32 / diverge :=
+  | n -> match n with
+    | 0 -> add 9
+    | 1 -> inc
+    | _ -> turn (n - 2)
+
+let loop : u32 -> u32 -> u32 / diverge :=
+  | n total -> match n with
+    | 0 -> total
+    | _ -> (
+      let f := match n & 1 with
+        | 0 -> inc
+        | _ -> add (n & 7);
+      loop (n - 1) (f total & 65535)
+    )
+
+let main :=
+  | () -> (turn 100000 5, turn 100001 5, loop 3000 1)

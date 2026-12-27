@@ -330,8 +330,10 @@ let lower :=
     match generation_descend g (node_start b node) with
       | false -> (0, 0)
       | true  -> (
+        let around := enter_place g b node;
         let (found, value) := lower_node g b node;
-        let (ty, operand)  := into_place g b node found value;
+        let _ := leave_place g around;
+        let (ty, operand) := into_place g b node found value;
         let _ := generation_ascend g 0;
         (ty, operand)
       )

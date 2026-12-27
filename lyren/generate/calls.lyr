@@ -106,6 +106,7 @@ let step_into :=
         let ends   := match true with
           | _ when opposite (load_word g 100 = argument) -> false
           | _ when lends_made g (top - count) top        -> false
+          | _ when keeps_call g b ty argument            -> false
           | _ -> live_entries g (top - count) 0 = 0;
         let direct := passes_pause g ends paused;
         let kind   := kind_of_call g index named;

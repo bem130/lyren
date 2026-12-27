@@ -1,0 +1,14 @@
+// The first arm tells the arrow of the place, and this one is open.
+let inc :=
+  | (x : u32) : u32 -> x + 1
+
+let same : a -> a :=
+  | x -> x
+
+let main :=
+  | () -> (
+    let f := match u32 3 with
+      | 3 -> same
+      | _ -> inc;
+    f 1
+  )

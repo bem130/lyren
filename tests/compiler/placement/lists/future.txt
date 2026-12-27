@@ -1,5 +1,5 @@
 future_applied passed
-future_choice unsupported expression at future
+future_choice passed
 future_failure passed
 future_float passed
 future_join passed
