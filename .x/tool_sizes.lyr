@@ -72,6 +72,9 @@ let tool_sizes :=
 // take 80 KiB more.
 // The clock and the division of words of 64 bits, see coda/lift/shapes.lyr, take 10 KiB of
 // lift, which had 9.
+// Each function begins at a multiple of 32, see coda/arch/x64/README.md#places-of-code. That
+// makes the tools 2 to 3 % larger: lsp_check by 30 KiB and specialize by 8, where 21 and
+// 7 were free.
 let limits : [(bytes, u32)] := [
   ("arms", 128),
   ("bind", 160),
@@ -100,7 +103,7 @@ let limits : [(bytes, u32)] := [
   ("llvm", 32),
   ("lower", 96),
   ("lsp", 160),
-  ("lsp_check", 1152),
+  ("lsp_check", 1216),
   ("lsp_hover", 64),
   ("lsp_names", 192),
   ("lsp_parse", 304),
@@ -127,7 +130,7 @@ let limits : [(bytes, u32)] := [
   ("profile", 64),
   ("report", 64),
   ("scaffold", 48),
-  ("specialize", 352),
+  ("specialize", 368),
   ("suite", 32),
   ("tasks", 32),
   ("trim", 32),

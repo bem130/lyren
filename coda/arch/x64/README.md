@@ -244,6 +244,15 @@ bytes on the same path. A function that calls nothing never changes r14.
 This takes for granted that every function gives back what it took. The programs of C0
 do. For a module with another function r14 follows each `enter` and `leave`.
 
+## Places of code
+
+Each function begins at a [multiple of 32](lower.lyr). The processor takes code from memory
+and from its cache of decoded instructions in pieces of 32 bytes, so a loop is faster or
+slower by where it stands. Without this a function that got 72 bytes shorter made a search
+in the program behind it 5 percent slower, although each instruction was the same. Code gets
+2 to 3 percent larger. The [measurements](../../../.x/bench/optimizer.md#where-functions-begin--2026-12-27)
+have both.
+
 ## Measurements
 
 The same images through the lowerer of a build, which writes
