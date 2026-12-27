@@ -1,0 +1,114 @@
+// Enter two bindings after a valid declaration. All faults here must
+// fail before the normal form can hide a missing or misbound occurrence.
+let env.core.bool.(false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.dependent.arena.(first, mark_braces, node, second, third)
+let env.package.dependent.check.(infer)
+let env.package.dependent.kernel_uses.(enter_binding, enter_levels, switch_scope)
+let env.package.dependent.kernel_uses.(verify_scope, visit_argument, visit_children)
+let env.package.dependent.terms.(inserted_locals, level, typed)
+let env.package.dependent.uses
+let env.package.dependent.tests.mutations.(copy_specimen)
+
+let {super} copy_case : bytes -> u32 -> u32 :=
+  | b _ -> (
+    let sum :=
+      "let either := | (x y : nat) : type 0 -> (| low (x <= y) | high (y < x)) ";
+    let at := copy_specimen b sum 0 0;
+    copy_specimen b "let main := | (x y : nat) -> y" at 0
+  )
+
+let {super} tamper : bytes -> u32 -> u32 -> u32 :=
+  | b id entry -> (
+    let value := first b entry;
+    let x     := first b value;
+    let y     := first b (third b value);
+    let left  := typed b x (second b value);
+    let right := typed b y (second b value);
+    let outer := node b 18 0 (third b x) left  0;
+    let both  := node b 18 0 (third b y) right outer;
+    let _     := enter_binding b 0     (third b x) left  outer;
+    let _     := enter_binding b outer (third b y) right both;
+    let term  := node b 2 0 3 0 0;
+    match id with
+      | 0 -> (
+        let _ := infer b both term;
+        let _ := switch_scope b both outer;
+        let _ := infer b outer term;
+        switch_scope b outer 0
+      )
+      | 1 -> infer b outer term
+      | 2 -> infer b 0     term
+      | 3 -> infer b (node b 18 0 (third b y) right outer) term
+      | 4 -> uses.observe b outer x left
+      | 5 -> uses.spend b 0 x
+      | 6 -> enter_binding b outer (third b y) right both
+      | 7 -> switch_scope b outer 0
+      | 8 -> (
+        let _ := switch_scope b both 0;
+        verify_scope b outer
+      )
+      | _ when id < 15 -> copied b id both outer
+      | 25 -> (
+        let last := node b 81 0 term (first b both) 0;
+        let _    := visit_children b last true;
+        visit_children b last false
+      )
+      | _  -> argument_visit b id both (second b entry) term
+  )
+
+// The copy for a body has y, x and then the inserted level.
+let copied : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b id both outer -> (
+    let key    := node b 1 0 0 0 (first b outer);
+    let input  := typed b (level b key 0) (node b 4 0 0 0 0);
+    let levels := node b 18 0 (first b outer) input 1;
+    let scope  := inserted_locals b levels both;
+    let rest   := third b scope;
+    match id with
+      | 9  -> (
+        let _ := enter_levels b both levels scope;
+        let _ := infer b scope (node b 2 0 0 0 0);
+        switch_scope b scope both
+      )
+      | 10 -> enter_levels b both levels both
+      | 11 -> enter_levels b both levels rest
+      | 12 -> enter_levels b both levels (node b 18 0 (first b both) input rest)
+      | 13 -> (
+        let wrong := node b 18 0 (first b outer) (second b both) rest;
+        enter_levels b both levels wrong
+      )
+      | _  -> enter_levels b both 1 scope
+  )
+
+// A named argument requires its value. Dimensions and explicit levels
+// have separate readers. An ordinary argument must reach synthesis.
+let argument_visit : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b id env ty value -> (
+    let label := first b env;
+    let arg   := match id with
+      | 17             -> node b 20 0 label value 0
+      | 18             -> node b 20 0 label value 0
+      | 22             -> node b 20 0 (third b (first b ty)) value 0
+      | _ when 22 < id -> node b 20 0 label value 0
+      | _              -> value;
+    let input := match id with
+      | 19 -> node b 17 0 (first b ty) (node b 4 0 0 0 0) 0
+      | 20 -> node b 36 0 0 0 0
+      | 21 -> node b 43 0 0 0 0
+      | _ when 21 < id -> (
+        let key := node b 1 0 0 0 (third b (first b ty));
+        let _   := mark_braces b key 1;
+        node b 17 0 key (node b 4 0 0 0 0) (third b ty)
+      )
+      | _              -> ty;
+    let _ := visit_argument b input arg true;
+    let _ := match id with
+      | 15 -> infer b env value
+      | 17 -> infer b env value
+      | 23 -> infer b env value
+      | 18 -> infer b env (node b 2 0 3 0 0)
+      | _  -> 0;
+    visit_argument b input arg false
+  )

@@ -8,7 +8,7 @@ let env.s0.mem.(bytes)
 let env.package.dependent.arena
 let env.package.dependent.arena.(first, load32, node, reject_at, second, tag_of, third)
 let env.package.dependent.check
-let env.package.dependent.kernel_uses.(verify_binding, require_visit)
+let env.package.dependent.kernel_uses.(enter_binding, require_visit, switch_scope)
 let env.package.dependent.substitution.(convertible, opened, parameter)
 let env.package.dependent.terms.(denoted, implicit_input, level, lookup, rank_of)
 let env.package.dependent.terms.(remember, typed, unbound_implicit)
@@ -118,9 +118,10 @@ let passed_under : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
     let (key, local) := input_under b names ty id;
     let _     := arena.mark_braces b key 1;
     let inner := node b 18 0 id local env;
-    let _     := verify_binding b env (third b old) local inner;
+    let _     := enter_binding b env (third b old) local inner;
     let next  := node b 25 0 old (first b local) names;
     let body  := clause_under b head inner term next (third b ty);
+    let _     := switch_scope b inner env;
     let _     := match uses.met b inner (second b key) local body with
       | true  -> 0
       | false -> reject_at b 49 (blamed b term);
@@ -145,9 +146,10 @@ let bound_under : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
     let inner := match id with
       | 0 -> env
       | _ -> node b 18 0 id local env;
-    let _     := verify_binding b env (first b term) local inner;
+    let _     := enter_binding b env (first b term) local inner;
     let next  := node b 25 0 (first b ty) (first b local) names;
     let body  := clause_under b head inner (third b term) next (third b ty);
+    let _     := switch_scope b inner env;
     let usage := second b key;
     let _     := match true with
       | _ when load32 b (arena.outline b) = 1    -> 0
@@ -212,8 +214,10 @@ let signature_type : bytes -> u32 -> u32 -> u32 :=
         let fact  := remember b id domain;
         let local := typed b (level b key 0) domain;
         let inner := node b 18 0 id local env;
-        let _     := verify_binding b env (first b signature) local inner;
-        node b 17 0 key domain (signature_type b inner (third b signature))
+        let _     := enter_binding b env (first b signature) local inner;
+        let rest  := signature_type b inner (third b signature);
+        let _     := switch_scope b inner env;
+        node b 17 0 key domain rest
       )
       | _ -> (
         let rest := first b (check.annotation b env signature);

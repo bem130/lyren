@@ -6,7 +6,7 @@ that is damaged after the checker accepted it. These are the cases of
 
 [The kernel probe](../../../lyren/compiler/dependent/tests/mutations.lyr)
 takes a single raw byte. Compile the core followed by the probe's cases and the
-probe. The module `cases` has eleven variants:
+probe. The module `cases` has twelve variants.
 [cases.kernel.lyr](../../../lyren/compiler/dependent/tests/cases.kernel.lyr)
 imports `pairs.lyr` and has the bytes below 122,
 [cases.sums.lyr](../../../lyren/compiler/dependent/tests/cases.sums.lyr)
@@ -25,10 +25,10 @@ that of transports,
 that of compositions,
 [cases.higher.lyr](../../../lyren/compiler/dependent/tests/cases.higher.lyr) that of
 sums with paths,
-[cases.glue.lyr](../../../lyren/compiler/dependent/tests/cases.glue.lyr) that of glued
-types and
+[cases.glue.lyr](../../../lyren/compiler/dependent/tests/cases.glue.lyr) that of glued types,
 [cases.uses.lyr](../../../lyren/compiler/dependent/tests/cases.uses.lyr) that of
-[usages](usages.md). First the source must elaborate and pass
+[usages](usages.md) and [cases.scopes.lyr](../../../lyren/compiler/dependent/tests/cases.scopes.lyr)
+that of [active scopes](usages.md#active-scope-and-call-arguments). First the source must elaborate and pass
 [the rechecker](../../../lyren/compiler/dependent/kernel.lyr). Then the probe
 can change the resulting graph before checking it again. Each rejection hides all
 occurrences and every run must restore the original arena cursor.

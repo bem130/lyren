@@ -565,8 +565,8 @@ including one supplied by a signature, the kernel requires zero uses for
 `@ 0`, one for `@ 1` and the same parameter for `@ q`. Order proofs have no value
 to consume. The [runtime uses](../../compiler/dependent/trusted.md#source-demand)
 must agree with the source count and the lookups. The kernel checks binder
-extensions, local results, visits to selected subterms, argument products
-and the active multiplier on return from each context.
+extensions, the active scope at synthesis, local results, visits to selected
+subterms, argument products and the multiplier on return from each context.
 
 The kernel also checks the normal body t of each clause, even one used up by
 a call. Since `(3, x).0` is `3` and `x * 0` is `0`, these bounds allow lost uses.
