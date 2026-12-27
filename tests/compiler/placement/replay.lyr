@@ -43,7 +43,7 @@ let join_program :=
     let elements := append_bytes (generator_source "runtime_elements.lyr") " ";
     let owned    := append_bytes (generator_source "runtime_vectors.lyr")  " ";
     let vectors  := append_bytes elements owned;
-    let events   := append_bytes (generator_source "runtime_events.lyr")  " ";
+    let events   := append_bytes (generator_source "runtime_events.lyr") " ";
     let titled   := "// Generated from a full-dialect unit with floats";
     let floats   := match starts_with (file_head generated 49) titled with
       | true  -> (
@@ -314,6 +314,47 @@ let generated_by :=
       )
   )
 
+// A missing verdict (including a trap while reading) also fails the check.
+let expect_bad_tree :=
+  | (dir generator input output : bytes) : u32 ->
+    match filtered dir generator input output with
+      | result_written  -> fail "generated a program from malformed input"
+      | verdict_written -> expect input output "unsupported tree@0\n"
+
+// Keep the table intact when testing record boundaries. In LTI4 the low
+// bytes of the root and the end of the node records are at 43 and 51.
+let check_generator_input :=
+  | (dir generator buffer : bytes) : u32 -> (
+    let program   := append_bytes dir "placement-control.lyr";
+    let _         := save program "let main := | () -> 2\n";
+    let parser    := append_bytes dir "placement-parse";
+    let collector := append_bytes dir "placement-collect";
+    let image     := image_of dir parser buffer program;
+    let table     := append_bytes dir "placement-control.table";
+    let _         := run dir collector image table 0;
+    let path      := append_bytes dir "placement-control.input";
+    let output    := append_bytes dir "placement-control.output";
+    let input     := generator_input path buffer "V" image table;
+    let _         := run dir generator input output 0;
+    let raw       := read_text image 4096;
+    // Leave one byte of the first record after the 16-byte table header.
+    let _     := save input (file_head input (1 + size raw + 17));
+    let _     := expect_bad_tree dir generator input output;
+    let _     := save input (append_bytes "V" (span_bytes raw 0 56));
+    let _     := expect_bad_tree dir generator input output;
+    let short := span_bytes raw 0 (size raw - 1);
+    let _     := save input (append_bytes "V" short);
+    let _     := expect_bad_tree dir generator input output;
+    let _     := put (raw, 43, get (raw, 43) + 1);
+    let _     := save image raw;
+    let _     := generator_input path buffer "V" image table;
+    let _     := expect_bad_tree dir generator input output;
+    let _     := put (short, 51, get (short, 51) - 1);
+    let _     := save image short;
+    let _     := generator_input path buffer "V" image table;
+    expect_bad_tree dir generator input output
+  )
+
 let verdict_end :=
   | (verdict : bytes) (i : u32) : u32 -> match i with
     | _ when i = size verdict -> i
@@ -566,6 +607,7 @@ let main :=
     let _         := compile_wide dir parse_source    "placement-parse";
     let _         := compile_wide dir collect_source  "placement-collect";
     let generator := compile_wide dir generate_source "placement-generate";
+    let _         := check_generator_input dir generator buffer;
     let rows      := read_text "lyren/.x/tests/placement.jsonl" 16384;
     let scenarios := read_text "tests/compiler/placement/scenarios.jsonl" 16384;
     let cases     := read_text "tests/compiler/placement/cases.jsonl"     40960;

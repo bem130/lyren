@@ -501,12 +501,16 @@ let read_image_word :=
     low + high * 65536
   )
 
+let node_boundary :=
+  | (node : u32) : bool -> match node < syntax_node_base with
+    | true  -> false
+    | false -> (node - syntax_node_base) % 20 = 0
+
 // A node of the image: inside the node records and on a record boundary.
 let image_place :=
-  | (b : bytes) (node : u32) : bool -> match true with
-    | _ when node < syntax_node_base          -> false
-    | _ when opposite (node < load_word b 20) -> false
-    | _                                       -> (node - syntax_node_base) % 20 = 0
+  | (b : bytes) (node : u32) : bool -> match node < load_word b 20 with
+    | true  -> node_boundary node
+    | false -> false
 
 // Read rows of a node and a word that is not zero, up to a zero where a node
 // would stand. A table that ends early has no node there.
@@ -552,15 +556,23 @@ let read_image_rows :=
     )
     | _ when i < stop -> (
       let next := read 0;
-      let _    := put (b, i, next);
-      read_image_rows b (i + 1) stop next
+      match next < 256 with
+        | false -> next
+        | true  -> (
+          let _ := put (b, i, next);
+          read_image_rows b (i + 1) stop next
+        )
     )
     | _               -> last
 
+// Consume a span and report whether the input ended early.
+let read_image_short :=
+  | (b : bytes) (i stop : u32) : bool -> 255 < read_image_rows b i stop 0
+
 let read_image_bytes :=
-  | (b : bytes) (i stop : u32) : u32 -> match read_image_rows b i stop 0 < 256 with
-    | true  -> 0
-    | false -> write 256
+  | (b : bytes) (i stop : u32) : u32 -> match read_image_short b i stop with
+    | true  -> write 256
+    | false -> 0
 
 // Load an image into the arena and return its root. A malformed image
 // returns zero, which every consumer treats as no tree.
@@ -572,21 +584,21 @@ let load_tree :=
     let repaired := read_image_word 0;
     let last     := read_image_word 0;
     let limit    := syntax_node_base + syntax_node_limit * 20;
-    let bounded  := match true with
-      | _ when opposite matches             -> false
-      | _ when syntax_source_limit < length -> false
-      | _ when limit < last                 -> false
-      | _ when root < syntax_node_base      -> false
-      | _                                   -> root < last;
-    match bounded with
-      | false -> 0
-      | true  -> (
-        let _ := read_image_bytes b syntax_source_base (syntax_source_base + length);
-        let _ := put (b, syntax_source_base + length, 0);
+    let stop     := syntax_source_base + length;
+    match true with
+      | _ when opposite matches             -> 0
+      | _ when syntax_source_limit < length -> 0
+      | _ when limit < last                 -> 0
+      | _ when opposite (root < last)       -> 0
+      | _ when opposite (node_boundary root)              -> 0
+      | _ when opposite (node_boundary last)              -> 0
+      | _ when read_image_short b syntax_source_base stop -> 0
+      | _ when read_image_short b syntax_node_base last   -> 0
+      | _ -> (
+        let _ := put (b, stop, 0);
         let _ := store_word b 8  length;
         let _ := store_word b 20 last;
         let _ := store_word b 32 repaired;
-        let _ := read_image_bytes b syntax_node_base last;
         root
       )
   )

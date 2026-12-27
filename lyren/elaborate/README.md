@@ -324,13 +324,14 @@ in the job `check` refuses a source of these directories that no list names.
 
 ### Images
 
-An image holds a header, the source and the node records, which load at
-the addresses they had in the parser's arena. [tree.lyr](tree.lyr) names
-the node kinds that its readers use, and the image carries the parser's
-own codes for its first thirty-five kinds, up to the hole, so a renumbered
-kind fails the load instead of misreading a tree. The row of several
-effects, the one later kind that a reader reads, travels unchecked. A
-malformed image is an unsupported tree.
+An image holds a header, the source and 20-byte node records. The source
+and nodes load at their addresses in the parser's arena. [tree.lyr](tree.lyr)
+checks the header against the parser's first 35 kind codes through the hole.
+The one later kind it reads, a row of several effects, travels unchecked.
+The root must name a record and the end must fall on a record boundary.
+A wrong kind code, a misaligned offset or a short read of the source or
+records gives an unsupported tree.
+
 The parse filter also writes facts that need no type into the node
 records, so each is computed once and its code takes no room in the
 readers: the code of the prelude word that a name spells, how many bits
