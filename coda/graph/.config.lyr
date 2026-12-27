@@ -147,7 +147,9 @@ let fold      := lib (name := "fold",      deps := [number, shorter])
 
 let notes     := lib (name := "notes",     deps := [stand, bounds])
 
-let ranges    := lib (name := "ranges",    deps := [fold, notes])
+let window    := lib (name := "window",    deps := [notes])
+
+let ranges    := lib (name := "ranges",    deps := [fold, window])
 
 let graft     := lib (name := "graft",     deps := [names, pen, ranges])
 
@@ -238,7 +240,8 @@ let {pub} project := package (
     request, number, floats, bounds, state, atomics, clocks, threads, races, run, shape,
     octets, host_call, table, real_ops, atomic_ops, wasm, host_type, library, sections,
     preview1, wasi_start, filled, core_module, stand, interface, given, pen, packed,
-    shorter, detours, numbering, print, fold, notes, ranges, graft, paired, reduction,
+    shorter, detours, numbering, print, fold, notes, window, ranges, graft, paired,
+    reduction,
     plain, rewrite, idle, shelf,
     summary, ink, wide, helpers, halves, dead, share, pure, inputs, arms, line,
     charges, level, questions, depth, frames, once, loads, checks, hoist, thread,

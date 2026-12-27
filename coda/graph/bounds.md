@@ -28,6 +28,23 @@ number.
 | A number of a switch is left out | Its edge does not count. If one edge is left, the switch takes it |
 
 So a check goes away behind an equal or a stronger one. A division stays as
-long as its divisor can be 0. The pass does not compare two values that both
-vary, and it knows nothing about 64 bits. It takes a limited number of steps
-for each block, so it can miss a decision in a function with very many tests.
+long as its divisor can be 0. The pass knows nothing about 64 bits. It takes a
+limited number of steps for each block, so it can miss a decision in a function
+with very many tests.
+
+## Items of a window
+
+A loop that takes four items a round asks for each of them, and `x` and `n` both
+vary. [window.lyr](window.lyr) compares such a test with the switches above it:
+
+```text
+3 < n        n is at least 4, so n - 3 does not wrap
+x < n - 3
+x + 3 < n    1, and so are x < n, x + 1 < n and x + 2 < n
+```
+
+If `x < n - c` holds and n is at least c, then `x + d < n` holds for each d from 0
+to c, and the sum does not wrap. Without the first test `n - 3` can wrap, and the
+other tests stay. The pass follows up to four sums and differences with a literal
+and looks at the switches of up to eight blocks above. It does not learn from a
+`check` in this way, nor from `x + 3 < n` that x is below n, since that sum can wrap.

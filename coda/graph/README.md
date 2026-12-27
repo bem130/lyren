@@ -637,7 +637,7 @@ of `coda/graph` and its six programs.
 | [check.lyr](check.lyr) | The rules of the graph |
 | [number.lyr](number.lyr), [floats.lyr](floats.lyr) | What each operation computes, and the same for [floats](floats.md) |
 | [kinds.lyr](kinds.lyr) | Whether a module has only words, for the tools that know no floats, no references and no atomic forms, and whether it starts [threads](threads.md) |
-| [bounds.lyr](bounds.lyr) | The least and the greatest number that an operation can give, and what a result says about the inputs |
+| [bounds.lyr](bounds.lyr), [window.lyr](window.lyr) | The least and the greatest number that an operation can give, what a result says about the inputs, and what a test of one item says about [its neighbours](bounds.md#items-of-a-window) |
 | [request.lyr](request.lyr) | The line in front of a module that is run |
 | [state.lyr](state.lyr) | The memory, the budget and the room of a run, and what each action does to them |
 | [orders.lyr](orders.lyr), [atomics.lyr](atomics.lyr) | Which orders an [atomic form](atomics.md) permits, and what it does in a run |

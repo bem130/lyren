@@ -25,13 +25,21 @@ let env.package.graph.bounds
 
 let env.package.graph.notes
 
+let env.package.graph.window
+
 // Twenty bytes for each block: how many edges can lead to it, how many of
 // them the pass has seen, what these say, two free bytes, then the least and
 // the greatest number of a case and the place of the switch.
 let doors := notes.stop
 
+// Two bytes for the block that the pass is in, and two free ones.
+let current := doors + 81920
+
 // The room that a tool with this pass needs.
-let {pub} extent := doors + 81920
+let {pub} extent := current + 4
+
+// How many blocks above a comparison the pass asks for one that says as much.
+let most_above := 8
 
 // Return how many values and switches got an answer.
 let {pub} function :=
@@ -107,6 +115,7 @@ let blocks :=
       let n     := flow.nth b reached k;
       let inner := notes.enter b depth n;
       let how   := access_of b n;
+      let _     := cells.store b current n;
       let list  := flow.start b n;
       let first := flow.first_value b n;
       let last  := first + cells.load b list;
@@ -275,10 +284,35 @@ let compare :=
       | notes.possible -> 0
       | notes.left_out -> stand.set_literal b v r 0
     | bounds.below    -> match stand.meaning_of x with
-      | stand.known       -> 0
-      | stand.other_value -> stand.definition b x |> wrap_test b v y
+      | stand.known -> 0
+      | stand.other_value -> match stand.definition b x |> wrap_test b v y with
+        | 0 -> told_above b (cells.load b current) v x y most_above
+        | _ -> 1
     | bounds.addition -> 0
     | bounds.other    -> 0
+
+// A switch above has read a comparison. It tells about this one only where the notes say
+// that it holds, so a block with other ways in tells nothing.
+let told_above :=
+  | (b : bytes) (n v x y left : u32) : u32 -> match n with
+    | 0               -> 0
+    | _ when left = 0 -> 0
+    | _ -> match says_below b n x y with
+      | true  -> stand.set_literal b v 1 0
+      | false -> told_above b (flow.parent b n) v x y (left - 1)
+
+let says_below :=
+  | (b : bytes) (n x y : u32) : bool -> match cells.load b (door n + 4) - 1 < 2 with
+    | false -> false
+    | true  -> (
+      let from := cells.load4 b (door n + 16);
+      let key  := cells.load b (from + 2) |> stand.resolve b;
+      match stand.meaning_of key with
+        | stand.known -> false
+        | stand.other_value -> match notes.least b key with
+          | 0 -> false
+          | _ -> window.covers b (stand.definition b key) x y
+    )
 
 // A sum is below one of its parts if it has wrapped, and never without that.
 let wrap_test :=

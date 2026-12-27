@@ -1,0 +1,93 @@
+// Whether one comparison of two varying words says that another one holds.
+//
+// If `x < n - 3` and `n` is at least 3, then `x + 3` does not wrap and is below `n`. So
+// are `x + 1` and `x + 2`, as the items of a window that starts at x.
+let env.package.graph.cells
+
+let env.package.graph.words
+
+let env.package.graph.code
+
+let env.package.graph.stand
+
+let env.package.graph.notes
+
+// How many sums and differences with a literal lead from a word to its base.
+let most_steps := 4
+
+// Whether the instruction at a place asks `x < y` for words of 32 bits.
+let is_below :=
+  | (b : bytes) (at : u32) : bool -> match at with
+    | 0 -> false
+    | _ -> match code.operation b at with
+      | 16 -> code.type b at = 0
+      | _  -> false
+
+// The word that an instruction gives is not 0. Whether that says that x is below y.
+let {pub} covers :=
+  | (b : bytes) (at x y : u32) : bool -> match is_below b at with
+    | true  -> reaches b at x y
+    | false -> false
+
+let reaches :=
+  | (b : bytes) (at x y : u32) : bool -> (
+    let (left, far)    := base_of b (cells.load b (at + 2)) 0 most_steps;
+    let (right, less)  := base_of b (cells.load b (at + 4)) 0 most_steps;
+    let (start, here)  := base_of b x 0 most_steps;
+    let (limit, there) := base_of b y 0 most_steps;
+    let back := there - less;
+    match true with
+      | _ when is_other left start    -> false
+      | _ when is_other right limit   -> false
+      | _ when notes.least b y < back -> false
+      | _ when back < here - far      -> false
+      | _                             -> true
+  )
+
+// A literal has no base, since its number says it all.
+let is_other :=
+  | (v base : u32) : bool -> match stand.meaning_of v with
+    | stand.known -> true
+    | stand.other_value -> match v = base with
+      | true  -> false
+      | false -> true
+
+// The word that a value starts from and what is added to it, which can wrap.
+let base_of :=
+  | (b : bytes) (v sum steps : u32) : (u32, u32) -> (
+    let r := stand.resolve b v;
+    match stand.meaning_of r with
+      | stand.known -> (r, sum)
+      | stand.other_value -> match steps with
+        | 0 -> (r, sum)
+        | _ -> stand.definition b r |> made b r sum (steps - 1)
+  )
+
+let made :=
+  | (b : bytes) (r sum steps at : u32) : (u32, u32) -> match at with
+    | 0 -> (r, sum)
+    | _ -> match code.operation b at with
+      | 1 -> added b at r sum steps
+      | 2 -> match literal b (at + 4) with
+        | true  -> base_of b (cells.load b (at + 2)) (sum - number b (at + 4)) steps
+        | false -> (r, sum)
+      | _ -> (r, sum)
+
+let added :=
+  | (b : bytes) (at r sum steps : u32) : (u32, u32) -> match true with
+    | _ when literal b (at + 4) ->
+      base_of b (cells.load b (at + 2)) (sum + number b (at + 4)) steps
+    | _ when literal b (at + 2) ->
+      base_of b (cells.load b (at + 4)) (sum + number b (at + 2)) steps
+    | _                         -> (r, sum)
+
+// Whether the operand at a place is a literal, and its number then.
+let literal :=
+  | (b : bytes) (place : u32) : bool ->
+    match cells.load b place |> stand.resolve b |> stand.meaning_of with
+      | stand.known       -> true
+      | stand.other_value -> false
+
+let number :=
+  | (b : bytes) (place : u32) : u32 ->
+    cells.load b place |> stand.resolve b |> stand.low b
