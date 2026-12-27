@@ -332,6 +332,7 @@ let notice_depth :=
 // One function without a charge is too large to be changed here. Others leave it less room
 // than before, so none may change. What the passes of that group found out about the new
 // functions says nothing about the old ones, so the passes behind it do as without them.
+// `pure` begins a group of its own.
 let drop_all :=
   | (dir name : bytes) : u32 -> (
     let _     := build_edited dir name "most_code   := 131072" "most_code   := 60";
@@ -340,8 +341,8 @@ let drop_all :=
     let exe   := append_bytes dir name;
     let _     := load input |> observe_file dir exe whole 0;
     let next  := module_path dir "followed";
-    let _     := optimized dir name "write dead line dead" next "led.json";
-    let again := with_request dir "write frames line line dead line dead" next;
+    let _     := optimized dir name "write pure line dead" next "led.json";
+    let again := with_request dir "write frames line line dead pure line dead" next;
     append_bytes dir "led.json" |> load |> observe_file dir exe again 0
   )
 

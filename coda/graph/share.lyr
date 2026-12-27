@@ -70,31 +70,72 @@ let blocks :=
       let list := flow.start b n;
       let v    := flow.first_value b n + cells.load b list;
       let last := flow.ending b n;
-      let more := instructions b n (code.after_list b list) last v found;
+      let same := match stand.is_waiting b with
+        | false -> found
+        | true  -> inputs b n (flow.first_value b n) v found;
+      let more := instructions b n (code.after_list b list) last v same;
       blocks b reached (k + 1) more
     )
+
+// An input that the pass before this one made a literal gets one in the new code.
+let inputs :=
+  | (b : bytes) (n v stop found : u32) : u32 -> match v with
+    | _ when v = stop -> found
+    | _ -> (
+      let own  := stand.direct b v;
+      let more := match own with
+        | _ when own = v -> 0
+        | _              -> same_number b n v own;
+      inputs b n (v + 1) stop (found + more)
+    )
+
+let same_number :=
+  | (b : bytes) (n v own : u32) : u32 -> match stand.meaning_of own with
+    | stand.known       -> number b n v own
+    | stand.other_value -> 0
 
 let instructions :=
   | (b : bytes) (n at last v found : u32) : u32 -> match at with
     | _ when at = last -> found
-    | _ -> (
-      let op   := code.operation b at;
-      let more := match op with
-        | _ when words.is_pair op -> pair_hash b at |> value b n at v
-        | 0 -> literal_hash b at |> value b n at v
-        | _ when words.is_plain op  -> operand b (at + 2) |> value b n at v
-        | _ when words.is_call op   -> 0
-        | _ when words.is_charge op -> 0
-        | _                         -> rarer b n at v;
-      let (next, behind) := code.step b at v;
-      instructions b n next last behind (found + more)
-    )
+    | _ -> match code.known_length b at with
+      | 0 -> (
+        let (next, behind) := code.step b at v;
+        let more := match behind - v with
+          | 0 -> 0
+          | _ when code.operation b at |> words.is_call -> 0
+          | _                                           -> value b n at v;
+        instructions b n next last behind (found + more)
+      )
+      | _ -> (
+        let next := at + code.known_length b at;
+        match code.gives b at with
+          | 0 -> instructions b n next last v found
+          | _ -> (
+            let more := value b n at v;
+            instructions b n next last (v + code.gives b at) (found + more)
+          )
+      )
+
+// Whether an equal value comes before the first one that an instruction defines.
+let value :=
+  | (b : bytes) (n at v : u32) : u32 -> (
+    let own := stand.direct b v;
+    match own with
+      | _ when own = v -> match code.operation b at with
+        | _ when code.operation b at |> words.is_pair ->
+          pair_hash b at |> look b n at v
+        | 0 -> literal_hash b at |> look b n at v
+        | _ when code.operation b at |> words.is_plain ->
+          operand b (at + 2) |> look b n at v
+        | _                                            -> rarer b n at v
+      | _              -> same_number b n v own
+  )
 
 let rarer :=
   | (b : bytes) (n at v : u32) : u32 -> match code.form b at with
-    | words.on_vectors  -> vector_hash b at |> value b n at v
-    | words.on_floats   -> value_hash b at |> value b n at v
-    | words.referring   -> cells.load b (at + 2) |> value b n at v
+    | words.on_vectors  -> vector_hash b at |> look b n at v
+    | words.on_floats   -> value_hash b at |> look b n at v
+    | words.referring   -> cells.load b (at + 2) |> look b n at v
     | words.literal     -> 0
     | words.pair        -> 0
     | words.single      -> 0
@@ -167,7 +208,7 @@ let slot :=
     stand.numbers + 2 * (hash % cells.load b slot_count)
 
 // Look for an earlier value, or else put this one into its list.
-let value :=
+let look :=
   | (b : bytes) (n at v hash : u32) : u32 -> (
     let _     := cells.load4 b patience + for_a_value |> cells.store4 b patience;
     let name  := cells.load b at;
@@ -188,6 +229,55 @@ let value :=
         let _ := stand.set b v (found - 1);
         1
       )
+  )
+
+// The same for a value that is a literal, or that another pass made one.
+let number :=
+  | (b : bytes) (n v own : u32) : u32 -> (
+    let _     := cells.load4 b patience + for_a_value |> cells.store4 b patience;
+    let type  := homes.type b v;
+    let low   := stand.low  b own;
+    let high  := stand.high b own;
+    let place := type * 1792 + low * 31 + high * 37 |> slot b;
+    let first := cells.load b place |> above b n;
+    let found := equal_number b type low high first;
+    match found with
+      | 0 -> (
+        let _ := cells.store b (stand.spare + 2 * v) first;
+        let _ := cells.store b place (v + 1);
+        0
+      )
+      | _ -> (
+        let _ := cells.store b place first;
+        let _ := stand.set b v (found - 1);
+        1
+      )
+  )
+
+let equal_number :=
+  | (b : bytes) (type low high next : u32) : u32 -> match next with
+    | 0 -> 0
+    | _ when is_number b type low high (next - 1) -> next
+    | _ -> (
+      let left := cells.load4 b patience;
+      match left with
+        | 0 -> 0
+        | _ -> (
+          let _ := cells.store4 b patience (left - 1);
+          cells.load b (stand.spare + 2 * next - 2) |> equal_number b type low high
+        )
+    )
+
+let is_number :=
+  | (b : bytes) (type low high v : u32) : bool -> (
+    let own := stand.direct b v;
+    match stand.meaning_of own with
+      | stand.other_value -> false
+      | stand.known -> match homes.type b v with
+        | _ when homes.type b v = type -> match stand.low b own with
+          | _ when stand.low b own = low -> stand.high b own = high
+          | _                            -> false
+        | _                            -> false
   )
 
 // div_u precedes rem_u in the opcode table, and div_s precedes rem_s.
@@ -253,8 +343,10 @@ let earlier :=
         )
     )
 
+// An input in the list has no instruction.
 let is_equal :=
   | (b : bytes) (at name there : u32) : bool -> match name with
+    | _ when there = 0 -> false
     | _ when name = cells.load b there -> match code.form b at with
       | words.literal     -> same_cells b (at + 2) (code.after b at) (there + 2)
       | words.pair        -> same_operands b at there

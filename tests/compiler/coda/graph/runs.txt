@@ -196,6 +196,17 @@ turned_last_byte_minus_4 | turned | 200 last_byte -4 | return 0 0
 turned_last_byte_minus_1 | turned | 200 last_byte -1 | return 0 0
 turned_all_bytes_5 | turned | 200 all_bytes 5 | return 5
 turned_all_bytes_minus_1 | turned | 200 all_bytes -1 | return 1
+chained_same_input_0 | chained | 200 same_input 0 | return 5 5
+chained_same_input_9 | chained | 200 same_input 9 | return 14 5
+chained_power_minus_1_31 | chained | 200 power -1 31 | return 1
+chained_power_100_32 | chained | 200 power 100 32 | return 100
+chained_only_for_input_0 | chained | 200 only_for_input 0 | return 1
+chained_only_for_input_7 | chained | 200 only_for_input 7 | return 14
+chained_equal_first_3 | chained | 200 equal_first 3 | return 961 964
+chained_never_traps_0 | chained | 200 never_traps 0 | return 0 1
+chained_never_traps_6 | chained | 200 never_traps 6 | return 0 1
+chained_both_ways_8 | chained | 200 both_ways 8 | return 64 64
+chained_both_ways_minus_9 | chained | 200 both_ways -9 | return 81 81
 pure_calls_dead_pure | pure_calls | 500 dead_pure 7 | return 14
 pure_calls_shared_zero | pure_calls | 500 shared_pure 0 3 | return 84 0 0
 pure_calls_shared_branch | pure_calls | 500 shared_pure 4 2 | return 148 8 0

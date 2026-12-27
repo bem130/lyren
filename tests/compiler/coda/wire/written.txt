@@ -1,3 +1,6 @@
+chained | moved
+chained_less | moved
+chained_once | moved
 examples/area | file
 examples/poly | file
 examples/reverse | file
@@ -59,6 +62,8 @@ forwarded_inputs | file
 frames | moved
 full | text
 fullest | file
+fused | moved
+fused_less | moved
 growth | file
 halted | moved
 halted_less | moved
@@ -104,6 +109,8 @@ moved_less | moved
 moves | moved
 names | file
 nested | moved
+no_feq | text
+no_feq_ranges | moved
 offsets | file
 offsets_less | file
 ordered | file
@@ -173,6 +180,8 @@ started_less | moved
 streaks | moved
 summed | moved
 summed_less | moved
+swaps | moved
+swaps_less | moved
 symbols | moved
 system | moved
 system_far | moved

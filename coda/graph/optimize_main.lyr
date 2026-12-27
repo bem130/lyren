@@ -13,8 +13,8 @@ let env.memory := 15
 
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
-let env.s0.io.(read, write)
-let env.s0.mem.(alloc, bytes, get, put, size)
+let env.s0.io.(write)
+let env.s0.mem.(alloc, bytes, get)
 let env.package.graph.places
 
 let env.package.graph.cells
@@ -368,6 +368,7 @@ let leave_room :=
 let outcome := (
   | unchanged
   | changed
+  | waiting
   | refused
   | too_large
 )
@@ -394,6 +395,7 @@ let tables := (
   | others
   | its_blocks
   | its_values
+  | its_changes
 )
 
 // New code goes to one of two places in turn. Most functions have nothing to do for most
@@ -408,13 +410,17 @@ let run :=
       | _ -> (
         let it   := wanted.named b word;
         let rest := wanted.after b word;
-        match is_idle b it f (wanted.number b word) at next with
+        match is_skipped b it f (wanted.number b word) at next has with
           | true  -> (
             let _ := keep_saving b kind it at next;
             run b kind f rest behind at next to spare has
           )
           | false -> (
-            let (how, count, end) := function b it f at next to has;
+            let joins := match rest with
+              | _ when rest = behind -> false
+              | _                    -> true;
+            let second := wanted.named b rest;
+            let (how, count, end) := function b it second joins f at next to has;
             let _ := report b kind word f how count;
             match how with
               | unchanged -> (
@@ -428,6 +434,7 @@ let run :=
                 let _ := shelf.forget b f;
                 run b kind f rest behind to end spare to (after_change b)
               )
+              | waiting   -> run b kind f rest behind at next to spare its_changes
               | refused   -> (
                 let _ := passes.keep_code b it f;
                 run b kind f rest behind at next to spare others
@@ -457,9 +464,10 @@ let after_change :=
 // The next passes for this function come after those for the others.
 let keep_blocks :=
   | (b : bytes) (f at : u32) (has : tables) : u32 -> match has with
-    | others     -> 0
-    | its_blocks -> keep_new b f at
-    | its_values -> keep_new b f at
+    | others      -> 0
+    | its_blocks  -> keep_new b f at
+    | its_values  -> keep_new b f at
+    | its_changes -> 0
 
 let keep_new :=
   | (b : bytes) (f at : u32) : u32 -> match shelf.is_kept b f with
@@ -477,6 +485,14 @@ let is_idle :=
         | _ when passes.is_for_calls it -> idle.calls_unmarked b at
         | _                             -> false
 
+let is_skipped :=
+  | (b : bytes) (it : passes.pass) (f n at next : u32) (has : tables) : bool ->
+    match has with
+      | others      -> is_idle b it f n at next
+      | its_blocks  -> is_idle b it f n at next
+      | its_values  -> is_idle b it f n at next
+      | its_changes -> false
+
 let note_idle :=
   | (b : bytes) (it : passes.pass) (f n : u32) : u32 -> match passes.is_lasting it with
     | true  -> idle.note b f n
@@ -491,19 +507,34 @@ let keep_saving :=
 
 // Return how a function fared, its number of changes and the place after its code.
 let function :=
-  | (b : bytes) (it : passes.pass) (f at next to : u32) (has : tables)
-    : (outcome, u32, u32) -> match next - at with
+  | (b : bytes) (it second : passes.pass) (joins : bool) (f at next to : u32)
+    (has : tables) : (outcome, u32, u32) -> match next - at with
       | _ when next - at < most_code -> (
-        let _ := match has with
-          | others     -> look_at b f at |> begin b at
-          | its_blocks -> stand.begin b at
-          | its_values -> stand.start_over b;
-        let count := passes.find b it at;
+        let more := match has with
+          | others      -> look_at b f at |> begin b at |> nothing
+          | its_blocks  -> stand.begin b at |> nothing
+          | its_values  -> stand.start_over b |> nothing
+          | its_changes -> 1;
+        let count := passes.find b it at + more;
         match count with
-          | 0 -> (unchanged, 0, to)
-          | _ -> attempt b at to count
+          | 0            -> (unchanged, 0, to)
+          | _ when joins -> write_later b it second at to count
+          | _            -> attempt b at to count
       )
       | _                            -> (too_large, 0, to)
+
+// If the next pass can go on with what this one found, the new code has time.
+let write_later :=
+  | (b : bytes) (it second : passes.pass) (at to count : u32) : (outcome, u32, u32) ->
+    match passes.can_join b it second with
+      | false -> attempt b at to count
+      | true  -> (
+        let _ := stand.wait b;
+        (waiting, count, to)
+      )
+
+let nothing :=
+  | (_ : u32) : u32 -> 0
 
 let begin :=
   | (b : bytes) (at _ : u32) : u32 -> stand.begin b at
@@ -555,6 +586,7 @@ let tell :=
       let _ := text.decimal count;
       write 10
     )
+    | waiting   -> 0
     | refused   -> (
       let _ := start_line b word f;
       let _ := text.show "refused ";

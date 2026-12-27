@@ -336,3 +336,27 @@ thread_halfway_4 | detours | 100 halfway 0 3 | return 4
 thread_halfway_not | detours | 100 halfway 1 4 | return 1
 thread_wide_low_1 | detours | 100 wide 0 | return 10
 thread_wide_low_0 | detours | 100 wide 1 | return 20
+fused_made_equal_6 | fused | 200 made_equal 6 | return 3
+fused_made_equal_7 | fused | 200 made_equal 7 | return 7
+fused_one_way_8 | fused | 200 one_way 8 | return 1
+fused_one_way_9 | fused | 200 one_way 9 | return 81
+fused_with_quotient_4 | fused | 200 with_quotient 4 | return 1 4
+fused_with_quotient_5 | fused | 200 with_quotient 5 | return 0 5
+fused_with_quotient_minus_1 | fused | 200 with_quotient -1 | return 429496729 5
+fused_last_byte_96 | fused | 200 last_byte 96 | return 1
+fused_last_byte_97 | fused | 200 last_byte 97 | return 97
+fused_last_byte_minus_1 | fused | 200 last_byte -1 | return -1
+fused_below_59_5 | fused | 200 below 59 5 | return 1
+fused_below_60_5 | fused | 200 below 60 5 | return 0
+fused_below_60_4 | fused | 200 below 60 4 | return 60
+fused_equal_zero_0_0 | fused | 200 equal_zero 0 0 | return 7
+fused_equal_zero_9_0 | fused | 200 equal_zero 9 0 | return 18
+fused_equal_zero_9_1 | fused | 200 equal_zero 9 1 | return 7
+fused_unlike_zero_0_0 | fused | 200 unlike_zero 0 0 | return 0
+fused_unlike_zero_9_0 | fused | 200 unlike_zero 9 0 | return 7
+fused_unlike_zero_9_1 | fused | 200 unlike_zero 9 1 | return 7
+fused_out_of_reach_9 | fused | 200 out_of_reach 9 | return 9
+fused_masked_9 | fused | 200 masked 9 | return 0
+fused_never_fails_4 | fused | 200 never_fails 4 | return 0
+fused_never_fails_5 | fused | 200 never_fails 5 | return 5
+fused_quiet_9 | fused | 200 quiet 9 | return 13

@@ -17,6 +17,8 @@ let env.package.graph.code
 
 let env.package.graph.flow
 
+let env.package.graph.stand
+
 let env.package.graph.summary
 
 let env.package.graph.fold
@@ -244,7 +246,7 @@ let {pub} is_local :=
   | (it : pass) : bool -> match it with
     | folding       -> true
     | bounding      -> true
-    | cleaning      -> false
+    | cleaning      -> true
     | sharing       -> true
     | purifying     -> false
     | binding       -> true
@@ -272,7 +274,7 @@ let {pub} can_follow :=
   | (it : pass) : bool -> match it with
     | folding       -> true
     | bounding      -> true
-    | cleaning      -> false
+    | cleaning      -> true
     | sharing       -> true
     | purifying     -> false
     | binding       -> true
@@ -345,6 +347,62 @@ let {pub} is_for_calls :=
     | dropping      -> false
     | giving        -> false
     | halting       -> false
+
+// Whether a pass can work on what another one has just found in a function, before anybody
+// writes that. The numbers are those below: 0 is `fold`, 1 `ranges`, 2 `dead`, 3 `share` and
+// 7 `charges`. All but `charges` ask stand.lyr what stands for an operand. The second pass
+// waits for the new code if that is not enough:
+//
+// - The new code has literals that only the writer makes. An equal one can stand above.
+// - A remainder uses a quotient. That note stands where `ranges` has its own, and `dead`
+//   does not read it.
+// - A switch can only go one way. `dead` takes each block for one that can run.
+let {pub} can_join :=
+  | (b : bytes) (first second : pass) : bool -> match stand.is_shaped b with
+    | true  -> false
+    | false -> number_of second |> is_enough b (number_of first)
+
+let is_enough :=
+  | (b : bytes) (first second : u32) : bool -> match second with
+    | 1 when first = 0 -> true
+    | 1 when first = 3 -> has_no_quotient b
+    | 2 when first = 7 -> true
+    | 2 when first = 2 -> false
+    | 2 when first < 4 -> match stand.has_decided b with
+      | true  -> false
+      | false -> has_no_quotient b
+    | 3 -> first < 2
+    | _ -> false
+
+let has_no_quotient :=
+  | (b : bytes) : bool -> match stand.has_quotients b with
+    | true  -> false
+    | false -> true
+
+let number_of :=
+  | (it : pass) : u32 -> match it with
+    | folding       -> 0
+    | bounding      -> 1
+    | cleaning      -> 2
+    | sharing       -> 3
+    | purifying     -> 4
+    | binding       -> 5
+    | straightening -> 6
+    | charging      -> 7
+    | framing       -> 8
+    | asking        -> 9
+    | forwarding    -> 10
+    | checking      -> 11
+    | hoisting      -> 12
+    | threading     -> 13
+    | inlining      -> 14
+    | embedding     -> 15
+    | moving        -> 16
+    | looping       -> 17
+    | jumping       -> 18
+    | dropping      -> 19
+    | giving        -> 20
+    | halting       -> 21
 
 // The change is done or given up.
 let {pub} finish :=

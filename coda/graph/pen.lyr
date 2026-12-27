@@ -1,4 +1,5 @@
 // Write the cells of new code, as long as there is space for them.
+let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes, get, put)
 let env.package.graph.places
@@ -24,6 +25,12 @@ let {pub} space_of :=
   | (b : bytes) : places.space -> match get (b, overflow) with
     | 0 -> places.fits
     | _ -> places.overflows
+
+// Whether the space could be too small for the next instruction, if that is a short one.
+let {pub} is_near :=
+  | (b : bytes) (at : u32) : bool -> match at + 12 < cells.load4 b stop with
+    | true  -> false
+    | false -> true
 
 let {pub} cell :=
   | (b : bytes) (x at : u32) : u32 -> match at with

@@ -18,6 +18,8 @@ let env.package.graph.flow
 
 let env.package.graph.stand
 
+let env.package.graph.shorter
+
 let env.package.graph.summary
 
 // Return how many values and dead pure calls go.
@@ -80,7 +82,7 @@ let effects :=
     | _ -> (
       let op   := code.operation b at;
       let more := match op with
-        | _ when op - 4 < 4 -> match may_trap b at with
+        | _ when op - 4 < 4 -> match has_to_stay b at v with
           | true  -> (
             let _ := stand.mark_live b v;
             need_all b (at + 2) (at + 6) waiting
@@ -92,6 +94,25 @@ let effects :=
       effects b next last behind more
     )
 
+// Whether the instruction that defines v stays because it may trap. It does not if an earlier
+// pass found what stands for v, or a shift in its place.
+let has_to_stay :=
+  | (b : bytes) (at v : u32) : bool -> match may_trap b at with
+    | false -> false
+    | true  -> match stand.is_original b v with
+      | false -> false
+      | true  -> match stand.is_waiting b with
+        | false -> true
+        | true  -> is_wide b at
+
+let is_wide :=
+  | (b : bytes) (at : u32) : bool -> match shorter.order_of b at with
+    | shorter.wide      -> true
+    | shorter.under   _ -> false
+    | shorter.joined  _ -> false
+    | shorter.spread  _ -> false
+    | shorter.shifted _ -> false
+
 let effect :=
   | (b : bytes) (at v waiting : u32) : u32 -> match code.form b at with
     | words.literal  -> waiting
@@ -102,18 +123,19 @@ let effect :=
       | false -> need_list b (at + 4) waiting
     | words.acting   -> match code.operation b at with
       | 30 -> waiting
-      | _  -> (
+      | _ when stand.is_settled b at -> waiting
+      | _ -> (
         let _ := keep b v (code.defined b at);
         need_all b (at + 2) (code.after b at) waiting
       )
     | words.charging -> waiting
     | words.on_vectors  -> waiting
     | words.on_floats   -> match at with
-      | _ when may_trap b at -> (
+      | _ when has_to_stay b at v -> (
         let _ := stand.mark_live b v;
         need_all b (at + 2) (code.after b at) waiting
       )
-      | _                    -> waiting
+      | _                         -> waiting
     | words.referring   -> waiting
     | words.calling_ref -> need b (at + 2) waiting |> need_list b (at + 6)
     | words.atomic   -> (
@@ -156,24 +178,32 @@ let ending :=
     match code.finish b at with
       | words.return   -> need_list b (at + 2) waiting
       | words.jump     -> waiting
-      | words.switch   -> need b (at + 2) waiting
+      | words.switch   -> need b (looked_at b at) waiting
       | words.tail     -> need_list b (at + 4) waiting
       | words.trap     -> waiting
       | words.tail_ref -> need b (at + 2) waiting |> need_list b (at + 6)
       | words.endless  -> waiting
+
+// The place of what the new code of a switch looks at.
+let looked_at :=
+  | (b : bytes) (at : u32) : u32 -> match stand.is_waiting b with
+    | false -> at + 2
+    | true  -> match shorter.subject_of b at with
+      | shorter.itself     -> at + 2
+      | shorter.compared x -> x
+      | shorter.opposite x -> x
 
 let spread :=
   | (b : bytes) (waiting : u32) : u32 -> match waiting with
     | 0 -> 0
     | _ -> (
       let v  := cells.load b (stand.spare + 2 * (waiting - 1));
-      let at := stand.definition b v;
+      let at := stand.maker_of b v;
       match at with
         | 0 -> spread b (waiting - 1)
         | _ -> match code.form b at with
           | words.literal  -> spread b (waiting - 1)
-          | words.pair     ->
-            need_all b (at + 2) (at + 6) (waiting - 1) |> spread b
+          | words.pair     -> need_pair b at (waiting - 1) |> spread b
           | words.single   ->
             need_all b (at + 2) (at + 4) (waiting - 1) |> spread b
           | words.calling  ->
@@ -194,8 +224,20 @@ let spread :=
           | words.formless -> spread b (waiting - 1)
     )
 
-// An edge needs what a needed input of its target takes. A sweep goes from
-// the last block to the first, so only loops need more than one.
+// What an earlier pass found can give an operation a shorter form, which needs less.
+let need_pair :=
+  | (b : bytes) (at waiting : u32) : u32 -> match stand.is_waiting b with
+    | false -> need_all b (at + 2) (at + 6) waiting
+    | true  -> match shorter.order_of b at with
+      | shorter.wide             -> need_all b (at + 2) (at + 6) waiting
+      | shorter.under (place, _) -> need b place waiting
+      | shorter.joined  (_,     x,     y) -> need b x waiting |> need b y
+      | shorter.spread  (place, _,     _) -> need b place waiting
+      | shorter.shifted (_,     place, _) -> need b place waiting
+
+// An edge needs what a needed input of its target takes, but nothing for one that an earlier
+// pass made a literal. A sweep goes from the last block to the first, so only loops need
+// more than one.
 let settle :=
   | (b : bytes) (reached : u32) : u32 -> match sweep b reached 0 0 with
     | 0 -> 0
@@ -227,7 +269,9 @@ let inputs :=
     | _ when at = last -> waiting
     | _ -> (
       let more := match v with
-        | _ when stand.is_live b v -> need b at waiting
+        | _ when stand.is_live b v -> match stand.is_original b v with
+          | true  -> need b at waiting
+          | false -> waiting
         | _                        -> waiting;
       inputs b (at + 2) last (v + 1) more
     )

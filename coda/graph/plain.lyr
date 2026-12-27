@@ -1,7 +1,7 @@
 // Write the instructions that only compute a value, for rewrite.lyr. Most of the code that a
 // pass writes again is of this kind, and most of that stays as it is but for the numbers
 // of its operands.
-let env.core.bool.(false, true)
+let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes, get)
 let env.package.graph.places
@@ -24,7 +24,7 @@ let env.package.graph.reduction
 
 let env.package.graph.shorter
 
-let env.package.graph.graft.(number_of, set_number, to_cell)
+let env.package.graph.graft.(number_of, own_number, set_number, to_cell)
 
 // What the new code has of a value: itself, a literal with its number, or
 // nothing, since another value stands for it or nobody needs it.
@@ -113,19 +113,21 @@ let same :=
       | _                   -> (cell b name to |> operands b (at + 2) last, value + 1)
   )
 
-// Write the instructions of this kind from one place on, as far as there are such. Return
-// the first other place there and the value that it can define, then the end of the new
-// code and the value that comes next there.
+// Write the instructions from one place on, as far as they only compute a value or stay as
+// they are. Return the first other place there and the value that it can define, then the
+// end of the new code and the value that comes next there. Nothing stands around any
+// instruction, see stand.is_in_place.
 let {pub} all :=
-  | (b : bytes) (at v to value : u32) : (u32, u32, u32, u32) -> (
+  | (b : bytes) (from first out next : u32) : (u32, u32, u32, u32) -> (
+    let (at, v, to, value) := usual_ones b from first out next;
     let name := cells.load b at;
     let last := at + get (b, places.lengths + name % 512);
     match name % 256 with
       | _ when shorter.is_test name -> match code.operation b last with
         | 0 -> (
           let behind := code.after b last;
-          let (middle, from) := instruction b last behind (v + 1) to value;
-          let (end, more)    := instruction b at last v middle from;
+          let (middle, new) := instruction b last behind (v + 1) to value;
+          let (end, more)   := instruction b at last v middle new;
           all b behind (v + 2) end more
         )
         | _ -> (
@@ -133,14 +135,130 @@ let {pub} all :=
           all b last (v + 1) end more
         )
       | _ when words.is_plain (name % 256) -> (
-        let (end, more) := match trace_of b v with
-          | itself     -> same b at last v to value
-          | its_number -> literal b v to value
-          | nothing    -> (to, value);
+        let (end, more) := instruction b at last v to value;
         all b last (v + 1) end more
       )
       | _                                  -> (at, v, to, value)
   )
+
+// Go over instructions that stay but for the numbers of their operands, or go, up to one
+// that needs a closer look, a call or an ending. The loop calls nothing, so all that it
+// needs stays in registers.
+let usual_ones :=
+  | (b : bytes) (at v to value : u32) : (u32, u32, u32, u32) -> (
+    let name   := cells.load b at;
+    let op     := name % 256;
+    let length := get (b, places.lengths + name % 512);
+    let count  := get (b, places.counts + op);
+    let own    := stand.direct b v;
+    let fate   := match op with
+      | _ when op < 21     -> match stand.is_live b v with
+        | true  -> 0
+        | false -> 1
+      | _ when op - 27 < 2 -> stand.mark_of b at
+      | 31                 -> stand.mark_of b at
+      | _ when op - 33 < 5 -> stand.mark_of b at
+      | _                  -> 9;
+    match fate with
+      | _ when pen.is_near b to -> (at, v, to, value)
+      | 1 -> usual_ones b (at + length) (v + count) to value
+      | 0 -> match op with
+        | 0 -> match stand.meaning_of own with
+          | stand.other_value -> (at, v, to, value)
+          | stand.known -> (
+            let low := stand.low  b own;
+            let top := stand.high b own;
+            let _   := set_number b v value;
+            let _   := cells.store4 b to (name + 65536 * low);
+            let _   := cells.store4 b (to + 4) (low / 65536 + 65536 * top);
+            let _   := cells.store b (to + 8) (top / 65536);
+            usual_ones b (at + length) (v + 1) (to + length) (value + 1)
+          )
+        | _ when op - 35 < 3 -> (
+          let _ := cells.store4 b to (cells.load4 b at);
+          let _ := cells.store b (to + 4) (cells.load b (at + 4));
+          usual_ones b (at + 6) v (to + 6) value
+        )
+        | _ -> (
+          let x     := cells.load b (at + 2);
+          let y     := cells.load b (at + 4);
+          let left  := easy_number b x;
+          let right := match length with
+            | 4 -> 0
+            | _ -> easy_number b y;
+          let _ := cells.store4 b to (name + 65536 * left);
+          let _ := cells.store b (to + 4) right;
+          match count with
+            | _ when left = no_number  -> (at, v, to, value)
+            | _ when right = no_number -> (at, v, to, value)
+            | 0 -> usual_ones b (at + length) v (to + length) value
+            | _ when 0 < own - v -> (at, v, to, value)
+            | _ when is_final b name at x y -> (
+              let _ := set_number b v value;
+              usual_ones b (at + length) (v + 1) (to + length) (value + 1)
+            )
+            | _                             -> (at, v, to, value)
+        )
+      | _ -> (at, v, to, value)
+  )
+
+// The new number of a value that stands for itself or is a literal.
+let easy_number :=
+  | (b : bytes) (v : u32) : u32 -> (
+    let to := stand.direct b v;
+    match to with
+      | _ when to = v -> own_number b v
+      | _ -> match stand.meaning_of to with
+        | stand.known       -> own_number b v
+        | stand.other_value -> no_number
+  )
+
+// More than the sum of two numbers of values.
+let no_number := 65535
+
+// Whether an operation stays what it is, by a look at what defines its one or two words. A
+// no can also mean that it takes a closer look. In front of a literal a test has to wait.
+let is_final :=
+  | (b : bytes) (name at x y : u32) : bool -> match name with
+    | 1   -> match stand.maker b x with
+      | 3 -> false
+      | _ -> match stand.maker b y with
+        | 3 -> false
+        | _ -> true
+    | 2   -> match stand.maker b x with
+      | 1 -> false
+      | _ -> true
+    | 3   -> match stand.maker b x with
+      | 11 -> false
+      | _  -> match stand.maker b y with
+        | 11 -> false
+        | _  -> true
+    | 4   -> match stand.maker b y with
+      | 11 -> false
+      | _  -> true
+    | 5   -> false
+    | 7   -> false
+    | 16  -> match stand.maker b x with
+      | 4 -> false
+      | _ -> is_alone b at
+    | 258 -> match stand.maker b x with
+      | 257 -> false
+      | _   -> true
+    | 261 -> false
+    | 263 -> false
+    | 265 -> false
+    | 267 -> false
+    | 272 -> match stand.maker b x with
+      | 257 -> false
+      | _   -> is_alone b at
+    | _ when shorter.is_test name -> is_alone b at
+    | _                           -> true
+
+// Whether no literal stands behind a test.
+let is_alone :=
+  | (b : bytes) (at : u32) : bool -> match code.operation b (at + 6) with
+    | 0 -> false
+    | _ -> true
 
 // The operands stand at two places.
 let pair :=

@@ -37,11 +37,20 @@ let blocks :=
 let instructions :=
   | (b : bytes) (at last v found : u32) : u32 -> match at with
     | _ when at = last -> found
-    | _ -> (
-      let change := instruction b at v;
-      let (next, more) := code.step b at v;
-      instructions b next last more (found + change)
-    )
+    | _ -> match code.known_length b at with
+      | 0 -> (
+        let (next, more) := code.step b at v;
+        instructions b next last more found
+      )
+      | _ -> (
+        let next   := at + code.known_length b at;
+        let more   := v + code.gives b at;
+        let change := match code.operation b at with
+          | _ when words.is_pair (code.operation b at)   -> instruction b at v
+          | _ when words.is_single (code.operation b at) -> instruction b at v
+          | _                                            -> 0;
+        instructions b next last more (found + change)
+      )
 
 // Find out what stands for value v, which the instruction at a place defines.
 let {pub} instruction :=
@@ -320,7 +329,7 @@ let decide :=
         | stand.known -> (
           let count := cells.load b (at + 4);
           let edge  := stand.low b key |> chosen b (at + 6) count;
-          let _     := stand.set_way b n edge;
+          let _     := stand.decide b n edge;
           1
         )
     )
@@ -336,10 +345,10 @@ let decide :=
 let narrower :=
   | (b : bytes) (at : u32) : u32 -> match shorter.order_of b at with
     | shorter.wide      -> 0
-    | shorter.under   _ -> 1
+    | shorter.under   _ -> stand.shape b
     | shorter.joined  _ -> 1
-    | shorter.spread  _ -> 1
-    | shorter.shifted _ -> 1
+    | shorter.spread  _ -> stand.shape b
+    | shorter.shifted _ -> stand.shape b
 
 let turned :=
   | (b : bytes) (at : u32) : u32 -> match shorter.subject_of b at with

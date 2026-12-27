@@ -23,8 +23,11 @@ let env.package.graph.pen.(cell, copy)
 // Four bytes for each value.
 let numbers := ranges.extent
 
-// The room that a tool with these numbers needs.
-let {pub} extent := numbers + 4 * places.value_room
+// Four bytes for each function, which summary.lyr fills.
+let {pub} summaries := numbers + 4 * places.value_room
+
+// The room that a tool with these tables needs.
+let {pub} extent := numbers + 4 * places.value_room + 4 * places.name_room
 
 // The new number of the block that is written.
 let {pub} placed := stand.rest + 10
@@ -40,6 +43,10 @@ let {pub} number_of :=
       | _ when w = v -> cells.load4 b (numbers + 4 * v)
       | _            -> cells.load4 b (numbers + 4 * stand.carrier b v)
   )
+
+// The same for one that is itself or a literal.
+let {pub} own_number :=
+  | (b : bytes) (v : u32) : u32 -> cells.load4 b (numbers + 4 * v)
 
 let {pub} set_number :=
   | (b : bytes) (v n : u32) : u32 -> cells.store4 b (numbers + 4 * v) n

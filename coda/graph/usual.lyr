@@ -1,0 +1,88 @@
+// The part of the verifier for the instructions that most code consists of: literals,
+// operations on words, loads of a word or a byte, checks, stores and charges. check.lyr
+// knows the rules. This only goes past instructions that keep all of them.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes, get, put)
+let env.package.graph.places
+
+let env.package.graph.cells
+
+let env.package.graph.words
+
+let env.package.graph.flow
+
+let env.package.graph.homes
+
+// Go on up to another instruction, an ending or one that breaks a rule or could, and
+// return its place and index and the next value. The loop calls nothing, so all that it
+// needs stays in registers.
+let {pub} ones :=
+  | (b : bytes) (n at index values : u32) : (u32, u32, u32) -> (
+    let cells4 := cells.load4 b at;
+    let op     := cells4 % 256;
+    let length := get (b, places.lengths + cells4 % 512);
+    match op with
+      | _ when index = places.length_room -> (at, index, values)
+      | _ when values = places.value_room -> (at, index, values)
+      | 0 -> (
+        let _ := homes.set b values n (cells4 % 65536 / 256);
+        ones b n (at + length) (index + 1) (values + 1)
+      )
+      | _ when is_usual b op -> (
+        let left  := type_here b n values (cells4 / 65536);
+        let right := match length with
+          | 6 -> cells.load b (at + 4) |> type_here b n values
+          | _ -> left;
+        let type := match op with
+          | _ when op < 18 -> left % 2
+          | 18             -> 1
+          | _              -> 0;
+        let gift := get (b, places.gifts + op + 256 * type);
+        match left + 256 * right with
+          | _ when left + 256 * right = 257 * type -> (
+            let _ := match op with
+              | _ when op < 21 -> put (b, at + 1, type)
+              | _              -> 0;
+            match gift with
+              | _ when gift = words.no_value ->
+                ones b n (at + length) (index + 1) values
+              | _ -> (
+                let _ := homes.set b values n gift;
+                ones b n (at + length) (index + 1) (values + 1)
+              )
+          )
+          | _                                      -> (at, index, values)
+      )
+      | _ when op - 35 < 3   -> match is_usual b 27 with
+        | true  -> ones b n (at + 6) (index + 1) values
+        | false -> (at, index, values)
+      | _                    -> (at, index, values)
+  )
+
+// Whether an operation takes one or two words and needs nothing that the module does not
+// state.
+let is_usual :=
+  | (b : bytes) (op : u32) : bool -> match op with
+    | _ when op < 21 -> true
+    | 31             -> true
+    | _ when cells.load4 b places.memory = 0 -> false
+    | _ when cells.load4 b places.room = 0   -> false
+    | 27 -> true
+    | 28 -> true
+    | 33 -> true
+    | 34 -> true
+    | _  -> false
+
+// The type of an input if a look shows that block n can see it, or else no type.
+let type_here :=
+  | (b : bytes) (n values value : u32) : u32 -> (
+    let both := homes.both b value;
+    let home := both % 65536;
+    match value with
+      | _ when value < values -> match home with
+        | _ when home = n                -> both / 65536
+        | _ when flow.dominates b home n -> both / 65536
+        | _                              -> 255
+      | _                     -> 255
+  )

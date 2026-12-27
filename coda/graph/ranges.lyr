@@ -159,8 +159,8 @@ let settle :=
 
 let one_number :=
   | (b : bytes) (v low high : u32) : u32 -> match high - low with
-    | 0 -> stand.set_literal b v low 0
-    | _ -> 0
+    | 0 when stand.is_original b v -> stand.set_literal b v low 0
+    | _                            -> 0
 
 // What a switch reads if it takes the only edge to a block.
 let listen :=
@@ -181,6 +181,7 @@ let miss :=
     | 1 -> cells.load4 b (from + 6) |> notes.exclude b key notes.far notes.number
     | _ -> notes.exclude b key notes.far notes.cases from
 
+// If an earlier pass found what stands for a value, everybody asks about that one.
 let instructions :=
   | (b : bytes) (at last v found : u32) : u32 -> match at with
     | _ when at = last -> found
@@ -189,7 +190,8 @@ let instructions :=
       let op   := code.operation b at;
       let more := match op with
         | _ when words.is_pair op -> match code.type b at with
-          | 0 -> pair b at v
+          | 0 when stand.is_original b v -> pair b at v
+          | 0 -> 0
           | _ -> wide_pair b at v
         | 0 -> literal b at v
         | _ when words.is_call op   -> unknown b v next
@@ -388,19 +390,25 @@ let ending :=
   | (b : bytes) (n : u32) (how : access) : u32 -> (
     let at := flow.ending b n;
     match code.finish b at with
-      | words.switch   -> switch b n at how
-      | words.jump     -> (
-        let _ := match how with
-          | seen   -> follow b n (at + 2) at silence
-          | unseen -> follow b n (at + 2) at silence
-          | barred -> bar b (at + 2);
-        0
-      )
+      | words.switch   -> match stand.way b n with
+        | 0 -> switch b n at how
+        | _ -> jump b n (stand.way b n) at how
+      | words.jump     -> jump b n (at + 2) at how
       | words.return   -> 0
       | words.tail     -> 0
       | words.trap     -> 0
       | words.tail_ref -> 0
       | words.endless  -> 0
+  )
+
+// The only edge of a block, also of one whose switch `fold` has decided.
+let jump :=
+  | (b : bytes) (n way at : u32) (how : access) : u32 -> (
+    let _ := match how with
+      | seen   -> follow b n way at silence
+      | unseen -> follow b n way at silence
+      | barred -> bar b way;
+    0
   )
 
 let switch :=
@@ -415,7 +423,7 @@ let switch :=
       | any    -> 0
       | no_way -> 0
       | only edge -> (
-        let _ := stand.set_way b n edge;
+        let _ := stand.decide b n edge;
         1
       )
   )

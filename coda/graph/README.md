@@ -493,11 +493,10 @@ The [passes on calls](#passes-on-calls) come before all of these, as
 A program of C0 needs fewer of them. The line `all` stands for `some` with these:
 
 ```text
-ranges halt inputs inline fold share thread line embed uncalled fold share thread line
-embed inline uncalled loads given fold share ranges thread dead line embed inline
-uncalled fold share ranges thread dead line loads embed inline uncalled move uncalled
-move uncalled jumps inputs fold share ranges thread dead given frames once line fold
-loads share ranges checks hoist charges dead
+ranges halt inputs inline share thread line embed uncalled fold share thread line
+embed inline uncalled loads given fold share ranges dead line embed uncalled thread
+line loads embed inline move move uncalled jumps inputs share ranges dead thread
+frames given once loads fold share ranges checks line hoist charges dead
 ```
 
 `./x boot` and [`lyr build`](../arch/x64/README.md#programs-of-lyr-build) use it.
@@ -521,19 +520,18 @@ A request has a price, and 72,000,000 is the most. To read, check and print the 
 costs 31 times its [work](#refusals), and 3 for each byte of start data. Each pass costs
 6 to 40 times the work of the module at that moment, as `cost` in
 [passes.lyr](passes.lyr) says. So any single pass fits for 1,000,000 units of work, all
-passes in the first order above fit for 202,000 and those of `all` for 53,000.
+passes in the first order above fit for 202,000 and those of `all` for 57,000.
 
-Consecutive local passes read, check and write each function once. `dead`, `pure`
-and passes on calls run separately. `frames` always starts a group. Reports run
-one pass at a time and take longer. See the
-[credits for small functions](reduction.md#request-size).
+Consecutive local passes read, check and write each function once, and often
+[go on with what the one before found](groups.md). Reports run one pass at a time and take
+longer. See the [credits for small functions](reduction.md#request-size).
 
 For a larger module write `some` in the place of `write`. The answer is the module if
 all passes fit. Else it is the request for the passes that are left, with the
 module behind it, and goes into the tool once more:
 
 ```text
-some loads given fold share ranges thread dead line embed inline uncalled fold share ...
+some loads given fold share ranges dead line embed uncalled thread line loads embed ...
 {"version":1,"exports":["main"],"functions":[
 ...
 ```
@@ -634,7 +632,7 @@ of `coda/graph` and its seven programs.
 | [homes.lyr](homes.lyr) | The block and the type of each value |
 | [work.lyr](work.lyr), [starts.lyr](starts.lyr) | The place and work of each function. Before verification, multiply the reader's count of calls to each callee by its result count. Scan the code for [functions without records](../../tests/compiler/coda/graph/README.md#passes) and after rewrites |
 | [segments.lyr](segments.lyr), [filled.lyr](filled.lyr) | [Start data](data.md) in a tool, and as a part of a WebAssembly module |
-| [check.lyr](check.lyr) | The rules of the graph |
+| [check.lyr](check.lyr), [usual.lyr](usual.lyr) | The rules of the graph, and a short way through the instructions that most code consists of |
 | [number.lyr](number.lyr), [floats.lyr](floats.lyr), [lanes.lyr](lanes.lyr), [vectors.lyr](vectors.lyr) | What each operation computes, and the same for [floats](floats.md), for a lane and for [vectors](vectors.md) |
 | [kinds.lyr](kinds.lyr) | Whether a module has only words, for the tools that know no floats, no references and no atomic forms, whether it has [vectors](vectors.md) and whether it starts [threads](threads.md) |
 | [bounds.lyr](bounds.lyr), [window.lyr](window.lyr) | The least and the greatest number that an operation can give, what a result says about the inputs, and what a test of one item says about [its neighbours](bounds.md#items-of-a-window) |

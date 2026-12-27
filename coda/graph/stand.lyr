@@ -58,6 +58,23 @@ let {pub} rest := places.own + 122892
 // 1 if a pass looked for two inputs of a block that are halves of one, see paired.lyr.
 let {pub} pairs := rest + 32
 
+// Four bytes for what else a pass found, if the next one works on that before anybody
+// writes it:
+//
+// - 1 if a remainder uses an earlier quotient. Its note stands where `ranges` has its own.
+// - 1 if a switch can only go one way, so that blocks may be out of reach.
+// - 1 if the new code will have literals that the old one does not.
+// - 1 if the next pass does have its turn before anybody writes the changes.
+let said          := rest + 40
+
+let with_quotient := said
+
+let with_way      := said + 1
+
+let with_literal  := said + 2
+
+let with_changes  := said + 3
+
 // Eight bytes for each literal. If there are more, the others are unknown.
 let literals     := places.own + 123904
 
@@ -167,6 +184,18 @@ let {pub} definition :=
       | _ -> cells.load4 b start + 2 * index
   )
 
+// The same for the instruction whose operands a value needs. A literal needs none, also one
+// that a pass has just found.
+let {pub} maker_of :=
+  | (b : bytes) (v : u32) : u32 -> match direct b v < base with
+    | true  -> definition b v
+    | false -> 0
+
+// The cell of the instruction that defines a value. For an input it is any cell.
+let {pub} maker :=
+  | (b : bytes) (v : u32) : u32 ->
+    cells.load b (cells.load4 b start + 2 * cells.load b (table + 4 * v + 2))
+
 let {pub} is_live :=
   | (b : bytes) (v : u32) : bool -> get (b, marks + v) = 1
 
@@ -181,6 +210,34 @@ let {pub} way :=
 
 let {pub} set_way :=
   | (b : bytes) (n edge : u32) : u32 -> cells.store4 b (block_row n) edge
+
+// The same for the one edge that a switch can take. Blocks can become out of reach.
+let {pub} decide :=
+  | (b : bytes) (n edge : u32) : u32 -> (
+    let _ := put (b, with_way, 1);
+    set_way b n edge
+  )
+
+let {pub} has_decided :=
+  | (b : bytes) : bool -> get (b, with_way) = 1
+
+// The new code will have literals that the old one does not, so the next pass can find more
+// there. Return 1.
+let {pub} shape :=
+  | (b : bytes) : u32 -> (
+    let _ := put (b, with_literal, 1);
+    1
+  )
+
+let {pub} is_shaped :=
+  | (b : bytes) : bool -> get (b, with_literal) = 1
+
+// What a pass has found waits for what the next one finds.
+let {pub} wait :=
+  | (b : bytes) : u32 -> put (b, with_changes, 1)
+
+let {pub} is_waiting :=
+  | (b : bytes) : bool -> get (b, with_changes) = 1
 
 let {pub} cut :=
   | (b : bytes) (n at : u32) : u32 -> (
@@ -292,6 +349,7 @@ let {pub} begin :=
 let {pub} start_over :=
   | (b : bytes) : u32 -> (
     let _ := put (b, pairs, 0);
+    let _ := cells.store4 b said 0;
     cells.store4 b loops 0
   )
 
@@ -321,6 +379,10 @@ let blocks :=
 // The check at a place never fails, so the new code does not have it.
 let {pub} settle :=
   | (b : bytes) (at : u32) : u32 -> put (b, settled_at b at, 1)
+
+// What a pass noted for the instruction at a place, or 0.
+let {pub} mark_of :=
+  | (b : bytes) (at : u32) : u32 -> get (b, settled_at b at)
 
 let {pub} is_settled :=
   | (b : bytes) (at : u32) : bool -> get (b, settled_at b at) = 1
@@ -372,7 +434,13 @@ let note :=
 
 // The quotient plus one for a remainder, or zero to keep the operation.
 let {pub} use_quotient :=
-  | (b : bytes) (at q : u32) : u32 -> note b at 7 q
+  | (b : bytes) (at q : u32) : u32 -> (
+    let _ := put (b, with_quotient, 1);
+    note b at 7 q
+  )
+
+let {pub} has_quotients :=
+  | (b : bytes) : bool -> get (b, with_quotient) = 1
 
 let {pub} quotient :=
   | (b : bytes) (at : u32) : u32 -> match get (b, settled_at b at) with

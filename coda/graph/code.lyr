@@ -122,6 +122,15 @@ let {pub} after :=
       | _ -> at + length
   )
 
+// The length of the instruction that stands here, or 0 if it takes another look, and then
+// how many values one with a length defines. A loop over instructions asks for these itself
+// if most of them have nothing to do for it.
+let {pub} known_length :=
+  | (b : bytes) (at : u32) : u32 -> get (b, places.lengths + cells.load b at % 512)
+
+let {pub} gives :=
+  | (b : bytes) (at : u32) : u32 -> get (b, places.counts + operation b at)
+
 // The same for a literal, an operation on words, an action or a charge. The length of these
 // only depends on the operation.
 let {pub} after_fixed :=

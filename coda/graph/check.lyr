@@ -28,6 +28,8 @@ let env.package.graph.imports
 
 let env.package.graph.signatures
 
+let env.package.graph.usual
+
 let env.package.graph.orders
 
 let {pub} module :=
@@ -266,7 +268,8 @@ let blocks :=
     )
 
 let body :=
-  | (b : bytes) (owner n at stop index values : u32) : u32 -> (
+  | (b : bytes) (owner n from stop count first : u32) : u32 -> (
+    let (at, index, values) := usual.ones b n from count first;
     let _ := stand b n index;
     match at with
       | _ when at = stop -> (

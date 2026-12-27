@@ -30,16 +30,19 @@ let env.package.graph.flow
 
 let env.package.graph.imports
 
+let env.package.graph.graft
+
 // Four bytes per function: has_action, may_trap, may_diverge, and a zero pad.
-// This table stays intact at places.notes while a pass rewrites functions.
-let rows := places.notes
+// This table stays intact while passes make their notes and rewrite functions.
+let rows := graft.summaries
 
 let row :=
   | (f : u32) : u32 -> rows + 4 * f
 
-// Scratch tables used only during compute, fitting well inside ranges.extent.
+// Scratch tables used only during compute, fitting well inside ranges.extent. They
+// stand where a pass makes its notes.
 // Two bytes per function: stamp (f + 1) to deduplicate callees per caller.
-let seen := rows + 4 * places.name_room
+let seen := places.notes
 
 // Two bytes per function: 1-based head edge index in forward and reverse graphs.
 let fwd_head := seen + 2 * places.name_room

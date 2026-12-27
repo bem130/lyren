@@ -129,6 +129,9 @@ the final modules when changing [request sizes](../coda/graph/README.md#size-of-
 The optimizer [keeps the verifier's blocks](../coda/graph/README.md#files)
 for the first pass when it fits the budget and reads functions. A new pass
 that returns 0 must leave the tables as it found them.
+`ranges`, `share` and `dead` also start with what the pass before them found and
+nobody has written yet, see [groups.md](../coda/graph/groups.md). Compare the final
+modules with and without that when a pass or the writer changes.
 [kept.lyr](../tests/compiler/coda/graph/kept.lyr) checks the size limit and
 restores the blocks after a function moves.
 Before verification, [work.lyr](../coda/graph/work.lyr) uses the reader's

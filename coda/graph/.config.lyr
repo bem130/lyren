@@ -24,27 +24,29 @@ let segments       := lib (name := "segments",   deps := [text])
 
 let orders         := lib (name := "orders")
 
-let code           := lib (name := "code",       deps := [lanes, names, signatures])
+let code           := lib (name := "code",           deps := [lanes, names, signatures])
 
-let imports        := lib (name := "imports",    deps := [code])
+let imports        := lib (name := "imports",        deps := [code])
 
-let parts          := lib (name := "parts",      deps := [vocabulary, text])
+let parts          := lib (name := "parts",          deps := [vocabulary, text])
 
-let types          := lib (name := "types",      deps := [parts, signatures])
+let types          := lib (name := "types",          deps := [parts, signatures])
 
-let kinds          := lib (name := "kinds",      deps := [imports])
+let kinds          := lib (name := "kinds",          deps := [imports])
 
-let boundary       := lib (name := "boundary",   deps := [imports, parts])
+let boundary       := lib (name := "boundary",       deps := [imports, parts])
 
-let dominators     := lib (name := "dominators", deps := [places, cells])
+let dominators     := lib (name := "dominators",     deps := [places, cells])
 
-let flow           := lib (name := "flow",       deps := [code, dominators])
+let flow           := lib (name := "flow",           deps := [code, dominators])
 
-let homes          := lib (name := "homes",      deps := [places, cells])
+let homes          := lib (name := "homes",          deps := [places, cells])
 
-let check          := lib (name := "check",      deps := [flow, homes, imports, orders])
+let usual          := lib (name := "usual",          deps := [flow, homes])
 
-let work           := lib (name := "work",       deps := [imports])
+let check          := lib (name := "check",          deps := [usual, imports, orders])
+
+let work           := lib (name := "work",           deps := [imports])
 
 let wire_places    := lib (name := "wire_places",    deps := [places, cells])
 
@@ -263,7 +265,7 @@ let helpers   := lib (name := "helpers",   deps := [names, wide])
 
 let halves    := lib (name := "halves",    deps := [code, helpers])
 
-let dead      := lib (name := "dead",      deps := [stand, summary])
+let dead      := lib (name := "dead",      deps := [shorter, summary])
 
 let share     := lib (name := "share",     deps := [stand])
 
@@ -344,9 +346,9 @@ let {pub} project := package (
   targets := [
     places, cells, signatures, words, lanes, vocabulary, text, names, orders,
     segments, code, imports, kinds, parts, types, boundary, dominators, flow, homes,
-    check, work, reader, wire_places, wire, wire_frames, wire_strings, wire_types,
-    wire_constants, wire_data, wire_functions, wire_imports, wire_names, wire_flags,
-    wire_cells, wire_calls, wire_code, wire_blocks, wire_reader, wire_space,
+    usual, check, work, reader, wire_places, wire, wire_frames, wire_strings,
+    wire_types, wire_constants, wire_data, wire_functions, wire_imports, wire_names,
+    wire_flags, wire_cells, wire_calls, wire_code, wire_blocks, wire_reader, wire_space,
     wire_sink, wire_order, wire_pool, wire_literals, wire_entries, wire_layout,
     wire_gather, wire_bodies, wire_foreign, wire_writer, starts, request,
     number, floats, bounds, state, vectors, atomics, clocks, threads, races, run, shape,
