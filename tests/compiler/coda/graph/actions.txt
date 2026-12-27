@@ -287,6 +287,16 @@ rechecked_scales_2 | rechecked | 100 scales 8192 | trap
 rechecked_factors_1 | rechecked | 100 factors 65532 1 | trap
 rechecked_factors_2 | rechecked | 100 factors 3 1431655765 | trap
 rechecked_factors_3 | rechecked | 100 factors 65531 1 | return 0
+windows_last | windows | 100 four 96 100 0 | return 15
+windows_past | windows | 100 four 97 100 0 | return -1
+windows_beyond | windows | 100 beyond 0 4 0 | return 1
+windows_shifted | windows | 100 shifted 95 100 0 | return 7
+windows_exact | windows | 100 exact 0 4 0 | return 3
+windows_short | windows | 100 short 0 2 0 | return 1
+windows_short_wrapped | windows | 100 short -2 2 0 | return 2
+windows_unasked | windows | 100 unasked -4 2 0 | return 0
+windows_other | windows | 100 other 50 100 4 | return 0
+windows_outside | windows | 100 outside 100 100 | return 0
 memory_top | top | 100 across16 | inconclusive room
 embedded_ten_of_light | measured | 200 ten_of_light 1 | return 1410065408
 embedded_four_of_eleven | measured | 200 four_of_eleven 1 | return 14641
