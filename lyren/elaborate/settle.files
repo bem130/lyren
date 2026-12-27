@@ -11,6 +11,7 @@ lyren/elaborate/field_writes.lyr
 lyren/elaborate/matched.lyr
 lyren/elaborate/predicates.lyr
 lyren/elaborate/current.lyr
+lyren/elaborate/starts.lyr
 lyren/elaborate/evidence.lyr
 lyren/elaborate/shared.files
 lyren/elaborate/spellings.lyr

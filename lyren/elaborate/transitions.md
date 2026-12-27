@@ -107,6 +107,20 @@ known ends
 
 Then the step is asked for each value of the type, until the program reads the place again.
 
+A local that gets a new record starts with what stands there, so this needs no read:
+
+```lyren
+let m := mut (machine (now := 0, count := 1));
+m.now := 1;
+```
+
+It holds for the first field with such a type, if a numeral, a state or a constant stands
+there, see [starts.lyr](starts.lyr).
+
+A name in a pattern takes the loan that it matches. So behind `match s with` for
+`s : mut phase` the arm `| n when n < 3 -> (n := n + 1;)` writes the place through `n`. A
+write to `s` there is an ownership error, since `s` has moved.
+
 ## What could write past the condition
 
 These operations put a value in a place and ask for no step, so they take no such type:
@@ -134,9 +148,8 @@ A `mut phase` is no `mut u32`, and neither is it a loan of another refinement.
 - States with a payload, as `running u32`. Put the state and the number in one product.
 - An atomic cell of a sum. Its states are numbers, which may have names, as
   `let idle : u32 := 0`. A constant that is written `u32 0` is not read by the prover.
-- The value that a local starts with. Read the local before the first write.
-- A name that a pattern gives to a place behind a loan, as `| n when n < 3 -> (s := n + 1;)`
-  for `s : mut phase`. Write `match s < 3 with | true -> (s := s + 1;)`.
+- The value that a local starts with, but for the case above. Read the place before the
+  first write.
 - A write in a function value to a place that it captured.
 - A phase that `rc` or `arc` holds itself. `arc (mutex phase)` and `arc (atomic phase)`
   follow the rules above.

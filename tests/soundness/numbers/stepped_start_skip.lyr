@@ -1,0 +1,17 @@
+// attack: the first write to a new record leaves out a phase
+// source: own
+// expect: refused
+
+let phase   := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let machine := (
+  now   : phase,
+  count : u32
+)
+
+let main :=
+  | () -> (
+    let m := mut (machine (now := 0, count := 1));
+    m.now := 2;
+    m.now
+  )

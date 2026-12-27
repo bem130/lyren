@@ -1,0 +1,106 @@
+// What a proof knows of a place before the first read or write of it: the number or the
+// state that stands in the record which a local gets. See current.lyr for the register.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+
+// let m := mut (machine (now := 0, count := 1)); puts 0 in m.now. The first field whose
+// type says what may follow counts, if a numeral, a state or a constant stands there,
+// since reading one of these again asks nothing and runs nothing.
+let start_place :=
+  | (b e p : bytes) (pattern value : u32) : u32 -> (
+    let name  := plain_name b pattern;
+    let field := match load_word e stepped_made with
+      | 0               -> 0
+      | _ when name = 0 -> 0
+      | _               -> made_record b e (lent_value b e value) |> stepped_field b e;
+    match field with
+      | 0 -> 0
+      | _ -> (
+        let label := first_child b field;
+        let step  := read_term b e p (unwrapped b (next_sibling b label));
+        remember e ((name - syntax_node_base) / 20 + 1, unwrapped b label) step
+      )
+  )
+
+// The name that a pattern is, or zero for any other pattern. One with a type is another.
+let plain_name :=
+  | (b : bytes) (pattern : u32) : u32 -> (
+    let (head, argument) := pattern_parts b pattern;
+    match argument + pattern_ascription b pattern with
+      | 0 when node_kind b head = tree_name -> head
+      | _                                   -> 0
+  )
+
+// The argument of a call with one, or zero.
+let only_argument :=
+  | (b : bytes) (node : u32) : u32 -> match node_kind b node = tree_apply with
+    | false -> 0
+    | true  -> (
+      let argument := next_sibling b (first_child b node);
+      match argument with
+        | 0 -> 0
+        | _ when 0 < next_sibling b argument -> 0
+        | _                                  -> unwrapped b argument
+    )
+
+// What mut e lends, or zero.
+let lent_value :=
+  | (b e : bytes) (value : u32) : u32 -> (
+    let node := unwrapped b value;
+    let held := only_argument b node;
+    match held with
+      | 0 -> 0
+      | _ when opposite (word_code b (first_child b node) = word_mut) -> 0
+      | _ when names_word e (first_child b node) -> held
+      | _                                        -> 0
+  )
+
+let names_word :=
+  | (e : bytes) (head : u32) : bool -> match marked_meaning e head with
+    | 0 -> true
+    | _ -> marked_meaning e head = prelude_meaning
+
+// The fields that the constructor of a record gets, or zero. A function may take such
+// fields too and give another record, and so may clauses that build a type.
+let made_record :=
+  | (b e : bytes) (node : u32) : u32 -> match node with
+    | 0 -> 0
+    | _ -> (
+      let fields := only_argument b node;
+      match fields with
+        | 0 -> 0
+        | _ when opposite (builds_record e (marked_meaning e (first_child b node))) -> 0
+        | _ when node_kind b fields = tree_tuple -> first_child b fields
+        | _                                      -> 0
+    )
+
+let builds_record :=
+  | (e : bytes) (meaning : u32) : bool -> match names_declaration meaning with
+    | false -> false
+    | true  -> (
+      let ty := declaration_type e (meaning - declared_meaning - 1);
+      match type_kind e ty with
+        | 6  -> type_effects e ty = 0
+        | 16 -> true
+        | _  -> false
+    )
+
+let stepped_field :=
+  | (b e : bytes) (field : u32) : u32 -> match field with
+    | 0 -> 0
+    | _ when opposite (node_kind b field = tree_assignment) -> 0
+    | _ -> match starts_step b e (next_sibling b (first_child b field)) with
+      | true  -> field
+      | false -> stepped_field b e (next_sibling b field)
+
+let starts_step :=
+  | (b e : bytes) (written : u32) : bool -> (
+    let given := unwrapped b written;
+    match true with
+      | _ when refined_row e given = 0 -> false
+      | _ when opposite (is_stepped e (type_of_row b e given)) -> false
+      | _ when node_kind b given = tree_name ->
+        names_declaration (marked_meaning e given)
+      | _                                    -> node_kind b given = tree_number
+  )

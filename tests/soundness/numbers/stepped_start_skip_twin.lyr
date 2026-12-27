@@ -1,0 +1,19 @@
+// attack: the twin of stepped_start_skip, which takes one step after the other
+// source: own
+// expect: value 2
+
+let phase   := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let machine := (
+  now   : phase,
+  count : u32
+)
+
+let main :=
+  | () -> (
+    let m := mut (machine (now := 0, count := 1));
+    m.now := 1;
+    m.count := 5;
+    m.now := 2;
+    m.now
+  )

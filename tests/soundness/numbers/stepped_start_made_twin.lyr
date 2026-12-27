@@ -1,0 +1,24 @@
+// attack: the twin of stepped_start_made, which reads the phase that the function gave
+// source: own
+// expect: value 3
+
+let phase   := refine u32 (| s -> s < 4) (| old new -> (new = old) ∨ (new = old + 1))
+
+let machine := (
+  now   : phase,
+  count : u32
+)
+
+let last : machine -> machine :=
+  | m -> machine (now := 3, count := m.count)
+
+let main :=
+  | () -> (
+    let m := mut (last (now := 0, count := 1));
+    match m.now with
+      | 0 -> (
+        m.now := 1;
+      )
+      | _ -> ();
+    m.now
+  )
