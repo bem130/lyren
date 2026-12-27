@@ -1,0 +1,5 @@
+let {pub} once :=
+  | (a : type 0) (p : (a, (a, a))) : (a, (a, a)) -> (p.1.0, (p.1.1, p.0))
+
+let first :=
+  | (a : type 0) (x y z : a) : once a (x, (y, z)) = (y, (z, x)) -> refl

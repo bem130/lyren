@@ -1,0 +1,36 @@
+// Split after the second element. Check both the generated program and the
+// library against the row obtained by moving the suffix before the prefix.
+
+let r := arena 4096
+
+let main :=
+  | () -> (
+    trial 0 0 0;
+    trial 0 0 1;
+    trial 0 1 0;
+    trial 0 1 1;
+    trial 1 0 0;
+    trial 1 0 1;
+    trial 1 1 0;
+    trial 1 1 1;
+    trial 2 5 7
+  )
+
+let trial : u32 -> u32 -> u32 -> () / alloc, state, log :=
+  | x y z -> (
+    let xs := mut (vector.empty_in r ());
+    vector.push x xs;
+    vector.push y xs;
+    vector.push z xs;
+    vector.rotate 2 xs;
+    let (a, (b, c)) := candidate (x, (y, z));
+    match (vector.at 0 xs, vector.at 1 xs, vector.at 2 xs) with
+      | (some u, some v, some w) when same (u32 u) (u32 v) (u32 w) z x y ->
+        (match (a, b, c) with
+          | _ when same a b c z x y -> log "match"
+          | _                       -> log "mismatch")
+      | _ -> log "library mismatch"
+  )
+
+let same : u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> bool :=
+  | a b c x y z -> decide_bool (a = x) && decide_bool (b = y) && decide_bool (c = z)

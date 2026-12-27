@@ -158,7 +158,64 @@ phases() {
   cmp "$d/I.witnesses" "$d/common"
 }
 
-if [[ $# == 0 ]]; then set -- {4071..4074}; fi
+rotation() {
+  build turns
+  local mode n f steps
+  for mode in resume restart; do
+    f="$d/$mode"
+    steps=0
+    for n in 1 2; do
+      if [[ $n == 1 || $mode == restart ]]; then
+        cp "$x/rotation.lyr" "$f.prefix.lyr"
+        "$lyr" check --dependent "$f.prefix.lyr"
+        steps=$((steps+1))
+        cat > "$f.goal" <<'GOAL'
+
+let meaning :=
+  | (a : type 0) (x y z : a) :
+    candidate a (x, (y, z)) = (z, (x, y)) -> first a y z x
+GOAL
+      fi
+      {
+        cat "$f.prefix.lyr"
+        printf %s "$n"P | "$d/turns"
+        cat "$f.goal"
+      } > "$f.$n.lyr"
+      steps=$((steps+1))
+      test "$steps" -le 4
+      if [[ $n == 1 ]]; then
+        reject_proof "$f.$n.lyr" E38
+      else
+        "$lyr" check --dependent "$f.$n.lyr"
+      fi
+    done
+    case $mode in
+      resume) test "$steps" = 3 ;;
+      restart) test "$steps" = 4 ;;
+    esac
+    echo "$mode $steps checks, one retry"
+  done
+  for n in 1 2; do
+    cmp "$d/resume.$n.lyr" "$d/restart.$n.lyr"
+    {
+      echo 'let env.std.vector'
+      echo 'let once :='
+      echo '  | ((x, (y, z)) : (u32, (u32, u32))) -> (y, (z, x))'
+      printf %s "$n"E | "$d/turns"
+      cat "$x/split.lyr"
+    } > "$d/program.$n.lyr"
+    both "$d/program.$n.lyr" "$d/rows.$n"
+    grep -Fxq 'value ()' "$d/rows.$n"
+    if [[ $n == 1 ]]; then
+      test "$(grep -cx match "$d/rows.$n")" = 2
+      test "$(grep -cx mismatch "$d/rows.$n")" = 7
+    else
+      test "$(grep -cx match "$d/rows.$n")" = 9
+    fi
+  done
+}
+
+if [[ $# == 0 ]]; then set -- {4071..4075}; fi
 for issue in "$@"; do
   echo "Running #$issue"
   case "$issue" in
@@ -166,6 +223,7 @@ for issue in "$@"; do
     4072) window ;;
     4073) mutate ;;
     4074) phases ;;
+    4075) rotation ;;
     *) echo "Unknown experiment $issue" >&2; exit 2 ;;
   esac
   echo "PASS #$issue"

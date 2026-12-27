@@ -66,3 +66,21 @@ correction to the last slot produces 0123 and sixteen, including the
 same ten. Both finish with zero misses. The difference comes from
 spending fewer slots repeating a known repair. This scheduling example
 says nothing about the success rate of a learned repair strategy.
+
+## [4075](https://github.com/ubugeeei-prod/lyren/issues/4075) · Reuse a checked rotation
+
+[rotation.lyr](rotation.lyr) proves the one-place rotation of a triple.
+Save that checked prefix and a separate open goal for two places.
+[turns.lyr](turns.lyr) emits the same composition of one or two turns in
+both dialects. One turn fails E38. Backtrack to two turns and apply the
+saved lemma to the shifted arguments. Both strategies make one retry
+within four dependent checker invocations. Resuming takes three calls,
+starting over takes four. Only one standalone prefix check is saved.
+The kernel still checks the entire final file with no open goals.
+
+[split.lyr](split.lyr) compares the executable and `vector.rotate 2`
+independently against [chapter 46](../../lyren/.x/spec/46-library-laws.md#items-in-place).
+On the eight bit triples and (2, 5, 7), the first program misses seven,
+the second misses none. The evaluator and native run agree. The proof
+covers the pure triple model, with execution tests for the correspondence
+between the two dialects and the library.
