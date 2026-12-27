@@ -176,8 +176,7 @@ let check_expansion : bytes -> (u32, u32, u32) -> u32 :=
     refuse (arithmetic.same_number b both (arithmetic.plus b a a))
   )
 
-// Two disjoint sums give 324 distinct products. Repeated insertion into a
-// growing sum runs out of room while checking both orders of this equality.
+// Reverse 324 terms with room for just one empty slot in the index.
 let check_distinct : bytes -> u32 :=
   | b -> (
     let zero := arithmetic.numeral b 0;
@@ -188,8 +187,10 @@ let check_distinct : bytes -> u32 :=
     let _    := ensure (arithmetic.same_number b xy yx);
     let back := reversed b xy zero;
     let mark := load32 b 20;
+    let _    := store32 b 20 (arena.blocks b - 1300);
     let _    := ensure (arithmetic.same_number b xy back);
-    let _    := ensure (load32 b 20 = mark);
+    let _    := ensure (load32 b 20 = arena.blocks b - 1300);
+    let _    := store32 b 20 mark;
     let more := arithmetic.plus b xy (arithmetic.numeral b 1);
     let _    := refuse (arithmetic.same_number b back more);
     let _    := refuse (arithmetic.same_number b yx   more);
@@ -212,8 +213,7 @@ let check_slots : bytes -> (u32, u32, u32) -> u32 :=
     let _     := ensure (arithmetic.at_most b need full);
     let _     := refuse (arithmetic.at_most b full need);
     let _     := refuse (arithmetic.at_most b need short);
-    // A 40-term sum and its first four terms. With 46 records free the
-    // index would fit but leave only two records to rebuild the sum.
+    // With 46 records free, 44 links leave just two for rebuilding.
     let four  := add_term b x 1 y |> add_term b z 1 |> add_term b (node b 1 0 0 0 0) 1;
     let twice := arithmetic.plus b four four;
     let long  := arithmetic.plus b four (variables b 36 (arithmetic.numeral b 0));
@@ -221,7 +221,8 @@ let check_slots : bytes -> (u32, u32, u32) -> u32 :=
     let _     := store32 b 20 (arena.blocks b - 920);
     let _     := ensure (arithmetic.at_most b twice (arithmetic.plus b long four));
     let _     := store32 b 20 (arena.blocks b - 20);
-    let _     := refuse (arithmetic.at_most b full need);
+    let _     := refuse (arithmetic.at_most b short long);
+    let _     := refuse (arithmetic.at_most b full  need);
     let _     := store32 b 20 mark;
     refuse (arena.failed b)
   )
@@ -231,8 +232,7 @@ let variables : bytes -> u32 -> u32 -> u32 :=
     | 0 -> acc
     | _ -> variables b (left - 1) (arithmetic.plus b acc (node b 1 0 0 0 0))
 
-// (2x + 3y + 5)(7x + 11y + 13) has 43xy from 2*11 + 3*7.
-// Write the six expected coefficients directly, with y*x in reverse order.
+// (2x + 3y + 5)(7x + 11y + 13) contains exactly (2*11 + 3*7) copies of y*x.
 let check_shared : bytes -> (u32, u32, u32) -> u32 :=
   | b (_, x, y) -> (
     let left  := arithmetic.numeral b 5  |> add_term b y 3  |> add_term b x 2;
@@ -245,6 +245,8 @@ let check_shared : bytes -> (u32, u32, u32) -> u32 :=
     let both  := arithmetic.times b left right;
     let _     := ensure (arithmetic.same_number b both (add_term b yx 43 rest));
     let _     := refuse (arithmetic.same_number b both (add_term b yx 42 rest));
+    let _     := refuse (arithmetic.same_number b both (add_term b yx 44 rest));
+    let _     := refuse (arithmetic.same_number b rest both);
     // The type display takes the terms in order of first occurrence.
     let tail := expect_factors b x x both |> expect_factors b x y;
     let _    := ensure (first b tail = x);

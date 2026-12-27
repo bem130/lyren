@@ -178,8 +178,9 @@ The [direct native path](../lyren/coda/README.md) takes staged `u64`
 values. The [natural number checker](../lyren/compiler/dependent/numbers.md)
 multiplies numerals a limb at a time and matches shared variables before
 expanding ordered linear sums. [Part 23](../tests/compiler/evidence/README.md#numbers-of-the-kernel)
-checks every pair in a square of 36 variables. Comparisons index
-products of fresh variables. The [shared cases](../tests/compiler/evidence/shared.lyr)
+checks every pair in a square of 36 variables. Equality indexes products
+of fresh variables once and matches 324 terms with their reversal using
+325 free words. The [shared cases](../tests/compiler/evidence/shared.lyr)
 check a product of 510 terms in both orders and its scalar multiples.
 Scaling takes one pass over the coefficients after linking the terms.
 Adding a normalized sum to itself now takes the linear scalar path.

@@ -9,24 +9,31 @@ let env.package.dependent.arithmetic.(by_search, constant, disjoint_product, par
 let env.package.dependent.arithmetic.(counted, merged, numeral, times_nat)
 let env.package.dependent.syntax.(add_nat, compare_nat)
 
-// One slot per right term and linear probing in source order preserve
-// the first sufficient match even if a damaged sum repeats a product.
-let {super} by_index : bytes -> u32 -> u32 -> bool :=
-  | b x y -> compare_sums b x y (simple_length b y 0)
-
-let compare_sums : bytes -> u32 -> u32 -> u32 -> bool :=
-  | b x y n -> match n with
-    | 0 -> by_search b x y
-    | _ when simple_length b x 0 = 0 -> by_search b x y
-    | _ -> (
-      let width := 2 * n + 1;
-      let table := arena.scratch_words b width;
-      match table with
-        | 0 -> by_search b x y
-        | _ when compare_nat b (constant b x) (constant b y) 0 = 2 -> false
-        | _ when visit b table width y true -> visit b table width x false
-        | _                                 -> false
-    )
+// A match consumes one right slot. With equal lengths, exact matches
+// exhaust both sums in one pass. Order only needs sufficient counts.
+let {super} by_index : bytes -> u32 -> u32 -> u32 -> bool :=
+  | b x y bound -> (
+    let n    := simple_length b y 0;
+    let m    := simple_length b x 0;
+    let room := (arena.blocks b - arena.load32 b 20) / 4;
+    match bound with
+      | _ when n = 0 -> by_search b x y bound
+      | _ when m = 0 -> by_search b x y bound
+      | _ when n < m -> false
+      | 1 when m < n -> false
+      | _ when bound < 1 + compare_nat b (constant b x) (constant b y) 0 -> false
+      | _ when room < n + 1 -> by_search b x y bound
+      | _ -> (
+        let width := match 2 * n < room with
+          | true  -> 2 * n + 1
+          | false -> room;
+        let table := arena.scratch_words b width;
+        match table with
+          | 0 -> by_search b x y bound
+          | _ when visit b table width y 0 -> visit b table width x bound
+          | _                              -> false
+      )
+  )
 
 // Follow only older links and compare fresh variables by record identity.
 let simple_length : bytes -> u32 -> u32 -> u32 :=
@@ -49,36 +56,31 @@ let all_variables : bytes -> u32 -> bool :=
       | _ -> false
     | _                      -> false
 
-let visit : bytes -> u32 -> u32 -> u32 -> bool -> bool :=
-  | b table width x adding -> (
+let visit : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
+  | b table width x bound -> (
     let (p, n, rest) := parts b x;
     match p with
       | _ when arena.failed b -> false
       | 0 -> true
       | _ -> (
-        let i   := key b p % width;
-        let hit := match adding with
-          | true  -> save b table width i x
-          | false -> take b table width i p n;
+        let i   := product_key b p 1 % width;
+        let hit := match bound with
+          | 0 -> save b table width i x
+          | _ -> take b table width i p n bound;
         match hit with
           | 0 -> false
-          | _ -> visit b table width rest adding
+          | _ -> visit b table width rest bound
       )
   )
 
 // Multiplication makes the key independent of factor order.
-let key : bytes -> u32 -> u32 :=
-  | b p -> match tag_of b p with
-    | 1 -> p * 2654435761
-    | _ -> product_key b p 1
-
 let product_key : bytes -> u32 -> u32 -> u32 :=
   | b p acc -> match tag_of b p with
     | 0 -> acc
     | 1 -> acc * (p * 2654435761 + 1)
     | _ -> product_key b (second b p) (acc * (first b p * 2654435761 + 1))
 
-// A table has more than two slots per entry, so every probe reaches zero.
+// One empty slot suffices for every probe to reach zero.
 let save : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b table width i entry -> (
     let slot := table + 4 * i;
@@ -90,26 +92,27 @@ let save : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
 // Comparison indexes the terms themselves. Addition indexes private
 // links (53) to them and asks for any coefficient. A consumed slot (1)
 // stays in the chain so later probes can still reach a collision.
-let take : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b table width i p count -> (
+let take : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b table width i p count bound -> (
     let slot  := table + 4 * i;
     let entry := arena.load32 b slot;
     let next  := (i + 1) % width;
     match entry with
       | 0 -> 0
-      | 1 -> take b table width next p count
+      | 1 -> take b table width next p count bound
       | _ -> (
         let term := match tag_of b entry with
           | 53 -> first b entry
           | _  -> entry;
         let (q, n, _) := parts b term;
         match true with
-          | _ when compare_nat b count n 0 = 2 -> take b table width next p count
+          | _ when bound < 1 + compare_nat b count n 0 ->
+            take b table width next p count bound
           | _ when same_factors b p q -> (
             let _ := arena.store32 b slot 1;
             entry
           )
-          | _                         -> take b table width next p count
+          | _                         -> take b table width next p count bound
       )
   )
 
@@ -235,15 +238,11 @@ let restore_sum : bytes -> u32 -> u32 -> u32 -> u32 :=
 let {super} matched_terms : bytes -> u32 -> u32 -> u32 :=
   | b x y -> (
     let n := simple_length b y 0;
-    match true with
-      | _ when n < 4 -> 0
-      | _            -> prepare b x y (simple_length b x 0) n
-  )
-
-// Budget a link, sum cell, numeral and type per term and constant.
-// The table fits in the output space. Extra limbs use the arena checks.
-let prepare : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b x y m n -> (
+    let m := match n < 4 with
+      | true  -> 0
+      | false -> simple_length b x 0;
+    // Budget a link, sum cell, numeral and type per term and constant.
+    // The table fits in the output space. Extra limbs use the arena checks.
     let width := 2 * n + 1;
     let end   := arena.load32 b 20 + (m + n + 1) * 4 * 20;
     match m with
@@ -278,10 +277,10 @@ let link_terms : bytes -> u32 -> u32 -> u32 -> u32 -> bool -> u32 :=
       | _ when link = stop    -> 0
       | _ -> (
         let (p, _, _) := parts b (first b link);
-        let i := key b p % width;
+        let i := product_key b p 1 % width;
         let _ := match adding with
           | true  -> save b table width i link
-          | false -> pair_link b link (take b table width i p 0);
+          | false -> pair_link b link (take b table width i p 0 2);
         link_terms b table width (third b link) stop adding
       )
 

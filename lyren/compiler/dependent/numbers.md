@@ -209,9 +209,11 @@ offset then strictly decreases. Other links keep the usual depth check.
 
 [monomials.lyr](monomials.lyr) indexes products of fresh variables.
 It checks both inputs for that shape and follows strictly older links
-in each sum and product. For n terms on the right it borrows `2*n+1`
-words from the unused [arena](arena.lyr) without moving the allocation
-cursor. The symmetric hash selects a starting slot. A consumed slot
+in each sum and product. For n terms on the right it borrows up to
+`2*n+1` words from the unused [arena](arena.lyr) without moving the
+allocation cursor. Comparison can use as few as `n+1` words. One empty
+slot guarantees that a failed search stops. The symmetric hash selects
+a starting slot. A consumed slot
 stays marked so the next search can reach other terms with the same
 hash. No record can be allocated during this walk.
 
@@ -250,10 +252,17 @@ searches through a long prefix can still take quadratic work. Neither
 comparison allocates a shorter product, which could overwrite the
 live table.
 
-For comparison, `at_most` consumes equal product records in order as
-long as each right coefficient is sufficient. At the first mismatch
-it indexes the remaining right terms in source order. A later occurrence
-can still match if a damaged sum lists a product twice.
+Comparison consumes matching product records in order and indexes
+the remaining right terms at the first mismatch. For `at_most`, each
+right coefficient must be at least as large as its left partner. A
+later occurrence can still match if a damaged sum lists a product twice.
+
+For `same_number`, both constants and the number of remaining terms
+must agree. Every match consumes a distinct right slot with exactly
+the same factors and coefficient. Equal lengths then leave no right
+term unmatched, so a second index in reverse order would be redundant.
+If the shape or space rules prevent indexing, equality checks both
+directions by search.
 
 For addition with at least four terms on the right, first make one
 private link per nonconstant term in both sums. Index the right links,

@@ -135,26 +135,37 @@ let verify_motive : bytes -> u32 -> u32 -> u32 -> u32 :=
       | false -> invalid_evidence b
   )
 
-// Whether each product of x counts at least as often in y, in a place there that no
-// other product of x takes. Then x <= y, whatever the factors are.
-let {super} at_most : bytes -> u32 -> u32 -> bool :=
-  | b x y -> match tag_of b x with
-    | _ when arena.failed b   -> false
-    | 68 when tag_of b y = 68 -> match head_fits b x y with
-      | true  -> at_most b (third b x) (third b y)
-      | false -> monomials.by_index b x y
-    | _                       -> by_search b x y
+// For each coefficient, compare_nat < 1 tests equality and < 2 tests <=.
+let {super} same_number : bytes -> u32 -> u32 -> bool :=
+  | b x y -> compare_terms b x y 1
 
-// Consume only a sufficient match. If its count falls short a later
-// occurrence can still match, even in a damaged sum with duplicates.
-let head_fits : bytes -> u32 -> u32 -> bool :=
-  | b x y -> match first b x with
+let {super} at_most : bytes -> u32 -> u32 -> bool :=
+  | b x y -> compare_terms b x y 2
+
+let compare_terms : bytes -> u32 -> u32 -> u32 -> bool :=
+  | b x y bound -> match tag_of b x with
+    | _ when arena.failed b -> false
+    | _ when x = y          -> true
+    | 68 when tag_of b y = 68 -> match head_fits b x y bound with
+      | true  -> compare_terms b (third b x) (third b y) bound
+      | false -> monomials.by_index b x y bound
+    | _                       -> by_search b x y bound
+
+let head_fits : bytes -> u32 -> u32 -> u32 -> bool :=
+  | b x y bound -> match first b x with
     | 0 -> false
     | _ when first b x = first b y ->
-      compare_nat b (first b (second b x)) (first b (second b y)) 0 < 2
+      compare_nat b (first b (second b x)) (first b (second b y)) 0 < bound
     | _                            -> false
 
-let {super} by_search : bytes -> u32 -> u32 -> bool :=
+// Without an index, equality still needs both directions.
+let {super} by_search : bytes -> u32 -> u32 -> u32 -> bool :=
+  | b x y bound -> match bound with
+    | 2 -> consumes b x y
+    | _ when consumes b x y -> consumes b y x
+    | _                     -> false
+
+let consumes : bytes -> u32 -> u32 -> bool :=
   | b x y -> match tag_of b x with
     | _ when arena.failed b -> false
     | 0 -> true
@@ -164,7 +175,7 @@ let {super} by_search : bytes -> u32 -> u32 -> bool :=
       let left := without b product count y;
       match left with
         | 0 -> false
-        | _ -> by_search b rest left
+        | _ -> consumes b rest left
     )
 
 // The numeral at the end of a sum.
@@ -174,9 +185,8 @@ let {super} constant : bytes -> u32 -> u32 :=
     | 68 -> constant b (third b x)
     | _  -> 0
 
-// The first product of a number, how often it counts and the rest. The numeral at
-// the end counts the empty product (0). Nothing is left (0) after it, nor after a
-// product that stands alone.
+// First product, coefficient and rest. A numeral counts the empty product (0).
+// A numeral or a standalone product has no rest (0).
 let {super} parts : bytes -> u32 -> (u32, u32, u32) :=
   | b x -> match tag_of b x with
     | 0  -> (0, 0, 0)
@@ -654,11 +664,3 @@ let column : u32 -> u32 -> u32 -> (u32, u32) :=
     let high      := x2 * y2 * 1000 + x1 * y2 + x2 * y1 + millions / 1000;
     (low, high)
   )
-
-let {super} same_number : bytes -> u32 -> u32 -> bool :=
-  | b x y -> match true with
-    | _ when arena.failed b -> false
-    | _ when x = y          -> true
-    | _ -> match at_most b x y with
-      | true  -> at_most b y x
-      | false -> false
