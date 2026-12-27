@@ -219,26 +219,41 @@ let constants  := lib (name := "constants",  deps := [code, octets])
 
 let table      := lib (name := "table",      deps := [code, octets])
 
-let locals     := lib (name := "locals",     deps := [flow, homes, table, constants])
-
-let host_call  := lib (name := "host_call",  deps := [imports, locals])
-
 let marks      := lib (name := "marks",      deps := [homes, words])
 
 let nans       := lib (name := "nans",       deps := [flow, marks])
 
-let word_ops   := lib (name := "word_ops",   deps := [locals])
+let slots      := lib (name := "slots",      deps := [constants])
 
-let real_ops   := lib (name := "real_ops",   deps := [nans, locals])
+let locals     := lib (name := "locals",     deps := [table, slots])
+
+let spans      := lib (name := "spans",      deps := [bounds, slots])
+
+let operands   := lib (name := "operands",   deps := [spans])
+
+let word_ops   := lib (name := "word_ops",   deps := [words, slots])
+
+let real_ops   := lib (name := "real_ops",   deps := [nans, slots])
 
 let vector_ops := lib (name := "vector_ops", deps := [real_ops])
 
-let atomic_ops := lib (name := "atomic_ops", deps := [orders, locals])
+let atomic_ops := lib (name := "atomic_ops", deps := [orders, slots])
 
-let wasm := lib (
-  name := "wasm",
-  deps := [shape, word_ops, vector_ops, atomic_ops, host_call, table],
+let host_call  := lib (name := "host_call",  deps := [imports, slots])
+
+let trees := lib (
+  name := "trees",
+  deps := [locals, operands, vector_ops],
 )
+
+let setting := lib (name := "setting", deps := [imports, vector_ops, table])
+
+let instructions := lib (
+  name := "instructions",
+  deps := [operands, word_ops, atomic_ops, host_call, setting],
+)
+
+let wasm       := lib (name := "wasm",       deps := [shape, trees, instructions])
 
 let host_type  := lib (name := "host_type",  deps := [wasm])
 
@@ -468,9 +483,9 @@ let {pub} project := package (
     wire_sink, wire_order, wire_pool, wire_literals, wire_entries, wire_layout,
     wire_gather, wire_bodies, wire_foreign, wire_writer, starts, request,
     number, floats, bounds, state, vectors, atomics, clocks, threads, races, run, shape,
-    octets, constants, table, locals, host_call, marks, nans, word_ops, real_ops,
-    vector_ops, atomic_ops, wasm, host_type, library, sections, preview1, wasi_start,
-    filled, core_module,
+    octets, constants, table, marks, nans, slots, locals, spans, operands, word_ops,
+    real_ops, vector_ops, atomic_ops, host_call, trees, setting, instructions, wasm,
+    host_type, library, sections, preview1, wasi_start, filled, core_module,
     stand, pen, packed, shorter, detours, numbering, print, format,
     fold, notes, window, ranges, graft, interface, given, paired, reduction,
     plain, rewrite, idle, shelf,

@@ -1,0 +1,148 @@
+// How an instruction of WebAssembly takes the operands of one of Coda: in which order they
+// come on the stack, and which of them it needs in a local since it reads them again.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.graph.cells
+
+let env.package.graph.words
+
+let env.package.graph.lanes
+
+let env.package.graph.names
+
+let env.package.graph.code
+
+let env.package.graph.slots
+
+let env.package.graph.spans
+
+let {pub} count : bytes -> u32 -> u32 :=
+  | b at -> (
+    let (apart, from, stop) := code.operands b at;
+    of_these apart from stop
+  )
+
+// Operand k in the order of the stack.
+let {pub} nth : bytes -> u32 -> u32 -> u32 :=
+  | b at k -> (
+    let (apart, from, stop) := code.operands b at;
+    let there := match code.operation b at with
+      | 95 -> (k + 1) % 3
+      | _  -> k;
+    one_of_these b apart from stop there
+  )
+
+// The same for an ending, without the operands of its edges.
+let {pub} last_count : bytes -> u32 -> u32 :=
+  | b at -> (
+    let (apart, from, stop) := code.last_operands b at;
+    of_these apart from stop
+  )
+
+let {pub} last_nth : bytes -> u32 -> u32 -> u32 :=
+  | b at k -> (
+    let (apart, from, stop) := code.last_operands b at;
+    one_of_these b apart from stop k
+  )
+
+let of_these : u32 -> u32 -> u32 -> u32 :=
+  | apart from stop -> match apart with
+    | 0 -> (stop - from) / 2
+    | _ -> (stop - from) / 2 + 1
+
+// The reference of a call comes last.
+let one_of_these : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b apart from stop k -> match from + 2 * k with
+    | _ when from + 2 * k = stop -> cells.load b apart
+    | _                          -> cells.load b (from + 2 * k)
+
+// How an instruction reads its operands: each once from the stack, all of them from locals,
+// or from the stack with the first one, an address, in a local as well.
+let {pub} mode := (
+  | from_stack
+  | from_locals
+  | with_address
+)
+
+// LIMIT is the end of the memory if the engine has a page behind it, and else 0. Then an
+// access checks its address before, unless that surely stays below.
+let {pub} mode_of : bytes -> u32 -> u32 -> mode :=
+  | b at limit -> match code.form b at with
+    | words.pair   -> match code.operation b at with
+      | 6 when divides_well b at -> from_stack
+      | 6 -> from_locals
+      | _ -> from_stack
+    | words.acting -> match limit with
+      | 0 -> from_stack
+      | _ -> match code.operation b at |> words.action_of with
+        | words.input     -> from_stack
+        | words.room_left -> from_stack
+        | words.check     -> from_stack
+        | words.output    -> from_stack
+        | words.copying   -> from_locals
+        | words.filling   -> from_locals
+        | _               -> cells.load b (at + 2) |> spans.greatest b |> inside limit
+    | words.on_vectors -> match cells.load b at with
+      | _ when cells.load b at = 78       -> from_locals
+      | _ when cells.load b at = 90 + 768 -> from_locals
+      | _                                 -> from_stack
+    | words.calling    -> match called b at |> code.is_import b with
+      | true  -> from_locals
+      | false -> from_stack
+    | words.atomic     -> from_locals
+    | _                -> from_stack
+
+// No access has more than 16 bytes, and a memory has a whole number of pages.
+let inside : u32 -> u32 -> mode :=
+  | limit greatest -> match greatest < limit - 15 with
+    | true  -> from_stack
+    | false -> with_address
+
+let called : bytes -> u32 -> u32 :=
+  | b at -> cells.load b (at + 2) |> names.code b
+
+// Whether a signed division has a literal other than -1 below it. Only that one is no
+// division in WebAssembly.
+let {pub} divides_well : bytes -> u32 -> bool :=
+  | b at -> (
+    let place := cells.load b (at + 4) |> slots.place b;
+    match cells.load b place % 256 with
+      | 0 when 0 < place -> cells.load4 b (place + 2) < 4294967295
+      | _                -> false
+  )
+
+// What an instruction does that keeps it from its place. One that only computes can move to
+// its use. One that reads, or that can trap, stays between the writes around it, and one that
+// writes, calls or pays stays among all of these.
+let {pub} computes := 0
+
+let {pub} reads    := 1
+
+let {pub} writes   := 2
+
+let {pub} grade : bytes -> u32 -> u32 :=
+  | b at -> (
+    let op := code.operation b at;
+    match words.form_of op with
+      | words.literal -> computes
+      | words.pair    -> match op - 4 < 4 with
+        | true  -> reads
+        | false -> computes
+      | words.single  -> computes
+      | words.on_vectors -> computes
+      | words.referring  -> computes
+      | words.on_floats  -> match words.can_miss op with
+        | true  -> reads
+        | false -> computes
+      | words.acting     -> match words.action_of op with
+        | words.load8     -> reads
+        | words.load16    -> reads
+        | words.load32    -> reads
+        | words.load64    -> reads
+        | words.load128   -> reads
+        | words.room_left -> reads
+        | words.check     -> reads
+        | _               -> writes
+      | _                -> writes
+  )

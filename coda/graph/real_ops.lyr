@@ -17,38 +17,24 @@ let env.package.graph.marks
 
 let env.package.graph.nans
 
+let env.package.graph.binary
+
 let env.package.graph.constants
 
 let env.package.graph.constants.(four_bytes)
 
-let env.package.graph.binary
+let env.package.graph.slots
 
-let env.package.graph.locals.(get_local, set_local, tee_local)
-
-// The operation at PLACE, whose result goes to the local VALUE.
-let {pub} operation : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b place value at -> (
-    let op    := code.operation   b place;
-    let from  := code.input_type  b place;
-    let to    := code.result_type b place;
-    let first := get_local b (cells.load b (place + 2)) at;
-    let all   := match words.taken op with
-      | 1 -> first
-      | _ -> get_local b (cells.load b (place + 4)) first;
-    let done := binary.byte b (instruction op from to) all;
-    match makes_nan op with
-      | true  -> set_right b value to done
-      | false -> set_local b value done
-  )
-
-// Set the local to the result of arithmetic on the stack.
+// Take the result of arithmetic of this kind from the stack to its local, if it has one.
 let {pub} set_right : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b value kind at -> match marks.is_wanted b value with
-    | true  -> one_nan b kind value at
-    | false -> set_local b value at
+    | false -> slots.keep b value at
+    | true  -> match slots.home b value with
+      | 0 -> slots.keep b value at
+      | _ -> one_nan b kind value at
 
 // A type is a number: 0 for i32, 1 for i64, 2 for f32 and 3 for f64.
-let instruction : u32 -> u32 -> u32 -> u32 :=
+let {pub} instruction : u32 -> u32 -> u32 -> u32 :=
   | op from to -> match words.floating_of op with
     | words.fadd      -> 118 + 14 * to
     | words.fsub      -> 119 + 14 * to
@@ -90,38 +76,39 @@ let {pub} makes_nan : u32 -> bool :=
 // differs from itself. A vector of f32 is of the kind 4 here and one of f64 of the kind 5.
 let one_nan : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b kind value at -> (
-    let kept := tee_local b value at;
+    let kept := slots.keep b value at |> slots.fetch b value;
     match kind with
       | _ when kind < words.vector -> (
         let nan := match words.is_wide kind with
           | true  -> constants.float b kind 0 2146959360 kept
           | false -> constants.float b kind 2143289344 0 kept;
-        get_local b value nan
-          |> get_local   b value
+        slots.fetch b value nan
+          |> slots.fetch  b value
           |> binary.byte b (79 + 6 * kind)
           |> binary.byte b 27
-          |> set_local   b value
+          |> slots.keep b value
       )
       | _ -> (
         let equal := 65 + 6 * (kind - words.vector);
-        let start := binary.byte b 253 kept |> binary.byte b 12;
         let nan   := match kind with
-          | 4 -> eight_bytes b 2143289344 2143289344 start
-          | _ -> eight_bytes b 0 2146959360 start;
-        get_local b value nan
-          |> get_local   b value
+          | 4 -> twice b 2143289344 2143289344 kept
+          | _ -> twice b 0 2146959360 kept;
+        slots.fetch b value nan
+          |> slots.fetch  b value
           |> binary.byte b 253
           |> binary.byte b equal
           |> binary.byte b 253
           |> binary.byte b 82
-          |> set_local   b value
+          |> slots.keep b value
       )
   )
 
-// The same eight bytes twice.
-let eight_bytes : bytes -> u32 -> u32 -> u32 -> u32 :=
+// `v128.const` with the same eight bytes twice.
+let twice : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b low high at ->
-    four_bytes b low at
+    binary.byte b 253 at
+      |> binary.byte b 12
+      |> four_bytes b low
       |> four_bytes b high
       |> four_bytes b low
       |> four_bytes b high
@@ -187,5 +174,5 @@ let repair : bytes -> u32 -> u32 -> u32 :=
       let kind := match homes.type b x with
         | _ when homes.type b x = words.vector -> words.vector - 1 + marks.late b x
         | _                                    -> homes.type b x;
-      get_local b x at |> one_nan b kind x
+      slots.fetch b x at |> one_nan b kind x
     )

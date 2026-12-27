@@ -1,0 +1,636 @@
+// Which values of a function stay on the stack of WebAssembly, and which locals the others
+// have, for slots.lyr.
+//
+// A value with one use in its own block stays on the stack if its instruction can stand right
+// in front of the one that takes it. So an instruction comes with those that compute its
+// operands, as a tree. This goes through each block from its end, just as the code comes out
+// but backwards. There it is known which writes stand before the place it has reached, and
+// whether the local of a value is free again: the last use takes one and the definition gives
+// it back.
+//
+// A value that another block uses, and each input of a block, keeps its local. It is only
+// alive in blocks that its own dominates, so two blocks of which none dominates the other
+// give out the same locals. One with a constant of locals.lyr is alive everywhere.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes, get, put)
+let env.package.graph.places
+
+let env.package.graph.cells
+
+let env.package.graph.words
+
+let env.package.graph.homes
+
+let env.package.graph.code
+
+let env.package.graph.flow
+
+let env.package.graph.marks
+
+let env.package.graph.nans
+
+let env.package.graph.operands
+
+let env.package.graph.slots
+
+let env.package.graph.locals
+
+let env.package.graph.real_ops
+
+let env.package.graph.vector_ops
+
+let env.package.graph.table
+
+// Twelve bytes for each instruction of the block under examination: its place, its first
+// value, how many instructions before it write, its grade, and whether it stays with a use.
+let list := slots.extent
+
+let row : u32 -> u32 :=
+  | i -> list + 12 * i
+
+let place : bytes -> u32 -> u32 :=
+  | b i -> cells.load4 b (row i)
+
+let first_value : bytes -> u32 -> u32 :=
+  | b i -> cells.load b (row i + 4)
+
+let before : bytes -> u32 -> u32 :=
+  | b i -> cells.load4 b (row i + 8)
+
+let grade : bytes -> u32 -> u32 :=
+  | b i -> get (b, row i + 6)
+
+let is_moved : bytes -> u32 -> bool :=
+  | b i -> get (b, row i + 7) = 1
+
+let set_moved : bytes -> u32 -> u32 :=
+  | b i -> put (b, row i + 7, 1)
+
+// For each block and each of five types the first local that the blocks below it may use.
+let bases := row places.length_room + 12
+
+let types := 5
+
+let base : u32 -> u32 -> u32 :=
+  | n type -> bases + 2 * (types * n + type)
+
+// For each type the next local without a value so far, the last one that is free again, plus
+// one, and the most that a block needs. Then two numbers: how many instructions before the
+// place that was reached write, and which of those that do not only compute is the last.
+let fresh := base places.block_room 0
+
+let freed := fresh + 4 * types
+
+let most  := freed + 4 * types
+
+let now   := most + 4 * types
+
+let near  := now + 4
+
+// For each local that is free the one below it.
+let links := near + 4
+
+let link : u32 -> u32 -> u32 :=
+  | type k -> links + 2 * (types * k + type)
+
+let of_type : u32 -> u32 -> u32 :=
+  | cell type -> cell + 4 * type
+
+// The type of a value as WebAssembly has it. A reference is an i32.
+let type_of : bytes -> u32 -> u32 :=
+  | b v -> 127 - (homes.type b v |> table.value_type)
+
+// Fill the tables of slots.lyr for a function of so many blocks, whose own tables are
+// filled. LIMIT is that of operands.lyr.
+let {pub} find : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b function count limit -> (
+    let inputs  := code.inputs b function |> cells.load b;
+    let _       := cells.load b places.value_count |> slots.begin b;
+    let _       := cells.clear b fresh now;
+    let _       := own_inputs b 0 inputs;
+    let _       := cells.clear b bases (base 1 0);
+    let _       := definitions b 0 count 0 |> locals.begin b;
+    let _       := uses b 0 count;
+    let _       := share b 0 (locals.total b);
+    let reached := flow.order b 0;
+    let _       := blocks b 0 reached limit;
+    number b 0 inputs
+  )
+
+// How many locals of a type the function has beside its inputs.
+let {pub} needed : bytes -> u32 -> u32 :=
+  | b type -> of_type most type |> cells.load4 b
+
+let number : bytes -> u32 -> u32 -> u32 :=
+  | b type n -> match type with
+    | 5 -> 0
+    | _ -> (
+      let _ := slots.set_first b type n;
+      number b (type + 1) (n + needed b type)
+    )
+
+let own_inputs : bytes -> u32 -> u32 -> u32 :=
+  | b v count -> match v with
+    | _ when v = count -> 0
+    | _ -> (
+      let _ := slots.local_of slots.own_type v |> slots.set_home b v;
+      own_inputs b (v + 1) count
+    )
+
+// Note where each value is defined. Return how many literals there are.
+let definitions : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b n count literals -> match n with
+    | _ when n = count -> literals
+    | _ -> match flow.order b n with
+      | 0 -> definitions b (n + 1) count literals
+      | _ -> (
+        let start := flow.start b n;
+        let first := flow.first_value b n + cells.load b start;
+        block_places b (code.after_list b start) (flow.ending b n) first literals
+          |> definitions b (n + 1) count
+      )
+
+let block_places : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b at last v literals -> match at with
+    | _ when at = last -> literals
+    | _ -> (
+      let (next, more) := code.step b at v;
+      let _   := places_of b v more at;
+      let sum := match code.is_literal b at with
+        | true  -> literals + 1
+        | false -> literals;
+      block_places b next last more sum
+    )
+
+// Give the constants that are shorter in a local the first ones of each type.
+let share : bytes -> u32 -> u32 -> u32 :=
+  | b n count -> match n with
+    | _ when n = count -> 0
+    | _ -> (
+      let _ := match locals.is_shorter b n with
+        | false -> locals.stay b n
+        | true  -> (
+          let cell := locals.type_of b n |> base 0;
+          let k    := cells.load b cell;
+          let _    := locals.give b n k;
+          cells.store b cell (k + 1)
+        );
+      share b (n + 1) count
+    )
+
+// Note where each value is used.
+let uses : bytes -> u32 -> u32 -> u32 :=
+  | b n count -> match n with
+    | _ when n = count -> 0
+    | _ -> match flow.order b n with
+      | 0 -> uses b (n + 1) count
+      | _ -> (
+        let last := flow.ending b n;
+        let _    := block_uses b n (flow.start b n |> code.after_list b) last;
+        let (apart, from, stop) := code.last_operands b last;
+        let _ := one_use b n apart;
+        let _ := list_uses b n from stop;
+        let (way, left) := code.first_edge b last;
+        let _ := edge_uses b n way left;
+        uses b (n + 1) count
+      )
+
+let block_uses : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b n at last -> match at with
+    | _ when at = last -> 0
+    | _ -> (
+      let (apart, from, stop) := code.operands b at;
+      let _ := one_use b n apart;
+      let _ := list_uses b n from stop;
+      block_uses b n (code.after b at) last
+    )
+
+let places_of : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b v stop at -> match v with
+    | _ when v = stop -> 0
+    | _ -> (
+      let _ := slots.set_place b v at;
+      places_of b (v + 1) stop at
+    )
+
+let one_use : bytes -> u32 -> u32 -> u32 :=
+  | b n at -> match at with
+    | 0 -> 0
+    | _ -> list_uses b n at (at + 2)
+
+let list_uses : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b n at stop -> match at with
+    | _ when at = stop -> 0
+    | _ -> (
+      let v := cells.load b at;
+      let _ := match homes.block b v with
+        | _ when homes.block b v = n -> slots.use b v
+        | _                          -> slots.use_elsewhere b v;
+      let _ := match is_literal b v with
+        | false -> 0
+        | true  -> slots.place b v |> locals.use b;
+      list_uses b n (at + 2) stop
+    )
+
+let is_literal : bytes -> u32 -> bool :=
+  | b v -> match slots.place b v with
+    | 0  -> false
+    | at -> code.is_literal b at
+
+let edge_uses : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b n way left -> match left with
+    | 0 -> 0
+    | _ -> (
+      let (following, rest) := code.next_edge b way left;
+      let _ := list_uses b n (way + 4) (code.after_edge b way);
+      edge_uses b n following rest
+    )
+
+// A block comes after the one that dominates it.
+let blocks : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b k reached limit -> match k with
+    | _ when k = reached -> 0
+    | _ -> (
+      let n      := flow.nth b reached k;
+      let start  := flow.start       b n;
+      let last   := flow.ending      b n;
+      let first  := flow.first_value b n;
+      let values := first + cells.load b start;
+      let _      := inherit b n 0;
+      let _      := own_locals b n first values;
+      let count  := enlist b n (code.after_list b start) last values 0 0;
+      let _      := begin b n 0;
+      let _      := cells.load4 b (row count + 8) |> cells.store4 b now;
+      let _      := move_near b count;
+      let _      := ending b n last limit;
+      let _      := backwards b n count limit;
+      let _      := most_of b 0;
+      blocks b (k + 1) reached limit
+    )
+
+let inherit : bytes -> u32 -> u32 -> u32 :=
+  | b n type -> match type with
+    | 5 -> 0
+    | _ -> (
+      let _ := match n with
+        | 0 -> 0
+        | _ -> (
+          let above := flow.parent b n;
+          cells.load b (base above type) |> cells.store b (base n type)
+        );
+      inherit b n (type + 1)
+    )
+
+let begin : bytes -> u32 -> u32 -> u32 :=
+  | b n type -> match type with
+    | 5 -> 0
+    | _ -> (
+      let _ := cells.load b (base n type) |> cells.store4 b (of_type fresh type);
+      let _ := cells.store4 b (of_type freed type) 0;
+      begin b n (type + 1)
+    )
+
+let most_of : bytes -> u32 -> u32 :=
+  | b type -> match type with
+    | 5 -> 0
+    | _ -> (
+      let count := cells.load4 b (of_type fresh type);
+      let _     := match needed b type < count with
+        | true  -> cells.store4 b (of_type most type) count
+        | false -> 0;
+      most_of b (type + 1)
+    )
+
+// Give each input that has a use a local, except for those of the function.
+let own_locals : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b n v stop -> match v with
+    | _ when v = stop -> 0
+    | _ -> (
+      let _ := match slots.home b v + slots.uses b v with
+        | 0 -> 0
+        | _ -> own_local b n v;
+      own_locals b n (v + 1) stop
+    )
+
+let own_local : bytes -> u32 -> u32 -> u32 :=
+  | b n v -> match slots.home b v with
+    | 0 -> (
+      let type := type_of b v;
+      let k    := cells.load b (base n type);
+      let _    := cells.store b (base n type) (k + 1);
+      slots.local_of type k |> slots.set_home b v
+    )
+    | _ -> 0
+
+// List the instructions of a block, and find a home for literals and for values that other
+// blocks use. The row behind the last one tells how many of all write.
+let enlist : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b n at last v i written -> match at with
+    | _ when at = last -> (
+      let _ := cells.store4 b (row i + 8) written;
+      i
+    )
+    | _ -> (
+      let (next, more) := code.step b at v;
+      let kind := operands.grade b at;
+      let _    := cells.store4 b (row i) at;
+      let _    := cells.store4 b (row i + 4) (v + 65536 * kind);
+      let _    := cells.store4 b (row i + 8) written;
+      let _    := enlist_values b n at v more i;
+      enlist b n next last more (i + 1) (written + kind / operands.writes)
+    )
+
+let enlist_values : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b n at v stop i -> match v with
+    | _ when v = stop -> 0
+    | _ -> (
+      let _ := slots.set_index b v i;
+      let _ := match code.is_literal b at with
+        | true  -> match slots.uses b v with
+          | 0 -> 0
+          | _ -> locals.home b at |> slots.set_home b v
+        | false -> match slots.crosses b v with
+          | true  -> own_local b n v
+          | false -> 0;
+      enlist_values b n at (v + 1) stop i
+    )
+
+// The last of the first i instructions that stays where it is and does not only compute.
+let move_near : bytes -> u32 -> u32 :=
+  | b i -> match i with
+    | 0 -> cells.store4 b near 4294967295
+    | _ -> match grade b (i - 1) with
+      | 0 -> move_near b (i - 1)
+      | _ when is_moved b (i - 1) -> move_near b (i - 1)
+      | _                         -> cells.store4 b near (i - 1)
+
+let pass : bytes -> u32 -> u32 :=
+  | b i -> match cells.load4 b near with
+    | _ when cells.load4 b near = i -> move_near b i
+    | _                             -> 0
+
+let ending : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b n last limit -> match code.finish b last with
+    | words.jump   -> edge b n (last + 2) at_jump limit
+    | words.switch -> (
+      let cases := cells.load b (last + 4);
+      let _     := edges b n (last + 6) cases limit;
+      let v     := cells.load b (last + 2);
+      match cases with
+        | 1 -> settle b n v anywhere limit 0
+        | _ -> hold b n v
+    )
+    | _            -> last_values b n last (operands.last_count b last) limit
+
+let last_values : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b n last left limit -> match left with
+    | 0 -> 0
+    | _ -> (
+      let _ := settle b n (operands.last_nth b last (left - 1)) anywhere limit 0;
+      last_values b n last (left - 1) limit
+    )
+
+// The edges of a switch, the last one first.
+let edges : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b n way left limit -> match left with
+    | 0 -> edge b n way on_way limit
+    | _ -> (
+      let _ := edges b n (code.after_edge b (way + 4)) (left - 1) limit;
+      edge b n (way + 4) on_way limit
+    )
+
+let edge : bytes -> u32 -> u32 -> reach -> u32 -> u32 :=
+  | b n way far limit -> (
+    let count := cells.load b (way + 2);
+    let _     := keep_shared b n (way + 4) count;
+    edge_values b n (way + 4) count far limit
+  )
+
+// The local of a value may be the one that the edge has to set. Then nothing moves if no
+// other value of the edge writes to it. So one with several uses, which stays where it is,
+// has its local before the trees of the others give theirs back.
+let keep_shared : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b n from left -> match left with
+    | 0 -> 0
+    | _ -> (
+      let v := cells.load b from;
+      let _ := match slots.is_alone b v with
+        | true  -> 0
+        | false -> give_local b v;
+      keep_shared b n (from + 2) (left - 1)
+    )
+
+let edge_values : bytes -> u32 -> u32 -> u32 -> reach -> u32 -> u32 :=
+  | b n from left far limit -> match left with
+    | 0 -> 0
+    | _ -> (
+      let v := cells.load b (from + 2 * (left - 1));
+      let _ := settle b n v far limit 0;
+      edge_values b n from (left - 1) far limit
+    )
+
+// Go through the first i instructions from the last one on. One that stays gives the locals
+// of its results back before its operands take some, so both can be the same.
+let backwards : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b n i limit -> match i with
+    | 0 -> 0
+    | _ when is_moved b (i - 1) -> backwards b n (i - 1) limit
+    | _ when is_idle b (i - 1)  -> backwards b n (i - 1) limit
+    | _ -> (
+      let at := place b (i - 1);
+      let v  := first_value b (i - 1);
+      let _  := cells.store4 b now (before b (i - 1));
+      let _  := pass b (i - 1);
+      let _  := match code.operation b at with
+        // A compare-and-swap sets its first result, then reads an operand again.
+        | 68 -> (
+          let _ := give_local b v;
+          let _ := take b n at anywhere limit 0;
+          release b n v (v + 2)
+        )
+        | _  -> (
+          let _ := release b n v (v + code.defined b at);
+          take b n at anywhere limit 0
+        );
+      backwards b n (i - 1) limit
+    )
+
+// Whether an instruction only computes and nobody takes its result. It is left out.
+let is_idle : bytes -> u32 -> bool :=
+  | b i -> match grade b i with
+    | 0 -> first_value b i |> slots.home b |> is_nowhere
+    | _ -> false
+
+let is_nowhere : u32 -> bool :=
+  | where -> where = slots.nowhere
+
+let release : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b n v stop -> match v with
+    | _ when v = stop -> 0
+    | _ -> (
+      let where := slots.home b v - slots.first_local;
+      let type  := where % 8;
+      let k     := where / 8;
+      let _     := match slots.home b v < slots.first_local with
+        | true  -> 0
+        | false -> match k < cells.load b (base n type) with
+          | true  -> 0
+          | false -> (
+            let _ := cells.load4 b (of_type freed type) |> cells.store b (link type k);
+            cells.store4 b (of_type freed type) (k + 1)
+          );
+      release b n (v + 1) stop
+    )
+
+// The operands of an instruction, the last one first.
+let take : bytes -> u32 -> u32 -> reach -> u32 -> u32 -> u32 :=
+  | b n at far limit depth -> (
+    let count := operands.count b at;
+    match operands.mode_of b at limit with
+      | operands.from_stack   -> take_from b n at 0 count far limit depth
+      | operands.from_locals  -> hold_all b n at count
+      // The address is read again behind the other operands. So it has its local before one of
+      // them gives theirs back.
+      | operands.with_address -> (
+        let address := operands.nth b at 0;
+        let _       := give_local b address;
+        let _       := take_from b n at 1 count far limit depth;
+        hold b n address
+      )
+  )
+
+let take_from : bytes -> u32 -> u32 -> u32 -> u32 -> reach -> u32 -> u32 -> u32 :=
+  | b n at first left far limit depth -> match left with
+    | _ when left = first -> 0
+    | _ -> (
+      let v := operands.nth b at (left - 1);
+      let _ := settle b n v far limit depth;
+      take_from b n at first (left - 1) far limit depth
+    )
+
+let hold_all : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b n at left -> match left with
+    | 0 -> 0
+    | _ -> (
+      let _ := operands.nth b at (left - 1) |> hold b n;
+      hold_all b n at (left - 1)
+    )
+
+// An operand that has to have a local.
+let hold : bytes -> u32 -> u32 -> u32 :=
+  | b n v -> (
+    let _ := use_less b n v;
+    give_local b v
+  )
+
+let use_less : bytes -> u32 -> u32 -> u32 :=
+  | b n v -> match homes.block b v with
+    | _ when homes.block b v = n -> slots.use_less b v
+    | _                          -> 0
+
+let give_local : bytes -> u32 -> u32 :=
+  | b v -> match slots.home b v with
+    | 0 -> (
+      let type := type_of b v;
+      slots.local_of type (free_local b type) |> slots.set_home b v
+    )
+    | _ -> 0
+
+let free_local : bytes -> u32 -> u32 :=
+  | b type -> match cells.load4 b (of_type freed type) with
+    | 0 -> (
+      let k := cells.load4 b (of_type fresh type);
+      let _ := cells.store4 b (of_type fresh type) (k + 1);
+      k
+    )
+    | _ -> (
+      let k := cells.load4 b (of_type freed type) - 1;
+      let _ := cells.load b (link type k) |> cells.store4 b (of_type freed type);
+      k
+    )
+
+// The most instructions on a way from the root of a tree to a leaf.
+let most_depth := 60
+
+// How much can move to an operand. That of an edge has no use for a local beside the stack.
+// Only one of the edges of a switch is taken, so nothing moves there but what computes, and
+// only if nobody else asks for it.
+let reach := (
+  | anywhere
+  | at_jump
+  | on_way
+)
+
+// Keep a value on the stack if its instruction can stand at the place that was reached, and
+// go on with the operands of that. If this is the first use of several, it has a local, too.
+let settle : bytes -> u32 -> u32 -> reach -> u32 -> u32 -> u32 :=
+  | b n v far limit depth -> (
+    let moves := can_move b n v far depth;
+    let _     := use_less b n v;
+    match moves with
+      | false -> give_local b v
+      | true  -> (
+        let i := slots.index b v;
+        let _ := match slots.uses b v with
+          | 1 -> slots.set_home b v slots.on_stack
+          | _ -> (
+            let _ := slots.set_waits b v 1;
+            release b n v (v + 1)
+          );
+        let _ := set_moved b i;
+        let _ := pass b i;
+        let _ := match grade b i with
+          | 2 -> cells.store4 b now (before b i)
+          | _ -> 0;
+        let nested := match far with
+          | at_jump -> anywhere
+          | _       -> far;
+        take b n (slots.place b v) nested limit (depth + 1)
+      )
+  )
+
+let can_move : bytes -> u32 -> u32 -> reach -> u32 -> bool :=
+  | b n v far depth -> match slots.own_uses b v with
+    | 1 when homes.block b v = n -> match slots.place b v with
+      | 0 -> false
+      | _ when most_depth < depth -> false
+      | _ when is_literal b v     -> false
+      | _ -> match far with
+        | anywhere -> can_stand b v
+        | at_jump  -> stands_once b v (slots.uses b v)
+        | on_way   -> slots.uses b v + grade b (slots.index b v) |> stands_once b v
+    | _                          -> false
+
+let stands_once : bytes -> u32 -> u32 -> bool :=
+  | b v times -> match times with
+    | 1 -> can_stand b v
+    | _ -> false
+
+// Whether the instruction of a value can stand at the place that was reached. One that
+// writes can move only over some that do nothing but compute.
+let can_stand : bytes -> u32 -> bool :=
+  | b v -> (
+    let i  := slots.index b v;
+    let at := slots.place b v;
+    match code.defined b at with
+      | 1 -> match is_put_right b at v with
+        | true  -> false
+        | false -> match grade b i with
+          | 0 -> true
+          | 1 -> before b i = cells.load4 b now
+          | _ -> cells.load4 b near = i
+      | _ -> false
+  )
+
+// Whether the result of arithmetic is compared with itself, for which it needs a local. See
+// real_ops.lyr.
+let is_put_right : bytes -> u32 -> u32 -> bool :=
+  | b at v -> match nans.is_active b with
+    | false -> false
+    | true  -> match marks.is_wanted b v with
+      | false -> false
+      | true  -> match code.form b at with
+        | words.on_floats  -> code.operation b at |> real_ops.makes_nan
+        | words.on_vectors -> vector_ops.makes_nan b at
+        | _                -> false

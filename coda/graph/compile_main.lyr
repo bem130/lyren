@@ -10,7 +10,7 @@ let env.package.graph.work
 
 let env.package.graph.check
 
-let env.package.graph.wasm
+let env.package.graph.setting
 
 let env.package.graph.segments
 
@@ -38,10 +38,10 @@ let main : u32 -> u32 :=
     let _ := features.answer b;
     let _ := host_type.must_be_wasm b;
     let _ := kinds.must_have_no_threads b;
-    let _ := wasm.scan b;
+    let _ := setting.scan b;
     let _ := match imports.count b with
       | 0 -> 0
-      | _ -> wasm.be_library b;
+      | _ -> setting.be_library b;
     let _ := core_module.plan b core_module.host;
     core_module.emit b
   )

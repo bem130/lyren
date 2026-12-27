@@ -1,12 +1,12 @@
 // Operations on words in WebAssembly. Each has an instruction that does the same, but for a
-// signed quotient.
+// signed quotient. Its operands are on the stack.
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
 let env.package.graph.words
 
 let env.package.graph.binary
 
-let env.package.graph.locals.(get_local)
+let env.package.graph.slots
 
 let {pub} conversion : u32 -> u32 :=
   | op -> match words.conversion_of op with
@@ -14,40 +14,51 @@ let {pub} conversion : u32 -> u32 :=
     | words.extend_u -> 173
     | words.extend_s -> 172
 
-let {pub} pair : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b op type left right at -> match words.arithmetic_of op with
-      | words.add   -> plain b (106 + 18 * type) left right at
-      | words.sub   -> plain b (107 + 18 * type) left right at
-      | words.mul   -> plain b (108 + 18 * type) left right at
-      | words.div_u -> plain b (110 + 18 * type) left right at
-      | words.rem_u -> plain b (112 + 18 * type) left right at
-      | words.div_s -> divide b type left right at
-      | words.rem_s -> plain b (111 + 18 * type) left right at
-      | words.and   -> plain b (113 + 18 * type) left right at
-      | words.or    -> plain b (114 + 18 * type) left right at
-      | words.xor   -> plain b (115 + 18 * type) left right at
-      | words.shl   -> plain b (116 + 18 * type) left right at
-      | words.shr_u -> plain b (118 + 18 * type) left right at
-      | words.shr_s -> plain b (117 + 18 * type) left right at
-      | words.eq    -> plain b (70  + 11 * type) left right at
-      | words.ne    -> plain b (71  + 11 * type) left right at
-      | words.lt_u  -> plain b (73  + 11 * type) left right at
-      | words.lt_s  -> plain b (72  + 11 * type) left right at
+// The instruction for two words of a type.
+let {pub} pair : u32 -> u32 -> u32 :=
+  | op type -> match words.arithmetic_of op with
+      | words.add   -> 106 + 18 * type
+      | words.sub   -> 107 + 18 * type
+      | words.mul   -> 108 + 18 * type
+      | words.div_s -> 109 + 18 * type
+      | words.div_u -> 110 + 18 * type
+      | words.rem_s -> 111 + 18 * type
+      | words.rem_u -> 112 + 18 * type
+      | words.and   -> 113 + 18 * type
+      | words.or    -> 114 + 18 * type
+      | words.xor   -> 115 + 18 * type
+      | words.shl   -> 116 + 18 * type
+      | words.shr_s -> 117 + 18 * type
+      | words.shr_u -> 118 + 18 * type
+      | words.eq    -> equal type
+      | words.ne    -> unequal type
+      | words.lt_s  -> 72 + 11 * type
+      | words.lt_u  -> 73 + 11 * type
 
-let plain : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b op left right at -> get_local b left at |> get_local b right |> binary.byte b op
+let {pub} is_zero : u32 -> u32 :=
+  | type -> 69 + 11 * type
+
+let {pub} equal : u32 -> u32 :=
+  | type -> 70 + 11 * type
+
+let {pub} unequal : u32 -> u32 :=
+  | type -> 71 + 11 * type
+
+// The instruction for the opposite of `lt_u` or `lt_s`.
+let {pub} not_less : u32 -> u32 -> u32 :=
+  | op type -> 6 + pair op type
 
 // WebAssembly traps where the smallest number is divided by -1. Coda gives
 // the smallest number. So a divisor of -1 selects 0 - a, and the division
-// beside it takes 1 instead.
-let divide : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+// beside it takes 1 instead. Both operands have locals.
+let {pub} divide : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b type left right at ->
     word b type 0 at
-      |> get_local b left
+      |> slots.fetch b left
       |> binary.byte b (107 + 18 * type)
-      |> get_local b left
+      |> slots.fetch b left
       |> word b type 1
-      |> get_local b right
+      |> slots.fetch b right
       |> is_minus_one b type right
       |> binary.byte b 27
       |> binary.byte b (109 + 18 * type)
@@ -60,6 +71,6 @@ let word : bytes -> u32 -> u32 -> u32 -> u32 :=
 // 127 is -1 as a signed number of one byte.
 let is_minus_one : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b type value at ->
-    get_local b value at
+    slots.fetch b value at
       |> word b type 127
-      |> binary.byte b (70 + 11 * type)
+      |> binary.byte b (equal type)

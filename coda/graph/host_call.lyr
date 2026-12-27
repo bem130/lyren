@@ -23,9 +23,9 @@ let env.package.graph.binary
 
 let env.package.graph.binary.(get_global, set_global, trap_if)
 
-let env.package.graph.locals.(get_local)
+let env.package.graph.slots
 
-// The call stands at PLACE in the cells. RUNNING is the number of the global plus one, or
+// The call stands at PLACE in the cells, and its operands have locals. RUNNING is the number of the global plus one, or
 // 0 if the module has none. A result stays on the stack.
 let {pub} call : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b place running at -> (
@@ -72,11 +72,11 @@ let range : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
           let (fits, above) := most b amount;
           let length := match is_i64 with
             | true  ->
-              get_local b count at
+              slots.fetch b count at
                 |> wide_number b fits above
                 |> binary.byte b 86
                 |> trap_if b
-                |> get_local b count
+                |> slots.fetch b count
             | false -> wide_local b count at;
           wide_number b amount 0 length
             |> binary.byte b 126
@@ -109,7 +109,7 @@ let {pub} input_type : bytes -> u32 -> u32 -> u32 :=
 
 // An i32 without a sign as an i64.
 let wide_local : bytes -> u32 -> u32 -> u32 :=
-  | b n at -> get_local b n at |> binary.byte b 173
+  | b n at -> slots.fetch b n at |> binary.byte b 173
 
 let wide_number : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b low high at -> binary.byte b 66 at |> binary.signed b low high
@@ -132,7 +132,7 @@ let given : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
       let next := match word with
         | _ when word = words.hidden -> at
         | _ ->
-          get_local b (cells.load b (values + 2 * k)) at |> extended b word;
+          slots.fetch b (cells.load b (values + 2 * k)) at |> extended b word;
       given b from values (k + 1) next
     )
 

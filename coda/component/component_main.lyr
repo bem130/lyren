@@ -14,7 +14,7 @@ let env.package.graph.check
 
 let env.package.graph.features
 
-let env.package.graph.wasm
+let env.package.graph.setting
 
 let env.package.graph.segments
 
@@ -43,12 +43,12 @@ let main : u32 -> u32 :=
     let _ := check.module b;
     let _ := features.answer b;
     let _ := live.keep b;
-    let _ := wasm.scan b;
+    let _ := setting.scan b;
     let _ := live.must_be_given b;
     // The instance stays between two calls, and each has to find all of the room.
-    let _ := match wasm.has_room b with
+    let _ := match setting.has_room b with
       | 0 -> 0
-      | _ -> wasm.be_library b;
+      | _ -> setting.be_library b;
     let _ := match world.passes_texts b with
       | true  -> core_module.plan b core_module.component_with_texts
       | false -> core_module.plan b core_module.component;

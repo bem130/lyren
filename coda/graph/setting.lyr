@@ -1,0 +1,174 @@
+// What all parts of the way to WebAssembly know about a module: which imports and globals its
+// code needs, and how much room there is for what is written.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes, get, put)
+let env.package.graph.places
+
+let env.package.graph.cells
+
+let env.package.graph.text
+
+let env.package.graph.words
+
+let env.package.graph.code
+
+let env.package.graph.imports
+
+let env.package.graph.real_ops
+
+let env.package.graph.vector_ops
+
+let env.package.graph.table
+
+// Behind the tables of all tools.
+let {pub} room := places.extent
+
+// Behind the open parts of wasm.lyr.
+let flags := places.own + 172032
+
+let {pub} has_read : bytes -> u32 :=
+  | b -> get (b, flags)
+
+let {pub} has_write : bytes -> u32 :=
+  | b -> get (b, flags + 1)
+
+let {pub} has_room : bytes -> u32 :=
+  | b -> get (b, flags + 2)
+
+let {pub} has_spend : bytes -> u32 :=
+  | b -> get (b, flags + 3)
+
+// The number of the global that says whether code of a library runs, plus one. It is 0 if
+// the module has none. See library.lyr.
+let {pub} running : bytes -> u32 :=
+  | b -> match get (b, flags + 12) with
+    | 0 -> 0
+    | _ -> has_room b + 2 * has_spend b + 1
+
+let {pub} be_library : bytes -> u32 :=
+  | b -> put (b, flags + 12, 1)
+
+// Whether some arithmetic of the module can make a NaN.
+let counting := flags + 13
+
+let {pub} makes_nan : bytes -> bool :=
+  | b -> get (b, counting) = 1
+
+// The functions that read and write a byte, and the end of the memory if the engine has a
+// page behind it. Else that is 0, and the engine itself finds an access behind the end.
+let {pub} reader : bytes -> u32 :=
+  | b -> cells.load b (flags + 4)
+
+let {pub} writer : bytes -> u32 :=
+  | b -> cells.load b (flags + 6)
+
+let {pub} limit : bytes -> u32 :=
+  | b -> cells.load4 b (flags + 8)
+
+// Find which actions and charges the module uses so the sections only include
+// the imports and globals that it needs.
+let {pub} scan : bytes -> u32 :=
+  | b -> (
+    let _ := cells.store4 b flags 0;
+    let _ := put (b, flags + 12, 0);
+    let _ := put (b, counting, 0);
+    let _ := imports.stop b |> scan_functions b;
+    set_io b 0 (has_read b) 0
+  )
+
+// Configure the helper function indices for read and write, and an optional
+// upper bound in bytes for user memory accesses (0 disables extra checks).
+let {pub} set_io : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b read_fn write_fn end_of_memory -> (
+    let _ := cells.store b (flags + 4) read_fn;
+    let _ := cells.store b (flags + 6) write_fn;
+    cells.store4 b (flags + 8) end_of_memory
+  )
+
+let scan_functions : bytes -> u32 -> u32 :=
+  | b at -> match at with
+    | _ when at = cells.load4 b places.code_end -> 0
+    | _ -> (
+      let list := code.blocks b at;
+      scan_blocks b (cells.load b list) (list + 2) |> scan_functions b
+    )
+
+let scan_blocks : bytes -> u32 -> u32 -> u32 :=
+  | b left at -> match left with
+    | 0 -> at
+    | _ ->
+      code.after_list b at
+        |> scan_instructions b
+        |> scan_blocks b (left - 1)
+
+let scan_instructions : bytes -> u32 -> u32 :=
+  | b at -> (
+    let next := code.after b at;
+    match next - at with
+      | 0 -> code.after_ending b at
+      | _ -> (
+        let _ := note_action b (code.operation b at) at;
+        scan_instructions b next
+      )
+  )
+
+let note_action : bytes -> u32 -> u32 -> u32 :=
+  | b op at -> match words.form_of op with
+    | words.literal  -> 0
+    | words.pair     -> 0
+    | words.single   -> 0
+    | words.calling  -> 0
+    | words.acting   -> match words.action_of op with
+      | words.load8     -> 0
+      | words.load32    -> 0
+      | words.input     -> put (b, flags, 1)
+      | words.room_left -> put (b, flags + 2, 1)
+      | words.check     -> 0
+      | words.output    -> put (b, flags + 1, 1)
+      | words.store8    -> 0
+      | words.store32   -> 0
+      | words.sending   -> unsupported "instruction"
+      | words.stopping  -> unsupported "instruction"
+      | words.load16    -> 0
+      | words.load64    -> 0
+      | words.load128   -> 0
+      | words.store16   -> 0
+      | words.store64   -> 0
+      | words.store128  -> 0
+      | words.copying   -> 0
+      | words.filling   -> 0
+    | words.charging -> match words.charge_of op with
+      | words.spend -> put (b, flags + 3, 1)
+      | words.enter -> put (b, flags + 2, 1)
+      | words.leave -> put (b, flags + 2, 1)
+    | words.on_vectors  -> match vector_ops.makes_nan b at with
+      | true  -> put (b, counting, 1)
+      | false -> 0
+    | words.on_floats   -> match real_ops.makes_nan op with
+      | true  -> put (b, counting, 1)
+      | false -> 0
+    | words.referring   -> cells.load b (at + 2) |> table.want b
+    | words.calling_ref -> 0
+    | words.atomic   -> 0
+    | words.spawning -> 0
+    | words.testing  -> 0
+    | words.joining  -> 0
+    | words.formless -> 0
+
+// Nothing has been written yet when a module turns out to be too large or
+// to have a loop without a head, so this line stands alone.
+let {pub} unsupported : bytes -> u32 :=
+  | reason -> (
+    let _ := text.show "unsupported ";
+    text.stop reason
+  )
+
+// The types, the exports and the code have this much room. An instruction that
+// starts before the end can write a little past it.
+let end := places.other_code + 1048576
+
+let {pub} checked : u32 -> u32 :=
+  | at -> match at with
+    | _ when at < end -> at
+    | _               -> unsupported "size"

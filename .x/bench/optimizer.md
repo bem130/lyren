@@ -616,3 +616,38 @@ and with those and the new places:
 `stable` and `lines` still take 2 to 3 percent longer than before, with as many
 instructions and with 3 percent fewer. A loop deep in a long function can stand badly as before. The tools of
 the workspace have 10.9 MB and get 2.1 percent larger, and `optimize` takes as long.
+
+## Values on the stack of WebAssembly · 2026-12-27
+
+The machine is the one above, and the compiler before is the one of `290ad498c`. Each value
+but a literal had a local of its own in WebAssembly. Now most of them
+[wait on the stack](../../coda/graph/webassembly.md), and the others share their locals. The
+18 programs of the [library](std/README.md) and 11 of [Are We Fast Yet](awfy/README.md) that
+`compile_wasi` takes ran as commands in Node.js 22.24. A loop with `write` stood in
+for `send`, which WebAssembly does not have. All print the same as before.
+
+| Programs | Bytes | Both compilers of the engine, times faster | Only the quick one |
+| --- | ---: | ---: | ---: |
+| 18 of the library | 0.72 of before | 1.03 | 1.45 |
+| 11 of Are We Fast Yet | 0.72 of before | 1.06 | 1.46 |
+
+The quick compiler of V8 is what a program starts with. It keeps each local in memory, and a
+value that only waited for the next instruction cost a store and a load. The other compiler
+finds registers for locals, so it gains where the code itself is shorter:
+
+| Program | Bytes before | After | Before (ms) | After (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| `letters` | 46,388 | 33,825 | 315.4 | 240.3 |
+| `towers` | 34,776 | 25,232 | 212.2 | 172.0 |
+| `havlak` | 92,803 | 66,666 | 284.2 | 252.7 |
+| `sort` | 28,639 | 20,951 | 214.2 | 214.7 |
+| `roads` | 27,551 | 20,067 | 1,366.5 | 1,391.7 |
+
+The last one is the slowest beside its old time. The two
+[physics engines](../../lyren/examples/realworld/physics/README.md#speed-and-size-as-wasm) have
+52 to 59 percent of their bytes. A tenth went with the
+[room that is a number](../../coda/graph/frames.md#room-that-surely-is-there). That and
+[functions that only return](../../coda/graph/tails.md#the-place-of-the-only-call) also made
+their native programs up to 27 percent faster. The 29 programs here have as many bytes of
+native code as before but for `havlak`, which lost 32, and `spans` and `window`, which got 224
+more. `optimize` takes 1 percent longer for that.

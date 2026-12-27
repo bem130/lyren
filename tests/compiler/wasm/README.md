@@ -153,7 +153,7 @@ anything runs: each opcode is one the engine executes, immediates end
 inside the body, blocks nest, and indices of locals, globals, functions
 and types exist. `else`, `br_table`, blocks with a type, rotations, `ne`,
 `gt`, `ge`, `abs`, `neg`, `ceil`, `floor`, `trunc`, `nearest`, `min`, `max` and `copysign` of
-floats, their loads and stores, and the other MVP opcodes are refused rather than guessed.
+floats, and the other MVP opcodes are refused rather than guessed.
 
 [floats.lyr](engine/floats.lyr) computes floats with words. A NaN that an operation makes has
 its sign set there, so its bits are `ffc00000` or `fff8000000000000`. The standard permits

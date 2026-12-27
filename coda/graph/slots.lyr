@@ -1,0 +1,169 @@
+// What WebAssembly does with each value of the function under examination. Most values have
+// one use, and the instruction that computes such a value can stand right in front of the one
+// that takes it, so it stays on the stack. A literal is written again for each use, or it has
+// a local for the whole function. Any other value that somebody takes has a local. trees.lyr
+// decides all of this.
+//
+// A local is a number among those of its type here. Which ones the function really has only
+// follows when it is known how many each type needs.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes, get, put)
+let env.package.graph.places
+
+let env.package.graph.cells
+
+let env.package.graph.constants
+
+let env.package.graph.binary
+
+// Behind the code that wasm.lyr writes, which can go a little past its end.
+let table := places.other_code + 1114112
+
+// Sixteen bytes for each value: the place of its instruction, or 0 for the input of a block,
+// its home in four bytes, then the number of its instruction in the block. Behind those stand
+// one byte each for how many uses it has, up to 255 of them, how many of these its own block
+// has, whether another one has any, and whether its instruction stands with its first use.
+let row : u32 -> u32 :=
+  | v -> table + 16 * v
+
+// Six numbers of four bytes: the first local of each of the five types, and 0 for the inputs
+// of the function. Then the local that was set last, and the end of that instruction.
+let firsts       := row places.value_room
+
+let last_set     := firsts + 24
+
+let last_end     := last_set + 4
+
+let {pub} extent := last_end + 4
+
+let {pub} begin : bytes -> u32 -> u32 :=
+  | b count -> (
+    let _ := cells.store4 b last_end 0;
+    cells.clear b table (row count)
+  )
+
+let {pub} place : bytes -> u32 -> u32 :=
+  | b v -> cells.load4 b (row v)
+
+let {pub} set_place : bytes -> u32 -> u32 -> u32 :=
+  | b v at -> cells.store4 b (row v) at
+
+let {pub} home : bytes -> u32 -> u32 :=
+  | b v -> cells.load4 b (row v + 4)
+
+let {pub} set_home : bytes -> u32 -> u32 -> u32 :=
+  | b v where -> cells.store4 b (row v + 4) where
+
+let {pub} index : bytes -> u32 -> u32 :=
+  | b v -> cells.load b (row v + 8)
+
+let {pub} set_index : bytes -> u32 -> u32 -> u32 :=
+  | b v i -> cells.store b (row v + 8) i
+
+let {pub} uses : bytes -> u32 -> u32 :=
+  | b v -> get (b, row v + 10)
+
+let {pub} own_uses : bytes -> u32 -> u32 :=
+  | b v -> get (b, row v + 11)
+
+let {pub} crosses : bytes -> u32 -> bool :=
+  | b v -> get (b, row v + 12) = 1
+
+// Whether an instruction defines the value and only one of the same block takes it.
+let {pub} is_alone : bytes -> u32 -> bool :=
+  | b v -> match place b v with
+    | 0 -> false
+    | _ -> match crosses b v with
+      | true  -> false
+      | false -> uses b v = 1
+
+let {pub} waits : bytes -> u32 -> bool :=
+  | b v -> get (b, row v + 13) = 1
+
+let {pub} use : bytes -> u32 -> u32 :=
+  | b v -> (
+    let _ := add_one b (row v + 10);
+    add_one b (row v + 11)
+  )
+
+let {pub} use_elsewhere : bytes -> u32 -> u32 :=
+  | b v -> (
+    let _ := put (b, row v + 12, 1);
+    add_one b (row v + 10)
+  )
+
+let add_one : bytes -> u32 -> u32 :=
+  | b cell -> match get (b, cell) with
+    | 255 -> 0
+    | n   -> put (b, cell, n + 1)
+
+// Take one use of its own block away. A value with 255 or more keeps that number.
+let {pub} use_less : bytes -> u32 -> u32 :=
+  | b v -> match own_uses b v with
+    | 255 -> 0
+    | n   -> put (b, row v + 11, n - 1)
+
+let {pub} set_waits : bytes -> u32 -> u32 -> u32 :=
+  | b v flag -> put (b, row v + 13, flag)
+
+// The homes: nowhere, on the stack, a literal, or local k of a type. The inputs of the
+// function count as one more type.
+let {pub} nowhere     := 0
+
+let {pub} on_stack    := 1
+
+let {pub} literal     := 2
+
+let {pub} first_local := 16
+
+let {pub} own_type    := 5
+
+let {pub} local_of : u32 -> u32 -> u32 :=
+  | type k -> first_local + 8 * k + type
+
+let {pub} set_first : bytes -> u32 -> u32 -> u32 :=
+  | b type n -> cells.store4 b (firsts + 4 * type) n
+
+// The local of a value that has one.
+let {pub} local : bytes -> u32 -> u32 :=
+  | b v -> home b v |> number_of b
+
+let number_of : bytes -> u32 -> u32 :=
+  | b where -> (
+    let own := where - first_local;
+    cells.load4 b (firsts + 4 * (own % 8)) + own / 8
+  )
+
+// Take a value from its local or as a literal. One that the instruction before has set stays
+// on the stack beside the local.
+let {pub} fetch : bytes -> u32 -> u32 -> u32 :=
+  | b v at -> match home b v with
+    | 2 -> constants.literal b (place b v) at
+    | _ -> (
+      let n := local b v;
+      match cells.load4 b last_end with
+        | _ when cells.load4 b last_end = at -> match cells.load4 b last_set with
+          | _ when cells.load4 b last_set = n -> (
+            let _ := put (b, at - 1 - binary.width n, 34);
+            let _ := cells.store4 b last_end 0;
+            at
+          )
+          | _                                 -> binary.get_local b n at
+        | _                                  -> binary.get_local b n at
+    )
+
+// Give the value on the stack to its local, or drop it if it has none.
+let {pub} keep : bytes -> u32 -> u32 -> u32 :=
+  | b v at -> match home b v with
+    | 0     -> binary.byte b 26 at
+    | where -> keep_at b where at
+
+let {pub} keep_at : bytes -> u32 -> u32 -> u32 :=
+  | b where at -> (
+    let n    := number_of b where;
+    let next := binary.set_local b n at;
+    let _    := cells.store4 b last_set n;
+    let _    := cells.store4 b last_end next;
+    next
+  )

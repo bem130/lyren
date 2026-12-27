@@ -32,6 +32,8 @@ let env.package.graph.binary.(get_local, set_local, trap_if)
 
 let env.package.graph.wasm
 
+let env.package.graph.setting
+
 // Sixteen bytes of scanner and binding state, behind wasm.lyr's flags and
 // well before table.lyr's tables.
 let state         := places.own + 172064
@@ -187,7 +189,7 @@ let maybe_type : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b present params results to -> match present with
     | 0 -> to
     | _ ->
-      binary.byte b 96 (wasm.checked to)
+      binary.byte b 96 (setting.checked to)
         |> i32_list b params
         |> i32_list b results
 
@@ -219,7 +221,7 @@ let maybe_import : bytes -> u32 -> bytes -> u32 -> u32 -> u32 :=
           |> binary.number b type_index
 
 let name_bytes : bytes -> bytes -> u32 -> u32 :=
-  | b word to -> binary.number b (size word) (wasm.checked to) |> copy_text b word 0
+  | b word to -> binary.number b (size word) (setting.checked to) |> copy_text b word 0
 
 let copy_text : bytes -> bytes -> u32 -> u32 -> u32 :=
   | b word i to -> match size word - i with
@@ -243,7 +245,7 @@ let {pub} functions : bytes -> u32 -> u32 -> u32 -> u32 :=
 let maybe_index : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b present value to -> match present with
     | 0 -> to
-    | _ -> binary.number b value (wasm.checked to)
+    | _ -> binary.number b value (setting.checked to)
 
 // Emit the code bodies for all defined start-service helpers.
 let {pub} bodies : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
@@ -266,7 +268,7 @@ let maybe_ensure_body : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b sizes slot scratch to -> match need_args_get b with
     | 0 -> to
     | _ -> (
-      let end := binary.byte b 2 (wasm.checked to)
+      let end := binary.byte b 2 (setting.checked to)
         |> binary.byte b 3
         |> binary.byte b 127
         |> binary.byte b 1
@@ -372,7 +374,7 @@ let maybe_argc_body : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b sizes slot scratch to -> match has_argc b with
     | 0 -> to
     | _ -> (
-      let end := binary.byte b 0 (wasm.checked to)
+      let end := binary.byte b 0 (setting.checked to)
         |> call_sizes_get b scratch
         |> load_i32 b (scratch + 16)
         |> binary.byte b 11;
@@ -386,7 +388,7 @@ let maybe_arg_size_body : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b sizes slot scratch to -> match has_arg_size b with
     | 0 -> to
     | _ -> (
-      let end := binary.byte b 1 (wasm.checked to)
+      let end := binary.byte b 1 (setting.checked to)
         |> binary.byte b 2
         |> binary.byte b 127
         |> find_and_measure b scratch 1 2
@@ -405,7 +407,7 @@ let maybe_arg_copy_body : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b sizes slot scratch to -> match has_arg_copy b with
     | 0 -> to
     | _ -> (
-      let end := binary.byte b 1 (wasm.checked to)
+      let end := binary.byte b 1 (setting.checked to)
         |> binary.byte b 2
         |> binary.byte b 127
         |> find_and_measure b scratch 3 4
@@ -471,7 +473,7 @@ let maybe_exit_body : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b sizes slot to -> match has_exit b with
     | 0 -> to
     | _ -> (
-      let end := binary.byte b 0 (wasm.checked to)
+      let end := binary.byte b 0 (setting.checked to)
         |> get_local b 0
         |> binary.byte b 65
         |> binary.signed b 255 0
