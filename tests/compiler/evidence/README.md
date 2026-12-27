@@ -484,8 +484,8 @@ part and writes K.
 | 23 | A factor that stands alone, disjoint sums, the coefficients and display order of (2x + 3y + 5)(7x + 11y + 13), and each of the 36 diagonal terms and 630 distinct pairs of a square. Twelve successive squares of 10 fit the full arena. With only 1,000 records left the test requires E39 within twelve steps and checks each completed square |
 | 24–27 | 12 pairs of orders each, for the rules of their proofs |
 
-Part 23 reverses 324 distinct terms and compares them in both directions
-without advancing the allocation cursor. Repeated terms exercise the
+Part 23 compares 324 distinct terms with their reversal using just 325
+free words without advancing the allocation cursor. Repeated terms exercise the
 first sufficient match and the rule that each place is used at most once,
 also when the arena lacks room for the index. With 46 records free,
 adding the first four terms to a 40-term sum must still double all

@@ -176,8 +176,7 @@ let check_expansion : bytes -> (u32, u32, u32) -> u32 :=
     refuse (arithmetic.same_number b both (arithmetic.plus b a a))
   )
 
-// Two disjoint sums give 324 distinct products. Repeated insertion into a
-// growing sum runs out of room while checking both orders of this equality.
+// Reverse 324 terms with room for just one empty slot in the index.
 let check_distinct : bytes -> u32 :=
   | b -> (
     let zero := arithmetic.numeral b 0;
@@ -188,8 +187,10 @@ let check_distinct : bytes -> u32 :=
     let _    := ensure (arithmetic.same_number b xy yx);
     let back := reversed b xy zero;
     let mark := load32 b 20;
+    let _    := store32 b 20 (arena.blocks b - 1300);
     let _    := ensure (arithmetic.same_number b xy back);
-    let _    := ensure (load32 b 20 = mark);
+    let _    := ensure (load32 b 20 = arena.blocks b - 1300);
+    let _    := store32 b 20 mark;
     let more := arithmetic.plus b xy (arithmetic.numeral b 1);
     let _    := refuse (arithmetic.same_number b back more);
     let _    := refuse (arithmetic.same_number b yx   more);
@@ -221,7 +222,8 @@ let check_slots : bytes -> (u32, u32, u32) -> u32 :=
     let _     := store32 b 20 (arena.blocks b - 920);
     let _     := ensure (arithmetic.at_most b twice (arithmetic.plus b long four));
     let _     := store32 b 20 (arena.blocks b - 20);
-    let _     := refuse (arithmetic.at_most b full need);
+    let _     := refuse (arithmetic.at_most b short long);
+    let _     := refuse (arithmetic.at_most b full  need);
     let _     := store32 b 20 mark;
     refuse (arena.failed b)
   )
