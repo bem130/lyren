@@ -491,6 +491,7 @@ let verify_domains : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
       | 0 when distinct_heads b left right -> 0
       | 0 -> invalid_evidence b
       | _ when substitution.same_input b 0 x renaming y left right -> (
+        let _    := kernel_uses.shared_input b x y;
         let key  := substitution.parameter b (first b x) left;
         let next := node b 25 0 (first b y) key renaming;
         verify_split b (third b x) (third b y) next (index - 1)

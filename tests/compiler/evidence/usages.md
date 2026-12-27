@@ -234,6 +234,49 @@ would then use the global. Separately, infer `second b arg` instead of
 followed by `let main := | (x @ 0 : nat) -> k (x * 0)`. The healthy checker
 gives E49 at x in each case. Each faulty build should give E38@0.
 
+## Inferred erasure
+
+In the [scopes probe](../../../lyren/compiler/dependent/tests/cases.scopes.lyr)
+each even byte from 26 to 60 keeps the original evidence and gives K.
+The next byte makes one of the changes below and gives E38@0.
+
+| Bytes | Change in the second run |
+| --- | --- |
+| 26–27 | Infer zero for x in `x * 0` |
+| 28–29 | Infer zero for x in `(3, x).0` |
+| 30–31 | Infer zero for x in `x * 0` under a declared signature |
+| 32–33 | Infer zero for the implicit x in `x * 0` |
+| 34–35 | Infer zero after two uses that both disappear |
+| 36–37 | Infer zero for a type passed as an inserted argument |
+| 38–39 | Mark an input with a written `@ 1` as inferred zero |
+| 40–41 | Give x a nonzero count when passed only to an erased input |
+| 42–43 | Give x a nonzero count when named only in a domain |
+| 44–45 | Restore the left arm's zero when the right arm needs x |
+| 46–47 | Clear the count of x in `x * 0` |
+| 48–49 | Clear the same count and infer zero too |
+| 50–51 | Infer zero for an endpoint when two paths share a dimension |
+| 52–53 | Change the left arm only during dispatch and restore it before replay |
+| 54–55 | Charge an endpoint when only one path takes the dimension |
+| 56–57 | Add an inferred zero while copying a used input |
+| 58–59 | Lose the inferred zero on a fresh implicit key |
+| 60–61 | Lose the braces while keeping the inferred zero |
+
+In a test build of `bound`, replace `usage + third b local = 0` with
+`usage = 0`. Check `let main := | (x @ 0 : nat) -> (| (v : nat) : nat -> v * 0) x`.
+The healthy checker reports E49 at x. The faulty build must give
+E38@0. With `0` for `v * 0`, both accept the program.
+
+For a separate test build, omit the call to `shared_zero` in `split_input`.
+Use `(| (v : nat) (u : u32) : nat -> 0 | (v : nat) (b : bool) -> v * 0) x true`
+as the body of the same outer clause. The answers should be the same.
+The [check at dispatch](../../../lyren/compiler/dependent/trusted.md#inferred-erasure)
+matters because the overload itself disappears.
+
+For a partial application, change the byte written by `fresh_key` to
+`braces b old + 2` in a test build. Use `(| (n v : nat) : nat -> v * 0) 3 x`
+as the body. The healthy checker reports E49 at x and the faulty one
+must give E38@0. With `0` as the inner body both should pass.
+
 ## Normal form sharing
 
 The kernel keeps the count of each part in a cell, since records are shared. Without

@@ -136,19 +136,29 @@ let visit_both : bytes -> u32 -> bool -> u32 :=
 let {super} visit_argument : bytes -> u32 -> u32 -> bool -> u32 :=
   | b ty arg start -> (
     let input := match tag_of b ty with
-      | 29 when 0 < third b ty -> first b ty
+      | 29 when 0 < third b ty -> shared_input b (first b ty) (second b ty)
       | _                      -> ty;
+    let named := tag_of b arg = 20;
     match tag_of b input with
-      | 36 -> 0
-      | 38 when tag_of b arg = 20 -> 0
+      | 36            -> 0
+      | 38 when named -> 0
       | 17 when arena.braces b (first b input) = 0 -> 0
       // A different label skips the implicit level to supply a type.
-      | 17 when tag_of b arg = 20 ->
+      | 17 when named ->
         match same_spelling b (third b (first b input)) (first b arg) with
           | true  -> 0
           | false -> require_visit b (second b arg) start
-      | _ when tag_of b arg = 20  -> require_visit b (second b arg) start
-      | _                         -> require_visit b arg start
+      | _ when named  -> require_visit b (second b arg) start
+      | _             -> require_visit b arg start
+  )
+
+// A common argument is checked once, against the left signature.
+// Both keys must agree on braces and inferred erasure. Check at the
+// call as well as at replay, since an inline overload can disappear.
+let {super} shared_input : bytes -> u32 -> u32 -> u32 :=
+  | b left right -> (
+    let _ := arena.verify_flags b (first b left) (first b right);
+    left
   )
 
 let {super} require_visit : bytes -> u32 -> bool -> u32 :=
@@ -221,18 +231,23 @@ let {super} verify_context : bytes -> u32 -> u32 :=
     | true  -> 0
     | false -> arena.reject b 38 0
 
-// A restricted source input keeps its key, domain and demand on the
-// local entry. Preparation visits it before the older key, so validate
-// both sets of references before reading the usage. An order proof
-// has no runtime value to consume.
+// Preparation visits the clause entry before its older key. Validate
+// both sets of references before reading a written usage. An order
+// proof has no runtime value to consume.
 let {super} verify_demand : bytes -> u32 -> u32 :=
   | b entry -> (
     let _   := arena.check_fields b entry 3 (entry - 65620);
     let key := first b entry;
-    match true with
-      | _ when failed b         -> 0
-      | _ when tag_of b key = 1 -> check_count b entry key
-      | _                       -> arena.reject b 38 0
+    match get (b, entry + 2) with
+      | _ when failed b             -> 0
+      | _ when 0 < tag_of b key - 1 -> arena.reject b 38 0
+      // An unused input can lose its inferred zero when another
+      // clause needs it. A used input can never have one.
+      | 4 when third b entry = 0    -> 0
+      | _ when arena.zero_inferred b key -> arena.reject b 38 0
+      | 5 when 0 < third b entry         -> 0
+      | mark when mark < 4               -> check_count b entry key
+      | _                                -> arena.reject b 38 0
   )
 
 let check_count : bytes -> u32 -> u32 -> u32 :=

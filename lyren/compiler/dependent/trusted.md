@@ -149,10 +149,11 @@ changes individual arguments, the saved head and the result.
 
 ## Source demand
 
-[uses.lyr](uses.lyr) marks byte two of a restricted local entry (19)
-before checking the clause body. Its fields hold the key, domain
-and accumulated demand. Its position word starts at zero. A theorem
-outline has no body to check.
+[uses.lyr](uses.lyr) marks byte two of a clause input entry (19)
+before checking the body. The mark starts at 1 for a written usage
+and 4 for an [unannotated input](#inferred-erasure). The fields hold
+the key, domain and accumulated demand. The position word starts at
+zero. A level needs no mark and a theorem outline has no body to check.
 
 Before descending under a binder, [check.lyr](check.lyr) and
 [signatures.lyr](signatures.lyr) give the kernel the old and new scope.
@@ -205,7 +206,7 @@ its position word. The chain is fixed for the life of its body. A hit
 still needs the right spelling, and the nearer binder takes precedence.
 Inserted variables in `spend` use the exact key and skip this cache.
 
-Each runtime lookup of a marked local advances the mark from 1 (none)
+Each runtime lookup of a restricted local advances the mark from 1 (none)
 to 2 (one) to 3 (two or more). This works for names in the source and
 keys in inserted arguments. It happens before either the count or the
 record is written. A lookup in an erased position or of an order proof
@@ -223,15 +224,15 @@ with the outer multiplier and the input usage. A zero outer multiplier
 or an inferred zero gives zero. Waiting until preparation would miss
 a wrong zero because it suppresses the lookup mark and the record.
 
-A runtime use of a marked input, written or inserted, leaves one
+A runtime use of a restricted input, written or inserted, leaves one
 record (93) with the local entry, the resolved key and the multiplier.
 The local's position word points to that record. An erased position,
 an unrestricted input and a proof of an order need no record. Each
 record takes 20 bytes in the existing arena. The limit remains E39.
 
-[Preparation](kernel.lyr) visits both ends of each link. The number
-of runtime lookups must agree with the number of records. A marked
-input needs exactly one record if its usage is one or a parameter,
+[Preparation](kernel.lyr) visits both ends of each link. The number of
+runtime lookups of a restricted input must agree with the number of
+records. It needs exactly one record if its usage is one or a parameter,
 and none for zero or an order proof. [The kernel](kernel_uses.lyr)
 checks the forward link against the arena bounds, tag and owner.
 Every occurrence must point back to an older marked entry that links
@@ -256,6 +257,31 @@ lookup mark still rejects `let main := | (x @ 0 : nat) -> x * 0`.
 With the second, `verify_scale` rejects the same clause with body
 `(| (v @ 1 : nat) -> v * 0) x`. Both give E38 at byte zero.
 
+## Inferred erasure
+
+In `| (v : nat) -> v * 0`, the body computes to zero. A call still
+demands its argument. A wrong inferred zero on v would let an erased
+argument through, leaving no lookup or occurrence to check at the call.
+
+An unannotated clause input needs just two states. Its first lookup
+at a nonzero multiplier changes 4 to 5 before the count is updated.
+This includes a key in an inserted argument. A path can demand an
+endpoint without looking it up in the body. If the kernel finds such
+a use in `chooses`, it counts as demand too. Neither case adds a record.
+
+During preparation, 4 requires a zero count and 5 a nonzero count.
+Only 4 permits an inferred zero on the key. The converse would reject
+an unused input that the other arm of an overload needs. A shared
+argument is checked against the left arm, so the flags of both input
+keys must agree. Check this at the call, even if selection consumes
+the overload, and again when replaying a declaration.
+
+Partial application can replace a checked key with a fresh one.
+Substitution and induction both use `arena.fresh_key`. The usage
+can change under substitution, but the flags for braces and inferred
+erasure must match the original byte before the new key is returned.
+See the [controls and mutations](../../../tests/compiler/evidence/usages.md#inferred-erasure).
+
 ## What the kernel cannot see
 
 A fault in one of these points checks another statement than the written one, or accepts
@@ -264,9 +290,11 @@ a unit that should fail.
 - **Reading.** If the parser takes a number or a name for another one, the records state
   something else, and that is checked. The same holds for what the source leaves out:
   levels, implicit arguments and the arm of an overload.
-- **Usage.** The elaborator selects restricted inputs and supplies
-  their keys and inferred erasure. Both searches rely on positions,
-  lengths and `same_bytes`. The [visit checks](#source-demand) cover
+- **Usage.** The elaborator classifies clause inputs and supplies
+  their keys. The kernel checks when a source key may carry an
+  inferred zero. It does not require every eligible input to have
+  one. Both searches rely on positions, lengths and `same_bytes`.
+  The [visit checks](#source-demand) cover
   selected edges. They still trust the choice of a module qualifier,
   the original chain of inserted levels and the readers of levels and
   dimensions. A skipped subtree elsewhere or a temporary multiplier

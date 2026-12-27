@@ -4,11 +4,12 @@
 // memory is the arena of the checker.
 let env.memory := 4
 
+let env.core.bool.(false, true)
 let env.core.num.(u32)
 let env.s0.io.(read, write)
 let env.s0.mem.(alloc, bytes, get, put, size)
 let env.package.dependent.arena
-let env.package.dependent.arena.(failed, load32, second, third)
+let env.package.dependent.arena.(failed, first, load32, second, third)
 let env.package.dependent.declarations
 let env.package.dependent.facts
 let env.package.dependent.kernel.(recheck)
@@ -50,6 +51,17 @@ let {super} copy_specimen : bytes -> bytes -> u32 -> u32 -> u32 :=
       let _ := put (b, 64 + at, get (src, i));
       copy_specimen b src (at + 1) (i + 1)
     )
+
+// The original clause entry precedes any later use of the same key.
+let {super} source_local : bytes -> u32 -> u32 :=
+  | b key -> find_entry b key (key + 20) (load32 b 20)
+
+let find_entry : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b key at end -> match at < end with
+    | false -> 0
+    | true  -> match arena.tag_of b at with
+      | 19 when first b at = key -> at
+      | _                        -> find_entry b key (at + 20) end
 
 // The last binder of a function or of its type.
 let {super} last_binder : bytes -> u32 -> u32 :=

@@ -212,13 +212,9 @@ let bound_by : bytes -> u32 -> u32 -> u32 -> u32 :=
       bound_by b kind (third b scope) outer
     )
 
-// A fresh key with the spelling, usage and braces of another one.
+// A fresh key with the spelling, usage and flags of another one.
 let {super} renewed : bytes -> u32 -> u32 :=
-  | b old -> (
-    let key := node b 1 0 0 (second b old) (third b old);
-    let _   := arena.mark_braces b key (get (b, old + 2));
-    key
-  )
+  | b old -> arena.fresh_key b old (second b old)
 
 // Induction over the sums of a group (spec 12). Let the target x inhabit t a
 // i. The motive of each sum s must map every index j and every element of s a

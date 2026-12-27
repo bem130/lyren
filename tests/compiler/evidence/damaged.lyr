@@ -257,10 +257,10 @@ let replay_uses : bytes -> u32 -> u32 :=
       replay_uses dir (id + 1)
     )
 
-// Current scope, copied levels and source arguments.
+// Current scope, copied levels, source arguments and inferred erasure.
 let replay_scopes : bytes -> u32 -> u32 :=
   | dir id -> match id with
-    | 26 -> 0
+    | 62 -> 0
     | _  -> (
       let (status, answer) := match id with
         | 0  -> (0, "K")
@@ -271,7 +271,10 @@ let replay_scopes : bytes -> u32 -> u32 :=
         | 20 -> (0, "K")
         | 22 -> (0, "K")
         | 23 -> (0, "K")
-        | _  -> (1, "E38@0\n");
+        | _ when 25 < id -> match id % 2 with
+          | 0 -> (0, "K")
+          | _ -> (1, "E38@0\n")
+        | _              -> (1, "E38@0\n");
       let input := alloc 1;
       let _     := put (input, 0, id);
       let _     := observe dir (append_bytes dir "evidence-scopes") input status answer;

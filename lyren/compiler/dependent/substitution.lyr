@@ -349,8 +349,8 @@ let {super} project : bytes -> u32 -> u32 -> u32 :=
       | _ -> second b pair
     | _  -> shared b 48 pair index 0
 
-// Freshen under every binder; a key holds usage (0 = unrestricted), braces,
-// and original spelling.
+// Freshen under each binder. A key holds the usage (0 = unrestricted),
+// flags for braces and inferred erasure, and original spelling.
 let rebind : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b env term kind -> (
     let domain := subst b env (second b term);
@@ -359,9 +359,8 @@ let rebind : bytes -> u32 -> u32 -> u32 -> u32 :=
     let usage  := match raw with
       | 0 -> 0
       | _ -> subst b env raw;
-    let key   := node b 1 0 0 usage (third b old);
-    let flags := arena.mark_braces b key (get (b, old + 2));
-    let body  := match arena.repeated_domain b term with
+    let key  := arena.fresh_key b old usage;
+    let body := match arena.repeated_domain b term with
       | true  -> domain
       | false -> rebind_body b env old (parameter b key domain) (third b term);
     node b kind 0 key domain body
