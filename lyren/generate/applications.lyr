@@ -234,25 +234,6 @@ let provider_value :=
     (type_provider, value)
   )
 
-// One field takes the payload as it is, two take a parenthesized pair.
-let field_nodes :=
-  | (g b : bytes) (payload second_type : u32) : (u32, u32) -> (
-    let inner  := child_of b payload;
-    let first  := child_of b inner;
-    let second := sibling_of b first;
-    let pair   := match node_kind b payload = tree_group with
-      | false -> false
-      | true  -> match inner with
-        | 0 -> false
-        | _ -> node_kind b inner = tree_tuple;
-    match true with
-      | _ when second_type = 0           -> (payload, 0)
-      | _ when opposite pair             -> mistyped g b payload
-      | _ when second = 0                -> mistyped g b payload
-      | _ when 0 < next_sibling b second -> mistyped g b payload
-      | _                                -> (first, second)
-  )
-
 // A field takes a value that is checked against its type, so a literal is lent to a
 // str. An
 // owned field is pushed on the unwind stack, since the construction holds it until
@@ -307,12 +288,10 @@ let construct :=
   | (g b : bytes) (index payload at : u32) : (u32, u32) -> (
     let first_type  := declared_field g index 1;
     let second_type := declared_field g index 2;
-    let (first, second) := field_nodes g b payload second_type;
-    let waiting        := unwind_count g;
-    let first_operand  := lower_field g b first first_type;
-    let second_operand := match second with
-      | 0 -> 0
-      | _ -> lower_field g b second second_type;
+    let waiting     := unwind_count g;
+    let (first_operand, second_operand) := match second_type with
+      | 0 -> (lower_field g b payload first_type, 0)
+      | _ -> lower_pair g b payload first_type second_type;
     match generation_failed g with
       | true  -> (0, 0)
       | false -> place_fields g b index first_operand second_operand waiting at

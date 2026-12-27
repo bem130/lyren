@@ -17,6 +17,8 @@ what the checker and the evaluator say of them.
 | applied_beside | An arm takes the first box of a list and the rest, inside another sum. | `heap-N heap-6 heap-5 heap-4`, then `value (2, 3)` |
 | applied_wrap | A field swaps the parameters, and a parameter stands in no field. | `value (1, 7, 4, 5)` |
 | applied_mark | A sum holds a mark of itself, which has no room for one. | `value (2, 7, 1)` |
+| applied_pair | A pair from an input, a variable, a call and a match gives both fields of a constructor. The last `node` fails and drops them from the right. | Eight slots of `r`, then `s+7 s+8 s!N s-8 s-7`, heap 0, `fail oom` |
+| applied_pair_other | A pair whose second part has another type. | unsupported instance at `p` |
 | applied_three | Three parameters. | `value (one true, two (7, "b"), 3, 2, 5000000000)` |
 | applied_argument | `left true` for an `either u32 bool`. | rejected type at `true` |
 | applied_other | A call gives an `either bool u32` for one. | rejected type at the call |
@@ -37,10 +39,12 @@ what the checker and the evaluator say of them.
 | template_other | A pattern with the name of another record. | rejected type at the pattern |
 
 The checker rejects applied_argument, applied_other, applied_cover, template_argument
-and template_other at the same offsets. It accepts the others but applied_guessed, which
+and template_other at the same offsets, and applied_pair_other for type at its `p`. It
+accepts the others but applied_guessed, which
 it rejects for ownership at the second `v`: the written type makes that value an
 `either bool string`, and a string moves. The evaluator gives the same values for all
 that pass, 5 for applied_later, closure_constructor_open and closure_constructor_guessed
-and 1 for applied_guessed, and fails with `oom` for closure_constructor_slots, as its
-program does. The events come from the rules of [lowering](../../../lyren/generate/lowering.md): a node whose fields an arm took
+and 1 for applied_guessed, and fails with `oom` for closure_constructor_slots and
+applied_pair, as their programs do. The events come from the rules of
+[lowering](../../../lyren/generate/lowering.md): a node whose fields an arm took
 prints nothing when it goes.

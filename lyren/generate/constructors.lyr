@@ -132,14 +132,44 @@ let push_fields :=
 let stored_fields :=
   | (g b : bytes) (member argument : u32) (fields : ((u32, u32), (u32, u32))) (at : u32)
     : (u32, u32) -> (
-    let ((_, left), (right_type, right)) := fields;
+    let ((left_type, left), (right_type, right)) := fields;
     let apart := declared_field g member 2;
     match true with
-      | _ when 0 < apart -> match first_part b argument with
-        | 0 -> mistyped g b argument
-        | _ -> (left, right)
+      | _ when 0 < apart -> match right_type = type_unit with
+        | false -> (left, right)
+        | true  -> match written_whole b argument with
+          | true  -> (left, left + words_of (part_type g left_type 0))
+          | false -> mistyped g b argument
       | _ when right_type = type_unit -> (left, 0)
       | _ -> (gather_words g b (push_fields g fields at) at, 0)
+  )
+
+// Whether what gives two fields is a value that another expression made, as the p of
+// node p. Its words lie in a row, those of the first field before the others.
+let written_whole :=
+  | (b : bytes) (argument : u32) : bool -> first_part b argument = 0
+
+// The operands of two fields that lie apart in a slot. What owns something waits on the
+// unwind stack, a whole pair in one entry.
+let lower_pair :=
+  | (g b : bytes) (payload first_type second_type : u32) : (u32, u32) -> (
+    let at     := node_start b payload;
+    let first  := first_part b payload;
+    let second := sibling_of b first;
+    match true with
+      | _ when written_whole b payload -> (
+        let _    := hold_part g first_type  lacking_expression at;
+        let _    := hold_part g second_type lacking_expression at;
+        let pair := close_product g 0 2 lacking_expression at;
+        let left := lower_field g b payload pair;
+        (left, left + words_of first_type)
+      )
+      | _ when second = 0                -> mistyped g b payload
+      | _ when 0 < next_sibling b second -> mistyped g b payload
+      | _ -> (
+        let left := lower_field g b first first_type;
+        (left, lower_field g b second second_type)
+      )
   )
 
 // Tell a constructor or a record of a template its instance, and a call of a generic

@@ -1,0 +1,43 @@
+// A pair that a variable, an input, a call or a match gives is both fields of a node.
+// Each request that fails drops the right one first, as it does for a written pair.
+let tree :=
+  | a -> (
+    | leaf a
+    | node (tree a, tree a)
+    | text (string, tree a)
+  )
+
+let count : tree u32 -> u32 / diverge :=
+  | (leaf n)      -> n
+  | (node (l, r)) -> count l * 10 + count r
+  | (text (s, t)) -> str.len (string.view s) * 100 + count t
+
+let join : (tree a, tree a) -> tree a / alloc, fail oom :=
+  | p -> node p
+
+let two : u32 -> (tree u32, tree u32) / alloc, fail oom :=
+  | n -> (leaf n, leaf (n + 1))
+
+let r := arena 9
+
+let s := arena 2
+
+let main :=
+  | () -> (
+    let size := u32 9;
+    let n    := with (alloc r) (
+      let p : (tree u32, tree u32) := two 1;
+      let q : (string, tree u32)   := ("abc", node p);
+      let t := text q;
+      let u := node (
+        match size with
+          | 9 -> two 3
+          | _ -> two 5
+      );
+      count (join (t, u))
+    );
+    n + with (alloc s) (
+      let p := two 7;
+      count (node p)
+    )
+  )

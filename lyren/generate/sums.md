@@ -136,7 +136,8 @@ let order :=
 A slot has two payload words. The fields of a constructor take them one after the
 other, and where they need more, a field of several words lies in a block of its own.
 So does a field that owns something but no slot, as a cell, a vector or a tuple of two
-boxes. The first word of that block is the number of its type, and `drop_row`, which the
+boxes. Both fields may come from one value, as in `node p` for a pair `p`, whose words lie
+in a row. The first word of that block is the number of its type, and `drop_row`, which the
 program writes, matches on it and drops what the other words tell of.
 
 An arm that takes an owner reads the fields and gives the slot back. Its names drop
