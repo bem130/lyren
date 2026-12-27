@@ -21,6 +21,24 @@ let replay_in : u32 -> u32 -> u32 :=
       )
   )
 
+// The programs that name a rule of the specification, in the directories that
+// evidence.lyr reads them from.
+let replay_rules : u32 -> u32 :=
+  | driver -> (
+    let list := file (literal "tests/next/rules/groups.txt");
+    replay_group driver list (buffer list) 0
+  )
+
+let replay_group : u32 -> u32 -> bytes -> u32 -> u32 :=
+  | driver list lines at -> match length list - at with
+    | 0 -> 0
+    | _ -> (
+      let end := line_end lines at;
+      let dir := append (literal "tests/next/rules/") (slice list at end);
+      let _   := replay_in driver dir;
+      replay_group driver list lines (end + 1)
+    )
+
 let transcribe : u32 -> u32 -> u32 -> bytes -> u32 -> u32 :=
   | driver dir want b i -> match get (b, i) with
     | 0  -> 0

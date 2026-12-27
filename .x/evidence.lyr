@@ -51,7 +51,7 @@ let suite_rows : bytes -> u32 :=
   )
 
 // The programs of the transcripts below tests/next/rules, a line for each command.
-// groups.txt names their directories, and cli_tests.lyr replays them all.
+// groups.txt names their directories, and replay_rules replays them all.
 let rule_programs : u32 -> u32 :=
   | _ -> (
     let list := file (literal "tests/next/rules/groups.txt");

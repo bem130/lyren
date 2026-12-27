@@ -111,3 +111,15 @@ word_behind_let.lyr:11:13  error[N29] The expression ends before the next word t
   |   | () -> 1 ⊛ 2
   |             ^
 [1]
+$ exec same_grammar.lyr
+value ("((1 + (2 * 3)) + 4)", "((1 + (2 * 3)) + 4)")
+[0]
+$ exec --native same_grammar.lyr
+value ("((1 + (2 * 3)) + 4)", "((1 + (2 * 3)) + 4)")
+[0]
+$ exec read_by_hand.lyr
+value ("((1 + (2 * 3)) + 4)", "((1 + (2 * 3)) + 4)", true)
+[0]
+$ exec --native read_by_hand.lyr
+value ("((1 + (2 * 3)) + 4)", "((1 + (2 * 3)) + 4)", true)
+[0]

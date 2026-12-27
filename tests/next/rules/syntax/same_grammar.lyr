@@ -1,0 +1,35 @@
+// R262: both grammars have a loose group below a tight one. They are declared in opposite
+// orders and give the same tree, which the operators write as a text.
+let loose := precedence (above := sum,   below := tight,   associativity := left)
+
+let tight := precedence (above := loose, below := product, associativity := left)
+
+let steep := precedence (above := flat,  below := product, associativity := left)
+
+let flat  := precedence (above := sum,   below := steep,   associativity := left)
+
+let (_ ⊕ _) := operator loose plus
+
+let (_ ⊗ _) := operator tight times
+
+let (_ ⊠ _) := operator steep times
+
+let (_ ⊞ _) := operator flat plus
+
+let plus : string -> string -> string / alloc, fail oom :=
+  | a b -> "(${a} + ${b})"
+
+let times : string -> string -> string / alloc, fail oom :=
+  | a b -> "(${a} * ${b})"
+
+let main :=
+  | () -> (tree_of_first (), tree_of_second ())
+
+let tree_of_first :=
+  | () -> leaf 1 ⊕ leaf 2 ⊗ leaf 3 ⊕ leaf 4
+
+let tree_of_second :=
+  | () -> leaf 1 ⊞ leaf 2 ⊠ leaf 3 ⊞ leaf 4
+
+let leaf : u32 -> string / alloc, fail oom :=
+  | n -> "${n}"
