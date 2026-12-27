@@ -1,0 +1,20 @@
+// row dropped_later: r lends a pair of handles. Its first use finds both alive, close
+// then takes the pair, and the next use finds what was dropped since: invalid 5. The
+// checker refuses the unit, as it refuses letter_dangling.
+let handle := new u32
+
+let probe :=
+  | (x : ref (handle, handle)) : u32 -> 5
+
+let close :=
+  | (h : (handle, handle)) : u32 -> 1
+
+let first : (a -> b) -> a -> a :=
+  | f x -> x
+
+let own :=
+  | (h : (handle, handle)) : u32 -> match first probe h with
+    | r -> probe r + close h + probe r
+
+let main :=
+  | () -> own (handle 1, handle 2)

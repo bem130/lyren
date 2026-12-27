@@ -1,0 +1,38 @@
+// row kept_rounds: the number of a round comes back after 255 of them. A record that
+// was plain at a number holds an owner when its frame ends at the same number.
+let part := (
+  count : u32,
+  last  : option (box u32)
+)
+
+let row := (
+  count : u32,
+  parts : array u32 2
+)
+
+let seen : ref (option (box u32)) -> u32 :=
+  | (some (box n)) -> n
+  | none           -> 0
+
+// Each write of an array ends a round.
+let rounds : mut row -> u32 -> () / state, diverge :=
+  | _ 0 -> ()
+  | r n -> (
+    r.parts := [n, r.count];
+    rounds r (n - 1)
+  )
+
+let apart : mut row -> u32 -> u32 / state, alloc, fail oom, diverge :=
+  | r n -> (
+    let p := mut (part (count := n, last := none));
+    p.last := some (box n);
+    rounds r n;
+    seen p.last
+  )
+
+let main :=
+  | () -> (
+    let r := mut (row (count := 0, parts := [1, 2]));
+    let a := apart r 252 + apart r 253;
+    a + apart r 254 + apart r 255 + apart r 256
+  )

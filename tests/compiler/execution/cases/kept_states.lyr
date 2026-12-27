@@ -1,0 +1,61 @@
+// row kept_states: whether a value drops something changes as writes put an owner into
+// it and take it out again. Each use, before and after, has the answer of its time.
+let part := (
+  count : u32,
+  last  : option (box u32)
+)
+
+let whole := (
+  first  : part,
+  second : part
+)
+
+let seen : ref (option (box u32)) -> u32 :=
+  | (some (box n)) -> n
+  | none           -> 0
+
+let sum : ref whole -> u32 :=
+  | w -> seen w.first.last * 100 + seen w.second.last * 10 + w.first.count
+
+// Both parts are plain at first, and so is what holds them.
+let filled :=
+  | (n : u32) -> (
+    let w := mut (
+      whole (
+        first  := part (count := n, last := none),
+        second := part (count := n, last := none)
+      )
+    );
+    let before := sum w;
+    w.second.last := some (box 7);
+    let owner := sum w;
+    w.second.last := none;
+    let after := sum w;
+    w.first.last := some (box (n + 2));
+    let q := w;
+    (before, owner, after, sum q)
+  )
+
+let row := (
+  count : u32,
+  parts : array u32 2
+)
+
+// Each write of an array ends a round of the table, which has numbers for 255.
+let rounds : mut row -> u32 -> u32 / state, diverge :=
+  | r 0 -> r.count
+  | r n -> (
+    r.parts := [n, r.count];
+    r.count := r.count + 1;
+    rounds r (n - 1)
+  )
+
+let main :=
+  | () -> (
+    let p      := mut (part (count := 0, last := none));
+    let r      := mut (row (count := 0, parts := [1, 2]));
+    let n      := rounds r 300;
+    let before := seen p.last;
+    p.last := some (box 5);
+    (filled 1, n, before, seen p.last)
+  )

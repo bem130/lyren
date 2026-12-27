@@ -30,8 +30,8 @@ let owns_elements : bytes -> u32 -> bool :=
     | _ when opposite (whole_array v array)     -> false
     | _ when opposite (shows_elements v array)  -> false
     | _ when value_kind v (value_first v (element_row v array 0)) < 5 -> false
-    | _ ->
-      owner_from v array 0
+    | _ when holds_plain v array -> false
+    | _                          -> owner_from v array 0
 
 let owner_from : bytes -> u32 -> u32 -> bool :=
   | v array i -> match i = value_second v array with

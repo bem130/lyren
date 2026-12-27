@@ -31,7 +31,10 @@ join these files in this order.
    of bindings.
 3. [facts.lyr](facts.lyr) keeps what a run finds out once about a node: the
    declaration that a name denotes, the binder of a local, the scalar of a type
-   and the value of a numeral.
+   and the value of a numeral. [shapes.lyr](shapes.lyr) does so for a pattern,
+   [calls.lyr](calls.lyr) for a call and [selections.lyr](selections.lyr) for a
+   selection, which the last two then run. [plain.lyr](plain.lyr) keeps what a walk
+   of a whole value found, see [What a run keeps](#what-a-run-keeps).
 4. [frames.lyr](frames.lyr) runs a body in the frame of its call, and a
    [call in last position](calls.md#calls-in-last-position) in the same frame.
 5. [guards.lyr](guards.lyr) runs matches and their guards, selects the
@@ -510,7 +513,8 @@ syntax arena. Its tables start as zeros and the values lie at the end, so a run
 touches only the memory that it uses: a small unit takes 3.6 MiB and as long as it
 took with an arena of 0.7 MB. Three words for each node of the tree, the type that
 the checker gave a numeral and the two of [facts.lyr](facts.lyr), have no use in the
-observer. A value is never
+observer. Behind the arena the run filter alone has 299,016 bytes more, for the bodies
+that began and [what it keeps](#what-a-run-keeps). About 4 KiB are left. A value is never
 freed during a run. Unit, the Booleans, none and each prelude word have
 one shared value, and a function, a constructor or a top-level value is
 made at its first use and shared by every later one, so a call or a
@@ -523,8 +527,9 @@ see [Wide numbers](operators.md#wide-numbers).
 
 A name lookup compares only the declarations whose names hash to the
 same bucket, as the checker's lookups do, and only when the run meets the name
-the first time. A local is found by the node that binds it. A loop that calls a
-function in each turn takes about 570,000 B0 records a turn that way. On darwin-01 a main that calls
+the first time. A local is found where it stood at the last use of the name, and only
+if it is not there, by the node that binds it. A loop that calls a
+function in each turn takes about 520,000 B0 records a turn that way. On darwin-01 a main that calls
 each of 1,000 functions once runs to its value in 0.18 s of user time.
 
 A function that builds a list by recursion meets the limit on depth before that on levels.
@@ -544,6 +549,29 @@ three, and 31 boxes fit, as many as a value holds:
 )
 ```
 
+### What a run keeps
+
+Most of what the evaluator asks about a node has one answer for the whole run, and what it
+asks about a value seldom changes. The first use finds the answer, and later ones read it:
+
+| Table | Row | Answers |
+| --- | --- | --- |
+| [facts.lyr](facts.lyr) | two words for a node | the declaration of a name, where its local stands in the frame, a scalar, the value of a numeral, the form of a [call](calls.lyr) or of a [selection](selections.lyr) |
+| [shapes.lyr](shapes.lyr) | a byte for a node | what the head of a pattern names, how an input takes its argument and whether an expression reads a value that stays in its place |
+| [plain.lyr](plain.lyr) | a word for each of 32,768 values | whether something in the value moves or drops, whether it has an array and whether a number in it lacks a scalar |
+| [plain.lyr](plain.lyr) | two words for each of 512 values | that nothing in the value was dropped yet |
+
+The source alone decides the first two. An answer about a value holds until a write puts
+something into a value that may hold the asked one. A write of a number, a text or
+anything else that neither moves nor lacks a scalar cannot change it. After any other write
+`place_takes` starts a new round, which forgets all of these answers. A drop, the end of an
+arena and the release of a handle count too for the last table. A new operation that
+changes a value in its place has to do the same: write first, then call `place_takes` with
+the new part, or `count_drop` for a resource. In a unit that names `ptr` or `ptr_mut`,
+whose writes reach a place by any way, the run keeps no answers about values. On the
+programs of [these measurements](../../.x/bench/evaluator.md) a run takes 0.2 to 0.9 of
+the time that it took without them.
+
 ### Steps
 
 A step is a measure of work. An evaluation takes one, and so does each of these:
@@ -556,22 +584,24 @@ A step is a measure of work. An evaluation takes one, and so does each of these:
 - an argument or an input of a function type that the search for a
   [type letter](#ownership-at-run-time) reads
 - a source byte that a capture check scans, or a node that the lending walk visits
-- eight pairs that a walk of a whole value passes, which looks for what moves
+- eight pairs that a walk of a whole value passes, which looks for what moves, or eight
+  pairs or sums where it looks for what was dropped
 - half of a `mem.replace` or a `mem.swap`, beside the step of its call
 - a step of a [layout query](../elaborate/layouts.md#layout-queries)
 - an operation on two floating numbers, and more for a quotient, for `float 128` and
   for [wide numbers](operators.md#wide-numbers)
 
 Native B0 code runs on a fixed fuel of B0 records, 75 billion for 15 MiB, and stops
-once it is spent. A step of a plain call takes about 35,500 of them. The run writes its
+once it is spent. A step of a plain call takes about 29,000 of them. The run writes its
 trace at the end, 230 for each byte of up to 14 MB. So behind 1,880,000 steps
 the run takes another one for each 128 bytes that the trace has by then, and one for
 each 40 bytes behind the first 8 MiB. With
 [call_budget](../../tests/compiler/execution/cases/call_budget.lyr) of the execution
-suite about 3.4% of the fuel is left when the run has ended, and
+suite 22% of the fuel is left when the run has ended, and
 [fuel.lyr](../../tests/compiler/execution/fuel.lyr) fails there once it is less than 3%.
 With [trace_budget](../../tests/compiler/execution/cases/trace_budget.lyr), whose trace
-has 10 MB, about 1% is left. To read the largest unit can take more than that. On
+has 10 MB, about 17% is left. A step of a unit whose vectors and records own much takes
+up to 36,300, which leaves 3%. To read the largest unit can take more than that. On
 darwin-01 the steps take about a second of user time.
 
 A loop of 100,000 turns ends with its value if a turn takes at most 20 steps, as one
@@ -581,7 +611,7 @@ makes a record anew in each turn takes 30 and stops after 66,000 turns.
 Asking whether the run has halted reads one byte, which every
 evaluation does several times.
 
-Joined, the run filter takes 661,900 of the 1,572,863 bytes and about 135,400 of
+Joined, the run filter takes 736,600 of the 1,572,863 bytes and about 145,600 of
 the 327,678 tokens that the
 [wide compiler](../bootstrap/c0/core/README.md#units-with-more-tokens) reads, and
 the observer, with the lexer's text decoder, 111,900 bytes and about 23,200 tokens.

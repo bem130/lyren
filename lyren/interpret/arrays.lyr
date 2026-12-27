@@ -188,7 +188,8 @@ let evaluate_storage : bytes -> bytes -> u32 -> u32 -> u32 :=
 // A length is a nat, so no operator in it wraps at the width of a constant. Each
 // part fits a word, see index_value in lyren/elaborate/indices.lyr.
 let storage_length : bytes -> bytes -> u32 -> u32 :=
-  | b v index -> match run_enter v (node_start b index) with
+  | b v index ->
+    match run_enter v (node_start b index) with
       | false -> 0
       | true  -> run_leave v (length_of b v index)
 
@@ -363,6 +364,12 @@ let words_left : bytes -> u32 -> u32 -> bool :=
 // in_place, an element of what stays or a field of either. The index of an
 // element still runs.
 let stays_put : bytes -> bytes -> u32 -> bool :=
+  | b v atom -> match kept_answer v atom reads_in_place with
+    | 0 -> keep_answer v atom reads_in_place (rests_in_place b v atom)
+    | 1 -> false
+    | _ -> true
+
+let rests_in_place : bytes -> bytes -> u32 -> bool :=
   | b v atom -> (
     let inner := read_place b v atom;
     let first := first_child b inner;
@@ -435,6 +442,7 @@ let fill_row : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
         let old := value_first v row;
         let _   := begin_owning v value;
         let _   := store_word v (row + 4) value;
+        let _   := place_takes v value;
         let _   := match bears_resource v old with
           | true  -> drop_value b v old at
           | false -> 0;
@@ -444,7 +452,8 @@ let fill_row : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
       )
   )
 
-// Note that a value with an owner may go into an array. A write through a loan of an
+// Note that a value with an owner may go into an array, and that a value which may
+// have one goes into a place, see place_takes. A write through a loan of an
 // element does not know whether it does. A box, a vector, a cell or a task never takes
 // the place of a value that owned nothing.
 let begin_owning : bytes -> u32 -> u32 :=

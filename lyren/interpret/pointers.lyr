@@ -106,7 +106,8 @@ let owner_of : bytes -> u32 -> u32 -> u32 :=
     )
 
 let owned_storage : bytes -> u32 -> bool :=
-  | v storage -> 0 < owner_of v (root_of v storage) (run_binding_count v)
+  | v storage ->
+    0 < owner_of v (root_of v storage) (run_binding_count v)
 
 // Whether the node, or the owner for zero, may write. A temporary lent to a ref
 // input may not.
@@ -203,7 +204,7 @@ let lent_argument : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
   | b v pattern argument value -> (
     let at         := node_start b argument;
     let node       := loan_node v value;
-    let permission := input_permission b pattern;
+    let permission := input_shape b v pattern % 4;
     let _          := match permission = reads_writes with
       | true  -> note_change b v argument
       | false -> 0;
@@ -260,7 +261,8 @@ let bind_followed : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
 // any other value there may end pointers to its parts, see note_use. This is asked at
 // each use of a name, so in any other unit it costs one test.
 let reads_place : bytes -> u32 -> bool -> bool :=
-  | v index moves -> match run_marked v mark_pointers with
+  | v index moves ->
+    match run_marked v mark_pointers with
       | false -> false
       | true  -> match reached_kind v (run_binding_value v index) with
         | true  -> true

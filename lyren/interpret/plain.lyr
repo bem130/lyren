@@ -1,0 +1,264 @@
+// What a walk of a whole value found. Each use of a value asks whether it moves, each
+// end of a place whether the value there drops anything and each written type whether a
+// number in it lacks a scalar. A list or a tree has many parts, and none of them
+// changes, so the run walks such a value once and keeps the answer.
+//
+// The table has a row for the place of a value record, which the records plain_rows
+// apart share. A row holds that place plus one of the states below, and the round of
+// the table, 2^24 times a number up from 1. A new round forgets every row. The round
+// stands behind the rows. It is zero in a run that keeps no answer.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes, get4, put4)
+
+let plain_rows := 32768
+
+// Behind the places of the source, see run_begun_base.
+let run_plain_base := 14465056
+
+let run_answers    := 14596128
+
+let round_step     := 16777216
+
+let last_round     := 4278190080
+
+let run_plain_end  := 14596132
+
+// Each row of a second table has a value in which nothing was dropped yet and the number
+// of drops by then, see dropped_resource. A write into a value counts as a drop.
+let live_rows     := 512
+
+let run_live_base := 14628904
+
+let run_live_end  := 14633000
+
+let run_drops     := 14628896
+
+let count_drop : bytes -> u32 :=
+  | v -> put4 (v, run_drops, get4 (v, run_drops) + 1)
+
+// Something in the value may own what it holds, or is of a kind that only a walk tells
+// of: a clause value, a loan, a slice, a box and so on.
+let state_mixed := 1
+
+// Nothing in it moves or drops, but it holds an array and maybe a number without a
+// scalar, or an array and no such number.
+let state_loose  := 2
+
+let state_arrays := 3
+
+// It holds no array, but a number without a scalar, or none of either.
+let state_plain   := 4
+
+let state_settled := 5
+
+let renew_states : bytes -> u32 :=
+  | v -> put4 (v, run_answers, get4 (v, run_answers) + round_step)
+
+let plain_row : u32 -> u32 :=
+  | value -> value / 16 % plain_rows * 4 + run_plain_base
+
+// The state that the table has for a value, or zero.
+let known_state : bytes -> u32 -> u32 :=
+  | v value -> (
+    let state := get4 (v, plain_row value) - value - get4 (v, run_answers);
+    match state < 6 with
+      | true  -> state
+      | false -> 0
+  )
+
+// The state of a sum, a product, an option, a nominal value or an array.
+let whole_state : bytes -> u32 -> u32 :=
+  | v value -> (
+    let known := known_state v value;
+    match known with
+      | 0 -> keep_state v value (parts_state v value state_settled)
+      | _ -> known
+  )
+
+let keep_state : bytes -> u32 -> u32 -> u32 :=
+  | v value state -> (
+    let round := get4 (v, run_answers);
+    let _     := match round with
+      | 0 -> 0
+      | _ -> put4 (v, plain_row value, value + round + state);
+    state
+  )
+
+// What the states of what a value holds and a state found before have in common. Only
+// the value that something asked for gets a row, so that this takes no more native
+// frames than the walks that it saves. No type reaches a number inside a nominal value,
+// so that one counts as if it had a scalar, see size_parts. A node in an arena ends
+// with it, so the mark that mark_node leaves in its first word keeps it out.
+let parts_state : bytes -> u32 -> u32 -> u32 :=
+  | v value least -> match value_kind v value with
+    | 0 -> least
+    | 1 -> least
+    | 2 -> match value_second v value with
+      | 0 -> common_state least state_plain
+      | _ -> least
+    | 3 -> least
+    | 4 -> least
+    | 5 when value_third v value = no_resource -> (
+      let _ := pass_record v value;
+      match part_state v (value_second v value) state_settled with
+        | 1 -> state_mixed
+        | 2 -> common_state least state_arrays
+        | 3 -> common_state least state_arrays
+        | _ -> least
+    )
+    | 6  -> least
+    | 7  -> part_state v (value_first v value) least
+    | 8  -> least
+    | 9  -> least
+    | 10 -> least
+    | 14 -> links_state v (value_first v value) least
+    | 22 when load_word v value < 256 -> part_state v (value_second v value) least
+    | 23 -> (
+      let first := part_state v (value_first v value) least;
+      match first with
+        | 1 -> first
+        | _ -> part_state v (value_second v (pass_product v value)) first
+    )
+    | 24 -> least
+    | 27 -> array_state v value (common_state least state_arrays)
+    | _  -> state_mixed
+
+let part_state : bytes -> u32 -> u32 -> u32 :=
+  | v value least -> (
+    let known := known_state v value;
+    match known with
+      | 0 -> parts_state v value least
+      | _ -> common_state least known
+  )
+
+// The fields of a record from one on.
+let links_state : bytes -> u32 -> u32 -> u32 :=
+  | v field least -> match field with
+    | 0 -> least
+    | _ -> (
+      let state := part_state v (value_first v field) least;
+      match state with
+        | 1 -> state
+        | _ -> links_state v (value_second v field) state
+    )
+
+// The elements have one type. A new round comes with each write of a value that may own
+// something, so of many elements that are no numbers or texts this looks at none.
+let array_state : bytes -> u32 -> u32 -> u32 :=
+  | v array least -> (
+    let count := value_second v array;
+    match true with
+      | _ when opposite (whole_array v array) -> state_mixed
+      | _ when array_loan v array             -> state_mixed
+      | _ when stored_array v array           -> least
+      | _ when count = 0   -> least
+      | _ when count < 257 -> rows_state v (value_first v array) count least
+      | _ when value_kind v (value_first v (value_first v array)) < 5 ->
+        rows_state v (value_first v array) count least
+      | _                                                             -> state_mixed
+  )
+
+// The rows of count elements from row on. Eight of them count as a step.
+let rows_state : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | v row count least -> match count with
+    | 0 -> least
+    | _ -> (
+      let _ := match count % 8 with
+        | 0 -> take_steps v 1
+        | _ -> 0;
+      let state := part_state v (value_first v row) least;
+      match state with
+        | 1 -> state
+        | _ -> rows_state v (row + 16) (count - 1) state
+    )
+
+// The weaker of two states, but for one without a scalar and one with an array.
+let common_state : u32 -> u32 -> u32 :=
+  | left right -> match true with
+    | _ when right = state_settled -> left
+    | _ when left = state_settled  -> right
+    | _ when left + right = state_arrays + state_plain -> state_loose
+    | _ when left < right -> left
+    | _                   -> right
+
+// Whether a sum, a product, an option, a nominal value or an array holds nothing that
+// moves or drops.
+let holds_plain : bytes -> u32 -> bool :=
+  | v value -> 1 < whole_state v value
+
+// The same for any value, but for those of other kinds that turn out to own nothing.
+let rests_plain : bytes -> u32 -> bool :=
+  | v value -> match value_kind v value with
+    | 1  -> true
+    | 2  -> true
+    | 3  -> true
+    | 4  -> true
+    | 5  -> holds_plain v value
+    | 6  -> true
+    | 7  -> holds_plain v value
+    | 8  -> true
+    | 9  -> true
+    | 10 -> true
+    | 22 -> holds_plain v value
+    | 23 -> holds_plain v value
+    | 24 -> true
+    | _  -> false
+
+// Whether no written type can give a scalar to a number in the value. A type written
+// for one that lacks some may give them now, so the table forgets that value.
+let holds_settled : bytes -> u32 -> bool :=
+  | v value -> match value_kind v value with
+    | 2  -> 0 < value_second v value
+    | 7  -> whole_settled v value
+    | 22 -> whole_settled v value
+    | 23 -> whole_settled v value
+    | 25 -> false
+    | 27 -> whole_settled v value
+    | 35 -> false
+    | 40 -> false
+    | _  -> true
+
+let whole_settled : bytes -> u32 -> bool :=
+  | v value -> match whole_state v value with
+    | 1 -> false
+    | 3 -> true
+    | 5 -> true
+    | _ -> (
+      let _ := put4 (v, plain_row value, 0);
+      false
+    )
+
+// Whether a value has no array, as the table tells.
+let lacks_arrays : bytes -> u32 -> bool :=
+  | v value -> state_arrays < whole_state v value
+
+// A value went into a place that a value holds. What the table says of such a holder
+// stands only if the new part has the strongest state. This comes after the write,
+// since one that is under way may still ask about the holder.
+let place_takes : bytes -> u32 -> u32 :=
+  | v value -> match parts_state v value state_settled with
+    | 5 -> 0
+    | _ -> forget_states v
+
+// A new round forgets every row. The last one there is needs the rows empty.
+let forget_states : bytes -> u32 :=
+  | v -> (
+    let _     := count_drop v;
+    let round := get4 (v, run_answers);
+    match true with
+      | _ when round = 0          -> 0
+      | _ when round < last_round -> renew_states v
+      | _ -> (
+        let _ := empty_rows v run_plain_base;
+        put4 (v, run_answers, round_step)
+      )
+  )
+
+let empty_rows : bytes -> u32 -> u32 :=
+  | v at -> match at = run_answers with
+    | true  -> 0
+    | false -> (
+      let _ := put4 (v, at, 0);
+      empty_rows v (at + 4)
+    )

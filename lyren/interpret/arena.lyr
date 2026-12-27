@@ -52,7 +52,7 @@ let run_value_limit       := 640000
 
 // The run filter has the fuel of 15 MiB, 75 billion records of B0, and stops once it
 // is spent. To read the largest unit and to write the largest trace take 5 billion of
-// them. A step of a plain call takes 35,500, and what takes longer counts as more
+// them. A step of a plain call takes 29,000, and what takes longer counts as more
 // steps. That is meant to end a run first, see Steps in README.md for what is left.
 let run_step_limit := 2000000
 
@@ -83,7 +83,7 @@ let run_open_node := 4094484
 
 let run_turns     := 4094488
 
-// A byte beside the kind of shared_turns: the products of the last step, see
+// A byte beside the kind of shared_turns: the products and sums of the last step, see
 // pass_product.
 let run_products         := 4094481
 
@@ -365,7 +365,8 @@ let run_declaration_shared : bytes -> u32 -> u32 :=
   | v index -> load_word v (run_declaration_row index + 12)
 
 let share_declaration : bytes -> u32 -> u32 -> u32 :=
-  | v index value -> store_word v (run_declaration_row index + 12) value
+  | v index value ->
+    store_word v (run_declaration_row index + 12) value
 
 // Declaration names hash into buckets, as the checker's do, so a lookup
 // compares spellings only within one chain.
@@ -641,7 +642,8 @@ let value_third : bytes -> u32 -> u32 :=
 // The entry point of a run is the declaration named main of the open module. Only a run
 // has one, so the shared words.lyr leaves this test to the evaluator.
 let main_name : bytes -> u32 -> bool :=
-  | b node -> match node_end b node - node_start b node with
+  | b node ->
+    match node_end b node - node_start b node with
       | 4 when name_module b node = 0 ->
         spelled_word b node 0 = packed 109 97 105 110
       | _                             -> false

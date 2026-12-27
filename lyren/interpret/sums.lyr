@@ -64,7 +64,8 @@ let collect_sum : bytes -> bytes -> u32 -> u32 :=
 // The declaration of the sum whose alternatives hold the constructor's,
 // from index i on, plus one, or zero.
 let sum_of : bytes -> bytes -> u32 -> u32 -> u32 :=
-  | b v constructor i -> match i = run_declaration_count v with
+  | b v constructor i ->
+    match i = run_declaration_count v with
       | true  -> 0
       | false -> (
         let at    := node_start b (run_declaration_value v constructor);
@@ -260,6 +261,12 @@ let names_option : bytes -> bytes -> u32 -> u32 -> bool :=
 // the name bound, if not zero, means the type argument, itself zero where
 // it is not known. Return whole.
 let sized_within : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b v written bound argument value whole ->
+    match holds_settled v value with
+      | true  -> whole
+      | false -> size_parts b v written bound argument value whole
+
+let size_parts : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b v written bound argument value whole -> (
     let ty := match written with
       | 0 -> 0
@@ -273,7 +280,6 @@ let sized_within : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
       | _ when run_halted v -> whole
       | _ when ty = 0       -> whole
       | _ when named        -> sized_within b v argument 0 0 value whole
-      | 2 when 0 < value_second v value -> whole
       | 2  -> sized_number v value (scalar_width b v ty) whole (node_start b ty)
       | 25 -> sized_number v value (scalar_width b v ty) whole (node_start b ty)
       | 7 when value_first v value = 0 -> whole
@@ -382,9 +388,37 @@ let constructed_by : bytes -> bytes -> u32 -> u32 -> bool :=
     | _  -> false
 
 // Whether a value holds a resource that was dropped already, as a view
-// does once the owner it was lent from has been consumed and dropped.
+// does once the owner it was lent from has been consumed and dropped. Each use of a view
+// asks this, so a value with parts keeps the answer no until something is dropped.
 let dropped_resource : bytes -> u32 -> bool :=
-  | v value -> holds_state v value resource_dropped
+  | v value -> match value_kind v value with
+    | 5  -> part_dropped v value
+    | 22 -> part_dropped v value
+    | 23 -> part_dropped v value
+    | 27 -> part_dropped v value
+    | _  -> holds_state v value resource_dropped
+
+let part_dropped : bytes -> u32 -> bool :=
+  | v value -> (
+    let row   := value / 16 % live_rows * 8 + run_live_base;
+    let drops := get4 (v, run_drops);
+    match true with
+      | _ when opposite (get4 (v, row) = value) -> walk_dropped v value row drops
+      | _ when get4 (v, row + 4) = drops        -> false
+      | _                                       -> walk_dropped v value row drops
+  )
+
+let walk_dropped : bytes -> u32 -> u32 -> u32 -> bool :=
+  | v value row drops -> (
+    let dropped := holds_state v value resource_dropped;
+    let kept    := match true with
+      | _ when dropped -> 0
+      | _ when get4 (v, run_answers) = 0 -> 0
+      | _                                -> value;
+    let _ := put4 (v, row, kept);
+    let _ := put4 (v, row + 4, drops);
+    dropped
+  )
 
 // Whether a value holds a resource of a top-level value, which every use lends.
 let kept_resource : bytes -> u32 -> bool :=
@@ -392,23 +426,30 @@ let kept_resource : bytes -> u32 -> bool :=
 
 let holds_state : bytes -> u32 -> u32 -> bool :=
   | v value state -> match value_kind v value with
-    | 5 when bears_resource v value -> match value_third v value = no_resource with
-      | false -> resource_state v (value_third v value) = state
-      | true  -> field_holds_state v (value_first v (value_second v value)) state
-    | 7  -> holds_state v (value_first v value) state
-    | 13 -> holds_state v (value_first v value) state
-    | 27 when owns_elements v value -> elements_state v value 0 state
-    | 29 -> resource_state v (value_third v value) = state
-    | 35 -> resource_state v (value_third v value) = state
-    | _ when value_kind v value - value_strong < 2 -> match value_first v value with
-      | 0 -> state = resource_dropped
-      | _ -> resource_state v (value_third v value) = state
-    | 22 when node_closed v value -> state = resource_dropped
-    | 22 -> holds_state v (value_second v value) state
+    | 22 when 255 < load_word v value -> match node_closed v value with
+      | true  -> state = resource_dropped
+      | false -> holds_state v (value_second v value) state
+    | 22 -> holds_state v (value_second v (pass_product v value)) state
+    | 23 when holds_plain v value -> false
     | 23 -> match holds_state v (value_first v value) state with
       | true  -> true
       | false -> holds_state v (value_second v (pass_product v value)) state
-    | _  -> false
+    | 29 -> resource_state v (value_third v value) = state
+    | 35 -> resource_state v (value_third v value) = state
+    | 62 -> handle_state v value state
+    | 63 -> handle_state v value state
+    | 7  -> holds_state v (value_first v value) state
+    | 13 -> holds_state v (value_first v value) state
+    | 27 when owns_elements v value -> elements_state v value 0 state
+    | 5 when bears_resource v value -> match value_third v value = no_resource with
+      | false -> resource_state v (value_third v value) = state
+      | true  -> field_holds_state v (value_first v (value_second v value)) state
+    | _                             -> false
+
+let handle_state : bytes -> u32 -> u32 -> bool :=
+  | v handle state -> match value_first v handle with
+    | 0 -> state = resource_dropped
+    | _ -> resource_state v (value_third v handle) = state
 
 let field_holds_state : bytes -> u32 -> u32 -> bool :=
   | v field state -> match field with
@@ -427,10 +468,11 @@ let elements_state : bytes -> u32 -> u32 -> u32 -> bool :=
         | false -> elements_state v array (i + 1) state
     )
 
-// Give back a product that a walk of a whole value passes. Every eighth of them takes a
-// step, so a run that passes large values on meets its limit on steps before the native
-// fuel ends. The places of the products do not tell how many there are, since one can
-// stand in many places of a value.
+// Give back a product that a walk of a whole value passes, or a sum that holds_state
+// does, which costs more for each. Every eighth of them takes a step, so a run that
+// passes large values on meets its limit on steps before the native fuel ends. The
+// places of the products do not tell how many there are, since one can stand in many
+// places of a value.
 let pass_product : bytes -> u32 -> u32 :=
   | v product -> (
     let passed := get (v, run_products) % 8 + 1;

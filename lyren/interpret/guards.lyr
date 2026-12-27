@@ -154,7 +154,8 @@ let bind_view : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
     | _                                 -> bind_value v binder value held_view at
 
 let holds_boolean : bytes -> u32 -> u32 -> bool :=
-  | v value truth -> match value_kind v value = value_bool with
+  | v value truth ->
+    match value_kind v value = value_bool with
       | true  -> value_first v value = truth
       | false -> false
 
@@ -186,59 +187,43 @@ let pattern_head : bytes -> u32 -> (u32, u32) :=
 // lends.
 let bind_arm : bytes -> bytes -> u32 -> u32 -> bool :=
   | b v node value -> (
-    let (head, argument) := pattern_head b node;
+    let form := arm_shape b v node;
+    let (head, argument) := kept_nodes b v node;
     let seen := lent_value v value;
-    let kind := value_kind v seen;
-    let word := pattern_word b head argument;
-    match word with
-      | _ when 0 < constructor_at b v head     -> match argument with
-        | _ when opposite (constructed_by b v head seen) -> false
-        | 0 -> true
-        | _ -> bind_arm b v argument (matched_part b v argument seen 8)
-      | _ when opens_nominal b v head argument ->
-        bind_arm b v argument (opened_part b v argument seen)
-      | _ when opens_linear b v head argument  -> bind_arm b v argument value
-      | 0 when lock_alternative b v head seen  -> matches_lock b v head argument seen
-      | _ when result_word word -> match holds_result b v head seen with
+    match form with
+      | 1  -> constructed_by b v head seen
+      | 2  -> match constructed_by b v head seen with
         | false -> false
         | true  -> bind_arm b v argument (matched_part b v argument seen 8)
-      | 1 -> match kind = value_some with
+      | 3  -> bind_arm b v argument (opened_part b v argument seen)
+      | 4  -> bind_arm b v argument value
+      | 5  -> match holds_result b v head seen with
+        | false -> false
+        | true  -> bind_arm b v argument (matched_part b v argument seen 8)
+      | 6  -> match value_kind v seen = value_some with
         | false -> false
         | true  -> bind_arm b v argument (matched_part b v argument seen 4)
-      | 2 -> kind = value_none
-      | 3 -> holds_boolean v seen 1
-      | 4 -> holds_boolean v seen 0
-      | _ when node_kind b head = tree_tuple -> (
+      | 7  -> value_kind v seen = value_none
+      | 8  -> holds_boolean v seen 1
+      | 9  -> holds_boolean v seen 0
+      | 10 -> (
         let _ := own_chain b v head seen;
-        match kind with
+        match value_kind v seen with
           | 23 -> bind_components b v (first_child b head) seen
           | _  -> bind_fields     b v (first_child b head) seen
       )
-      | _ when numeral_pattern b head -> matches_numeral b v head seen
-      | _ -> (
-        let _ := bind_view b v head value (node_start b head);
-        true
-      )
+      | 11 -> matches_numeral b v head seen
+      | 12 -> bind_head b v head value
+      | 14 -> match lock_alternative b v head seen with
+        | true  -> matches_lock b v head argument seen
+        | false -> bind_head b v head value
+      | _  -> true
   )
 
-// Whether the pattern of an arm that matched binds fields of a record, a product or a
-// constructor, under any somes, as (width := w), some (x, y) and leaf x do. Its
-// binders view the fields, so the subject stays with its hidden owner, which drops it
-// after the arm. Any other head with an argument opens a nominal type or a box, also
-// where a binder of the arm hides its name by now, as in box box.
-let fields_pattern : bytes -> bytes -> u32 -> bool :=
-  | b v node -> (
-    let (head, argument) := pattern_head b node;
-    match true with
-      | _ when node_kind b head = tree_tuple -> true
-      | _ when 0 < constructor_at b v head   -> true
-      | _ when argument = 0 -> false
-      | _ when opens_nominal b v head argument  -> true
-      | _ when linear_word b head               -> false
-      | _ when word_code b head = 1             -> fields_pattern b v argument
-      | _ when lock_case b head = lock_poisoned -> fields_pattern b v argument
-      | _ when result_word (word_code b head)   -> fields_pattern b v argument
-      | _                                       -> true
+let bind_head : bytes -> bytes -> u32 -> u32 -> bool :=
+  | b v head value -> (
+    let _ := bind_view b v head value (node_start b head);
+    true
   )
 
 // Evaluate the guard once and record its entry. Its loans end with it.
@@ -266,7 +251,7 @@ let commit_arm : bytes -> u32 -> u32 -> bool -> u32 -> u32 :=
 let enter_arm : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> bool -> u32 :=
   | b v clause mark hidden last open guarded -> (
     let at     := node_start b clause;
-    let fields := fields_pattern b v (first_child b clause);
+    let fields := shows_fields b v (first_child b clause);
     let _      := commit_arm v mark hidden fields at;
     let _      := match guarded with
       | true  -> observe v event_arm (arm_name b clause) 0 at
@@ -292,7 +277,8 @@ let end_arm : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
 // discards the views, never their values, and tries the next arm.
 let try_arms :
   bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> bool -> u32 :=
-  | b v clause subject hidden last open at guarded -> match clause with
+  | b v clause subject hidden last open at guarded ->
+    match clause with
       | 0 -> broken v broken_uncovered at
       | _ -> (
         let mark    := run_binding_count v;

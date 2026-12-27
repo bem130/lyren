@@ -42,7 +42,8 @@ let plain_product : bytes -> bytes -> u32 -> u32 :=
   )
 
 let label_component : bytes -> u32 -> u32 -> u32 :=
-  | v component label -> store_word v component (value_product + label * 256)
+  | v component label ->
+    store_word v component (value_product + label * 256)
 
 let label_written : bytes -> bytes -> u32 -> u32 -> u32 :=
   | b v component element -> match element with
@@ -78,7 +79,8 @@ let named_component : bytes -> bytes -> u32 -> u32 -> u32 :=
   )
 
 let given_component : bytes -> u32 -> u32 :=
-  | b element -> match node_kind b element = tree_assignment with
+  | b element ->
+    match node_kind b element = tree_assignment with
       | true  -> next_sibling b (first_child b element)
       | false -> element
 
@@ -139,7 +141,8 @@ let declares_nominal : bytes -> bytes -> u32 -> bool :=
 // Whether a declaration is a labeled product, as in let p := (x := u8 1,). A field of a
 // record states its type.
 let labeled_constant : bytes -> bytes -> u32 -> bool :=
-  | b v index -> all_assigned b (declared_fields b (run_declaration_value v index))
+  | b v index ->
+    all_assigned b (declared_fields b (run_declaration_value v index))
 
 // Whether there is a component and each one is x := e.
 let all_assigned : bytes -> u32 -> bool :=
@@ -231,38 +234,43 @@ let bind_fields : bytes -> bytes -> u32 -> u32 -> bool :=
 // what it owns in reverse order. All of them take over what they view once
 // the clause is taken, see take_parts. Three inputs count as a step.
 let name_inputs : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b v pattern index mark -> match pattern with
-    | 0 -> 0
-    | _ when braced b pattern ->
-      name_inputs b v (next_sibling b pattern) index mark
-    | _ -> (
-      let at := node_start b pattern;
-      let (inner, _) := pattern_head b pattern;
-      let head := match usage_node b pattern with
-        | 0 -> inner
-        | _ -> written_name b pattern;
-      let value := written_as b v (input_type b pattern)
-        (run_binding_value v index);
-      let place := match true with
-        | _ when run_binding_count v = mark -> index
-        | _                                 -> bind_value v 0 value held_view at;
-      let _ := match node_kind b head with
-        | 9 -> match bind_components b v (first_child b head) value with
-          | true  -> 0
-          | false -> lacking v lacking_expression at
-        | 1 when opposite (wildcard b head) ->
-          put4 (v, run_binding_row place, head)
-        | _                                 -> 0;
-      let _ := match (mark - index) % 3 with
-        | 0 -> take_steps v 1
-        | _ -> 0;
-      name_inputs b v (next_sibling b pattern) (index + 1) mark
-    )
+  | b v pattern index mark -> (
+    let shape := match pattern with
+      | 0 -> 0
+      | _ -> input_shape b v pattern;
+    match shape with
+      | 0  -> 0
+      | 35 -> name_inputs b v (next_sibling b pattern) index mark
+      | _  -> (
+        let given := run_binding_value v index;
+        let value := match holds_settled v given with
+          | true  -> given
+          | false -> (
+            let (_, ty) := head_type b v pattern;
+            written_as b v ty given
+          );
+        let place := match run_binding_count v = mark with
+          | true  -> index
+          | false -> bind_value v 0 value held_view (node_start b pattern);
+        let (head, _) := kept_nodes b v pattern;
+        let _ := match shape / 16 with
+          | 1 -> put4 (v, run_binding_row place, head)
+          | 3 -> match bind_components b v (first_child b head) value with
+            | true  -> 0
+            | false -> lacking v lacking_expression (node_start b pattern)
+          | _ -> 0;
+        let _ := match (mark - index) % 3 with
+          | 0 -> take_steps v 1
+          | _ -> 0;
+        name_inputs b v (next_sibling b pattern) (index + 1) mark
+      )
+  )
 
 // Give the numbers in a product the scalars that its type writes from the
 // component at written on, see sized_within, and return whole.
 let sized_components : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b v written bound argument component whole -> match written with
+  | b v written bound argument component whole ->
+    match written with
       | 0 -> whole
       | _ when component = 0 -> whole
       | _ -> (

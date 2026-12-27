@@ -45,6 +45,12 @@
 {"id": "query_budget", "neighbor": "call_budget", "expect": {"status": "accepted", "run": "limit"}}
 {"id": "walk_budget", "neighbor": "call_budget", "expect": {"status": "accepted", "run": "limit"}}
 {"id": "walk_within", "neighbor": "walk_budget", "expect": {"status": "accepted", "run": "completed"}}
+{"id": "walk_once", "neighbor": "walk_budget", "expect": {"status": "accepted", "run": "completed", "drops": "-", "value": "7"}}
+{"id": "walk_lent", "neighbor": "walk_budget", "expect": {"status": "accepted", "run": "completed", "value": "7"}}
+{"id": "kept_states", "neighbor": "walk_once", "expect": {"status": "accepted", "run": "completed", "value": "((1, 71, 1, 301), 300, 0, 5)"}}
+{"id": "kept_rounds", "neighbor": "kept_states", "expect": {"status": "accepted", "run": "completed", "value": "1270"}}
+{"id": "kept_fields", "neighbor": "kept_states", "expect": {"status": "accepted", "run": "completed", "value": "(15042312, 1322, 2403, 514)"}}
+{"id": "kept_shapes", "neighbor": "kept_states", "expect": {"status": "accepted", "run": "completed", "value": "(3003, 40004, 7070, 11030, 9, 80008)"}}
 {"id": "trace_budget", "neighbor": "call_budget", "expect": {"status": "accepted", "run": "limit"}}
 {"id": "cell_writes", "neighbor": "walk_within", "expect": {"status": "accepted", "run": "completed"}}
 {"id": "cell_write_budget", "neighbor": "cell_writes", "expect": {"status": "accepted", "run": "limit"}}
@@ -119,6 +125,8 @@
 {"id": "letter_apart", "neighbor": "letter_lend", "expect": {"status": "accepted", "run": "completed", "drops": "sink,own", "value": "11"}}
 {"id": "letter_partial", "neighbor": "letter_lend", "expect": {"status": "accepted", "run": "completed", "drops": "own", "value": "16"}}
 {"id": "letter_dangling", "neighbor": "loan_temporary", "expect": {"status": "rejected", "run": "invalid"}}
+{"id": "dropped_later", "neighbor": "letter_dangling", "expect": {"status": "rejected", "run": "invalid"}}
+{"id": "dropped_count", "neighbor": "dropped_later", "expect": {"status": "rejected", "run": "invalid"}}
 {"id": "letter_clause", "neighbor": "capture_lend", "expect": {"status": "accepted", "run": "completed", "drops": "own,main", "value": "15"}}
 {"id": "letter_held", "neighbor": "letter_clause", "expect": {"status": "accepted", "run": "completed", "drops": "own,own,run,nested", "value": "34"}}
 {"id": "shown_part", "neighbor": "letter_held", "expect": {"status": "accepted", "run": "completed", "drops": "main,main", "value": "4"}}
@@ -239,7 +247,8 @@
 {"id": "bound_fields", "neighbor": "record_failure", "expect": {"status": "accepted", "run": "completed", "drops": "-", "value": "1"}}
 {"id": "input_fields", "neighbor": "bound_fields", "expect": {"status": "accepted", "run": "completed", "drops": "-", "value": "1"}}
 {"id": "bound_numeral", "neighbor": "bound_width", "expect": {"status": "accepted", "run": "completed", "value": "11"}}
-{"id": "bound_budget", "neighbor": "call_budget", "expect": {"status": "accepted", "run": "limit"}}
+{"id": "bound_budget", "neighbor": "bound_moved", "expect": {"status": "accepted", "run": "completed", "drops": "-", "value": "3"}}
+{"id": "bound_moved", "neighbor": "call_budget", "expect": {"status": "accepted", "run": "limit"}}
 {"id": "wide_bits", "neighbor": "bits_widths", "expect": {"status": "accepted", "run": "completed", "logs": "7263180405948354784:36816818102089809905:29553637696141455121:11183119052745641742:32886095789791641600:2993080892,4019149009694549159113743074479079424:164822648641883915325409200966738104729:160803499632189366166295457892259025305:-153398933798640870006262453894521589777:106983545440568351492627571317695053824,11081703941189226012123279280871052255404933369322405747112488072814627489858:70549318105756697332145583761659667971851952060747927832211516302840983699199:59467614164567471320022304480788615716447018691425522085099028230026356209341:45356305297073241393628251114235525411647235000408058065941313846028027848460:88085992901312755104620178480442256772362068903519698486994205070842885308416:48194119076648957176107300672", "value": "0"}}
 {"id": "wide_sums", "neighbor": "wide_bits", "expect": {"status": "accepted", "run": "completed", "logs": "-8992048864337697811:-264441296910244143:-14576241407189820238:18446744073709551615:1,260653736528571309584031801583129406075:173928450428822075552820825461794442009:144692820114318331038188430544262044586:260653736528571309584031801583129406075:0,-8076564411162963621510578166324392367460973281479106227272145618507489900923:-41245828934168846428127628007440714241694651995657578433812251154263564263711:54728017026649612760498774894108317873853282582918858136616218992383324086230:-8076564411162963621510578166324392367460973281479106227272145618507489900923:1,1169119070052349984325324388:1168513447944364178834504092:353930483311334105582708082450638666056427465707520:1169119070052349984325324388:0", "value": "0"}}
 {"id": "wide_mixed", "neighbor": "wide_sums", "expect": {"status": "accepted", "run": "completed", "value": "7"}}

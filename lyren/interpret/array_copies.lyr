@@ -159,12 +159,14 @@ let bind_subject : bytes -> u32 -> u32 -> u32 :=
 // The names of an arm for the fields of a subject take what they own, or copy what a
 // lent element shows.
 let take_named : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | v mark hidden at -> match run_binding_state v hidden = held_view with
+  | v mark hidden at ->
+    match run_binding_state v hidden = held_view with
       | true  -> copy_shown v mark hidden at
       | false -> take_parts v mark hidden at
 
 let copy_shown : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | v mark hidden at -> match get (v, run_binding_row hidden + 9) = 3 with
+  | v mark hidden at ->
+    match get (v, run_binding_row hidden + 9) = 3 with
       | true  -> copy_names v mark at
       | false -> 0
 
@@ -212,11 +214,15 @@ let has_one_holder : bytes -> u32 -> bool :=
 let holds_array : bytes -> u32 -> bool :=
   | v value -> match value_kind v value with
     | _ when run_halted v -> false
-    | 0  -> false
-    | 5  -> holds_array v (value_second v value)
-    | 7  -> holds_array v (value_first  v value)
+    | 0 -> false
+    | 5 when lacks_arrays v value -> false
+    | 5 -> holds_array v (value_second v value)
+    | 7 when lacks_arrays v value -> false
+    | 7  -> holds_array v (value_first v value)
     | 14 -> links_arrays v (value_first v value)
+    | 22 when lacks_arrays v value -> false
     | 22 -> holds_array v (value_second v value)
+    | 23 when lacks_arrays v value -> false
     | 23 -> links_arrays v value
     | _ when whole_array v value -> opposite (array_loan v value)
     | _                          -> false
@@ -301,6 +307,7 @@ let put_owning : bytes -> u32 -> u32 -> u32 -> u32 :=
       | false -> (
         let _ := begin_owning v own;
         let _ := swap_rows v array own 0;
+        let _ := forget_states v;
         let _ := check_height v (value_second v (value_first v array)) own at;
         own
       )

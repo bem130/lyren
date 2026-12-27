@@ -158,8 +158,14 @@ Each case changes one thing next to a row or another case.
 | [call_budget](cases/call_budget.lyr) | call_values | 533,332 calls end with `limit 6` while native fuel is left, instead of stopping without a line. |
 | [capture_budget](cases/capture_budget.lyr) | call_budget | Placing ten owned captures by their first uses in a long body, a hundred times, spends the steps: `limit 6` where the clause value starts, with no owner left half moved. |
 | [query_budget](cases/query_budget.lyr) | call_budget | 4,096 queries of a nested record end with `limit 6`, since a query takes a step for each step of its walk. |
-| [walk_budget](cases/walk_budget.lyr) | call_budget | Passing a tree of 127 nodes on in each of 100,000 turns ends with `limit 6`. The walks of the tree took no steps before and spent the native fuel. |
-| [walk_within](cases/walk_within.lyr) | walk_budget | 1,000 such turns give their value. |
+| [walk_budget](cases/walk_budget.lyr) | call_budget | Lending a tree of 127 nodes on in each of 100,000 turns, which each drop a box, ends with `limit 6`. The walks of the tree took too few steps before and spent the native fuel. |
+| [walk_within](cases/walk_within.lyr) | walk_budget | A hundred such turns give their value. |
+| [walk_once](cases/walk_once.lyr) | walk_budget | 100,000 turns that pass a tree on which owns nothing give their value, since the run [walks it once](../../../lyren/interpret/README.md#what-a-run-keeps). |
+| [walk_lent](cases/walk_lent.lyr) | walk_budget | So do 100,000 turns that lend a tree of boxes on and drop nothing. |
+| [kept_states](cases/kept_states.lyr) | walk_once | A write puts an owner into a record that had none, or takes it out, and the next use of the record sees it, also after 300 writes of an array. |
+| [kept_rounds](cases/kept_rounds.lyr) | kept_states | A record gets a box, and its frame drops it after 252 to 256 writes of an array, though the run numbers its rounds from 1 to 255. |
+| [kept_fields](cases/kept_fields.lyr) | kept_states | One selection reads records of three literals and a temporary. |
+| [kept_shapes](cases/kept_shapes.lyr) | kept_states | One match, input and name take plain values and owners in turn. |
 | [trace_budget](cases/trace_budget.lyr) | call_budget | A loop with a guard and a push in each turn ends with `limit 6`. The steps left fuel for the run but not for its trace of 10 MB, and the run printed nothing. |
 | [cell_writes](cases/cell_writes.lyr) | walk_within | 40,000 writes of a cell give the last value, where the evaluator had no memory left after 16,450 and printed nothing. |
 | [cell_write_budget](cases/cell_write_budget.lyr) | cell_writes | 200,000 end with `limit 6`. |
@@ -236,6 +242,8 @@ Each case changes one thing next to a row or another case.
 | [letter_apart](cases/letter_apart.lyr) | letter_lend | Of two letters only one stands for a loan, so the call lends one handle and takes the other: `value 11`. Before: `invalid 1`. |
 | [letter_partial](cases/letter_partial.lyr) | letter_lend | A partial application keeps which of its inputs lend, also as an argument of `compose` or `flip`: `value 16`. Before: `invalid 1`. |
 | [letter_dangling](cases/letter_dangling.lyr) | loan_temporary | A returned loan for a letter outlives its handle: `invalid 5` at its next use. The checker rejects it. |
+| [dropped_later](cases/dropped_later.lyr) | letter_dangling | A loan of a pair is used before the pair is dropped and after it. Only the later use is `invalid 5`. |
+| [dropped_count](cases/dropped_count.lyr) | dropped_later | So it is for a pair of `rc` handles while another handle keeps the payload. |
 | [letter_clause](cases/letter_clause.lyr) | capture_lend | Two clause values lend `h` to a letter, so they keep a view: `value 15`. Before: `invalid 1`. |
 | [letter_held](cases/letter_held.lyr) | letter_clause | They lend it too when their maker holds the function and the loan in captures, lends a temporary, or gives the function some arguments: `value 34`. Before: `invalid 1`. |
 | [shown_part](cases/shown_part.lyr) | letter_held | A pattern that looks through a loan names the box in a list and takes nothing, so `main` drops both boxes. |
@@ -372,7 +380,8 @@ Each case changes one thing next to a row or another case.
 | [bound_fields](cases/bound_fields.lyr) | record_failure | In `size (width := 7, height := width)` the second field reads the local `width`: 1. |
 | [input_fields](cases/input_fields.lyr) | bound_fields | Nor does a field hide an input of its name: 1. Before: 7. |
 | [bound_numeral](cases/bound_numeral.lyr) | bound_width | Numeral patterns test a local octet that wrapped to 0, and a later local takes its name: 1 + 10. |
-| [bound_budget](cases/bound_budget.lyr) | call_budget | 64 locals read 5,120 times end with `limit 6`. |
+| [bound_budget](cases/bound_budget.lyr) | bound_moved | A function with 64 locals reads the first of them 80 times, and 2,000 calls of it give their value, since a read finds its local where it stood in the last call. |
+| [bound_moved](cases/bound_moved.lyr) | call_budget | Where the locals stand elsewhere in every other call, each read looks through them, and 2,400 calls end with `limit 6`. |
 | [box_full](cases/box_full.lyr) | argument_failure | A full arena fails with `oom` and never falls back to the heap. The payload drops, then the box still held. |
 | [box_payload_failure](cases/box_payload_failure.lyr) | box_full | The payload of `box.init` fails after the reservation, so no second box exists. |
 | [box_caller_arena](cases/box_caller_arena.lyr) | box_full | A function allocates in an arena that its caller owns, and the box drops before the arena ends. |

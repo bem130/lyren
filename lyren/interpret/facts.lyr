@@ -4,9 +4,11 @@
 //
 // Each node has two words, zero until something asks. The first holds the index of the
 // declaration that a name denotes, plus two, or 1 for none, and fact_width times the
-// scalar of a type or of an operand, plus one. The second holds the node that binds a
-// name, or fact_unbound for one that the running frame does not bind, for a numeral its
-// value and for the head of a pattern the constructor that it names, plus one.
+// scalar of a type or of an operand, plus one. The second holds for a name the node
+// that binds it plus fact_place times the distance of that binding from the first one
+// of the frame, or fact_unbound for a name that the running frame does not bind. For a
+// numeral it holds its value, for the head of a pattern the constructor that it names,
+// plus one, and for a call its form, see calls.lyr.
 let env.core.bool.(false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
@@ -14,6 +16,9 @@ let env.s0.mem.(bytes)
 let fact_width   := 2048
 
 let fact_unbound := 1
+
+// More than the place of any node.
+let fact_place := 1048576
 
 let fact_row : u32 -> u32 :=
   | node -> (node - syntax_node_base) / 5 * 2 + run_fact_base
@@ -87,26 +92,40 @@ let keep_width : bytes -> u32 -> u32 -> u32 :=
 
 // The binding of a name that the running frame evaluates, plus one, or zero. One node
 // binds the name whenever this use of it runs, unless both sides of a | in a pattern
-// bind it, so a search compares nodes first, and spellings only when that fails.
+// bind it, and it stands as far from the first binding of its frame each time but
+// for a few. So this looks there first, then for the node and at last for the spelling.
 let local_use : bytes -> bytes -> u32 -> u32 :=
   | b v name -> (
     let row   := fact_row name + 4;
     let known := load_word v row;
-    let count := run_binding_count v;
-    let found := match known with
-      | 0 -> 0
-      | _ -> bound_by v known count;
-    match true with
-      | _ when known = fact_unbound -> 0
-      | _ when 0 < found            -> found
+    match known with
+      | 0 -> search_local b v name row 0
+      | 1 -> 0
       | _ -> (
-        let index := lookup_binding b v name count;
-        let binds := match index with
-          | 0 -> fact_unbound
-          | _ -> run_binding_name v (index - 1);
-        let _ := store_word v row binds;
-        index
+        let index  := known / fact_place + load_word v 20;
+        let binder := match index < run_binding_count v with
+          | true  -> run_binding_name v index
+          | false -> 0;
+        match binder = known % fact_place with
+          | true  -> index + 1
+          | false -> search_local b v name row (known % fact_place)
       )
+  )
+
+let search_local : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b v name row binder -> (
+    let count := run_binding_count v;
+    let found := match binder with
+      | 0 -> 0
+      | _ -> bound_by v binder count;
+    let index := match found with
+      | 0 -> lookup_binding b v name count
+      | _ -> found;
+    let _ := match index with
+      | 0 -> store_word v row fact_unbound
+      | _ -> store_word v row (run_binding_name v (index - 1)
+        + (index - 1 - load_word v 20) * fact_place);
+    index
   )
 
 // The newest binding of the running frame below i whose name is this node, plus one, or

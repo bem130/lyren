@@ -83,9 +83,10 @@ let drops_nothing : bytes -> u32 -> u32 -> bool :=
         | _ when get (v, row + 9) = 1 -> false
         | 2 -> drops_nothing v (i + 1) base
         | 3 -> drops_nothing v (i + 1) base
-        | _ when run_binding_state v i = held_pending -> false
-        | _ when unshareable v held_owner value       -> false
-        | _                                           -> drops_nothing v (i + 1) base
+        | 6 -> false
+        | _ when rests_plain v value            -> drops_nothing v (i + 1) base
+        | _ when unshareable v held_owner value -> false
+        | _                                     -> drops_nothing v (i + 1) base
     )
 
 // Leave the clause to the frame that runs the body: run_body runs it once
@@ -160,7 +161,8 @@ let run_body : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> (u32,
 
 // Remember for request T where the body of a clause that runs starts, see main.lyr.
 let begin_body : bytes -> bytes -> u32 -> u32 :=
-  | b v body -> put (v, run_begun_base + node_start b body, 1)
+  | b v body ->
+    put (v, run_begun_base + node_start b body, 1)
 
 // A written type that a frame met holds its node and the next one.
 let value_written := 49

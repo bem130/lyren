@@ -6,7 +6,7 @@
 // a loan for an input that the letter types itself.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
-let env.s0.mem.(bytes)
+let env.s0.mem.(bytes, get, put)
 
 // An input typed ref t or mut t lends its argument. So does x @ 0, which leaves an
 // owner to the caller. Any other input takes it. Every call asks this for each argument
@@ -37,15 +37,31 @@ let type_mode : bytes -> u32 -> u32 :=
 // begin at first and whose arguments so far are bound from base on. Nothing
 // shows a letter to the first argument.
 let argument_mode : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b v first base pattern -> match true with
-    | _ when input_mode b pattern = take_loan -> take_loan
-    | _ when run_binding_count v = base       -> take_consume
-    | _ -> (
-      let letter := letter_written b v (input_type b pattern);
-      match letter_lent b v letter first base with
-        | true  -> take_loan
-        | false -> take_consume
-    )
+  | b v first base pattern -> (
+    let takes := input_shape b v pattern / 4 % 4;
+    match takes with
+      | 0 -> take_loan
+      | _ when run_binding_count v = base -> take_consume
+      | 2 -> take_consume
+      | _ -> (
+        let letter := letter_written b v (input_type b pattern);
+        let _      := match takes with
+          | 3 -> 0
+          | _ -> keep_letter v pattern letter;
+        match letter_lent b v letter first base with
+          | true  -> take_loan
+          | false -> take_consume
+      )
+  )
+
+let keep_letter : bytes -> u32 -> u32 -> u32 :=
+  | v pattern letter -> (
+    let takes := match letter with
+      | 0 -> takes_whole
+      | _ -> takes_letter;
+    let row := shape_row pattern;
+    put (v, row, get (v, row) + (takes - takes_unasked) * 4)
+  )
 
 // Whether an argument bound from index on, for the inputs from input on,
 // shows that the letter stands for a loan. The search takes a step for each
@@ -99,7 +115,8 @@ let lends_at : bytes -> bytes -> u32 -> u32 -> bool :=
     | _  -> false
 
 let clause_lends : bytes -> u32 -> u32 -> bool :=
-  | b clause k -> use_of b (input_at b (first_input b clause) k) = 1
+  | b clause k ->
+    use_of b (input_at b (first_input b clause) k) = 1
 
 // The binary digit of digits at position k, the lowest at zero.
 let digit_at : u32 -> u32 -> u32 :=
@@ -237,7 +254,8 @@ let held_value : bytes -> bytes -> u32 -> u32 :=
 // Whether a pattern of the body binds the name before a use of it. None does
 // when the body spells it there first, which spares the scan of the patterns.
 let bound_in_body : bytes -> bytes -> u32 -> u32 -> bool :=
-  | b v name node -> match first_use b v node name = node_start b name with
+  | b v name node ->
+    match first_use b v node name = node_start b name with
       | true  -> false
       | false -> pattern_spells b v node name syntax_node_base
 

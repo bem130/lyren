@@ -48,27 +48,6 @@ let evaluate_node : bytes -> bytes -> u32 -> u32 -> u32 :=
     | 31 -> propagate b v node
     | _  -> lacking v lacking_expression (node_start b node)
 
-// A selection is the postfix await of a future, an operation on a cell, another
-// operation of the prelude or the field of a record, see project_field.
-let evaluate_select : bytes -> bytes -> u32 -> u32 -> u32 :=
-  | b v node how -> (
-    let atom  := first_child b node;
-    let at    := node_start b node;
-    let label := next_sibling b atom;
-    match true with
-      | _ when word_code b label = word_await ->
-        await_value b v atom (open_node v node) at
-      | _ when names_contents b v atom     ->
-        new_value v value_prelude word_set atom 0 at
-      | _ when names_init b v atom label   -> plain_value v value_prelude word_init at
-      | _ when names_member b v atom label ->
-        plain_value v value_prelude (word_code b label) at
-      | _ when names_text b v atom ->
-        new_value v value_prelude word_text atom 0 at
-      | _ when load_word v (scalar_row node) = 2 -> release_field b v atom label at
-      | _                                        -> project_field b v atom label how at
-  )
-
 // Search the frame from the innermost binding. A hidden binding has no
 // name, so no lookup finds it. Every eighth place of the stack that the
 // search passes takes a step, since a sequence may bind hundreds of locals.
@@ -107,12 +86,29 @@ let names_constant : bytes -> bytes -> u32 -> bool :=
       | _ -> opposite (node_kind b value = tree_alternative)
   )
 
-// A consuming use of an owner moves a resource out of it, unless a loan
-// of it is pending for a call that has not started, as in
-// measure stream (close stream): that loan lasts as long as its call, so
-// the move conflicts with it, invalid 6 there. A view, and the input of a
-// lent temporary, only lend it: such a use gives a loan of it.
+// A consuming use of an owner moves a resource out of it, unless a loan of it is
+// pending for a call that has not started, as in measure stream (close stream): that
+// loan lasts as long as its call, so the move conflicts with it, invalid 6 there. A
+// view, and the input of a lent temporary, only lend it: such a use gives a loan of it.
+//
+// Most values hold nothing that could move. A place in any state but that of a moved
+// one gives such a value as it is, unless a loan can write it. An update marks such a
+// place in the byte behind its state, and a unit with pointers follows each use.
 let take_binding : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b v index how at -> (
+    let state := load_word v (run_binding_row index + 8);
+    let value := run_binding_value v index;
+    let rests := match state with
+      | 3                -> false
+      | _ when 6 < state -> false
+      | _ when run_marked v mark_pointers -> false
+      | _                                 -> rests_plain v value;
+    match rests with
+      | true  -> value
+      | false -> take_held b v index how at
+  )
+
+let take_held : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
   | b v index how at -> (
     let value := run_binding_value v index;
     let moves := match how = take_consume with
@@ -204,13 +200,15 @@ let made_declared : bytes -> bytes -> u32 -> u32 -> u32 :=
 // for | () : u8 -> 200. A value that carries a scalar keeps it. The scalar
 // goes into the record, as sized writes it, so a call takes no new record.
 let written_as : bytes -> bytes -> u32 -> u32 -> u32 :=
-  | b v written result -> (
-    let width := scalar_width b v written;
-    match true with
-      | _ when width = 0 -> sized_within b v written 0 0 result result
-      | _ when opposite (unsettled_number v result) -> result
-      | _ -> settled v result width (node_start b written)
-  )
+  | b v written result -> match holds_settled v result with
+    | true  -> result
+    | false -> (
+      let width := scalar_width b v written;
+      match true with
+        | _ when width = 0 -> size_parts b v written 0 0 result result
+        | _ when opposite (unsettled_number v result) -> result
+        | _ -> settled v result width (node_start b written)
+    )
 
 // A declaration's function, constructor or top-level value is made at its
 // first use, and every later use shares it, so reading a top-level value
@@ -325,15 +323,26 @@ let inside_parentheses : bytes -> u32 -> u32 :=
 // owns, so its frame drops it, even when its input lends it.
 let argument_state : bytes -> bytes -> u32 -> u32 -> u32 :=
   | b v argument mode -> match true with
-    | _ when opposite (mode = take_loan)              -> held_owner
-    | _ when lent_place b v (read_place b v argument) -> held_pending
-    | _                                               -> held_lent
+    | _ when opposite (mode = take_loan) -> held_owner
+    | _ when lent_there b v argument     -> held_pending
+    | _                                  -> held_lent
+
+let lent_there : bytes -> bytes -> u32 -> bool :=
+  | b v argument -> (
+    let known := kept_answer v argument lends_place_of;
+    match known with
+      | 0 -> keep_answer v argument lends_place_of
+        (lent_place b v (read_place b v argument))
+      | 1 -> false
+      | _ -> true
+  )
 
 let lent_place : bytes -> bytes -> u32 -> bool :=
   | b v target -> match true with
     | _ when opposite (node_kind b target = tree_name) -> stays_put b v target
-    | _ when local_place b v target -> true
-    | _                             -> names_constant b v target
+    | _ when 0 < local_use b v target -> true
+    | _ when 0 < lookup_capture b v target (load_word v 64) -> true
+    | _                                                     -> names_constant b v target
 
 // A loan given as an argument or a subject binds as a view of what it
 // lends, which must still live.
@@ -358,11 +367,12 @@ let braced : bytes -> u32 -> bool :=
 // argument and the first argument left without an input, or zero for
 // either. An argument that halts stops the rest.
 let pass_arguments : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> (u32, u32) :=
-  | b v first base pattern argument -> match true with
+  | b v first base pattern argument ->
+    match true with
       | _ when pattern = 0 -> (0, argument)
-      | _ when braced b pattern ->
+      | _ when input_shape b v pattern = braced_shape ->
         pass_arguments b v first base (next_sibling b pattern) argument
-      | _ when argument = 0     -> (pattern, 0)
+      | _ when argument = 0 -> (pattern, 0)
       | _ -> (
         let mode  := argument_mode b v first base pattern;
         let state := argument_state b v argument mode;

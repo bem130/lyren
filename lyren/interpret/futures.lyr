@@ -3,7 +3,7 @@
 // joins.lyr runs.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
-let env.s0.mem.(bytes, put)
+let env.s0.mem.(bytes, get, put)
 
 // A scope holds its product of futures, or unit, the prelude word that made it
 // and the height of the product.
@@ -18,7 +18,8 @@ let scope_value : bytes -> u32 -> u32 -> u32 -> u32 :=
     | false -> new_value v value_scope children word (value_height v children) at
 
 let await_value : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b v atom open at -> run_future b v (evaluate b v atom take_consume) open at
+  | b v atom open at ->
+    run_future b v (evaluate b v atom take_consume) open at
 
 // A scope may hold another one, so it takes a level of its own.
 let run_future : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
@@ -45,7 +46,8 @@ let run_retained : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
 // Make a clause value or a future with its captures, unless its body
 // names an owner of a resource or a future of its surroundings.
 let made_with_captures : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b v kind node at -> match names_owned b v node (load_word v 20) with
+  | b v kind node at ->
+    match names_owned b v node (load_word v 20) with
       | true  -> lacking v lacking_capture at
       | false -> (
         let outer    := load_word v 64;
@@ -120,3 +122,7 @@ let awaits_loan : bytes -> bytes -> u32 -> u32 -> bool :=
     | 52 -> pause_keeps b v held value
     | 55 -> slots_keep b v held value
     | _  -> false
+
+// Whether a future has run, as .await marks it in its record.
+let future_ran : bytes -> u32 -> bool :=
+  | v future -> get (v, future + 1) = 1

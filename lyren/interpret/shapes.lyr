@@ -1,0 +1,251 @@
+// What the patterns of a unit say. An arm or a call asks for the head of a pattern, for
+// what that head names and for how an input takes its argument. The source alone
+// decides all of that, since the same names stand around a pattern each time, so the
+// first use finds it and every later one reads it.
+//
+// A byte for each node holds the answers. One below 64 is the pattern of an arm: its
+// form plus arm_forms times the answer of fields_pattern. From shape_inputs on it is an
+// input, and from shape_places on an expression. For a pattern that is no name or
+// number itself, the second word of its fact row, see facts.lyr, holds the number of
+// the node of its head, times row_nodes, and that of its payload or of the type of the
+// input.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes, get, put)
+
+// The bytes stand behind the table of plain.lyr, 32,764 of them, since a tree has no
+// more nodes than that, see arena.lyr of the syntax. The first node has the row 18,556.
+let run_shape_base := 14577576
+
+let run_shape_end  := 14628896
+
+let arm_forms      := 16
+
+let shape_inputs   := 64
+
+let shape_places   := 128
+
+let row_nodes      := 65536
+
+let arm_constant   := 1
+
+let arm_carries    := 2
+
+let arm_nominal    := 3
+
+let arm_linear     := 4
+
+let arm_result     := 5
+
+let arm_some       := 6
+
+let arm_none       := 7
+
+let arm_true       := 8
+
+let arm_false      := 9
+
+let arm_parts      := 10
+
+let arm_numeral    := 11
+
+let arm_binds      := 12
+
+let arm_hides      := 13
+
+// A word such as poisoned names a refusal of a lock if the subject is one, and a binder
+// otherwise.
+let arm_lock := 14
+
+// The form of the pattern of an arm, one of those above.
+let arm_shape : bytes -> bytes -> u32 -> u32 :=
+  | b v node -> (
+    let known := get (v, shape_row node);
+    match known with
+      | 0 -> find_shape b v node
+      | _ when known < shape_inputs -> known % arm_forms
+      | _                           -> find_shape b v node
+  )
+
+let shape_row : u32 -> u32 :=
+  | node -> node / 20 + run_shape_base
+
+let find_shape : bytes -> bytes -> u32 -> u32 :=
+  | b v node -> (
+    let (head, argument) := pattern_head b node;
+    let form := pattern_form b v head argument;
+    let _    := match head = node with
+      | true  -> 0
+      | false -> keep_parts v node head argument;
+    let _ := put (v, shape_row node, form);
+    form
+  )
+
+let pattern_form : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b v head argument -> (
+    let word := pattern_word b head argument;
+    match word with
+      | _ when 0 < constructor_at b v head     -> match argument with
+        | 0 -> arm_constant
+        | _ -> arm_carries
+      | _ when opens_nominal b v head argument -> arm_nominal
+      | _ when opens_linear b v head argument  -> arm_linear
+      | 0 when 0 < lock_case b head -> arm_lock
+      | _ when result_word word     -> arm_result
+      | 1 -> arm_some
+      | 2 -> arm_none
+      | 3 -> arm_true
+      | 4 -> arm_false
+      | _ when node_kind b head = tree_tuple -> arm_parts
+      | _ when numeral_pattern b head        -> arm_numeral
+      | _ when wildcard b head               -> arm_hides
+      | _                                    -> arm_binds
+  )
+
+let keep_parts : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | v node first second -> keep_number v node
+    (node_number first * row_nodes + node_number second)
+
+// The two nodes of a pattern whose shape is known.
+let kept_nodes : bytes -> bytes -> u32 -> (u32, u32) :=
+  | b v node -> match node_kind b node with
+    | 1  -> (node, 0)
+    | 2  -> (node, 0)
+    | 27 -> (node, 0)
+    | _  -> (
+      let nodes := load_word v (fact_row node + 4);
+      match nodes with
+        | 0 -> (node, 0)
+        | _ -> (numbered_node (nodes / row_nodes), numbered_node (nodes % row_nodes))
+    )
+
+// Whether the pattern of an arm that matched binds fields, see fields_pattern. Its
+// shape is known by then.
+let shows_fields : bytes -> bytes -> u32 -> bool :=
+  | b v node -> (
+    let known := get (v, shape_row node);
+    match known / arm_forms with
+      | 1 -> false
+      | 2 -> true
+      | _ -> (
+        let fields := fields_pattern b v node;
+        let answer := match fields with
+          | true  -> 2
+          | false -> 1;
+        let _ := put (v, shape_row node, known % arm_forms + answer * arm_forms);
+        fields
+      )
+  )
+
+// Whether the pattern of an arm that matched binds fields of a record, a product or a
+// constructor, under any somes, as (width := w), some (x, y) and leaf x do. Its
+// binders view the fields, so the subject stays with its hidden owner, which drops it
+// after the arm. Any other head with an argument opens a nominal type or a box, also
+// where a binder of the arm hides its name by now, as in box box.
+let fields_pattern : bytes -> bytes -> u32 -> bool :=
+  | b v node -> (
+    let (head, argument) := pattern_head b node;
+    match true with
+      | _ when node_kind b head = tree_tuple -> true
+      | _ when 0 < constructor_at b v head   -> true
+      | _ when argument = 0 -> false
+      | _ when opens_nominal b v head argument  -> true
+      | _ when linear_word b head               -> false
+      | _ when word_code b head = 1             -> fields_pattern b v argument
+      | _ when lock_case b head = lock_poisoned -> fields_pattern b v argument
+      | _ when result_word (word_code b head)   -> fields_pattern b v argument
+      | _                                       -> true
+  )
+
+// An expression has answers to two questions: whether it reads a value that stays in
+// its place, see stays_put, and whether an argument that is lent has a place, see
+// argument_state. An answer is 1 for no and 2 for yes, times one of these.
+let reads_in_place := 1
+
+let lends_place_of := 4
+
+let kept_answer : bytes -> u32 -> u32 -> u32 :=
+  | v node question -> (
+    let known := get (v, shape_row node);
+    match known < shape_places with
+      | true  -> 0
+      | false -> known / question % 4
+  )
+
+let keep_answer : bytes -> u32 -> u32 -> bool -> bool :=
+  | v node question holds -> (
+    let row   := shape_row node;
+    let known := match get (v, row) < shape_places with
+      | true  -> shape_places
+      | false -> get (v, row);
+    let answer := match holds with
+      | true  -> 2
+      | false -> 1;
+    let _ := put (v, row, known + answer * question);
+    holds
+  )
+
+// The shape of an input: its permission, see input_permission, or 3 for one in braces,
+// four times how it takes its argument and 16 times what it does with it.
+let takes_loan    := 0
+
+let takes_unasked := 1
+
+let takes_whole   := 2
+
+let takes_letter  := 3
+
+let input_names   := 1
+
+let input_hides   := 2
+
+let input_parts   := 3
+
+let braced_shape  := 35
+
+let input_shape : bytes -> bytes -> u32 -> u32 :=
+  | b v pattern -> (
+    let known := get (v, shape_row pattern) - shape_inputs;
+    match known < 64 with
+      | true  -> known
+      | false -> find_input b v pattern
+  )
+
+let find_input : bytes -> bytes -> u32 -> u32 :=
+  | b v pattern -> (
+    let shape := match braced b pattern with
+      | true  -> braced_shape
+      | false -> (
+        let head  := input_head b pattern;
+        let kind  := node_kind b head;
+        let takes := match input_mode b pattern = take_loan with
+          | true  -> takes_loan
+          | false -> takes_unasked;
+        let form := match true with
+          | _ when kind = tree_tuple           -> input_parts
+          | _ when opposite (kind = tree_name) -> input_hides
+          | _ when wildcard b head             -> input_hides
+          | _                                  -> input_names;
+        let _ := match head = pattern with
+          | true  -> 0
+          | false -> keep_parts v pattern head (input_type b pattern);
+        input_permission b pattern + takes * 4 + form * 16
+      );
+    let _ := put (v, shape_row pattern, shape + shape_inputs);
+    shape
+  )
+
+// What an input names or takes apart: x of (x : t) and of x @ 0.
+let input_head : bytes -> u32 -> u32 :=
+  | b pattern -> match usage_node b pattern with
+    | 0 -> (
+      let (head, _) := pattern_head b pattern;
+      head
+    )
+    | _ -> written_name b pattern
+
+// Its head and the type that it has, or zero.
+let head_type : bytes -> bytes -> u32 -> (u32, u32) :=
+  | b v pattern -> match node_kind b pattern with
+    | 1 -> (pattern, input_type b pattern)
+    | _ -> kept_nodes b v pattern

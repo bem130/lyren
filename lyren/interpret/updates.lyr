@@ -67,6 +67,7 @@ let write_in_element : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
       | _ when run_halted v -> 0
       | _ -> (
         let _ := store_word v (row + 4) whole;
+        let _ := place_takes v value;
         let _ := match bears_resource v old with
           | true  -> drop_value b v old at
           | false -> 0;
@@ -180,8 +181,8 @@ let lend_temporary : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b v pattern value state at -> match true with
     | _ when opposite (state = held_lent)  -> value
     | _ when views_owner b v pattern value -> value
-    | _ when loan_node v value -> lend_changing v (input_permission b pattern) value at
-    | _ when opposite (input_permission b pattern = reads_writes) -> value
+    | _ when loan_node v value -> lend_changing v (input_shape b v pattern % 4) value at
+    | _ when opposite (input_shape b v pattern % 4 = reads_writes) -> value
     | _ when writable v value -> exclusive_node v (fresh_copy v value at) at
     | _                       -> value
 
@@ -367,6 +368,7 @@ let store_plain : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u3
       | _ when opposite (admits_access v by storage true at) -> 0
       | _ -> (
         let _ := replace_storage v storage whole;
+        let _ := place_takes v value;
         shared_value shared_unit
       )
   )
@@ -427,7 +429,7 @@ let lend_part : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
 let passes_element : bytes -> bytes -> u32 -> u32 -> u32 -> bool :=
   | b v pattern argument state -> match true with
     | _ when opposite (state = held_pending) -> false
-    | _ when opposite (input_permission b pattern = reads_writes) -> false
+    | _ when opposite (input_shape b v pattern % 4 = reads_writes) -> false
     | _ -> names_element b v (read_place b v argument)
 
 // Whether a place is an element xs[i], or a field in one as xs[i].y, where a local
@@ -483,11 +485,6 @@ let pass_element : bytes -> bytes -> u32 -> u32 :=
           )
       )
   )
-
-// Whether a type demands an exclusive loan of this field or element itself, as the
-// result mut {r} u32 of | p -> p.y does. The checker tells, see demands.lyr there.
-let demands_loan : bytes -> u32 -> bool :=
-  | v node -> load_word v (scalar_row node) = 1
 
 let writes_element : bytes -> bytes -> u32 -> bool :=
   | b v place -> match run_marked v mark_updates with

@@ -351,9 +351,12 @@ let mark_names : bytes -> bytes -> u32 :=
         let _ := mark_run v mark_lent;
         mark_run v mark_pointers
       )
-      | false -> match names_updates b syntax_node_base with
-        | true  -> mark_run v mark_updates
-        | false -> 0
+      | false -> (
+        let _ := renew_states v;
+        match names_updates b syntax_node_base with
+          | true  -> mark_run v mark_updates
+          | false -> 0
+      )
   )
 
 // The type that main's clause gives its result, or that main's signature

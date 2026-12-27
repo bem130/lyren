@@ -1,0 +1,178 @@
+// Calls and their forms. What stands before the arguments of a call can be a word of
+// the prelude: an operation of the host, a division, a member of vector and so on. It
+// is one only where neither a local nor a declaration takes its name. The source alone
+// decides that, so the first evaluation of a call finds its form and every later one
+// reads it.
+//
+// The second word of the call's fact row, see facts.lyr, holds the form, 64 if the
+// input of a pipeline runs before the call and 128 times the number of the node that is
+// its first argument. The forms are
+//
+//   1   a value: a function, a clause value, a constructor or a word of the prelude
+//   2   one with a type in braces that may stand for a loan, which is unsupported
+//   3   an operation of the host             4   a layout query
+//   5   a default call that the checker resolved
+//   6   checked.add and its siblings         7   a member of atomic
+//   8   a division                           9   fma
+//   10  drop                                 11  linear
+//   12  decide_bool                          13  ieee.equal and bits.equal
+//   14  a view of bits                       15  a callee with nothing but types
+//   16  the literal bytes "..."              17  a member of vector
+//   18  a member of a counted owner          19  a member of mutex
+//   20  a member of slice                    21  len
+//   22  a feature of the target              23  an operation on lanes
+//   24  the storage of an array              25  mut xs[a..b]
+//   26  mut e and ref e at a place           27  clauses in parentheses
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes, put4)
+
+let form_early := 64
+
+let form_nodes := 128
+
+// checked.add and its siblings, the divisions, ieee.equal and bits.equal take
+// exactly two operands, and decide_bool a proposition, whose decision gives
+// its tag, as the checker accepts them. The input of a pipeline runs first, see
+// run_input. The type that is one of a layout query runs nothing, and a call
+// with nothing but types in braces is its callee. Any other callee runs before
+// its arguments, left to right.
+let evaluate_apply : bytes -> bytes -> u32 -> u32 :=
+  | b v node -> (
+    let head  := first_child b node;
+    let shape := call_shape b v node head;
+    let at    := node_start b node;
+    let base  := run_binding_count v;
+    let last  := last_node v node;
+    let open  := open_node v node;
+    let early := match shape % form_nodes < form_early with
+      | true  -> 0
+      | false -> early_input b v node;
+    let outer    := run_input b v early;
+    let argument := numbered_node (shape / form_nodes);
+    let result   := match shape % form_early with
+      | _ when run_halted v -> 0
+      | 5 -> construct b v (resolved_declaration v node 0 - 1) argument at
+      | _ -> run_form b v last open head argument at (shape % form_early);
+    let _ := put4 (v, 68, outer);
+    let _ := release b v base at;
+    result
+  )
+
+let call_shape : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b v node head -> (
+    let row   := fact_row node + 4;
+    let known := load_word v row;
+    match known with
+      | 0 -> (
+        let argument := first_argument b head;
+        let form     := call_form b v node head argument;
+        let early    := match form with
+          | 4 -> 0
+          | _ -> early_input b v node;
+        let runs := match early with
+          | 0 -> 0
+          | _ -> form_early;
+        let shape := node_number argument * form_nodes + runs + form;
+        let _     := put4 (v, row, shape);
+        shape
+      )
+      | _ -> known
+  )
+
+// The nodes of a tree in order, from 1 on. Zero is no node.
+let node_number : u32 -> u32 :=
+  | node -> match node with
+    | 0 -> 0
+    | _ -> (node - syntax_node_base) / 20 + 1
+
+let numbered_node : u32 -> u32 :=
+  | number -> match number with
+    | 0 -> 0
+    | _ -> (number - 1) * 20 + syntax_node_base
+
+let call_form : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b v node head argument -> match argument with
+    | _ when 0 < resolved_declaration v node 0   -> 5
+    | _ when writes_loan b (next_sibling b head) -> 2
+    | _ when calls_operation b head              -> 3
+    | _ when calls_named b v head argument       -> 1
+    | _ when 0 < query_word b v head             -> 4
+    | _ when 0 < bounded_form b v head           -> 6
+    | _ when names_atomic b v head               -> 7
+    | _ when 0 < division_named b v head         -> 8
+    | _ when names_fused b v head                -> 9
+    | _ when names_drop b v head                 -> 10
+    | _ when names_linear b v head               -> 11
+    | _ when decides b v head        -> 12
+    | _ when relates_floats b v head -> 13
+    | _ when 0 < views_bits b v head -> 14
+    | 0 -> 15
+    | _ when byte_literal b v head argument     -> 16
+    | _ when selects_member b v head            -> 17
+    | _ when names_counted b v head             -> 18
+    | _ when names_mutex b v head               -> 19
+    | _ when names_slice b v head               -> 20
+    | _ when names_len b v head                 -> 21
+    | _ when finds_feature b v head             -> 22
+    | _ when calls_lanes b v head               -> 23
+    | _ when reserves_storage b v head          -> 24
+    | _ when lends_slice b v head argument      -> 25
+    | _ when names_loan_place b v head argument -> 26
+    | _ when node_kind b (inside_parentheses b head) = tree_clauses -> 27
+    | _                                                             -> 1
+
+let run_form : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b v last open head argument at form -> match form with
+    | 1  -> apply_node b v last open (evaluate b v head take_loan) argument at
+    | 2  -> lacking v lacking_call at
+    | 3  -> run_operation b v head argument open at
+    | 4  -> evaluate_query b v (query_word b v head) argument at
+    | 6  -> evaluate_bounded b v head argument at
+    | 7  -> evaluate_atomic  b v head argument at
+    | 8  -> evaluate_division b v (division_named b v head) argument at
+    | 9  -> evaluate_fused  b v argument at
+    | 10 -> evaluate_drop   b v argument at
+    | 11 -> evaluate_linear b v argument at
+    | 12 -> evaluate b v argument take_consume
+    | 13 -> evaluate_relation b v head argument at
+    | 14 -> evaluate_bits b v (views_bits b v head) argument at
+    | 15 -> evaluate b v head take_consume
+    | 16 -> new_value v value_bytes argument 0 0 at
+    | 17 -> apply_vector b v head argument at
+    | 18 -> evaluate_counted b v head argument at
+    | 19 -> evaluate_mutex   b v head argument at
+    | 20 -> apply_slice b v (slice_member_of b (first_child b head)) argument at
+    | 21 -> evaluate_len  b v argument at
+    | 22 -> evaluate_find b v head     at
+    | 23 -> evaluate_lanes b v head argument at
+    | 24 -> evaluate_storage b v argument at
+    | 25 -> evaluate b v argument take_loan
+    | 26 -> evaluate_place b v argument
+    | _  -> apply_literal b v last open head argument at
+
+// Whether the head of a call is a name of the unit or of a local, which hides each word
+// that call_form knows, and an argument follows it.
+let calls_named : bytes -> bytes -> u32 -> u32 -> bool :=
+  | b v head argument -> match argument with
+    | 0 -> false
+    | _ when opposite (node_kind b head = tree_name) -> false
+    | _ when 0 < lookup_declaration b v head         -> true
+    | _                                              -> 0 < local_use b v head
+
+// The input x of a pipeline x |> f a when it must run before f and a, as
+// chapter 02 asks, or zero. A place runs nothing: the call lends or takes
+// it in its turn. A stage that only names a function runs nothing before
+// its input either, and that name may be a type that reads a record field
+// by field, or future, which delays its input.
+let early_input : bytes -> bytes -> u32 -> u32 :=
+  | b v call -> (
+    let input := piped_input b call;
+    let head  := first_child b call;
+    match true with
+      | _ when input = 0          -> 0
+      | _ when in_place b v input -> 0
+      | _ when opposite (first_argument b head = input)            -> input
+      | _ when node_kind b (inside_parentheses b head) = tree_name -> 0
+      | _                                                          -> input
+  )

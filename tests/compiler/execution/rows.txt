@@ -98,13 +98,19 @@ call_values accepted entries 0 body - drops - value 3
 call_budget accepted limit 6@346
 capture_budget accepted limit 6@862
 query_budget accepted limit 6@626
-walk_budget accepted limit 6@858
-walk_within accepted entries 0 body - drops - value 7
+walk_budget accepted limit 6@899
+walk_within accepted entries 0 body - drops around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,around,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main value 7
+walk_once accepted entries 0 body - drops - value 7
+walk_lent accepted entries 0 body - drops main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main,main value 7
+kept_states accepted entries 0 body - drops filled,filled,filled,filled,main,main value ((1, 71, 1, 301), 300, 0, 5)
+kept_rounds accepted entries 0 body - drops apart,apart,apart,apart,apart,apart,apart,apart,apart,apart value 1270
+kept_fields accepted entries 0 body - drops - value (15042312, 1322, 2403, 514)
+kept_shapes accepted entries 0 body - drops spent,spent,spent value (3003, 40004, 7070, 11030, 9, 80008)
 trace_budget accepted limit 6@374
 cell_writes accepted entries 0 body - drops - value 1
 cell_write_budget accepted limit 6@180
 swap_writes accepted entries 0 body - drops - value 2
-swap_budget accepted limit 6@200
+swap_budget accepted limit 6@218
 capture_view accepted entries 0 body - drops own value 5
 capture_dangling unsupported region@488; invalid 5@452
 view_subject accepted entries 0 body - drops own value 1
@@ -174,6 +180,8 @@ letter_lend accepted entries 0 body - drops own,main value 15
 letter_apart accepted entries 0 body - drops sink,own value 11
 letter_partial accepted entries 0 body - drops own value 16
 letter_dangling rejected ownership@433; invalid 5@443
+dropped_later rejected ownership@511; invalid 5@521
+dropped_count rejected ownership@426; invalid 5@436
 letter_clause accepted entries 0 body - drops own,main value 15
 letter_held accepted entries 0 body - drops own,own,run,nested value 34
 shown_part accepted entries 0 body - drops main,main value 4
@@ -185,7 +193,7 @@ letter_shadow accepted entries 0 body - drops own value 10
 letter_local accepted unsupported 5@432
 letter_frames accepted limit 7@425
 letter_types accepted limit 6@597
-letter_inputs accepted limit 6@499
+letter_inputs accepted limit 6@497
 letter_named accepted entries 0 body - drops own value 27
 letter_written accepted unsupported 2@287
 letter_identity accepted unsupported 2@295
@@ -294,7 +302,8 @@ bound_guard accepted entries 2 body ? drops main value 7
 bound_fields accepted entries 0 body - drops - value 1
 input_fields accepted entries 0 body - drops - value 1
 bound_numeral accepted entries 0 body - drops - value 11
-bound_budget accepted limit 6@1706
+bound_budget accepted entries 0 body - drops - value 3
+bound_moved accepted limit 6@331
 wide_bits accepted entries 0 body - drops - logs 7263180405948354784:36816818102089809905:29553637696141455121:11183119052745641742:32886095789791641600:2993080892,4019149009694549159113743074479079424:164822648641883915325409200966738104729:160803499632189366166295457892259025305:-153398933798640870006262453894521589777:106983545440568351492627571317695053824,11081703941189226012123279280871052255404933369322405747112488072814627489858:70549318105756697332145583761659667971851952060747927832211516302840983699199:59467614164567471320022304480788615716447018691425522085099028230026356209341:45356305297073241393628251114235525411647235000408058065941313846028027848460:88085992901312755104620178480442256772362068903519698486994205070842885308416:48194119076648957176107300672 value 0
 wide_sums accepted entries 0 body - drops - logs -8992048864337697811:-264441296910244143:-14576241407189820238:18446744073709551615:1,260653736528571309584031801583129406075:173928450428822075552820825461794442009:144692820114318331038188430544262044586:260653736528571309584031801583129406075:0,-8076564411162963621510578166324392367460973281479106227272145618507489900923:-41245828934168846428127628007440714241694651995657578433812251154263564263711:54728017026649612760498774894108317873853282582918858136616218992383324086230:-8076564411162963621510578166324392367460973281479106227272145618507489900923:1,1169119070052349984325324388:1168513447944364178834504092:353930483311334105582708082450638666056427465707520:1169119070052349984325324388:0 value 0
 wide_mixed accepted entries 0 body - drops - value 7
@@ -338,7 +347,7 @@ box_float accepted unsupported 1@278
 stage_failure accepted comptime failed "zero"@174
 stage_unreached accepted comptime failed "zero"@176
 stage_kept accepted entries 0 body - drops - value 7
-stage_budget accepted comptime limit 6@179
+stage_budget accepted comptime limit 6@526
 stage_share accepted entries 0 body - drops - value true
 stage_owner accepted comptime unsupported 1@158
 stage_handle accepted comptime failed handle 1@220

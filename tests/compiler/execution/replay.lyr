@@ -66,8 +66,10 @@ let cost_cases : u32 -> bytes :=
     let depths  := "query_budget depth_operand depth_within depth_calls depth_records ";
     let lasts   := "depth_locals tail_loop tail_mutual tail_values tail_owner ";
     let walks   := "record_wide walk_budget walk_within depth_sum depth_sum_over ";
+    let kept    := "walk_once walk_lent kept_states kept_rounds ";
     let writes  := "cell_writes cell_write_budget swap_writes swap_budget trace_budget";
-    let later   := append_bytes lasts (append_bytes walks writes);
+    let shapes  := append_bytes kept "kept_fields kept_shapes ";
+    let later   := append_bytes lasts (append_bytes walks (append_bytes shapes writes));
     append_bytes calling (append_bytes depths later)
   )
 
@@ -135,7 +137,7 @@ let local_cases : u32 -> bytes :=
   | _ -> (
     let values   := "bound_value bound_width bound_wide bound_initializer bound_once ";
     let scopes   := "bound_scope bound_failure bound_loan bound_dangling stored_loan ";
-    let captures := "bound_capture bound_inside bound_hiding bound_beside ";
+    let captures := "bound_capture bound_inside bound_moved bound_hiding bound_beside ";
     let futures  := "bound_future bound_cancelled bound_guard bound_numeral ";
     let fields   := "bound_fields input_fields bound_budget bound_opaque bound_unread ";
     let arms     := "bound_moved_arm bound_awaited_arm bound_failed_arm ";
@@ -170,9 +172,9 @@ let letter_cases : u32 -> bytes :=
     let calls   := "letter_lend letter_apart letter_partial letter_dangling ";
     let bodies  := "letter_clause letter_held shown_part letter_made letter_untold ";
     let untold  := "letter_call letter_empty letter_shadow letter_local ";
-    let budgets := "letter_frames letter_types letter_inputs ";
+    let budgets := "letter_frames letter_types letter_inputs dropped_later ";
     let braces  := "letter_named letter_written letter_identity ";
-    let inside  := append_bytes braces "letter_inside letter_given ";
+    let inside  := append_bytes braces "letter_inside letter_given dropped_count ";
     let later   := append_bytes untold (append_bytes budgets inside);
     append_bytes calls (append_bytes bodies later)
   )

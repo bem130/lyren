@@ -1,0 +1,48 @@
+// row kept_shapes: a pattern, an input and a use of a name each run for values of
+// different kinds in turn, a nominal value, an owner and a loan of one among them.
+let word := (
+  | small u32
+  | large (box u32)
+  | pair  (u32, box u32)
+  | none_of
+)
+
+let size : ref word -> u32 :=
+  | small n         -> n
+  | large (box n)   -> n * 10
+  | pair (a, box b) -> a + b
+  | none_of         -> 0
+
+let same :=
+  | (x : a) -> x
+
+let spent : word -> u32 / state :=
+  | small 7     -> 70
+  | small n     -> n
+  | large b     -> (
+    let box n := b;
+    n
+  )
+  | pair (a, b) -> (
+    let box n := same b;
+    a * n
+  )
+  | none_of     -> 9
+
+let held :=
+  | (w : word) -> (
+    let lent := size w;
+    let kept := same w;
+    lent * 1000 + spent kept
+  )
+
+let main :=
+  | () -> (
+    let a := held (small 3);
+    let b := held (large (box 4));
+    let c := held (small 7);
+    let d := held (pair (5, box 6));
+    let e := held none_of;
+    let f := held (large (box 8));
+    (a, b, c, d, e, f)
+  )

@@ -21,6 +21,11 @@ let lends_name : bytes -> bytes -> u32 -> bool :=
           | _ -> run_binding_state v (found - 1) = held_owner
       )
 
+// Whether a type demands an exclusive loan of this field or element itself, as the
+// result mut {r} u32 of | p -> p.y does. The checker tells, see demands.lyr there.
+let demands_loan : bytes -> u32 -> bool :=
+  | v node -> load_word v (scalar_row node) = 1
+
 // Whether the checker marked the use of a name as a loan. Every name asks this, so it is
 // one comparison.
 let marks_loan : bytes -> u32 -> bool :=

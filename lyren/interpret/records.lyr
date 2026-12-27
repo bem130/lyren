@@ -303,20 +303,25 @@ let field_of : bytes -> bytes -> u32 -> u32 -> u32 :=
 // The record in the chain of such a part, whose first word holds the value, or zero.
 let field_link : bytes -> bytes -> u32 -> u32 -> u32 :=
   | b v held label -> (
-    let product := match held with
-      | 0 -> false
-      | _ -> value_kind v held = value_product;
-    let record := match true with
-      | _ when held = 0 -> 0
+    let (chain, record) := labeled_parts v held;
+    match record with
+      | true  -> named_field     b v chain label
+      | false -> named_component b v chain label
+  )
+
+// The first part of such a value, or zero, and whether it is a field of a record.
+let labeled_parts : bytes -> u32 -> (u32, bool) :=
+  | v held -> (
+    let whole := match held with
+      | 0 -> 0
       | _ when value_kind v held = value_nominal -> value_second v held
-      | _                                        -> 0;
+      | _                                        -> held;
     match true with
-      | _ when product    -> named_component b v held label
-      | _ when record = 0 -> 0
-      | _ when value_kind v record = value_product -> named_component b v record label
-      | _ when value_kind v record = value_record  ->
-        named_field b v (value_first v record) label
-      | _                                          -> 0
+      | _ when whole = 0 -> (0,     false)
+      | _ when value_kind v whole = value_product -> (whole, false)
+      | _ when whole = held -> (0,     false)
+      | _ when value_kind v whole = value_record -> (value_first v whole, true)
+      | _                                        -> (0, false)
   )
 
 // What an argument or a receiver reads: the expression inside parentheses and scopes,
@@ -360,37 +365,8 @@ let place_value : bytes -> bytes -> u32 -> u32 :=
     let receiver := first_child b inner;
     match node_kind b inner = tree_select with
       | false -> lent_value v (evaluate b v inner take_loan)
-      | true  -> field_of b v (place_value b v receiver) (next_sibling b receiver)
-  )
-
-// p.label reads the field that p's record declares, or the component of a product
-// with that label, by value, as chapter 26 reads a
-// copyable field, so a place stays where it is, lent for the read, and a temporary
-// record is dropped once its field is read, see part_of_made. A field of a place that an
-// argument lends to a ref or mut input is lent in place, so the input views it, also when
-// it holds a resource. Any other field that holds a resource does not copy, see lent_part.
-let project_field : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b v atom label how at -> (
-    let place    := stays_put b v atom;
-    let receiver := match place with
-      | true  -> place_value b v atom
-      | false -> receiver_use b v atom |> evaluate b v atom;
-    let value := field_of b v (lent_value v receiver) label;
-    let made  := match true with
-      | _ when run_halted v -> false
-      | _ when place        -> false
-      | _                   -> bears_resource v receiver;
-    let given := match true with
-      | _ when value = 0 -> false
-      | _ when place     -> how = take_loan
-      | _                -> false;
-    match true with
-      | _ when run_halted v -> 0
-      | _ when given        -> value
-      | _ when value = 0    -> lent_part v receiver value place at
-      | _ when made         -> part_of_made b v receiver value how at
-      | _ when bears_resource v value -> lent_part v receiver value place at
-      | _                             -> value
+      | true  ->
+        field_here b v inner (place_value b v receiver) (next_sibling b receiver)
   )
 
 // The field moves out of a local that has it, as the checker tells. The rest stays with
@@ -433,28 +409,32 @@ let name_behind : bytes -> u32 -> u32 :=
 // body: invalid 6. Give whether the inputs from pattern on, bound from
 // index, may start the call.
 let exclusive_alone : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
-  | b v pattern index base at -> match true with
-    | _ when pattern = 0 -> true
-    | _ when braced b pattern ->
-      exclusive_alone b v (next_sibling b pattern) index base at
-    | _ when conflicting b v pattern index base -> (
-      let _ := broken v broken_conflict at;
-      false
+  | b v pattern index base at -> match pattern with
+    | 0 -> true
+    | _ -> (
+      let shape := input_shape b v pattern;
+      let next  := next_sibling b pattern;
+      match true with
+        | _ when shape = braced_shape -> exclusive_alone b v next index base at
+        | _ when conflicting b v (shape % 4) index base -> (
+          let _ := broken v broken_conflict at;
+          false
+        )
+        | _ -> exclusive_alone b v next (index + 1) base at
     )
-    | _ -> exclusive_alone b v (next_sibling b pattern) (index + 1) base at
 
 // Whether the input bound at index is exclusive and another binding of the running
 // frame holds the same resource, see held_elsewhere, a future of the caller keeps a
 // reader of it, see pending_reader, or another input of the call does, see
 // retained_beside. Every use of a top-level value reads it.
 let conflicting : bytes -> bytes -> u32 -> u32 -> u32 -> bool :=
-  | b v pattern index base -> (
+  | b v permission index base -> (
     let value := run_binding_value v index;
     match true with
       | _ when loan_node v value -> opposite (node_lives v value)
-      | _ when opposite (input_word b pattern = word_mut) -> false
-      | _ when opposite (bears_resource v value)          -> false
-      | _ when kept_resource v value -> true
+      | _ when opposite (permission = reads_writes) -> false
+      | _ when opposite (bears_resource v value)    -> false
+      | _ when kept_resource v value                -> true
       | _ when held_elsewhere v value (load_word v 20) base index -> true
       | _ when pending_reader b v value (load_word v 20) base     -> true
       | _ -> retained_beside b v value base index
@@ -576,6 +556,7 @@ let drop_value : bytes -> bytes -> u32 -> u32 -> u32 :=
         | _ -> broken v broken_dropped at;
       drop_value b v (value_second v value) at
     )
+    | 7 when holds_plain v value    -> 0
     | 7  -> drop_value b v (value_first v value) at
     | 11 -> drop_owned b v (value_second v value) (value_third v value) at
     | 12 -> drop_future b v value at
@@ -585,7 +566,9 @@ let drop_value : bytes -> bytes -> u32 -> u32 -> u32 :=
       let supplied := value_second v value;
       drop_supplied b v supplied (count_chain v supplied 0) at
     )
+    | 22 when holds_plain v value    -> 0
     | 22 -> drop_value b v (value_second v value) at
+    | 23 when holds_plain v value -> 0
     | 23 -> drop_fields b v value (count_chain v value 0) at
     | 27 when owning_array v value -> drop_elements b v value (value_second v value) at
     | 29 -> drop_box b v value at

@@ -47,7 +47,8 @@ let make_arena : bytes -> u32 -> u32 -> u32 :=
 // counts the boxes it holds, so that it finds one that outlives it. A box is
 // a level of a value, see value_height.
 let fill_box : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b v payload provider at -> match admits_height v (value_height v payload + 1) with
+  | b v payload provider at ->
+    match admits_height v (value_height v payload + 1) with
       | false -> (
         let _ := exceeded v exceeded_depth at;
         drop_value b v payload at
@@ -193,7 +194,8 @@ let held_arenas : bytes -> u32 -> u32 :=
   | v index -> load_word v (run_binding_row index + 12)
 
 let hold_arenas : bytes -> u32 -> u32 -> u32 :=
-  | v index arenas -> store_word v (run_binding_row index + 12) arenas
+  | v index arenas ->
+    store_word v (run_binding_row index + 12) arenas
 
 // The newest binding owns the arenas made since before, for its value.
 let keep_arenas : bytes -> u32 -> u32 :=
@@ -237,6 +239,7 @@ let end_arenas : bytes -> u32 -> u32 -> u32 :=
       let next := value_third v arena;
       let _    := store_word v (arena + 12) 1;
       let _    := mark_run v mark_closed;
+      let _    := count_drop v;
       let _    := match value_second v arena with
         | 0 -> 0
         | _ -> broken v broken_dangling at;
@@ -451,7 +454,10 @@ let resource_state : bytes -> u32 -> u32 :=
   | v resource -> get (v, resource + run_resource_base)
 
 let set_resource : bytes -> u32 -> u32 -> u32 :=
-  | v resource state -> put (v, run_resource_base + resource, state)
+  | v resource state -> (
+    let _ := count_drop v;
+    put (v, run_resource_base + resource, state)
+  )
 
 let make_resource : bytes -> u32 -> u32 :=
   | v at -> (

@@ -155,6 +155,7 @@ let release_counted : bytes -> bytes -> u32 -> u32 -> u32 :=
       | _ when load_word v counter = 0 -> broken v broken_dropped at
       | _ -> (
         let _ := store_word v (handle + 4) 0;
+        let _ := count_drop v;
         let _ := store_word v counter (load_word v counter - 1);
         let _ := match true with
           | _ when kind = value_weak        -> 0

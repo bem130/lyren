@@ -2,8 +2,12 @@
 lyren/interpret/shared.files
 lyren/elaborate/counted_words.lyr
 lyren/interpret/values.lyr
+lyren/interpret/plain.lyr
 lyren/interpret/evaluate.lyr
 lyren/interpret/facts.lyr
+lyren/interpret/calls.lyr
+lyren/interpret/shapes.lyr
+lyren/interpret/selections.lyr
 lyren/interpret/frames.lyr
 lyren/interpret/guards.lyr
 lyren/interpret/lent_patterns.lyr

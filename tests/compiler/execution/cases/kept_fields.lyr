@@ -1,0 +1,26 @@
+// row kept_fields: one selection reads records of three literals, each with labels of its
+// own, and one the field of a temporary. Each finds the field that it names.
+let point := (
+  x : u32,
+  y : u32,
+  z : u32
+)
+
+let y_of :=
+  | (p : point) -> p.y
+
+let made :=
+  | (n : u32) -> match rem n 3 with
+    | 0 -> point (x := n,      y := n + 1,  z := n + 2)
+    | 1 -> point (x := n + 10, y := n + 11, z := n + 12)
+    | _ -> point (x := n + 20, y := n + 21, z := n + 22)
+
+let of_made :=
+  | (n : u32) -> (made n).z * 100 + (made (n + 1)).x
+
+let all : u32 -> u32 -> u32 / diverge :=
+  | 0 sum -> sum
+  | n sum -> all (n - 1) (sum * 100 + y_of (made n))
+
+let main :=
+  | () -> (all 4 0, of_made 1, of_made 2, of_made 3)
