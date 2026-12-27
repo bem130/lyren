@@ -93,6 +93,11 @@ the inner weak handle in the child before the join. The
 [destructor case](../../tests/compiler/program/count_drop.lyr) transfers
 the only strong handle. The [logging case](../../tests/compiler/program/count_logs.lyr)
 also returns a new string. The [cancellation case](../../tests/compiler/program/count_cancel.lyr)
-checks that discarding the result keeps the log. Captures inside containers, deeper owners and
-records with owned fields stay local. Owned captures in `race` and native
-atomic and mutex operations remain open.
+checks that discarding the result keeps the log. Captures inside containers,
+deeper owners and records with owned fields stay local. Native atomic and
+mutex operations remain open.
+
+In a [local race](turns.md#children-that-pause) each future keeps its
+handles until it runs or is cancelled. The [race program](../../tests/compiler/program/count_race.lyr)
+checks that the losing handle drops before the caller can use the winner.
+The winner still admits a weak upgrade until the caller releases it.

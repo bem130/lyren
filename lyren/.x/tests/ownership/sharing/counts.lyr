@@ -264,6 +264,7 @@ let fork_weak := (
 
 let cancel_last_owner := (
   id := "MEM.SHARE.065",
+  law := "R022",
   source := raw """
     let give_turn : () -> () / async
 
@@ -281,7 +282,7 @@ let cancel_last_owner := (
     value := "false",
     drops := ("main",),
     destroys := ("arc",),
-    native := pending,
+    native := pass,
   ),
 )
 

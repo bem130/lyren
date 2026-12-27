@@ -43,6 +43,12 @@ failure.
 
 ## Children that pause
 
+A local `race` can take futures that own [counted handles](counts.md).
+As the arguments are evaluated, each completed future goes on the unwind
+stack in case the next argument fails. [keep_race](joins.lyr) packs their
+captures into one product. Moving the race moves the product. Dropping it
+before `.await` releases the children in reverse order without starting them.
+
 If a child of a `join`, or the first one of a `race`, may pause, all children lie in the
 machine, each like a task with a frame that starts it. [joins.lyr](joins.lyr) writes
 `join_run`, which gives every child without a result a turn. If one of them paused, it
@@ -51,8 +57,12 @@ awaits them has a point there as at any other call, and `resume` runs the next r
 Once the scope is decided, the results become variables, and the children that are left
 go on with a failure, as above.
 
-If the first child of a `race` never pauses, it wins before the others start. Then the
-race stays a call of that child.
+If the first child of a `race` never pauses, it wins before the others start.
+The caller stacks the other children in reverse order and calls the first
+directly. Both paths release the losers in argument order before returning
+the winning value or raising its failure. A winning `rc` or `arc` moves to
+the caller. The [race cases](../.x/tests/ownership/sharing/races.lyr) check
+the order and the lifetime of the returned handle.
 
 For a [delayed cleanup](../elaborate/results.md#delayed-cleanup) a cancellation
 at a point in the protected rest crosses the first implicit `attempt`.
@@ -328,6 +338,12 @@ A program of a test has one worker, and so has the evaluator. So a test sees the
 the events that the evaluator has.
 
 ## What is unsupported
+
+An owned capture beyond texts in a `join`, or a `race` that combines
+such a capture with a forked task, is an unsupported `expression`.
+The [limits of `attempt`](README.md#not-yet) also apply while assembling
+the race. If a later argument fails before moving an outer handle, the
+failure and success paths can disagree on which handles are still live.
 
 A pause is an unsupported `expression`
 

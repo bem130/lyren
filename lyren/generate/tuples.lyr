@@ -44,18 +44,21 @@ let lower_clause_parts :=
 // do. Return its type and how many words there are. A product inside a product needs
 // no variables of its own then.
 let lower_onto :=
-  | (g b : bytes) (node : u32) : (u32, u32) -> (
+  | (g b : bytes) (node : u32) : (u32, u32) -> lower_component g b node false
+
+let lower_component :=
+  | (g b : bytes) (node : u32) (tuple : bool) : (u32, u32) -> (
     let at := node_start b node;
     match generation_descend g at with
       | false -> (0, 0)
       | true  -> (
-        let (ty, words) := value_onto g b node at;
+        let (ty, words) := value_onto g b node at tuple;
         (generation_ascend g ty, words)
       )
   )
 
 let value_onto :=
-  | (g b : bytes) (node at : u32) : (u32, u32) -> (
+  | (g b : bytes) (node at : u32) (tuple : bool) : (u32, u32) -> (
     let part  := first_part b node;
     let built := constructed_record g b node;
     let (tag, carried) := carried_value g b node;
@@ -76,13 +79,23 @@ let value_onto :=
         | _ -> (
           let _ := note_guess g b node;
           let (found, value) := lower g b node;
-          let (ty, operand)  := kept_value g b node found value;
+          let (ty, operand) := match tuple_future g b found tuple with
+            | true  -> (known_future g b found at, value)
+            | false -> kept_value g b node found value;
           let words := match generation_failed g with
             | true  -> 0
             | false -> push_words g ty operand (held_action ty) 0 at;
           (ty, words)
         )
   )
+
+// A named tuple can supply the children of a race. Keep each future's
+// concrete shape to start its frame and drop any captures it owns.
+let tuple_future :=
+  | (g b : bytes) (ty : u32) (tuple : bool) : bool -> match true with
+    | _ when opposite tuple            -> false
+    | _ when opposite (is_function ty) -> false
+    | _ -> node_kind b (code_value g (shape_code g ty)) = tree_apply
 
 // The product that gives the fields of a record, which is the node itself where a
 // record is expected.
@@ -101,8 +114,11 @@ let lower_parts :=
     | _ when part = 0            -> (parts, words)
     | _ when generation_failed g -> (parts, words)
     | _ -> (
-      let (ty, more) := lower_onto g b (part_value b part);
-      let _ := hold_part g ty lacking_expression (node_start b part);
+      let (ty, more) := lower_component g b (part_value b part) true;
+      // Only futures keep their function type in a tuple.
+      let _ := match is_function ty with
+        | true  -> wait_part g ty (node_start b part)
+        | false -> hold_part g ty lacking_expression (node_start b part);
       lower_parts g b (next_sibling b part) (parts + 1) (words + more)
     )
 

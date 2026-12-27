@@ -92,17 +92,27 @@ let lent_use :=
     | 1 -> use_lent
     | _ -> use
 
+// The result of a future moves out of its captures. Follow only the
+// expression that returns the name, not a nested argument or a loan.
+let tail_use :=
+  | (b : bytes) (node name : u32) : u32 -> match true with
+    | _ when node = name -> 2
+    | _ when node_with b node tree_group 40   -> tail_use b (first_child b node) name
+    | _ when node_with b node tree_sequence 0 ->
+      tail_use b (last_sibling b (first_child b node)) name
+    | _                                       -> 0
+
 // How a use of the name takes it. Where only a letter lends it, the checker tells.
 let name_use :=
   | (b v : bytes) (name head k node : u32) : u32 -> match lends_shared v name with
     | true  -> use_lent
     | false -> match head with
-      | 0 -> 0
+      | 0 -> tail_use b node name
       // A bare statement consumes its value, as evaluate_sequence
       // discards it before the next statement or at a trailing semicolon.
       | _ when node_kind b head = tree_sequence ->
         match next_sibling b name + node_detail b head with
-          | 0 -> 0
+          | 0 -> tail_use b node name
           | _ -> 2
       | _                                       -> lent_use (use_here b v head k node)
 

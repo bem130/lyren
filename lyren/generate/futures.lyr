@@ -1,6 +1,6 @@
 // Futures, chapter 28. future e does not run e. It is the value of a clause without
-// an input, which holds a copy of each local that e names, so its type says which e
-// it retains, see closures.lyr. .await runs that e where it stands, under the
+// an input. It holds the locals that e names, taking any owner that e consumes.
+// Its type identifies e, see closures.lyr. .await runs e under the
 // provider that serves there. A future that does not pause runs from its await to its
 // end, and pauses.lyr has those that do.
 let env.core.bool.(bool, false, true)
@@ -40,9 +40,10 @@ let run_future :=
     let whole := load_word g 100;
     let (ty, operand) := lower g b atom;
     let _ := store_word g 100 whole;
-    match is_task ty with
-      | true  -> await_task g b (ty - type_task_base) at
-      | false ->
+    match true with
+      | _ when is_task ty     -> await_task g b (ty - type_task_base) at
+      | _ when packed_race ty -> await_race g b ty operand atom at
+      | _ ->
         run_code g b (known_future g b ty at) operand (next_sibling b atom) at
   )
 
@@ -101,7 +102,8 @@ let run_code :=
 // join (f, g) and race (f, g) make one future of several, which has a record too, in
 // the state that names its word and with the number of its children in place of a
 // type. Their records follow it, each in the state of a child. Like a task such a
-// future stays in the arm or the function that made it.
+// future stays in the arm or the function that made it. A race with owned
+// captures keeps the children as a value until await, see keep_race.
 let task_waits := 0
 
 let task_ran   := 1
@@ -239,7 +241,8 @@ let keep_record :=
       )
   )
 
-// The futures of the product run nothing yet, and their words stay where they are.
+// Collect the futures without running them. A race that owns storage has
+// to move with its captures even if nothing awaits it.
 let gather_futures :=
   | (g b : bytes) (word argument at : u32) : (u32, u32) -> (
     let first   := first_part b argument;
@@ -256,15 +259,26 @@ let gather_futures :=
       )
       | false -> hold_expression g b argument at;
     let whole := task_register g 12;
-    let _     := match generation_failed g with
+    match true with
+      | _ when generation_failed g -> (0, 0)
+      | _ when children_own g (whole + 1) (whole + 1 + count) ->
+        match word = word_race with
+          | true  -> keep_race g b whole count at
+          | false -> not_lowered g at
+      | _ -> (
+        let _ := record_group g whole word count owner argument at;
+        (type_task_base + whole, 0)
+      )
+  )
+
+let record_group :=
+  | (g : bytes) (whole word count owner argument at : u32) : u32 -> (
+    let _ := match generation_failed g with
       | true  -> 0
       | false -> keep_record g whole word count owner argument at;
     let inner := innermost_scope g (whole + 1) (whole + 1 + count) 0;
     let _     := store_word g (task_record whole) inner;
-    let _     := set_task_register g 12 (whole + 1 + count);
-    match generation_failed g with
-      | true  -> (0, 0)
-      | false -> (type_task_base + whole, 0)
+    set_task_register g 12 (whole + 1 + count)
   )
 
 let hold_expression :=
@@ -291,9 +305,6 @@ let hold_product :=
         let known := match is_task part with
           | true  -> part
           | false -> known_future g b part at;
-        let _ := match owns_storage g known with
-          | true  -> lacking g lacking_expression at
-          | false -> 0;
         let task := task_register g 12 + 1 + index;
         let _    := match generation_failed g with
           | true  -> 0
@@ -331,10 +342,13 @@ let hold_children :=
       let known := match is_task ty with
         | true  -> ty
         | false -> known_future g b ty at;
-      let _ := match owns_storage g known with
-        | true  -> lacking g lacking_expression at
-        | false -> 0;
+      // A later argument can fail before the group takes this future.
+      let held := owned_count known;
+      let _    := match held with
+        | 0 -> 0
+        | _ -> push_unwind g (drop_action known) operand at;
       let count := hold_children g b (next_sibling b part) (index + 1);
+      let _     := pop_unwind g held;
       let _     := match generation_failed g with
         | true  -> 0
         | false -> (
@@ -479,7 +493,10 @@ let race_children :=
       | 0 -> failed_pair (lacking g lacking_expression at)
       | _ when takes_turns g (task + 1) -> failed_pair (lacking g lacking_expression at)
       | _ -> (
+        let base := unwind_count g;
+        let _    := hold_losers g (task + 2) (task + 1 + count) at;
         let (ty, operand) := await_child g b (task + 1) at;
+        let _ := drop_above g base at;
         match others_give g b (task + 2) (task + 1 + count) ty at with
           | true  -> (
             let _ := note_losers g (task + 2) (task + 1 + count) at;

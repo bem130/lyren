@@ -22,12 +22,14 @@ A capture shares its value, so it may own no resource and hold no
 future, which `.await` consumes. The checker moves into a clause value,
 where it is made, each owner that its body consumes, and lends the
 owners that it only lends. The image does not carry that decision, so
-the evaluator finds it again where it can. Each use of an owner inside
-must be an argument of a declared function, which a `ref` or `mut`
-input lends and any other input consumes, and whose clauses, when it has
-several, all lend or all take their input, an argument of
-`cell.set`, which lends the cell and consumes the contents, or the
-future of `.await`, which consumes it. A write `p := e` or `p.x := e` lends the
+the evaluator finds it again where it can. Returning a captured owner by
+name moves it out, both in `future x` and as the last expression of
+`future (give_turn (); x)`. A bare statement `x;` consumes and drops it
+instead. For a call of a declared function, a `ref` or `mut` input lends
+the argument and any other input consumes it. If there are several
+clauses, all must lend or all must take that input. `cell.set` lends the
+cell and consumes the contents. `.await` consumes its future.
+A write `p := e` or `p.x := e` lends the
 owner `p`, and so does a use of its part `p.x` that such an input lends. A part that is a
 number, a truth value or a text is copied, unless it goes to an input that may write it.
 So is an option, sum, tuple or record whose value holds only such things. In

@@ -129,9 +129,11 @@ no execution claim.
 ## Not yet
 
 Handles inside captured containers and deeper payload ownership still keep
-native tasks local. Native `race` refuses a future with an owned capture. Views require a
-local place, including an input or a projection. A view of a temporary
-such as `rc.view (rc.clone x)` is unsupported. Transferring a deferred
+native tasks local. [Local races](../generate/turns.md#children-that-pause)
+can take futures that own handles. Native `join` still refuses those captures.
+Views require a local place, including an input or a projection.
+A view of a temporary such as `rc.view (rc.clone x)` is unsupported.
+Transferring a deferred
 destructor from a local into a block, effects beyond `log` and inferring
 a release effect from an abstract type parameter remain open.
 [Mutexes](mutexes.md) support try_lock and whole-value
