@@ -5,6 +5,8 @@ The report has three parts. The first one shows the
 of the literal adapter, by family and by specification group, and the totals
 of the [compiler adapter](../tests/corpus/README.md#compiler-adapter).
 [coverage.lyr](coverage.lyr) prints the first two.
+The [progress snapshot](progress/README.md) combines the rule table with the
+claims of each shard and the current handoff for the offline dashboard.
 
 For a manual report, build the [native workspace driver](checks.md) and
 `probes`. Build the [runner and adapter](../tests/corpus/README.md) in the same

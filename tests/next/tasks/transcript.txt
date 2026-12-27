@@ -1,5 +1,8 @@
 $ exec --dialect full --native ../../../.x/tasks.lyr -- plain /bin/echo
 build
+progress
+dashboard
+tui
 tasks
 [0]
 $ exec --dialect full --native ../../../.x/tasks.lyr -- plain /bin/echo smoke word

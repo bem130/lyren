@@ -36,7 +36,7 @@ let asks_help : str -> bool :=
 
 let help : ref string -> exit / async, io, process :=
   | lyr -> (
-    let _ := print "build\n";
+    let _ := print "build\nprogress\ndashboard\ntui\n";
     driver lyr "tasks"
       |> process.run
       |> left

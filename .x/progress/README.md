@@ -1,0 +1,127 @@
+# Progress snapshots
+
+Run these commands from a trusted checkout on Linux x86-64 or Apple silicon.
+Use [the boot guide](../setup.md) for the first step.
+
+```sh
+./x boot
+./x progress
+./x tui
+```
+
+Choose `./x tui` for a terminal or `./x dashboard` to package a portable
+HTML file. Both read the same saved snapshot. Each works independently.
+
+## Generate data
+
+Only `./x progress` updates `.work/progress.json`. The
+[collector](main.lyr) reads the working tree and writes a temporary file.
+The launcher replaces the previous snapshot on success. If a shard fails
+to parse or a case ID occurs twice, fix the reported input and run the
+command again. No browser, network or JavaScript runtime is needed.
+
+The [resources workflow](../../.github/workflows/resources.yml) runs the
+collector on pushes to main, on its daily schedule and on manual runs.
+Download `progress.json` and `dashboard.html` from the same resources artifact.
+The workflow retains each artifact for 30 days and needs only read access.
+
+### Link GitHub issues
+
+Add one case ID or rule ID and one issue number per line to
+[issues.txt](issues.txt). Use a single space. A target can have several
+issues and an issue can cover several targets. For example, the three
+cases named in [#3114](https://github.com/ubugeeei-prod/lyren/issues/3114)
+include `RUN.PROG.142 #3114`. Unknown IDs and invalid numbers fail collection.
+
+The [indexer](issues.lyr) also reads the test file links and inclusive rule
+ranges under `Scope` in the [decision queue](../../lyren/.x/spec/39-open.md),
+and the issue links in the [handoff](../../.github/START_HERE.md#current-handoff).
+An issue about a file appears once for that file. Only direct associations
+count as linked cases. Closing an issue leaves all claims unchanged.
+
+`./x progress` and CI collect these links offline. Use `./x progress --github`
+with `jq` and an authenticated `gh` to look up titles and states for just the
+linked numbers. The query is read-only. If it fails, the last snapshot stays
+in place. A later offline refresh drops the metadata. The viewers label issues
+without a recorded state **Unverified**.
+
+### JSON version 1
+
+| Field | Meaning |
+| --- | --- |
+| `schemaVersion` | Integer 1 |
+| `revision`, `generatedAt` | Git HEAD for links and UTC collection time. Local edits can differ from HEAD. |
+| `caseCount` | Distinct conformance IDs checked by request U of the [case reader](../../lyren/.x/runner/lists.lyr) |
+| `claims`, `phases` | Numbers marked `pass` and `pending`, in total and for each phase |
+| `shards` | Each [manifest](../../lyren/.x/runner/shards.txt) path relative to `lyren/.x/tests/` and its cases. Each case has an `id`, a `claims` map from phase to status, and the remaining text of its T row in `detail`. |
+| `ruleCounts` | Rule totals for compiler evidence on `both` sides or `one` side, `model` evidence alone, and `none` |
+| `rules` | Rule ID, title, accepting and rejecting witnesses from [coverage](../coverage.md#rules-and-their-evidence). A missing witness is null. |
+| `areas` | The area, current state and next step in the [handoff](../../.github/START_HERE.md#current-handoff). These cells retain inline Markdown and the observation date in the guide applies. |
+| `issueLinks` | Array of `{number, kind, target}`. Kind is `case`, `source`, `rule` or `area`. Targets are case IDs, shard paths, rule IDs or original area cells. Older snapshots can omit the array. |
+| `issues` | Optional array of `{number, title, state}` from GitHub. State is `OPEN` or `CLOSED` at collection time. |
+
+One case can claim a passing check and a pending execution. It counts
+once among cases and twice among claims. The pass rate for a phase uses
+only claims that name that phase. A rule may have no rejecting example.
+These counts describe recorded expectations. Use the [replay](../checks.md)
+to verify the behavior of the current compiler.
+
+## Display data
+
+### Terminal
+
+`./x tui [progress.json]` uses Node 24 and the boot tools. The default path
+is `.work/progress.json`. The [host](../dashboard/terminal.mjs) uses the
+same [snapshot reader](../dashboard/snapshot.js) as the browser. It passes
+validated rows and keystrokes to the [Lyren viewer](../dashboard/tui.lyr).
+No npm install or HTML build is required. A pipe or `TERM=dumb` prints a plain
+summary with Node alone.
+
+| Key | Action |
+| --- | --- |
+| `1` to `5`, Tab, left or right | Switch between Overview, Cases, Rules, Areas and Issues |
+| `j` / `k`, arrows, PgUp / PgDn, `g` / `G` | Move, page, jump to the start or end |
+| `/`, then Enter | Search text or an exact issue number such as `#3114`. In Cases, try `@pending` or `@syntax`. |
+| Enter | Follow a group, issue or file, or open the selected record |
+| `i` / `d` | Visit the first linked issue or read the full detail |
+| Esc | Close detail, clear the search or go back |
+| `r` / `q` | Reload the saved file or quit |
+
+For example, press `5`, type `/#3114` and press Enter twice to see the
+three cases and two files separately. A second terminal can refresh the JSON
+while the viewer is open. Press `r` to return to the updated overview.
+
+### Browser
+
+Open `.work/dashboard.html` after `./x dashboard`. Follow a phase, topic or
+rule to its cases, or search for `#3114` to follow its links. **Open JSON**
+replaces the current view. **Compare** takes an earlier file and shows the
+current counts minus the earlier counts. Save a copy with **Download JSON**
+before refreshing if you need a local baseline.
+
+The [viewer](../dashboard/index.html) has no compiler dependency. Open it
+directly and choose a file, or serve `index.html`, `style.css`,
+`snapshot.js`, `dashboard.js` and `progress.json` together from one HTTP directory. Reload
+after replacing the JSON. The viewer checks the schema, unique IDs and
+totals before replacing the display. It reads selected files locally.
+
+For one portable file, `./x dashboard` embeds the saved JSON and viewer in
+`.work/dashboard.html`. It runs no probes. A previously packaged HTML file
+keeps its snapshot until you open another JSON file or package it again.
+
+## Verify
+
+Use Expect for the [pseudo-terminal test](../dashboard/terminal.test.exp).
+Use Node 24 with Playwright and Chromium for the
+[browser tests](../dashboard/dashboard.test.mjs).
+
+```sh
+./x progress
+expect .x/dashboard/terminal.test.exp
+./x dashboard
+node --test .x/dashboard/dashboard.test.mjs
+```
+
+The tests recount claims, check the manifest, exercise linked issues,
+filtering, comparison and invalid files, and check desktop and phone widths.
+The terminal test also checks that quitting and Ctrl+C restore terminal settings.

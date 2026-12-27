@@ -11,6 +11,10 @@ before publishing. Leave [reproducible decisions](CONTRIBUTING.md#keep-decisions
 in the checkout so the next person can continue without chat history.
 
 For coverage work, follow the [conformance loop](../.agents/skills/lyren-conformance/SKILL.md).
+For the [progress dashboard](../.x/progress/README.md), run `./x progress` to
+refresh the JSON. Add `--github` for linked issue titles and states. Use
+`./x tui` in a terminal or `./x dashboard` for offline HTML. The counts are
+recorded claims. Check the replay for what actually ran.
 
 ## Choose a workflow
 

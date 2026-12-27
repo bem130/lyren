@@ -1,0 +1,200 @@
+// Keep the last column and row free so a frame never scrolls the terminal.
+let draw :=
+  | (m b rows : bytes) : u32 -> (
+    let _ := say "\x1b[H";
+    match true with
+      | _ when get4 (m, width) < 48  -> too_small 0
+      | _ when get4 (m, height) < 12 -> too_small 0
+      | _ -> (
+        let w := get4 (m, width) - 4;
+        let _ := say "\x1b[1m  ";
+        let _ := clipped b 0 (line_end b 0) w;
+        let _ := newline 0;
+        let _ := tabs m;
+        let _ := position m;
+        let _ := match true with
+          | _ when get4 (m, match_count) = 0 -> say "  No matches. Esc to reset."
+          | _ when get4 (m, detail) = 1      -> show_detail m b (selected m rows) w
+          | _ -> (
+            let h   := page_size m;
+            let top := get4 (m, cursor) / h * h;
+            let _   := show_rows m b rows top h w;
+            preview m b (selected m rows) w
+          );
+        help_line m
+      )
+  )
+
+let too_small :=
+  | (_ : u32) : u32 -> say "\x1b[JResize to 48 x 12 or larger.  q quit"
+
+let say :=
+  | (s : bytes) : u32 -> write_all 1 s 0 (size s)
+
+let newline :=
+  | (_ : u32) : u32 -> say "\x1b[0m\x1b[K\r\n"
+
+let tabs :=
+  | (m : bytes) : u32 -> (
+    let p := get4 (m, page);
+    let _ := say " ";
+    let _ := page_name p 1 "1 Overview";
+    let _ := page_name p 2 "2 Cases";
+    let _ := page_name p 3 "3 Rules";
+    let _ := page_name p 4 "4 Areas";
+    let _ := page_name p 5 "5 Issues";
+    newline 0
+  )
+
+let page_name :=
+  | (p n : u32) (s : bytes) : u32 -> (
+    let _ := match p = n with
+      | true  -> say "\x1b[7m"
+      | false -> 0;
+    let _ := say s;
+    say "\x1b[0m "
+  )
+
+let position :=
+  | (m : bytes) : u32 -> (
+    let _ := match get4 (m, page) with
+      | 6 -> say "  Related  "
+      | _ -> say "  ";
+    let n := get4 (m, match_count);
+    let _ := decimal m (least n (get4 (m, cursor) + 1));
+    let _ := say " / ";
+    let _ := decimal m n;
+    let _ := say "    ";
+    let _ := match get4 (m, editing) with
+      | 1 -> say "/ "
+      | _ -> 0;
+    let len := get4 (m, query_size);
+    let at  := above len (get4 (m, width) - 30);
+    let _   := write_all 1 m (query + at) (len - at);
+    let _   := match get4 (m, editing) with
+      | 1 -> say "_"
+      | _ -> 0;
+    newline 0
+  )
+
+let decimal :=
+  | (m : bytes) (n : u32) : u32 -> (
+    let _ := match n < 10 with
+      | true  -> 0
+      | false -> decimal m (n / 10);
+    let _ := put (m, 255, 48 + n % 10);
+    write_all 1 m 255 1
+  )
+
+let show_rows :=
+  | (m b rows : bytes) (i left w : u32) : u32 -> match left with
+    | 0 -> 0
+    | _ -> (
+      let _ := match i < get4 (m, match_count) with
+        | false -> 0
+        | true  -> (
+          let start := label_start b (get4 (rows, i * 4));
+          let _     := match get4 (m, cursor) = i with
+            | true  -> say "\x1b[7m > "
+            | false -> say "   ";
+          clipped b start (tab b start) w
+        );
+      let _ := newline 0;
+      show_rows m b rows (i + 1) (left - 1) w
+    )
+
+let label_start :=
+  | (b : bytes) (i : u32) : u32 -> tab b (tab b i + 1) + 1
+
+let preview :=
+  | (m b : bytes) (i w : u32) : u32 -> (
+    let _  := say "   \x1b[1m";
+    let at := tab b (label_start b i) + 1;
+    match get4 (m, page) with
+      | 1 -> say "Enter to explore this group"
+      | _ -> clipped b at (line_end b at) w
+  )
+
+let show_detail :=
+  | (m b : bytes) (i w : u32) : u32 -> (
+    let start := label_start b i;
+    let last  := tab b start;
+    let end   := line_end b last;
+    let h     := page_size m + 1;
+    let title := count_lines b start last w 0;
+    let lines := count_lines b (last + 1) end w title;
+    let off   := least (get4 (m, scrolled)) (above lines h);
+    let _     := put4 (m, scrolled, off);
+    let _     := say "\x1b[1m";
+    let _     := show_text b start last w off h;
+    let _     := say "\x1b[0m";
+    show_text b (last + 1) end w (above off title) (above h (above title off))
+  )
+
+let count_lines :=
+  | (b : bytes) (i end w n : u32) : u32 -> match i = end with
+    | true  -> n
+    | false -> count_lines b (wrap b i end w) end w (n + 1)
+
+let show_text :=
+  | (b : bytes) (i end w skip left : u32) : u32 -> match true with
+    | _ when i = end  -> 0
+    | _ when left = 0 -> 0
+    | _ -> (
+      let next := wrap b i end w;
+      match skip with
+        | 0 -> (
+          let _ := say "  ";
+          let _ := write_all 1 b i (next - i);
+          let _ := newline 0;
+          show_text b next end w 0 (left - 1)
+        )
+        | _ -> show_text b next end w (skip - 1) left
+    )
+
+let wrap :=
+  | (b : bytes) (i end w : u32) : u32 -> (
+    let stop := fit b i end w;
+    match stop = end with
+      | true  -> end
+      | false -> word_break b (i + (stop - i) / 2) stop stop
+  )
+
+let word_break :=
+  | (b : bytes) (limit i stop : u32) : u32 -> match true with
+    | _ when i = limit           -> stop
+    | _ when get (b, i - 1) = 32 -> i
+    | _                          -> word_break b limit (i - 1) stop
+
+let help_line :=
+  | (m : bytes) : u32 -> (
+    let _ := newline 0;
+    let _ := say "\x1b[J";
+    match true with
+      | _ when get4 (m, editing) = 1 -> say "  Search   Enter apply   Esc clear"
+      | _ when get4 (m, detail) = 1  -> say "  j/k scroll   Enter back   q quit"
+      | _ -> (
+        let _ := say "  j/k move   / search   Enter open   d detail\r\n";
+        say "  i issue   Esc back   r reload   q quit"
+      )
+  )
+
+let clipped :=
+  | (b : bytes) (i end w : u32) : u32 -> match fit b i end w = end with
+    | true  -> write_all 1 b i (end - i)
+    | false -> (
+      let _ := write_all 1 b i (fit b i end (w - 3) - i);
+      say "..."
+    )
+
+// The host supplies control-free UTF-8. Budget two columns for wide characters
+// and never cut a multi-byte sequence at the edge.
+let fit :=
+  | (b : bytes) (i end w : u32) : u32 -> match true with
+    | _ when i = end          -> end
+    | _ when w = 0            -> i
+    | _ when get (b, i) < 128 -> fit b (i + 1) end (w - 1)
+    | _ when w < 2            -> i
+    | _ when get (b, i) < 224 -> fit b (i + 2) end (w - 2)
+    | _ when get (b, i) < 240 -> fit b (i + 3) end (w - 2)
+    | _                       -> fit b (i + 4) end (w - 2)
