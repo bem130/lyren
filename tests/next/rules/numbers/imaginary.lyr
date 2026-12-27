@@ -1,0 +1,9 @@
+// R106: i * i is -1 in the type of the parts, and no imaginary part is left.
+let env.std.num.complex
+
+let main :=
+  | () -> (
+    let i      := complex.of 0 1;
+    let square := i |> complex.times i;
+    (square.re, square.im)
+  )

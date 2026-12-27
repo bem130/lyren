@@ -4,7 +4,8 @@
 //
 // Rule n keeps 256 bytes of laws from 256 * n on: the stages of its accepting
 // and of its rejecting case, the passes of the literal adapter on both sides,
-// its ID at 4, the names of both cases at 16 and 80 and its title at 144.
+// its ID at 4, the higher stages of both cases at 12, the names of both at 16 and 80
+// and its title at 144.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.io.(read, write)
@@ -43,8 +44,8 @@ let evident : bytes -> u32 -> u32 -> u32 -> u32 -> (u32, u32, u32) :=
   | laws n both one models -> match n with
     | 0 -> (both, one, models)
     | _ -> (
-      let a := get (laws, 256 * n);
-      let r := get (laws, 256 * n + 1);
+      let a := stages_shown laws n accepts;
+      let r := stages_shown laws n rejects;
       match by_compiler a + by_compiler r with
         | 2                -> evident laws (n - 1) (both + 1) one models
         | 1                -> evident laws (n - 1) both (one + 1) models
@@ -56,6 +57,13 @@ let by_compiler : u32 -> u32 :=
   | stages -> match stages / 4 with
     | 0 -> 0
     | _ -> 1
+
+// The stages that ran the case of a side of rule n, a set as stage_name has it.
+let stages_shown : bytes -> u32 -> side -> u32 :=
+  | laws n shown -> (
+    let at := 256 * n + side_offset shown;
+    get (laws, at) + 256 * get (laws, at + 12)
+  )
 
 let {package} text : bytes -> u32 :=
   | s -> emit s 0
@@ -94,7 +102,7 @@ let rule_rows : bytes -> u32 -> u32 -> u32 :=
 let shown_case : bytes -> u32 -> side -> u32 :=
   | laws n shown -> (
     let k   := side_offset shown;
-    let set := get (laws, 256 * n + k);
+    let set := stages_shown laws n shown;
     match set with
       | 0 -> text "|-"
       | _ -> (
@@ -123,18 +131,20 @@ let stage_names : u32 -> u32 -> bytes -> u32 :=
 // The stages that can show a side of a rule, weakest first. A set of them is
 // the sum of its numbers. The first two run no compiler.
 let stage_name : u32 -> bytes :=
-  | 1  -> "model"
-  | 2  -> "literal adapter"
-  | 4  -> "parser"
-  | 8  -> "group analysis"
-  | 16 -> "dependent checker"
-  | 32 -> "next checker"
-  | 64 -> "evaluator"
-  | _  -> "generator"
+  | 1   -> "model"
+  | 2   -> "literal adapter"
+  | 4   -> "parser"
+  | 8   -> "group analysis"
+  | 16  -> "dependent checker"
+  | 32  -> "next checker"
+  | 64  -> "evaluator"
+  | 128 -> "generator"
+  | _   -> "formatter"
 
 // Read the cases, the suites and the passes of the literal adapter, in any
 // order, up to an empty line. A line names a suite after #. Its JSON rows come
-// before its listing, whose names are in small letters.
+// before its listing, whose names are in small letters. A line after $ is a program
+// of a transcript.
 let {package} evidence : bytes -> bytes -> bytes -> bytes -> u32 -> u32 :=
   | laws ties name s m -> (
     let _ := line s 0;
@@ -168,6 +178,7 @@ let witness : bytes -> bytes -> bytes -> bytes -> u32 -> u32 :=
       i + 1
     )
     | 123 -> (let _ := tie ties s; m)
+    | 36  -> (let _ := replayed laws s; m)
     | _ when 96 < get (s, 0) -> (let _ := listed laws ties name s m; m)
     | _ when get (s, 1) < 58 -> (let _ := adapted laws s; m)
     | _                      -> (let _ := claimed laws s; m)
@@ -301,16 +312,21 @@ let verdict : bytes -> bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
 // there ran as far.
 let show : bytes -> bytes -> u32 -> side -> u32 -> u32 :=
   | laws name n shown stages -> (
-    let k := side_offset shown;
     let _ := match get (laws, 256 * n + 4) with
       | 0 -> write 256
       | _ -> 0;
     match stages with
-      | _ when get (laws, 256 * n + k) < stages -> (
-        let _ := put (laws, 256 * n + k, stages);
-        copy name 0 laws (256 * n + 16 + 64 * k) 64
-      )
-      | _                                       -> 0
+      | _ when stages_shown laws n shown < stages ->
+        put_shown laws name n shown stages
+      | _                                         -> 0
+  )
+
+let put_shown : bytes -> bytes -> u32 -> side -> u32 -> u32 :=
+  | laws name n shown stages -> (
+    let k := side_offset shown;
+    let _ := put (laws, 256 * n + k, stages % 256);
+    let _ := put (laws, 256 * n + k + 12, stages / 256);
+    copy name 0 laws (256 * n + 16 + 64 * k) 64
   )
 
 // The stage whose verdict comes first in the listing that the name begins with.
@@ -367,3 +383,62 @@ let ran : bytes -> u32 -> u32 -> bytes -> u32 :=
   | s i stage claim -> match find s i claim with
     | 0 -> 0
     | _ -> stage
+
+// A program of a transcript that names a rule, as evidence.lyr writes it: its name, the
+// rule, what lyr ran it with, the exit status and, behind an error, its code. A
+// program that a line before it ran too keeps the stages of both.
+let replayed : bytes -> bytes -> u32 :=
+  | laws s -> (
+    let i       := cut s 2 32;
+    let n       := number_of s i;
+    let command := cut s i 32;
+    match find s command " [0]" with
+      | 0 -> (
+        let stage := stage_refusing s command;
+        let _     := copy s 2 s 0 64;
+        show laws s n rejects stage
+      )
+      | _ -> (
+        let stages := stages_running s command;
+        let _      := copy s 2 s 0 64;
+        let before := match same laws (256 * n + 16) s 0 with
+          | true  -> stages_shown laws n accepts
+          | false -> 0;
+        show laws s n accepts (joined before stages 1)
+      )
+  )
+
+// The stages that a program went through when lyr ended with 0.
+let stages_running : bytes -> u32 -> u32 :=
+  | s i -> match true with
+    | _ when prefix s i "exec --native " 0     -> 160
+    | _ when prefix s i "exec " 0              -> 96
+    | _ when prefix s i "check --dependent " 0 -> 16
+    | _ when prefix s i "check " 0             -> 32
+    | _ when prefix s i "fmt " 0               -> 260
+    | _                                        -> write 256
+
+// The stage that refused it, by the code of the first error. A failure that leaves main
+// refuses nothing, and a tool that stops early has no verdict, so neither is evidence.
+let stage_refusing : bytes -> u32 -> u32 :=
+  | s i -> match find s i " [1] error[N" with
+    | 0  -> match find s i " [1] error[E" with
+      | 0 -> write 256
+      | _ -> 16
+    | at -> match number_from s (at + 12) 0 with
+      | 30 -> 32
+      | 37 -> 64
+      | code when code < 20 -> 4
+      | _                   -> write 256
+
+let number_from : bytes -> u32 -> u32 -> u32 :=
+  | s i n -> match get (s, i) - 48 with
+    | d when d < 10 -> number_from s (i + 1) (10 * n + d)
+    | _             -> n
+
+// The stages in one of two sets, from one stage on.
+let joined : u32 -> u32 -> u32 -> u32 :=
+  | a b stage -> match stage with
+    | 512 -> 0
+    | _ when 0 < a / stage % 2 + b / stage % 2 -> stage + joined a b (stage * 2)
+    | _                                        -> joined a b (stage * 2)

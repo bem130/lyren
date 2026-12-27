@@ -26,6 +26,7 @@ let main : u32 -> u32 :=
     let _   := replay_library   (arg 1);
     let _   := replay_encodings (arg 1);
     let _   := replay_numbers   (arg 1);
+    let _   := replay_rules     (arg 1);
     let _   := replay_transcript (arg 1) "tests/lanes";
     let _   := replay_transcript (arg 1) "tests/coverage";
     let _   := replay_transcript (arg 1) "tests/usage";
@@ -126,6 +127,24 @@ let replay_numbers : u32 -> u32 :=
     let _ := replay_transcript driver "tests/next/twins";
     replay_transcript driver "tests/next/tasks"
   )
+
+// The programs that name a rule of the specification, in the directories that
+// evidence.lyr reads them from.
+let replay_rules : u32 -> u32 :=
+  | driver -> (
+    let list := file (literal "tests/next/rules/groups.txt");
+    replay_group driver list (buffer list) 0
+  )
+
+let replay_group : u32 -> u32 -> bytes -> u32 -> u32 :=
+  | driver list lines at -> match length list - at with
+    | 0 -> 0
+    | _ -> (
+      let end := line_end lines at;
+      let dir := append (literal "tests/next/rules/") (slice list at end);
+      let _   := replay_in driver dir;
+      replay_group driver list lines (end + 1)
+    )
 
 // The files of a suite follow its imports and not the plan, which starts with a
 // library that no import reaches. Each function keeps its own file and line.

@@ -1,0 +1,15 @@
+// R076: the second x may stand where the first one stood. The pointer to the first one
+// still leads nowhere.
+let kept : u32 -> ptr u32 :=
+  | n -> (
+    let x := n;
+    ptr.from_ref x
+  )
+
+let main :=
+  | () -> (
+    let old := kept 1;
+    let new := kept 2;
+    let x   := u32 3;
+    with unsafe (ptr.read old) + x
+  )

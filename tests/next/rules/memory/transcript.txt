@@ -1,0 +1,16 @@
+$ exec live.lyr
+value 2
+[0]
+$ exec --native live.lyr
+value 2
+[0]
+$ exec freed.lyr
+freed.lyr:12:18  error[N37] The checker accepted a run that used a pointer after its storage ended
+  |     with unsafe (ptr.write p 1);
+  |                  ^
+[1]
+$ exec reused.lyr
+reused.lyr:14:18  error[N37] The checker accepted a run that used a pointer after its storage ended
+  |     with unsafe (ptr.read old) + x
+  |                  ^
+[1]

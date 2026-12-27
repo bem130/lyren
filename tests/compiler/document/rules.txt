@@ -43,6 +43,15 @@
     "id": "R015",
     "group": "Adapter",
     "title": "No evidence",
+    "id": "R016",
+    "group": "Programs",
+    "title": "Program of a transcript",
+    "id": "R017",
+    "group": "Programs",
+    "title": "Program of the evaluator",
+    "id": "R018",
+    "group": "Programs",
+    "title": "Formatted program",
 
 CASE.TREE.001 law R001 syntax pass
 CASE.TREE.002 law R001 syntax pass recovered missing_term
@@ -86,3 +95,12 @@ numbered rejected E31 at 7
 twin accepted; accepted : u32
 R013 accepted
 R014 rejected
+$ rules/cases/run R016 exec [0]
+$ rules/cases/run R016 exec --native [0]
+$ rules/cases/typed R016 check [0]
+$ rules/cases/cut R016 check [1] error[N7]
+$ rules/cases/refused R016 check [1] error[N30]
+$ rules/cases/freed R017 exec [1] error[N37]
+$ rules/cases/laid_out R018 fmt [0]
+$ rules/cases/proved R018 check --dependent [0]
+$ rules/cases/mismatched R018 check --dependent [1] error[E31]

@@ -1,6 +1,6 @@
 ## Rules and their evidence
 
-15 rules: 8 run by a compiler on both sides, 1 on one side, 3 by models only, 3 by nothing.
+18 rules: 10 run by a compiler on both sides, 2 on one side, 3 by models only, 3 by nothing.
 
 <details>
 <summary>The case that each rule accepts and the one that it rejects</summary>
@@ -22,5 +22,8 @@ R012 No verdict|-|-
 R013 Literal accepted|R013 (literal adapter)|-
 R014 Literal rejected|-|R014 (literal adapter)
 R015 No evidence|-|-
+R016 Program of a transcript|rules/cases/run (next checker, evaluator, generator)|rules/cases/refused (next checker)
+R017 Program of the evaluator|-|rules/cases/freed (evaluator)
+R018 Formatted program|rules/cases/laid_out (parser, formatter)|rules/cases/mismatched (dependent checker)
 
 </details>

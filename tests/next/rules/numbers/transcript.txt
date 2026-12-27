@@ -1,0 +1,52 @@
+$ exec reduced.lyr
+value ((3, 4), (-3, 4), (3, 4))
+[0]
+$ exec --native reduced.lyr
+value ((3, 4), (-3, 4), (3, 4))
+[0]
+$ exec imaginary.lyr
+value (-1, 0)
+[0]
+$ exec --native imaginary.lyr
+value (-1, 0)
+[0]
+$ exec unrounded.lyr
+value 0x1.5555555555555p-2
+[0]
+$ exec --native unrounded.lyr
+value 0x1.5555555555555p-2
+[0]
+$ check unrounded_bare.lyr
+unrounded_bare.lyr:6:11  error[N30] Expected f64, found ratio
+  |   | () -> ratio (top := 1, low := 3)
+  |           ^
+[1]
+$ exec fitting.lyr
+value (3, 4)
+[0]
+$ exec --native fitting.lyr
+value (3, 4)
+[0]
+$ exec growing.lyr
+value "85070591730234615847396907784232501249"
+[0]
+$ exec --native growing.lyr
+value "85070591730234615847396907784232501249"
+[0]
+$ check growing_hidden.lyr
+growing_hidden.lyr:5:12  error[N30] The body has effects that its type does not name. Write / alloc, fail oom behind the result type
+  | let square : ref big -> big :=
+  |            ^
+[1]
+$ exec places.lyr
+value ("1.50", "for 4.50")
+[0]
+$ exec --native places.lyr
+value ("1.50", "for 4.50")
+[0]
+$ exec octets.lyr
+value (some 4660, some 13330)
+[0]
+$ exec --native octets.lyr
+value (some 4660, some 13330)
+[0]

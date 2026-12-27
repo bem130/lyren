@@ -1,0 +1,10 @@
+// R081: the order of the bytes decides the number: 12 34 is 0x1234 from the high end
+// and 0x3412 from the low one.
+let env.std.encoding.binary
+let env.std.encoding.binary.(big, little)
+
+let main :=
+  | () -> (
+    let octets : array u8 2 := [0x12, 0x34];
+    (binary.u16_at big 0 octets[0..2], binary.u16_at little 0 octets[0..2])
+  )

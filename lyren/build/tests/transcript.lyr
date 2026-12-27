@@ -6,8 +6,10 @@ let env.core.num.(u32)
 let env.s0.mem.(bytes, get, put)
 
 let replay_transcript : u32 -> bytes -> u32 :=
-  | driver dir -> (
-    let root   := literal dir;
+  | driver dir -> replay_in driver (literal dir)
+
+let replay_in : u32 -> u32 -> u32 :=
+  | driver root -> (
     let want   := file (join root (literal "transcript.txt"));
     let _      := ensure (0 < length want) "A transcript has no command.\n";
     let actual := transcribe driver root want (buffer want) 0;

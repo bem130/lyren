@@ -1,0 +1,15 @@
+// R101: a ratio has no common divisor, and its sign stands above the line.
+let env.std.num.rational
+let env.std.num.rational.(cause, ratio)
+
+let main :=
+  | () -> (
+    told (rational.of 6 8),
+    told (rational.of 6 (-8)),
+    told (rational.of (-6) (-8))
+  )
+
+// The two parts and not the text alone.
+let told : result ratio cause -> (i64, u64) :=
+  | (ok x)  -> (x.top, x.low)
+  | (err _) -> (0, 0)

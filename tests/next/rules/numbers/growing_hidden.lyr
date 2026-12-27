@@ -1,0 +1,12 @@
+// R125: the same product under a type that hides what it needs.
+let env.std.num.big
+let env.std.num.big.(big)
+
+let square : ref big -> big :=
+  | x -> big.times x x
+
+let main :=
+  | () ->
+    big.of 9223372036854775807
+      |> square
+      |> big.shown
