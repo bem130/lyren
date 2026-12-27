@@ -3,14 +3,16 @@
 The kernel has a [rule](../../../lyren/.x/spec/12-kernel.md#usage-in-a-normal-form) for
 the usage that an input states. A source with a wrong one never gets there, since the
 checker counts first and reports E49. So the
-[kernel probe](mutations.md) checks a program without usages and then writes one into the
-input of its last function and into the stated type.
+[kernel probe](mutations.md) first checks a program. Rows 0 to 167
+add a usage to an unrestricted input of its last function and to
+the stated type. Later rows change [source counts](#source-counts).
 
-[cases.uses.lyr](../../../lyren/compiler/dependent/tests/cases.uses.lyr) has 35
+The first 168 rows in
+[cases.uses.lyr](../../../lyren/compiler/dependent/tests/cases.uses.lyr) use 35
 programs with a letter each, a to z and then A to I. A row has three characters:
 
 - the letter of the program,
-- the place of the input behind `(q : usage) (z @ 0 : nat)`,
+- the place of the input behind `(q : usage) (z : forall (v @ 0 : nat) -> nat)`,
 - the new usage, which is 0, 1 or 2 for q.
 
 The byte is the number of the row. The kernel accepts bytes 0 to 56, the rows of
@@ -61,7 +63,29 @@ These rows give another answer if the kernel lacks a part of the rule:
 
 Program r is `x * (y + 1) + w + w`, and its normal form `x * y + x + 2 * w`. So the
 kernel has to accept r01, where computing has copied x. It accepts r21 too, although the
-source has w twice.
+source has w twice. The original input had no usage to check against
+a source count. These rows borrow the numeral in the domain of z so
+that changing it leaves the source obligations of the clause intact.
+
+## Source counts
+
+Rows 168 to 184 start with a restricted input. Checking each local
+entry against its key happens during preparation. A mismatch here
+gives E38@0 before any declaration supplies an error position.
+Each unchanged control gives K.
+
+| Byte | Change or control |
+| --- | --- |
+| 168, 169 | Keep a single use in `x * 0` and `x * (y + 1)` |
+| 170, 171 | Keep a use under a signature and one at multiplier q |
+| 172, 173 | Replace the count of one in 168 with zero or two |
+| 174 | Lose the count in 170 |
+| 175 | Record one use of an erased input |
+| 176 | Substitute one for q in 171 |
+| 177, 178 | Change the usage of 168 to zero or remove it |
+| 179–181 | Put an out-of-range word in the count, key or usage |
+| 182 | Keep an unused proof of an order |
+| 183, 184 | Keep or lose a use of an implicit input supplied by a signature |
 
 The kernel keeps the count of each part in a cell, since records are shared. Without
 cells the 40 levels of `shared_counts` in [shared.lyr](shared.lyr) run out of fuel. A cell

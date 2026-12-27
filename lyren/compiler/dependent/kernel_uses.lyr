@@ -1,6 +1,6 @@
-// The kernel's rule for the usage of an input (spec 10). uses.lyr counts what a source
-// has. The kernel has the normal form alone, where a use can be gone: (3, x).0 is 3 and
-// x * 0 is 0. So it asks for less than the checker. An input @ 0 may have no use when the
+// The kernel checks the demand recorded by uses.lyr separately from
+// the body (spec 12). A normal form can lose a use: (3, x).0 is 3
+// and x * 0 is 0. In the body an input @ 0 may have no use when the
 // program runs, an input @ 1 at most one, which is in no argument that can run more
 // often, and an input @ q at most one use at q.
 //
@@ -21,6 +21,35 @@ let env.package.dependent.kernel_ends.(chosen, keep, kept, moving, older)
 let env.package.dependent.kernel_sums.(arguments, head_of, parameters)
 let env.package.dependent.substitution.(convertible, instance)
 let env.package.dependent.terms.(neutral_type)
+
+// A restricted source input keeps its key, domain and demand on the
+// local entry. Preparation visits it before the older key, so validate
+// both sets of references before reading the usage. An order proof
+// has no runtime value to consume.
+let {super} verify_demand : bytes -> u32 -> u32 :=
+  | b entry -> (
+    let _   := arena.check_fields b entry 3 (entry - 65620);
+    let key := first b entry;
+    match true with
+      | _ when failed b         -> 0
+      | _ when tag_of b key = 1 -> check_count b entry key
+      | _                       -> arena.reject b 38 0
+  )
+
+let check_count : bytes -> u32 -> u32 -> u32 :=
+  | b entry key -> (
+    let _     := arena.check_fields b key 2 (key - 65620);
+    let usage := second b key;
+    match true with
+      | _ when failed b        -> 0
+      | _ when 0 < first b key -> arena.reject b 38 0
+      | _ when usage < 65620   -> arena.reject b 38 0
+      | _ -> match multiplier b usage with
+        | 2 -> arena.reject b 38 0
+        | _ when tag_of b (second b entry) = 70  -> 0
+        | required when third b entry = required -> 0
+        | _                                      -> arena.reject b 38 0
+  )
 
 // Check the input of a lambda. The scope has this input too.
 let {super} verify_usage : bytes -> u32 -> u32 -> u32 :=

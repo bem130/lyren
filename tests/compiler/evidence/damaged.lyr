@@ -215,15 +215,19 @@ let replay_glue : bytes -> u32 -> u32 :=
       replay_glue dir (id + 1)
     )
 
-// Changes to the usage of an input. The cases that stay right come first.
+// Mutate normal forms up to 167 and source obligations from 168 on.
 let replay_uses : bytes -> u32 -> u32 :=
   | dir id -> match id with
-    | 168 -> 0
+    | 185 -> 0
     | _   -> (
       let (status, answer) := match id with
         | _ when id < 57  -> (0, "K")
         | _ when id < 166 -> (1, "E38@418\n")
-        | _               -> (1, "E38@4\n");
+        | _ when id < 168 -> (1, "E38@4\n")
+        | _ when id < 172 -> (0, "K")
+        | 182             -> (0, "K")
+        | 183             -> (0, "K")
+        | _               -> (1, "E38@0\n");
       let input := alloc 1;
       let _     := put (input, 0, id);
       let _     := observe dir (append_bytes dir "evidence-uses") input status answer;
