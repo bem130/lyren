@@ -6,8 +6,9 @@ lowerer (`lower`) for the proposed F2 owned-memory profile defined in
 [instructions.md](../.x/spec/instructions.md#6-owned-memory) and
 [types.md](../.x/spec/types.md#31-grants-in-a-type).
 
-Wire v1 readers in [`coda/graph`](../graph/README.md) remain completely
-untouched and continue to refuse every F2 form.
+`verify` in [`coda/graph`](../graph/owned.md) has these rules too, for both
+formats and stricter where this one accepts what is wrong. The other tools
+there refuse every module with F2.
 
 ## Build and run
 

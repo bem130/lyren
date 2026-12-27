@@ -114,8 +114,12 @@ let dominators_first : bytes -> u32 -> u32 -> u32 :=
     )
 
 let {pub} stop_at : bytes -> u32 :=
-  | b -> (
-    let _ := print b;
+  | b -> stop_as b 71
+
+// The same with a letter in front of the rule. Those of ownership have another one.
+let {pub} stop_as : bytes -> u32 -> u32 :=
+  | b letter -> (
+    let _ := print_as b letter;
     write 256
   )
 
@@ -123,8 +127,11 @@ let {pub} refused : bytes -> u32 :=
   | b -> sight.refused b
 
 let {pub} print : bytes -> u32 :=
-  | b -> (
-    let _ := write 71;
+  | b -> print_as b 71
+
+let print_as : bytes -> u32 -> u32 :=
+  | b letter -> (
+    let _ := write letter;
     let _ := refused b |> text.decimal;
     let _ := write 64;
     let _ := cells.load b (places.refusal + 2) |> names.print b;

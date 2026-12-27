@@ -1,0 +1,332 @@
+// The objects of a function, what its pointers, owners and states are, and sets of grants.
+//
+//   object    kind  home  size          a sum of four bytes, only for a kind other than 0
+//   pointer   object  0  alignment  offset         four bytes for each of the last two
+//   owner     object  by  name  link  place  size  four bytes for each of the last two
+//   state     the place of its set
+//   set       count  GRANT...           four bytes for the count
+//   GRANT     object  mode  from  to    four bytes for each of the last two
+//
+// `home` is the block that every way to the object goes through. An owner of object 0 is one
+// of which nothing is known. Its place is that of the `slot` that made it, or 0. A set never
+// changes, so states can share one.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.graph.owned_space
+
+let env.package.graph.cells
+
+let env.package.graph.owned_facts
+
+let env.package.graph.owned_types
+
+// An empty object has a grant for no byte in this mode, which says that it lives.
+let {pub} lives   := 7
+
+let {pub} unknown := 0
+
+// The home of an object that no block behind a join can name.
+let {pub} homeless := 65535
+
+let {pub} reset : bytes -> u32 :=
+  | b -> (
+    let _ := cells.store4 b owned_space.object_count 1;
+    let _ := cells.store4 b owned_space.sets 0;
+    let _ := cells.store4 b owned_space.set_end (owned_space.sets + 4);
+    let _ := cells.store4 b owned_space.freed_count 1;
+    cells.store4 b owned_space.last_freed 0
+  )
+
+// The set without a grant.
+let {pub} none := owned_space.sets
+
+let object : u32 -> u32 :=
+  | id -> owned_space.objects + 12 * id
+
+let {pub} new_object : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b ender home span -> (
+    let id := cells.load4 b owned_space.object_count;
+    let _  := match id < owned_space.object_room with
+      | true  -> 0
+      | false -> owned_space.too_large b;
+    let _ := cells.store4 b owned_space.object_count (id + 1);
+    let _ := cells.store  b (object id + 2) home;
+    let _ := cells.store4 b (object id + 8) 0;
+    let _ := measure b id ender span;
+    id
+  )
+
+// Say what ends an object and how large it is.
+let {pub} measure : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b id ender span -> (
+    let _ := cells.store b (object id) ender;
+    cells.store4 b (object id + 4) span
+  )
+
+let {pub} object_kind : bytes -> u32 -> u32 :=
+  | b id -> object id |> cells.load b
+
+let {pub} object_home : bytes -> u32 -> u32 :=
+  | b id -> object id + 2 |> cells.load b
+
+let {pub} object_size : bytes -> u32 -> u32 :=
+  | b id -> object id + 4 |> cells.load4 b
+
+let pointer : u32 -> u32 :=
+  | v -> owned_space.pointers + 12 * v
+
+let {pub} set_pointer : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b v id align offset -> (
+    let _ := kind_is b v owned_types.is_pointer;
+    let _ := cells.store4 b (pointer v) id;
+    let _ := cells.store4 b (pointer v + 4) align;
+    cells.store4 b (pointer v + 8) offset
+  )
+
+let kind_is : bytes -> u32 -> u32 -> u32 :=
+  | b v tag -> cells.store b (owned_space.kinds + 2 * v) tag
+
+// Whether a value is a pointer, an owner, a state or none of them.
+let {pub} kind : bytes -> u32 -> u32 :=
+  | b v -> owned_space.kinds + 2 * v |> cells.load b
+
+let {pub} pointer_object : bytes -> u32 -> u32 :=
+  | b v -> pointer v |> cells.load4 b
+
+let {pub} pointer_align : bytes -> u32 -> u32 :=
+  | b v -> pointer v + 4 |> cells.load4 b
+
+let {pub} pointer_offset : bytes -> u32 -> u32 :=
+  | b v -> pointer v + 8 |> cells.load4 b
+
+// Whether a pointer is at the start of an object.
+let {pub} begins : bytes -> u32 -> u32 -> bool :=
+  | b v id -> match pointer_object b v = id with
+    | false -> false
+    | true  -> pointer_offset b v |> owned_facts.prove_eq b 0
+
+let owner : u32 -> u32 :=
+  | v -> owned_space.owners + 16 * v
+
+let {pub} set_owner : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b v id ender name place span -> (
+    let _ := kind_is b v owned_types.is_owner;
+    let _ := cells.store4 b (owner v) (id + 65536 * ender);
+    let _ := cells.store4 b (owner v + 4) name;
+    let _ := cells.store4 b (owner v + 8) place;
+    cells.store4 b (owner v + 12) span
+  )
+
+let {pub} owner_object : bytes -> u32 -> u32 :=
+  | b v -> owner v |> cells.load b
+
+let {pub} owner_kind : bytes -> u32 -> u32 :=
+  | b v -> owner v + 2 |> cells.load b
+
+let {pub} owner_name : bytes -> u32 -> u32 :=
+  | b v -> owner v + 4 |> cells.load b
+
+let {pub} owner_place : bytes -> u32 -> u32 :=
+  | b v -> owner v + 8 |> cells.load4 b
+
+let {pub} owner_size : bytes -> u32 -> u32 :=
+  | b v -> owner v + 12 |> cells.load4 b
+
+// The input of the block at which the object of an owner begins, for one that comes over
+// several edges. It counts from 1.
+let {pub} owner_link : bytes -> u32 -> u32 :=
+  | b v -> owner v + 6 |> cells.load b
+
+let {pub} set_link : bytes -> u32 -> u32 -> u32 :=
+  | b v link -> cells.store b (owner v + 6) link
+
+let {pub} set_state : bytes -> u32 -> u32 -> u32 :=
+  | b v set -> (
+    let _ := kind_is b v owned_types.is_state;
+    cells.store4 b (owned_space.states + 4 * v) set
+  )
+
+let {pub} state_of : bytes -> u32 -> u32 :=
+  | b v -> owned_space.states + 4 * v |> cells.load4 b
+
+let {pub} set_sum : bytes -> u32 -> u32 -> u32 :=
+  | b v sum -> (
+    let _ := kind_is b v 0;
+    cells.store4 b (owned_space.sums_of + 4 * v) sum
+  )
+
+let {pub} sum_of : bytes -> u32 -> u32 :=
+  | b v -> owned_space.sums_of + 4 * v |> cells.load4 b
+
+// Another value with the same record. An owner keeps what its block knows of it.
+let {pub} same : bytes -> u32 -> u32 -> u32 :=
+  | b from to -> match kind b from with
+    | 0 -> sum_of b from |> set_sum b to
+    | 1 -> pointer_offset b from
+      |> set_pointer b to (pointer_object b from) (pointer_align b from)
+    | 2 -> owner_size b from
+      |> set_owner b to (owner_object b from) (owner_kind b from) (owner_name b from)
+        (owner_place b from)
+    | _ -> state_of b from |> set_state b to
+
+// The freed objects are a list like the facts: object, then the one before it.
+let freed : u32 -> u32 :=
+  | n -> owned_space.freed + 8 * n
+
+let {pub} free : bytes -> u32 -> u32 :=
+  | b id -> (
+    let n := cells.load4 b owned_space.freed_count;
+    let _ := match n < owned_space.freed_room with
+      | true  -> 0
+      | false -> owned_space.too_large b;
+    let _ := cells.store4 b (object id + 8) 1;
+    let _ := cells.store4 b (freed n) id;
+    let _ := cells.store4 b (freed n + 4) (cells.load4 b owned_space.last_freed);
+    let _ := cells.store4 b owned_space.freed_count (n + 1);
+    cells.store4 b owned_space.last_freed n
+  )
+
+let {pub} freed_object : bytes -> u32 -> u32 :=
+  | b n -> freed n |> cells.load4 b
+
+let {pub} freed_before : bytes -> u32 -> u32 :=
+  | b n -> freed n + 4 |> cells.load4 b
+
+// Whether an object is in the list that ends at n.
+let {pub} is_freed : bytes -> u32 -> u32 -> bool :=
+  | b n id -> match n with
+    | 0 -> false
+    | _ -> (
+      let _ := owned_space.spend b 1;
+      match freed_object b n = id with
+        | true  -> true
+        | false -> is_freed b (freed_before b n) id
+    )
+
+// Most objects have been freed on no path at all.
+let {pub} is_dead : bytes -> u32 -> bool :=
+  | b id -> match object id + 8 |> cells.load4 b with
+    | 0 -> false
+    | _ -> is_freed b (cells.load4 b owned_space.last_freed) id
+
+let {pub} count : bytes -> u32 -> u32 :=
+  | b set -> cells.load4 b set
+
+let {pub} item : u32 -> u32 -> u32 :=
+  | set k -> set + 4 + 12 * k
+
+let {pub} grant_object : bytes -> u32 -> u32 :=
+  | b at -> cells.load b at
+
+let {pub} grant_mode : bytes -> u32 -> u32 :=
+  | b at -> cells.load b (at + 2)
+
+let {pub} grant_from : bytes -> u32 -> u32 :=
+  | b at -> cells.load4 b (at + 4)
+
+let {pub} grant_to : bytes -> u32 -> u32 :=
+  | b at -> cells.load4 b (at + 8)
+
+// A set under construction stands in one of the three places for it.
+let {pub} open : bytes -> u32 -> u32 :=
+  | b set -> cells.store4 b set 0
+
+let {pub} load : bytes -> u32 -> u32 -> u32 :=
+  | b to set -> cells.copy b set (count b set |> item set) to
+
+let {pub} add : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b set id mode from to -> (
+    let n := count b set;
+    let _ := match n < owned_space.grant_room with
+      | true  -> 0
+      | false -> owned_space.too_large b;
+    let at := item set n;
+    let _  := cells.store4 b at (id + 65536 * mode);
+    let _  := cells.store4 b (at + 4) from;
+    let _  := cells.store4 b (at + 8) to;
+    cells.store4 b set (n + 1)
+  )
+
+let {pub} add_all : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b set other k -> match k < count b other with
+    | false -> 0
+    | true  -> (
+      let at := item other k;
+      let _  := add b set (grant_object b at) (grant_mode b at) (grant_from b at)
+        (grant_to b at);
+      add_all b set other (k + 1)
+    )
+
+let {pub} drop : bytes -> u32 -> u32 -> u32 :=
+  | b set k -> (
+    let last := count b set - 1;
+    let from := item set last;
+    let _    := match k = last with
+      | true  -> 0
+      | false -> cells.copy b from (from + 12) (item set k);
+    cells.store4 b set last
+  )
+
+// Join the ranges that touch and keep the set for the rest of the function.
+let {pub} close : bytes -> u32 -> u32 :=
+  | b set -> (
+    let _ := join b set 0;
+    keep b set
+  )
+
+let {pub} keep : bytes -> u32 -> u32 :=
+  | b set -> (
+    let n := count b set;
+    match n with
+      | 0 -> none
+      | _ -> (
+        let to   := cells.load4 b owned_space.set_end;
+        let stop := to + 4 + 12 * n;
+        let _    := match owned_space.set_stop < stop with
+          | true  -> owned_space.too_large b
+          | false -> 0;
+        let _ := load b to set;
+        let _ := cells.store4 b owned_space.set_end stop;
+        to
+      )
+  )
+
+// A range that grows is compared with all others again.
+let join : bytes -> u32 -> u32 -> u32 :=
+  | b set k -> match k < count b set with
+    | false -> 0
+    | true  -> (
+      let _ := owned_space.spend b (count b set / 8 + 1);
+      match join_with b set k 0 with
+        | true  -> join b set 0
+        | false -> join b set (k + 1)
+    )
+
+let join_with : bytes -> u32 -> u32 -> u32 -> bool :=
+  | b set k other -> match other < count b set with
+    | false -> false
+    | true  -> match k = other with
+      | true  -> join_with b set k (other + 1)
+      | false -> match touch b (item set k) (item set other) with
+        | false -> join_with b set k (other + 1)
+        | true  -> (
+          let _ := cells.store4 b (item set k + 8) (item set other |> grant_to b);
+          let _ := drop b set other;
+          true
+        )
+
+let touch : bytes -> u32 -> u32 -> bool :=
+  | b left right -> match cells.load4 b left = cells.load4 b right with
+    | false -> false
+    | true  -> owned_facts.prove_eq b (grant_to b left) (grant_from b right)
+
+// Whether two ranges are known to have no byte in common.
+let {pub} apart : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
+  | b from to other_from other_to -> match owned_facts.prove_le b to other_from with
+    | true  -> true
+    | false -> match owned_facts.prove_le b other_to from with
+      | true  -> true
+      | false -> match owned_facts.prove_le b to from with
+        | true  -> true
+        | false -> owned_facts.prove_le b other_to other_from

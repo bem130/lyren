@@ -1,0 +1,613 @@
+// The rules of ownership for a function that keeps those of the graph: what each
+// instruction and ending does to owners, states and objects. A block comes behind all with
+// an edge to it, other than the edges that close a loop.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.graph.places
+
+let env.package.graph.cells
+
+let env.package.graph.code
+
+let env.package.graph.flow
+
+let env.package.graph.names
+
+let env.package.graph.signatures
+
+let env.package.graph.text
+
+let env.package.graph.owned_space
+
+let env.package.graph.owned_num
+
+let env.package.graph.owned_sums
+
+let env.package.graph.owned_facts
+
+let env.package.graph.owned_types
+
+let env.package.graph.owned_types.(by_free, by_slot, reads, writes)
+
+let env.package.graph.owned_sets
+
+let env.package.graph.owned_grants
+
+let env.package.graph.owned_lists
+
+let env.package.graph.owned_literals
+
+let env.package.graph.owned_loans
+
+let env.package.graph.owned_phis
+
+let env.package.graph.owned_paths
+
+let env.package.graph.sight
+
+// Check the function at a place, which was the last one that owned_check.lyr went over.
+let {pub} function : bytes -> u32 -> u32 :=
+  | b f -> (
+    let count  := code.blocks b f |> cells.load b;
+    let values := cells.load b places.value_count;
+    let _      := owned_literals.function b f count;
+    let _      := owned_facts.reset b;
+    let _      := owned_sets.reset  b;
+    let _      := owned_paths.reset b count;
+    let _      := owned_phis.find b count values;
+    let _      := cells.clear b owned_space.tests (owned_space.tests + 4 * values);
+    let _      := reached b f (flow.order b 0) 0;
+    unreached b f count 1
+  )
+
+let reached : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b f most k -> match k with
+    | _ when k = most -> 0
+    | _ -> match sight.refused b with
+      | 0 -> (
+        let n := flow.nth b most k;
+        let _ := sight.stand b n 0;
+        let _ := match n with
+          | 0 -> owned_paths.enter_first b n
+          | _ -> owned_paths.enter b n;
+        let _ := block b f n;
+        reached b f most (k + 1)
+      )
+      | _ -> 0
+
+let unreached : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b f count n -> match n with
+    | _ when n = count -> 0
+    | _ -> match sight.refused b with
+      | 0 -> (
+        let _ := match flow.order b n with
+          | 0 -> (
+            let _ := sight.stand b n 0;
+            let _ := owned_paths.enter_first b n;
+            block b f n
+          )
+          | _ -> 0;
+        unreached b f count (n + 1)
+      )
+      | _ -> 0
+
+let block : bytes -> u32 -> u32 -> u32 :=
+  | b f n -> (
+    let list := flow.start b n;
+    body b f n (code.after_list b list) 0 (flow.first_value b n + cells.load b list)
+  )
+
+let body : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b f n at index v -> (
+    let _ := sight.stand b n index;
+    let _ := owned_space.spend b 1;
+    match sight.refused b with
+      | 0 -> match at with
+        | _ when at = flow.ending b n -> (
+          let _ := owned_paths.finish b n;
+          ending b f n at
+        )
+        | _ -> (
+          let _ := instruction b n at v;
+          let (next, behind) := code.step b at v;
+          body b f n next (index + 1) behind
+        )
+      | _ -> 0
+  )
+
+let value : bytes -> u32 -> u32 :=
+  | b at -> cells.load b at
+
+let sum : bytes -> u32 -> u32 :=
+  | b at -> cells.load b at |> owned_sets.sum_of b
+
+// A word of which nothing is known.
+let new_word : bytes -> u32 -> u32 :=
+  | b v -> owned_sums.make_var b v |> owned_sets.set_sum b v
+
+let instruction : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b n at v -> match code.operation b at with
+    | 0   -> literal b at v
+    | 1   -> owned_sums.expr_add b (sum b (at + 2)) (sum b (at + 4)) |> exact b at v
+    | 2   -> owned_sums.expr_sub b (sum b (at + 2)) (sum b (at + 4)) |> exact b at v
+    | 3   -> product b at v
+    | 11  -> shifted b at v
+    | 14  -> test b at v
+    | 15  -> test b at v
+    | 16  -> test b at v
+    | 19  -> sum b (at + 2) |> owned_sets.set_sum b v
+    | 21  -> (
+      let target := cells.load b (at + 2) |> names.code b;
+      call b n (code.inputs b target) (at + 4) (code.results b target) v
+    )
+    | 63  -> (
+      let type := code.signature b at;
+      call b n (signatures.inputs b type) (at + 6) (signatures.results b type) v
+    )
+    | 70  -> (
+      let _ := cells.load b (at + 2) |> names.code b |> code.inputs b |> no_states b;
+      new_word b v
+    )
+    | 144 -> slot b n at v
+    | 145 -> (
+      let _ := owned_paths.use b (value b (at + 4));
+      let _ := owned_paths.use b (value b (at + 6));
+      owned_grants.free b (state b (at + 6)) (value b (at + 2)) (value b (at + 4))
+        |> gives b v
+    )
+    | 146 -> offset b at v
+    | 147 -> new_word b v
+    | 148 -> (
+      let set := takes b (at + 8);
+      let _   := width b at
+        |> asks b set (value b (at + 6)) (cells.load4 b (at + 2)) reads;
+      let _ := new_word b v;
+      gives b (v + 1) set
+    )
+    | 149 -> (
+      let set  := takes b (at + 10);
+      let span := width b at;
+      cells.load4 b (at + 2) |> stored b set (value b (at + 6)) span |> gives b v
+    )
+    | 150 -> (
+      let set := takes b (at + 8);
+      let _   := sum b (at + 6) |> asks b set (value b (at + 4)) 1 reads;
+      stored b set (value b (at + 2)) (sum b (at + 6)) 1 |> gives b v
+    )
+    | 152 -> (
+      let set := takes b (at + 8);
+      let _   := sum b (at + 6) |> asks b set (value b (at + 4)) 1 reads;
+      gives b v set
+    )
+    | 154 -> (
+      let set := takes b (at + 2);
+      let (left, right) := owned_grants.split b set (value b (at + 4)) (sum b (at + 6));
+      let _ := gives b v left;
+      gives b (v + 1) right
+    )
+    | 155 -> (
+      let left  := takes b (at + 2);
+      let right := takes b (at + 4);
+      owned_grants.merge b left right |> gives b v
+    )
+    | _   -> match code.operation b at with
+      | 151 -> filled b at v
+      | 153 -> filled b at v
+      | _   -> code.defined b at |> new_words b v
+
+// Any other instruction gives no pointer and nothing that has to be used.
+let new_words : bytes -> u32 -> u32 -> u32 :=
+  | b v left -> match left with
+    | 0 -> 0
+    | _ -> (
+      let _ := new_word b v;
+      new_words b (v + 1) (left - 1)
+    )
+
+// `fill_at` and `copy_out` write as many bytes as they say.
+let filled : bytes -> u32 -> u32 -> u32 :=
+  | b at v -> (
+    let set := takes b (at + 8);
+    stored b set (value b (at + 2)) (sum b (at + 6)) 1 |> gives b v
+  )
+
+let state : bytes -> u32 -> u32 :=
+  | b at -> value b at |> owned_sets.state_of b
+
+let takes : bytes -> u32 -> u32 :=
+  | b at -> (
+    let _ := value b at |> owned_paths.use b;
+    state b at
+  )
+
+let gives : bytes -> u32 -> u32 -> u32 :=
+  | b v set -> (
+    let _ := owned_sets.set_state b v set;
+    owned_paths.owe b v
+  )
+
+let asks : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> bool :=
+  | b set v align mode length -> owned_grants.may b set v length align mode
+
+let stored : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b set v length align -> match owned_grants.may b set v length align writes with
+    | false -> set
+    | true  -> owned_grants.written b set v length
+
+// The bytes of an access to an i8, i16, i32, i64, f32, f64 or v128.
+let width : bytes -> u32 -> u32 :=
+  | b at -> (
+    let span := match code.type b at with
+      | 0 -> 1
+      | 1 -> 2
+      | 2 -> 4
+      | 3 -> 8
+      | 4 -> 4
+      | 5 -> 8
+      | _ -> 16;
+    owned_sums.make_const b span 0
+  )
+
+// An i64 above 2^63 - 1 is none of the numbers here.
+let literal : bytes -> u32 -> u32 -> u32 :=
+  | b at v -> match code.type b at with
+    | 0 -> owned_sums.make_const b (cells.load4 b (at + 2)) 0 |> owned_sets.set_sum b v
+    | 1 when cells.load4 b (at + 6) < 2147483648 -> cells.load4 b (at + 6)
+      |> owned_sums.make_const b (cells.load4 b (at + 2))
+      |> owned_sets.set_sum b v
+    | _                                          -> new_word b v
+
+// The result of an operation is the sum if that fits the width, since then it does not
+// wrap.
+let exact : bytes -> u32 -> u32 -> (bool, u32) -> u32 :=
+  | b at v (exists, found) -> (
+    let fits := match exists with
+      | false -> false
+      | true  -> match code.type b at with
+        | 0 -> match owned_facts.prove_le b 0 found with
+          | false -> false
+          | true  -> owned_sums.make_const b 4294967295 0
+            |> owned_facts.prove_le b found
+        | _ -> owned_facts.prove_i63 b found;
+    match fits with
+      | true  -> owned_sets.set_sum b v found
+      | false -> new_word b v
+  )
+
+let product : bytes -> u32 -> u32 -> u32 :=
+  | b at v -> (
+    let left  := sum b (at + 2);
+    let right := sum b (at + 4);
+    match is_factor b right with
+      | true  -> owned_sums.const_lo b right
+        |> owned_sums.expr_scale b left
+        |> exact b at v
+      | false -> match is_factor b left with
+        | true  -> owned_sums.const_lo b left
+          |> owned_sums.expr_scale b right
+          |> exact b at v
+        | false -> new_word b v
+  )
+
+let is_factor : bytes -> u32 -> bool :=
+  | b n -> match owned_sums.is_const b n with
+    | false -> false
+    | true  -> owned_sums.const_hi b n = 0
+
+let shifted : bytes -> u32 -> u32 -> u32 :=
+  | b at v -> (
+    let ender := sum b (at + 4);
+    match is_factor b ender with
+      | false -> new_word b v
+      | true  -> match owned_sums.const_lo b ender < 31 with
+        | false -> new_word b v
+        | true  -> owned_sums.const_lo b ender
+          |> owned_num.pow2
+          |> owned_sums.expr_scale b (sum b (at + 2))
+          |> exact b at v
+  )
+
+// A switch on a comparison learns from it.
+let test : bytes -> u32 -> u32 -> u32 :=
+  | b at v -> (
+    let _ := cells.store4 b (owned_space.tests + 4 * v) at;
+    new_word b v
+  )
+
+let slot : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b n at v -> (
+    let set := takes b (at + 10);
+    let _   := match owned_paths.slot_from b at 0 with
+      | true  -> sight.refuse b 16
+      | false -> 0;
+    let span := owned_sums.make_const b (cells.load4 b (at + 2)) 0;
+    let id   := owned_sets.new_object b by_slot n span;
+    let _    := owned_sets.set_pointer b v id (cells.load4 b (at + 6)) 0;
+    let _    := owned_sets.set_owner b (v + 1) id by_slot 0 at span;
+    let _    := owned_paths.owe b (v + 1);
+    fresh b set id span |> gives b (v + 2)
+  )
+
+// Add the grant for an object that is new.
+let fresh : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b set id span -> (
+    let _    := owned_sets.load b owned_space.first_set set;
+    let mode := match owned_facts.prove_eq b span 0 with
+      | true  -> owned_sets.lives
+      | false -> writes;
+    let _ := owned_sets.add b owned_space.first_set id mode 0 span;
+    owned_sets.close b owned_space.first_set
+  )
+
+let offset : bytes -> u32 -> u32 -> u32 :=
+  | b at v -> (
+    let from := value b (at + 2);
+    let more := sum b (at + 4);
+    let (fits, to) := owned_sums.expr_add b (owned_sets.pointer_offset b from) more;
+    let place := match fits with
+      | true  -> to
+      | false -> owned_sums.make_var b v;
+    let align := owned_sums.expr_align b more
+      |> owned_num.min_align (owned_sets.pointer_align b from);
+    owned_sets.set_pointer b v (owned_sets.pointer_object b from) align place
+  )
+
+let call : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b n inputs args results v -> (
+    let count := cells.load b results;
+    let _     := cells.load b args |> owned_paths.use_all b (args + 2);
+    let _     := owned_lists.count_up b owned_space.given v count;
+    let _     := owned_loans.call b inputs (args + 2) results owned_space.given n;
+    owe_all b v count
+  )
+
+let owe_all : bytes -> u32 -> u32 -> u32 :=
+  | b v left -> match left with
+    | 0 -> 0
+    | _ -> (
+      let _ := match owned_sets.kind b v < 2 with
+        | true  -> 0
+        | false -> owned_paths.owe b v;
+      owe_all b (v + 1) (left - 1)
+    )
+
+// No rule says yet what a thread does with a state or an owner.
+let no_states : bytes -> u32 -> u32 :=
+  | b list -> no_states_from b (list + 2) (cells.load b list)
+
+let no_states_from : bytes -> u32 -> u32 -> u32 :=
+  | b at left -> match left with
+    | 0 -> 0
+    | _ -> match cells.load b at |> owned_types.family b with
+      | 4097 -> text.stop "unsupported profile"
+      | 4098 -> text.stop "unsupported profile"
+      | _    -> no_states_from b (at + 2) (left - 1)
+
+let ending : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b f n at -> match code.operation b at with
+    | 22  -> return b (code.results b f) (at + 2)
+    | 23  -> jump b n (at + 2)
+    | 24  -> switch b n at
+    | 25  -> (
+      let target := cells.load b (at + 2) |> names.code b;
+      tail b f (code.inputs b target) (at + 4) (code.results b target)
+    )
+    | 64  -> (
+      let type    := code.signature b at;
+      let results := signatures.results b type;
+      match owned_types.outcomes_of b results with
+        | 0 -> tail b f (signatures.inputs b type) (at + 6) results
+        | _ -> text.stop "unsupported profile"
+    )
+    | 156 -> allocate b n at
+    | 157 -> (
+      let several := code.results b f |> owned_types.outcomes_of b;
+      let list    := cells.load b (at + 2) |> outcome b (several + 2);
+      return b list (at + 4)
+    )
+    | 158 -> (
+      let target := cells.load b (at + 2) |> names.code b;
+      invoke b n at (code.inputs b target) (at + 4) (code.results b target)
+    )
+    // What a reference to outcomes says has no rule in types.md yet.
+    | 159 -> text.stop "unsupported profile"
+    | _   -> 0
+
+let outcome : bytes -> u32 -> u32 -> u32 :=
+  | b list k -> match k with
+    | 0 -> list
+    | _ -> outcome b (code.after_list b list) (k - 1)
+
+let return : bytes -> u32 -> u32 -> u32 :=
+  | b results list -> (
+    let _ := cells.load b list |> owned_paths.use_all b (list + 2);
+    let _ := owned_paths.none_left b;
+    owned_loans.leave b results (list + 2) 0
+  )
+
+// A tail call is a call with a return behind it, for each outcome.
+let tail : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b f inputs list results -> (
+    let _       := cells.load b list |> owned_paths.use_all b (list + 2);
+    let _       := owned_paths.none_left b;
+    let several := owned_types.outcomes_of b results;
+    let own     := code.results b f;
+    match several with
+      | 0 -> pass_on b inputs (list + 2) results own
+      | _ -> (
+        let theirs := owned_types.outcomes_of b own + 2;
+        cells.load b several
+          |> pass_all b inputs (list + 2) (several + 2) theirs (owned_facts.keep b)
+      )
+  )
+
+let pass_all : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b inputs args results own facts left -> match left with
+      | 0 -> 0
+      | _ -> (
+        let _ := owned_facts.go_back b facts;
+        let _ := pass_on b inputs args results own;
+        pass_all b inputs args (code.after_list b results) (code.after_list b own) facts
+          (left - 1)
+      )
+
+let pass_on : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b inputs args results own -> (
+    let _ := cells.load b results
+      |> owned_lists.count_up b owned_space.given owned_space.made;
+    let _ := owned_sets.homeless
+      |> owned_loans.call b inputs args results owned_space.given;
+    owned_loans.leave b own owned_space.given 0
+  )
+
+// Put what an edge hands on into a list, and use it. Return where the values stand that its
+// ending makes for the block: as its inputs, or behind all others for a block that has more
+// edges.
+let hand_on : bytes -> u32 -> u32 :=
+  | b edge -> (
+    let to    := cells.load b edge;
+    let count := cells.load b (edge + 2);
+    let _     := owned_paths.use_all b (edge + 4) count;
+    let _     := cells.copy b (edge + 4) (edge + 4 + 2 * count) owned_space.taken;
+    let first := match owned_paths.is_single b to with
+      | true  -> flow.first_value b to + count
+      | false -> owned_space.made;
+    let more := (flow.start b to |> cells.load b) - count;
+    let _    := owned_lists.count_up b (owned_space.taken + 2 * count) first more;
+    let _    := owned_lists.count_up b owned_space.given first more;
+    first
+  )
+
+// The home of an object that an ending makes for a block.
+let home_at : bytes -> u32 -> u32 :=
+  | b to -> match owned_paths.is_single b to with
+    | true  -> to
+    | false -> owned_sets.homeless
+
+let jump : bytes -> u32 -> u32 -> u32 :=
+  | b n edge -> (
+    let _ := hand_on b edge;
+    cells.load b edge |> owned_paths.arrive b n
+  )
+
+let switch : bytes -> u32 -> u32 -> u32 :=
+  | b n at -> (
+    let _     := owned_paths.remember b;
+    let facts := owned_facts.keep     b;
+    let from  := owned_space.tests + 4 * value b (at + 2) |> cells.load4 b;
+    cases b n from facts (at + 6) (cells.load b (at + 4)) false
+  )
+
+let cases : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> bool -> u32 :=
+  | b n from facts at left zero -> (
+    let _ := owned_paths.recall b;
+    let _ := owned_facts.go_back b facts;
+    match left with
+      | 0 -> (
+        let _ := match zero with
+          | true  -> learn b from false
+          | false -> 0;
+        jump b n at
+      )
+      | _ -> (
+        let key := cells.load4 b at;
+        let _   := match key with
+          | 0 -> learn b from true
+          | 1 -> learn b from false
+          | _ -> 0;
+        let _    := jump b n (at + 4);
+        let next := match key with
+          | 0 -> true
+          | _ -> zero;
+        cases b n from facts (code.after_edge b (at + 4)) (left - 1) next
+      )
+  )
+
+// What a comparison says if its result is 0, or else 1.
+let learn : bytes -> u32 -> bool -> u32 :=
+  | b from fails -> match from with
+    | 0 -> 0
+    | _ -> (
+      let left  := sum b (from + 2);
+      let right := sum b (from + 4);
+      match code.operation b from with
+        | 14 -> match fails with
+          | true  -> 0
+          | false -> equal b left right
+        | 15 -> match fails with
+          | true  -> equal b left right
+          | false -> unlike b left right
+        | _  -> match fails with
+          | true  -> owned_facts.assume_le b right left
+          | false -> less b left right
+    )
+
+// Only that one is not 0 says something in a sum.
+let unlike : bytes -> u32 -> u32 -> u32 :=
+  | b left right -> match owned_sums.expr_eq b right 0 with
+    | true  -> less b 0 left
+    | false -> match owned_sums.expr_eq b left 0 with
+      | true  -> less b 0 right
+      | false -> 0
+
+let equal : bytes -> u32 -> u32 -> u32 :=
+  | b left right -> (
+    let _ := owned_facts.assume_le b left right;
+    owned_facts.assume_le b right left
+  )
+
+let less : bytes -> u32 -> u32 -> u32 :=
+  | b left right -> (
+    let (fits, next) := owned_sums.make_const b 1 0 |> owned_sums.expr_add b left;
+    match fits with
+      | true  -> owned_facts.assume_le b next right
+      | false -> 0
+  )
+
+let allocate : bytes -> u32 -> u32 -> u32 :=
+  | b n at -> (
+    let set   := takes b (at + 8);
+    let span  := sum b (at + 2);
+    let _     := owned_paths.remember b;
+    let facts := owned_facts.keep     b;
+    let edge  := at + 10;
+    let to    := cells.load b edge;
+    let first := hand_on b edge;
+    let _     := owned_facts.assume_le b span owned_sums.most;
+    let id    := owned_sets.new_object b by_free (home_at b to) span;
+    let _     := owned_sets.set_pointer b first id (cells.load4 b (at + 4)) 0;
+    let _     := owned_sets.set_owner b (first + 1) id by_free 0 0 span;
+    let _     := fresh b set id span |> owned_sets.set_state b (first + 2);
+    let _     := owned_paths.arrive b n to;
+    let _     := owned_paths.recall b;
+    let _     := owned_facts.go_back b facts;
+    let other := code.after_edge b edge;
+    let last  := hand_on b other;
+    let _     := owned_sets.set_state b last set;
+    cells.load b other |> owned_paths.arrive b n
+  )
+
+let invoke : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b n at inputs args results -> (
+    let _ := cells.load b args |> owned_paths.use_all b (args + 2);
+    let _ := owned_paths.remember b;
+    let (edge, left) := code.first_edge b at;
+    owned_types.outcomes_of b results + 2
+      |> outcomes b n inputs (args + 2) (owned_facts.keep b) edge left
+  )
+
+let outcomes : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b n inputs args facts edge left results -> match left with
+      | 0 -> 0
+      | _ -> (
+        let _  := owned_paths.recall b;
+        let _  := owned_facts.go_back b facts;
+        let to := cells.load b edge;
+        let _  := hand_on b edge;
+        let _  := home_at b to
+          |> owned_loans.call b inputs args results owned_space.given;
+        let _ := owned_paths.arrive b n to;
+        let (following, rest) := code.next_edge b edge left;
+        code.after_list b results |> outcomes b n inputs args facts following rest
+      )

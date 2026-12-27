@@ -74,17 +74,44 @@ let check := lib (
   deps := [usual, imports, orders, sight, exported],
 )
 
-let owned_check  := lib (name := "owned_check",  deps := [check])
+let owned_space := lib (name := "owned_space", deps := [text])
 
-let work         := lib (name := "work",         deps := [imports])
+let owned_num   := lib (name := "owned_num",   deps := [])
 
-let wire_places  := lib (name := "wire_places",  deps := [places, cells])
+let owned_sums  := lib (name := "owned_sums",  deps := [owned_space, owned_num])
 
-let wire         := lib (name := "wire",         deps := [text, wire_places])
+let owned_facts := lib (name := "owned_facts", deps := [owned_sums, homes])
 
-let wire_frames  := lib (name := "wire_frames",  deps := [wire])
+let owned_sets  := lib (
+  name := "owned_sets",
+  deps := [owned_facts, owned_types],
+)
 
-let wire_numbers := lib (name := "wire_numbers", deps := [words])
+let owned_grants   := lib (name := "owned_grants",   deps := [owned_sets, sight])
+
+let owned_lists    := lib (name := "owned_lists",    deps := [owned_grants])
+
+let owned_literals := lib (name := "owned_literals", deps := [flow, owned_lists])
+
+let owned_loans    := lib (name := "owned_loans",    deps := [owned_lists])
+
+let owned_phis     := lib (name := "owned_phis",     deps := [flow, owned_lists])
+
+let owned_paths    := lib (name := "owned_paths",    deps := [owned_loans, owned_phis])
+
+let owned_rules    := lib (name := "owned_rules", deps := [owned_paths, owned_literals])
+
+let owned_check    := lib (name := "owned_check", deps := [check, owned_rules])
+
+let work           := lib (name := "work",        deps := [imports])
+
+let wire_places    := lib (name := "wire_places", deps := [places, cells])
+
+let wire           := lib (name := "wire",        deps := [text, wire_places])
+
+let wire_frames    := lib (name := "wire_frames", deps := [wire])
+
+let wire_numbers   := lib (name := "wire_numbers", deps := [words])
 
 let wire_strings := lib (
   name := "wire_strings",
@@ -475,7 +502,9 @@ let {pub} project := package (
     places, cells, signatures, words, lanes, vocabulary, text, names, orders,
     segments, code, imports, kinds, parts, types, boundary, dominators, flow, homes,
     usual, features, exported, guards, check, work, reader, wire_places, wire,
-    owned_types, owned_code, owned_text, owned_forms, sight, owned_check,
+    owned_types, owned_code, owned_text, owned_forms, sight, owned_check, owned_space,
+    owned_num, owned_sums, owned_literals, owned_facts, owned_sets, owned_grants,
+    owned_lists, owned_loans, owned_phis, owned_paths, owned_rules,
     wire_frames, wire_strings, wire_owned, wire_objects, wire_numbers, wire_lanes,
     asm_lanes,
     wire_types, wire_constants, wire_data, wire_functions, wire_imports, wire_names,

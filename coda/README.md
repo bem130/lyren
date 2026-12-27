@@ -90,7 +90,8 @@ x86-64 Linux and aarch64 macOS. The others run programs so far.
 The [F2 tools](ownership/README.md) check who owns each byte, before a program runs. They
 refuse a use after `free`, a read of bytes that nobody wrote and a leak. What
 they accept they can run, or lower to Wire v1. The profile is
-[proposed](.x/spec/ownership.md), and the other tools refuse its forms.
+[proposed](.x/spec/ownership.md). `verify` of the graph has [the same
+rules](graph/owned.md) for both formats, and the other tools refuse its forms.
 
 ## How Lyren uses it
 

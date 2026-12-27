@@ -1,0 +1,134 @@
+// Where the rules of ownership keep what they know about the function under examination.
+// Only `verify` has them, so its region goes on behind that of all other tools. The places are
+// numbers and not sums, since each use of a sum takes the steps for all of it once more.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.graph.places
+
+let env.package.graph.cells
+
+let env.package.graph.text
+
+// How many sums, facts and objects there are, and where the next set of grants goes.
+let {pub} sum_count    := 7228480
+
+let {pub} fact_count   := 7228484
+
+let {pub} object_count := 7228488
+
+let {pub} set_end      := 7228492
+
+// The last fact and the last freed object at the place under examination. Each names the
+// one before it.
+let {pub} last_fact   := 7228496
+
+let {pub} last_freed  := 7228500
+
+let {pub} freed_count := 7228504
+
+// What an ending makes for an edge has numbers behind those of all values.
+let {pub} made       := 16384
+
+let {pub} value_room := 20480
+
+// For each value: which other value it is, see owned_phis.lyr, whether it is a pointer, an
+// owner or a state, its sum, the comparison that gave it, and the record of its kind.
+let {pub} origins  := 7228512
+
+let {pub} kinds    := 7269472
+
+let {pub} sums_of  := 7310432
+
+let {pub} tests    := 7392352
+
+let {pub} pointers := 7474272
+
+let {pub} owners   := 7720032
+
+let {pub} states   := 8047712
+
+// The distance of each value from one of them in owned_facts.lyr. Number 0 stands for 0.
+let {pub} distances   := 8129632
+
+let {pub} object_room := 8192
+
+let {pub} objects     := 8293480
+
+let {pub} freed_room  := 16384
+
+let {pub} freed       := 8391784
+
+let {pub} sum_room    := 32768
+
+let {pub} sums        := 8522856
+
+let {pub} fact_room   := 65536
+
+let {pub} facts       := 10095720
+
+// What is known where a block begins and ends.
+let {pub} entries := 11144296
+
+// Sets of grants, and lists of values that have to be used.
+let {pub} sets     := 11275368
+
+let {pub} set_stop := 12848232
+
+// The values that have to be used from here on, and the same before the first of several
+// edges. A count stands in front of two bytes for each.
+let {pub} unused_room := 2048
+
+let {pub} unused      := 12848232
+
+let {pub} unused_kept := 12852332
+
+// The lists of values under examination: what a call or an edge takes, what it gives, and
+// the inputs of a block.
+let {pub} taken   := 12856432
+
+let {pub} given   := 12897392
+
+let {pub} entered := 12938352
+
+// Sets of grants under construction, each with up to 128 of them and one more.
+let {pub} grant_room := 256
+
+let {pub} set_size   := 3076
+
+let {pub} first_set  := 12979312
+
+let {pub} second_set := 12982388
+
+let {pub} third_set  := 12985464
+
+let {pub} extent     := 12988540
+
+// Whether the region still begins where that of all other tools ends.
+let {pub} is_in_place : u32 -> bool :=
+  | _ -> places.extent = sum_count
+
+// A list that an edge or a return only compares is needed no longer behind that, and
+// neither are its sums. Begin gives what `forget` takes.
+let {pub} begin : bytes -> (u32, u32) :=
+  | b -> (cells.load4 b sum_count, cells.load4 b set_end)
+
+let {pub} forget : bytes -> u32 -> u32 -> u32 :=
+  | b sums_before sets_before -> (
+    let _ := cells.store4 b sum_count sums_before;
+    cells.store4 b set_end sets_before
+  )
+
+// A table is full, or there is no work left. That is no verdict.
+let {pub} too_large : bytes -> u32 :=
+  | _ -> text.stop "unsupported size"
+
+// A look at a fact, a grant or a value is one more unit of the work for the module, which
+// has to end before the budget of the machine does. It takes about 25,000 steps.
+let {pub} spend : bytes -> u32 -> u32 :=
+  | b count -> (
+    let left := cells.load4 b places.grants_left;
+    match left < count with
+      | true  -> too_large b
+      | false -> cells.store4 b places.grants_left (left - count)
+  )

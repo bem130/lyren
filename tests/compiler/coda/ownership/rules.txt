@@ -1,6 +1,6 @@
-plain_own_arg | ["state"] | ["ptr","own","state"] | ["free",0,1,2] | ["return",3] | - | F15@f.0.0 | unsupported profile
-state_empty | ["state"] | [["state"]] | - | ["return",0] | - | valid | unsupported profile
-result_place | [["state",[["in",9],0,4,"r"]]] | ["state"] | - | ["return",0] | - | F6@f.0.0 | unsupported profile
+plain_own_arg | ["state"] | ["ptr","own","state"] | ["free",0,1,2] | ["return",3] | - | F15@f.0.0 | F15@f.0.0
+state_empty | ["state"] | [["state"]] | - | ["return",0] | - | valid | valid
+result_place | [["state",[["in",9],0,4,"r"]]] | ["state"] | - | ["return",0] | - | F6@f.0.0 | F6@f.0.0
 arg_place_absent | ["state"] | [["state",[4,0,4,"r"]]] | - | ["return",0] | - | G1@f.0.0 | G1@f.0.0
 arg_place_word | ["state"] | ["i32",["state",[0,0,4,"r"]]] | - | ["return",1] | - | G2@f.0.0 | G2@f.0.0
 bound_absent | ["state"] | ["ptr",["state",[0,0,["at",5,1],"r"]]] | - | ["return",1] | - | G1@f.0.0 | G1@f.0.0
@@ -12,7 +12,7 @@ val_in_arg | ["state"] | ["ptr",["state",[["val",0],0,4,"r"]]] | - | ["return",1
 val_result | [["state",[["val",0],0,4,"r"]]] | ["state"] | - | ["return",0] | - | P8@84 | P8@84
 word_in_place | ["state"] | ["ptr",["state",[["add",0],0,4,"r"]]] | - | ["return",1] | - | P8@118 | P8@118
 own_word | ["state"] | ["ptr",["own",0,8,"nope"],"state"] | ["free",0,1,2] | ["return",3] | - | P5@173 | P5@173
-align0 | ["state"] | [["ptr",0],"state"] | - | ["return",1] | - | F8@f.0.0 | unsupported profile
+align0 | ["state"] | [["ptr",0],"state"] | - | ["return",1] | - | F8@f.0.0 | F8@f.0.0
 one_outcome | ["or",["state"]] | ["state"] | - | ["return_as",0,0] | - | P1@79 | P1@79
 or_no_list | ["or"] | ["state"] | - | ["return_as",0,0] | - | P1@69 | P1@69
 or_second | ["state","or"] | ["state"] | - | ["return",0] | - | P8@77 | P8@77
@@ -24,10 +24,10 @@ bad_compound | ["state"] | [["add",1]] | - | ["return",0] | - | P8@99 | P8@99
 slot_word | ["state"] | ["i32"] | ["slot",4,4,0] | ["return",3] | - | G2@f.0.0 | G2@f.0.0
 slot_big | ["state"] | ["state"] | ["slot",2147483648,4,0] | ["return",3] | - | P3@128 | P3@128
 load_width | ["state"] | ["ptr","state"] | ["load_at","ptr",4,0,1] | ["return",1] | - | P8@132 | P8@132
-load_vector | ["state"] | ["ptr","state"] | ["load_at","v128",16,0,1] | ["return",3] | - | - | unsupported profile
+load_vector | ["state"] | ["ptr","state"] | ["load_at","v128",16,0,1] | ["return",3] | - | - | F8@f.0.0
 load_vector_word | ["i32","state"] | ["ptr","state"] | ["load_at","v128",16,0,1] | ["return",2,3] | - | - | G2@f.0.1
 store_vector_word | ["state"] | ["ptr","state","i32"] | ["store_at","v128",16,0,2,1] | ["return",3] | - | - | G2@f.0.0
-load_f32 | ["f32","state"] | ["ptr","state"] | ["load_at","f32",4,0,1] | ["return",2,3] | - | F8@f.0.0 | unsupported profile
+load_f32 | ["f32","state"] | ["ptr","state"] | ["load_at","f32",4,0,1] | ["return",2,3] | - | F8@f.0.0 | F8@f.0.0
 load_f32_wrong | ["i32","state"] | ["ptr","state"] | ["load_at","f32",4,0,1] | ["return",2,3] | - | G2@f.0.1 | G2@f.0.1
 store_wrong | ["state"] | ["ptr","state","i32"] | ["store_at","i64",4,0,2,1] | ["return",3] | - | G2@f.0.0 | G2@f.0.0
 copy_in_mem | ["state"] | ["ptr","state","i32","i64"] | ["copy_in",2,0,3,1] | ["return",4] | - | G7@f.0.0 | G7@f.0.0
@@ -40,10 +40,10 @@ return_as_far | ["or",["state"],[]] | ["state"] | - | ["return_as",2,0] | - | G3
 return_as_count | ["or",["state"],[]] | ["state"] | - | ["return_as",1,0] | - | G3@f.0.0 | G3@f.0.0
 return_as_type | ["or",["i32"],["state"]] | ["state"] | - | ["return_as",0,0] | - | G2@f.0.0 | G2@f.0.0
 call_or | ["or",["state"],[]] | ["state"] | ["call","f",0] | ["return_as",0,1] | - | G3@f.0.0 | G3@f.0.0
-tail_or | ["or",["state"],[]] | ["state"] | - | ["tail","f",0] | - | valid | unsupported profile
+tail_or | ["or",["state"],[]] | ["state"] | - | ["tail","f",0] | - | valid | valid
 invoke_short | ["or",["state"],[]] | ["state"] | - | ["invoke","f",[0],[1]] | {"args":["state"],"body":[],"end":["return_as",0,1]} | G3@f.0.0 | G3@f.0.0
-invoke_ok | ["or",["state"],[]] | ["state"] | - | ["invoke","f",[0],[1],[2]] | {"args":["state"],"body":[],"end":["return_as",0,1]},{"args":[],"body":[],"end":["return_as",1]} | valid | unsupported profile
-invoke_three | ["or",["state"],[],["state"]] | ["state"] | - | ["invoke","f",[0],[1],[2],[3]] | {"args":["state"],"body":[],"end":["return_as",0,1]},{"args":[],"body":[],"end":["return_as",1]},{"args":["state"],"body":[],"end":["return_as",2,2]} | valid | unsupported profile
+invoke_ok | ["or",["state"],[]] | ["state"] | - | ["invoke","f",[0],[1],[2]] | {"args":["state"],"body":[],"end":["return_as",0,1]},{"args":[],"body":[],"end":["return_as",1]} | valid | valid
+invoke_three | ["or",["state"],[],["state"]] | ["state"] | - | ["invoke","f",[0],[1],[2],[3]] | {"args":["state"],"body":[],"end":["return_as",0,1]},{"args":[],"body":[],"end":["return_as",1]},{"args":["state"],"body":[],"end":["return_as",2,2]} | valid | valid
 invoke_target | ["or",["state"],[],["state"]] | ["state"] | - | ["invoke","f",[0],[1],[2],[4]] | {"args":["state"],"body":[],"end":["return_as",0,1]},{"args":[],"body":[],"end":["return_as",1]},{"args":["state"],"body":[],"end":["return_as",2,2]} | G4@f.0.0 | G4@f.0.0
 invoke_inputs | ["or",["state"],[]] | ["state"] | - | ["invoke","f",[0],[1],[2]] | {"args":["ptr"],"body":[],"end":["trap"]},{"args":[],"body":[],"end":["return_as",1]} | G2@f.0.0 | G2@f.0.0
 invoke_none | ["state"] | ["state"] | - | ["invoke","f",[0]] | - | P1@135 | P1@135
@@ -64,25 +64,53 @@ add_ptr | ["state"] | ["ptr","state"] | ["add",0,0] | ["return",1] | - | G2@f.0.
 eq_state | ["state"] | ["state"] | ["eq",0,0] | ["return",0] | - | G2@f.0.0 | G2@f.0.0
 ref_or | ["or",["state"],[]] | ["state"] | ["ref","f"],["call_ref",1,0] | ["return_as",1] | - | - | G3@f.0.1
 invoke_ref_ok | ["or",["state"],[]] | ["state"] | ["ref","f"] | ["invoke_ref",1,[0],[1],[2]] | {"args":["state"],"body":[],"end":["return_as",0,2]},{"args":[],"body":[],"end":["return_as",1]} | - | unsupported profile
+tail_ref_outcomes | ["or",["state"],[]] | ["state"] | ["ref","f"] | ["tail_ref",1,0] | - | - | unsupported profile
+tail_ref_state | ["state"] | ["state"] | ["ref","f"] | ["tail_ref",1,0] | - | - | valid
 invoke_ref_one_edge | ["or",["state"],[]] | ["state"] | ["ref","f"] | ["invoke_ref",1,[0],[1]] | {"args":["state"],"body":[],"end":["return_as",0,2]} | - | G3@f.0.1
 invoke_ref_word | ["or",["state"],[]] | ["state"] | ["const","i32",0] | ["invoke_ref",1,[0],[1],[1]] | {"args":["state"],"body":[],"end":["return_as",0,2]} | - | G2@f.0.1
 invoke_ref_input | ["or",["state"],[]] | ["state"] | ["ref","f"] | ["invoke_ref",1,[1],[1],[2]] | {"args":["state"],"body":[],"end":["return_as",0,2]},{"args":[],"body":[],"end":["return_as",1]} | - | G2@f.0.1
-type_same | ["state"] | [["ptr",8],["state",[0,0,8,"r"]]] | ["ref","f"] | ["jump",[1,2,1]] | {"args":[["fn",[["ptr",8],["state",[0,0,8,"r"]]],["state"]],"state"],"body":[],"end":["return",4]} | - | unsupported profile
+type_same | ["state"] | [["ptr",8],["state",[0,0,8,"r"]]] | ["ref","f"] | ["jump",[1,2,1]] | {"args":[["fn",[["ptr",8],["state",[0,0,8,"r"]]],["state"]],"state"],"body":[],"end":["return",4]} | - | F6@f.1.0
 type_other_mode | ["state"] | [["ptr",8],["state",[0,0,8,"r"]]] | ["ref","f"] | ["jump",[1,2,1]] | {"args":[["fn",[["ptr",8],["state",[0,0,8,"rw"]]],["state"]],"state"],"body":[],"end":["return",4]} | - | G2@f.0.1
 type_other_alignment | ["state"] | [["ptr",8],"state"] | ["ref","f"] | ["jump",[1,2,1]] | {"args":[["fn",[["ptr",4],"state"],["state"]],"state"],"body":[],"end":["return",4]} | - | G2@f.0.1
-type_one | ["state"] | [["ptr",1],"state"] | ["ref","f"] | ["jump",[1,2,1]] | {"args":[["fn",["ptr",["state"]],[["state"]]],"state"],"body":[],"end":["return",4]} | - | unsupported profile
-type_or | ["or",["state"],[]] | ["state"] | ["ref","f"] | ["jump",[1,1,0]] | {"args":[["fn",["state"],["or",["state"],[]]],"state"],"body":[],"end":["return_as",0,3]} | - | unsupported profile
+type_one | ["state"] | [["ptr",1],"state"] | ["ref","f"] | ["jump",[1,2,1]] | {"args":[["fn",["ptr",["state"]],[["state"]]],"state"],"body":[],"end":["return",4]} | - | valid
+type_or | ["or",["state"],[]] | ["state"] | ["ref","f"] | ["jump",[1,1,0]] | {"args":[["fn",["state"],["or",["state"],[]]],"state"],"body":[],"end":["return_as",0,3]} | - | valid
 type_or_order | ["or",["state"],[]] | ["state"] | ["ref","f"] | ["jump",[1,1,0]] | {"args":[["fn",["state"],["or",[],["state"]]],"state"],"body":[],"end":["return_as",0,3]} | - | G2@f.0.1
 or_in_outcome | ["or",["or",[],[]],["state"]] | ["state"] | - | ["return_as",1,0] | - | - | P8@75
 or_as_value | ["state"] | [["or",[],[]],"state"] | - | ["return",1] | - | - | P8@98
 export_ref_in_outcome | ["or",["state",["fn",[],[]]],[]] | ["state"] | - | ["trap"] | - | - | G10@exports.f
 add_references | ["state"] | ["state"] | ["ref","f"],["add",1,1] | ["return",0] | - | - | G2@f.0.1
-tail_same | ["or",["state"],["i32","ptr"]] | ["state"] | - | ["jump",[1,0]] | {"args":["state"],"body":[],"end":["tail","g",1]}]},{"name":"g","results":["or",["state"],["i32",["ptr",8]]],"blocks":[{"args":["state"],"body":[],"end":["trap"]} | valid | unsupported profile
+tail_same | ["or",["state"],["i32","ptr"]] | ["state"] | - | ["jump",[1,0]] | {"args":["state"],"body":[],"end":["tail","g",1]}]},{"name":"g","results":["or",["state"],["i32",["ptr",8]]],"blocks":[{"args":["state"],"body":[],"end":["trap"]} | valid | valid
 tail_other_type | ["or",["state"],["i32"]] | ["state"] | - | ["jump",[1,0]] | {"args":["state"],"body":[],"end":["tail","g",1]}]},{"name":"g","results":["or",["state"],["i64"]],"blocks":[{"args":["state"],"body":[],"end":["trap"]} | G6@f.1.0 | G6@f.1.0
 tail_other_length | ["or",["state"],["i32"]] | ["state"] | - | ["jump",[1,0]] | {"args":["state"],"body":[],"end":["tail","g",1]}]},{"name":"g","results":["or",["state"],["i32","i32"]],"blocks":[{"args":["state"],"body":[],"end":["trap"]} | G6@f.1.0 | G6@f.1.0
 tail_more_outcomes | ["or",["state"],["i32"]] | ["state"] | - | ["jump",[1,0]] | {"args":["state"],"body":[],"end":["tail","g",1]}]},{"name":"g","results":["or",["state"],["i32"],[]],"blocks":[{"args":["state"],"body":[],"end":["trap"]} | G6@f.1.0 | G6@f.1.0
 tail_order | ["or",["state"],["i32"]] | ["state"] | - | ["jump",[1,0]] | {"args":["state"],"body":[],"end":["tail","g",1]}]},{"name":"g","results":["or",["i32"],["state"]],"blocks":[{"args":["state"],"body":[],"end":["trap"]} | G6@f.1.0 | G6@f.1.0
 tail_one_way | ["or",["state"],["i32"]] | ["state"] | - | ["jump",[1,0]] | {"args":["state"],"body":[],"end":["tail","g",1]}]},{"name":"g","results":["state"],"blocks":[{"args":["state"],"body":[],"end":["trap"]} | G6@f.1.0 | G6@f.1.0
+loop_pointer | [["state",[["in",0],0,8,"rw"]]] | [["ptr",8],["state",[0,0,8,"rw"]]] | ["const","i32",9],["const","i64",8,0] | ["jump",[1,0,2,1]] | {"args":[["ptr",8],"i32","state"],"body":[["load_at","i64",8,4,6],["offset",4,3],["const","i32",1],["sub",5,10]],"end":["switch",11,[[0,2]],[1,9,11,8]]},{"args":[],"body":[],"end":["return",8]} | valid | F12@f.1.0
+loop_same_pointer | [["state",[["in",0],0,8,"rw"]]] | [["ptr",8],["state",[0,0,8,"rw"]]] | ["const","i32",9],["const","i64",8,0] | ["jump",[1,0,2,1]] | {"args":[["ptr",8],"i32","state"],"body":[["load_at","i64",8,4,6],["offset",4,3],["const","i32",1],["sub",5,10]],"end":["switch",11,[[0,2]],[1,4,11,8]]},{"args":[],"body":[],"end":["return",8]} | valid | valid
+loop_cursor | [["state",[["in",0],0,16,"rw"]]] | [["ptr",8],["state",[0,0,16,"rw"]],"i32"] | ["const","i64",8,0],["split",1,0,3] | ["jump",[1,0,4]] | {"args":[["ptr",8],["state",[0,0,8,"rw"]]],"body":[["load_at","i64",8,6,7]],"end":["return",9]} | F4@f.1.1 | F4@f.1.1
+join_pointers | [["state",[["in",0],0,8,"rw"],[["in",1],0,1,"rw"]]] | [["ptr",8],["ptr",8],["state",[0,0,8,"rw"],[1,0,1,"rw"]],"i32"] | - | ["switch",3,[[0,1,0,2]],[1,1,2]] | {"args":[["ptr",8],"state"],"body":[["load_at","i64",8,4,5]],"end":["return",7]} | valid | F12@f.1.0
+join_same_pointer | [["state",[["in",0],0,8,"rw"]]] | [["ptr",16],["state",[0,0,8,"rw"]],"i32"] | - | ["switch",2,[[0,1,0]],[1,0]] | {"args":["ptr"],"body":[["load_at","i64",16,3,1]],"end":["return",5]} | valid | valid
+join_two_objects | ["state"] | ["state","i32"] | ["const","i64",8,0],["const","i64",8,0] | ["switch",1,[[0,1]],[2]] | {"args":[],"body":[],"end":["alloc",2,8,0,[3],[4]]},{"args":[],"body":[],"end":["alloc",3,8,0,[3],[4]]},{"args":[["ptr",8],"own",["state",[0,0,8,"w"]]],"body":[["store_at","i64",8,4,2,6],["free",4,5,7]],"end":["return",8]},{"args":["state"],"body":[],"end":["return",9]} | valid | valid
+join_two_sizes | ["state"] | ["state","i32"] | ["const","i64",64,0],["const","i64",8,0] | ["switch",1,[[0,1]],[2]] | {"args":[],"body":[],"end":["alloc",2,8,0,[3],[4]]},{"args":[],"body":[],"end":["alloc",3,8,0,[3],[4]]},{"args":[["ptr",8],"own",["state",[0,0,8,"w"]]],"body":[["store_at","i64",8,4,2,6],["free",4,5,7]],"end":["return",8]},{"args":["state"],"body":[],"end":["return",9]} | F15@f.3.1 | F6@f.1.0
+join_two_listed | ["state"] | ["state","i32"] | ["const","i64",8,0],["const","i64",8,0] | ["switch",1,[[0,1]],[2]] | {"args":[],"body":[],"end":["alloc",2,8,0,[3],[4]]},{"args":[],"body":[],"end":["alloc",3,8,0,[3],[4]]},{"args":[["ptr",8],["own",0,8,"alloc"],["state",[0,0,8,"w"]]],"body":[["store_at","i64",8,4,2,6],["free",4,5,7]],"end":["return",8]},{"args":["state"],"body":[],"end":["return",9]} | valid | valid
+join_two_unlisted | ["state"] | ["state","i32"] | ["const","i64",8,0],["const","i64",8,0] | ["switch",1,[[0,1]],[2]] | {"args":[],"body":[],"end":["alloc",2,8,0,[3],[4]]},{"args":[],"body":[],"end":["alloc",3,8,0,[3],[4]]},{"args":[["ptr",8],"own","state"],"body":[["store_at","i64",8,4,2,6],["free",4,5,7]],"end":["return",8]},{"args":["state"],"body":[],"end":["return",9]} | valid | F6@f.2.0
+alloc_owner_size | ["state"] | ["state"] | ["const","i64",8,0] | ["alloc",1,8,0,[1],[2]] | {"args":[["ptr",8],["own",0,64,"alloc"],"state"],"body":[["free",2,3,4]],"end":["return",5]},{"args":["state"],"body":[],"end":["return",6]} | valid | F15@f.0.1
+split_unknown | [["state",[["in",0],0,8,"rw"]],"i64","state"] | ["ptr","i64","i64",["state",[0,0,8,"rw"],[0,["at",1,1],["at",2,1],"rw"]]] | ["const","i64",8,0],["split",3,0,4],["const","i64",16,0],["lt_u",2,7] | ["switch",8,[[0,2]],[1]] | {"args":[],"body":[],"end":["trap"]},{"args":[],"body":[["offset",0,4],["load_at","i64",1,9,6]],"end":["trap"]} | valid | F12@f.2.1
+twice_in_block | ["state"] | ["ptr",["state",[0,0,8,"rw"]]] | - | ["jump",[1,0,0,1]] | {"args":["ptr","ptr",["state",[0,0,8,"rw"],[1,0,8,"rw"]]],"body":[],"end":["trap"]} | valid | F6@f.0.0
+twice_in_result | [["state",[["in",0],0,8,"rw"],[["in",0],0,8,"rw"]]] | ["ptr",["state",[0,0,8,"rw"]]] | - | ["return",1] | - | valid | F6@f.0.0
+index_unsigned | [["state",[["in",0],0,["at",["in",1],8],"rw"]]] | [["ptr",8],"i64",["state",[0,0,["at",1,8],"rw"]],"i64"] | ["lt_u",3,1] | ["switch",4,[[0,1]],[2]] | {"args":[],"body":[],"end":["return",2]},{"args":[],"body":[["const","i64",8,0],["mul",3,5],["offset",0,6],["load_at","i64",8,7,2]],"end":["return",9]} | F11@f.2.3 | valid
+index_large | [["state",[["in",0],0,8,"rw"]]] | ["ptr",["state",[0,0,8,"rw"]],"i64"] | ["const","i64",0,-1],["lt_u",2,3] | ["switch",4,[[0,1]],[2]] | {"args":[],"body":[],"end":["return",1]},{"args":[],"body":[["offset",0,2],["load_at","i8",1,5,1]],"end":["return",7]} | F11@f.2.1 | F11@f.2.1
+slot_again | ["state"] | ["state","i32"] | - | ["jump",[1,0]] | {"args":["state"],"body":[["slot",8,8,2]],"end":["switch",1,[[0,2]],[3]]},{"args":[],"body":[["free",3,4,5]],"end":["return",6]},{"args":[],"body":[["free",3,4,5]],"end":["jump",[1,7]]} | F6@f.3.1 | valid
+slot_still_there | ["state"] | ["state","i32"] | ["slot",8,8,0] | ["jump",[1,2,3,4]] | {"args":["ptr","own","state"],"body":[["slot",8,8,7]],"end":["switch",1,[[0,2]],[1,8,9,10]]},{"args":[],"body":[],"end":["trap"]} | F6@f.1.1 | F16@f.1.0
+free_other_size | ["state"] | ["state"] | ["const","i64",16,0] | ["alloc",1,8,0,[1],[2]] | {"args":[["ptr",8],"own","state"],"body":[["const","i64",0,0],["store_at","i64",8,2,5,4],["const","i64",8,0],["offset",2,7],["store_at","i64",8,8,5,6],["call","g",2,3,9]],"end":["return",10]},{"args":["state"],"body":[],"end":["return",11]}]},{"name":"g","results":["state"],"blocks":[{"args":[["ptr",8],["own",0,8,"alloc"],["state",[0,0,8,"rw"]]],"body":[["free",0,1,2]],"end":["return",3]} | F6@f.1.6 | F15@f.1.5
+free_same_size | ["state"] | ["state"] | ["const","i64",8,0] | ["alloc",1,8,0,[1],[2]] | {"args":[["ptr",8],"own","state"],"body":[["const","i64",0,0],["store_at","i64",8,2,5,4],["call","g",2,3,6]],"end":["return",7]},{"args":["state"],"body":[],"end":["return",8]}]},{"name":"g","results":["state"],"blocks":[{"args":[["ptr",8],["own",0,8,"alloc"],["state",[0,0,8,"rw"]]],"body":[["free",0,1,2]],"end":["return",3]} | valid | valid
+tail_gives_less | [["state",[["in",0],0,8,"rw"]]] | ["ptr",["state",[0,0,8,"rw"]]] | - | ["jump",[1]] | {"args":[],"body":[],"end":["tail","g",0,1]}]},{"name":"g","results":["state"],"blocks":[{"args":["ptr",["state",[0,0,8,"rw"]]],"body":[],"end":["trap"]} | valid | F6@f.1.0
+tail_gives_other | [["state",[["in",0],0,8,"rw"]]] | ["ptr",["state",[0,0,4,"rw"]]] | - | ["jump",[1]] | {"args":[],"body":[],"end":["tail","g",0,1]}]},{"name":"g","results":[["state",[["in",0],0,4,"rw"]]],"blocks":[{"args":["ptr",["state",[0,0,4,"rw"]]],"body":[],"end":["return",1]} | valid | F6@f.1.0
+tail_gives_same | [["state",[["in",0],0,8,"rw"]]] | ["ptr",["state",[0,0,8,"rw"]]] | - | ["jump",[1]] | {"args":[],"body":[],"end":["tail","g",0,1]}]},{"name":"g","results":[["state",[["in",0],0,8,"rw"]]],"blocks":[{"args":["ptr",["state",[0,0,8,"rw"]]],"body":[],"end":["return",1]} | valid | valid
+second_state_lost | ["state","state"] | ["ptr","state"] | ["call","g",0,1] | ["jump",[1]] | {"args":[],"body":[],"end":["return",2,3]}]},{"name":"g","results":["state",["state",[["in",0],0,8,"rw"]]],"blocks":[{"args":["ptr","state"],"body":[],"end":["trap"]} | - | F6@f.1.0
+twice_in_loan | ["state"] | ["ptr",["state",[0,0,8,"rw"]]] | ["call","g",0,0,1] | ["jump",[1]] | {"args":[],"body":[],"end":["trap"]}]},{"name":"g","results":["state"],"blocks":[{"args":["ptr","ptr",["state",[0,0,8,"rw"],[1,0,8,"rw"]]],"body":[],"end":["trap"]} | F6@f.0.0 | F6@f.0.0
+twice_read_in_loan | ["state"] | ["ptr",["state",[0,0,8,"rw"]]] | ["call","g",0,0,1] | ["jump",[1]] | {"args":[],"body":[],"end":["trap"]}]},{"name":"g","results":["state"],"blocks":[{"args":["ptr","ptr",["state",[0,0,8,"r"],[1,0,8,"r"]]],"body":[],"end":["trap"]} | valid | F12@f.0.0
+loan_read_back | [["state",[["in",0],0,8,"r"]]] | ["ptr",["state",[0,0,8,"rw"]]] | ["call","g",0,1] | ["jump",[1]] | {"args":[],"body":[],"end":["return",2]}]},{"name":"g","results":[["state",[["in",0],0,8,"r"]]],"blocks":[{"args":["ptr",["state",[0,0,8,"rw"]]],"body":[],"end":["return",1]} | F6@f.1.0 | valid
 two_names_read | ["i64","state"] | ["state"] | ["const","i64",8,0] | ["alloc",1,8,0,[1],[2]] | {"args":[["ptr",8],"own","state"],"body":[["const","i64",7,0],["store_at","i64",8,2,5,4],["call","g",2,2,6],["free",2,3,8]],"end":["return",7,9]},{"args":["state"],"body":[],"end":["trap"]}]},{"name":"g","results":["i64",["state",[["in",0],0,8,"r"],[["in",1],0,8,"r"]]],"blocks":[{"args":[["ptr",8],["ptr",8],["state",[0,0,8,"r"],[1,0,8,"r"]]],"body":[["load_at","i64",8,0,2],["load_at","i64",8,1,4],["add",3,5]],"end":["return",7,6]} | valid | unsupported profile
 free_to_read | ["state"] | ["ptr",["own",0,8,"alloc"],["state",[0,0,8,"r"]]] | ["free",0,1,2] | ["return",3] | - | F15@f.0.0 | unsupported profile
 two_names_freed | ["i64",["ptr",8],["state",[1,0,8,"rw"]]] | ["state"] | ["const","i64",8,0] | ["alloc",1,8,0,[1],[2]] | {"args":[["ptr",8],"own","state"],"body":[["const","i64",7,0],["store_at","i64",8,2,5,4],["call","g",2,2,3,6],["load_at","i64",8,2,7]],"end":["return",8,2,9]},{"args":["state"],"body":[],"end":["trap"]}]},{"name":"g","results":[["state",[["in",1],0,8,"r"]]],"blocks":[{"args":[["ptr",8],["ptr",8],["own",0,8,"alloc"],["state",[0,0,8,"r"],[1,0,8,"r"]]],"body":[["free",0,2,3]],"end":["return",4]} | F6@f.1.2 | unsupported profile

@@ -189,7 +189,7 @@ These lines are no verdict about a module:
 
 | Answer | Reason |
 | --- | --- |
-| `unsupported profile` | The header claims F3 with owned memory or F4, or the module has a part of these, or `wait` or `wake`. Also a module with F2 that keeps [the rules that the graph has for it](owned.md), or for the other tools one in which the reader has found no fault |
+| `unsupported profile` | The header claims F3 with owned memory or F4, or the module has a part of these, or `wait` or `wake`. Also a module with F2 in which the reader has found no fault, for each tool but [`verify`](owned.md) |
 | `unsupported feature` | A feature with a right name that the graph does not have |
 | `unsupported export` | An export for C. The graph has no such form |
 | `unsupported import` | A service for the environment, or a name for WebAssembly with other characters than those of Wire v1 |
@@ -208,9 +208,9 @@ The bits of the header have to be exact: each profile that the module needs and 
 The reader takes [F2](../.x/spec/types.md#31-grants-in-a-type) but for imports with a type of
 it, which get `unsupported profile` where they stand. It checks the tables, the bodies, the
 profiles and the flags, and writes the same cells as for the
-[text of Wire v1](owned.md). `verify` then checks the rules of the graph. Every
-other tool ends with `unsupported profile` once the reader has found no fault.
-[owned_types.lyr](owned_types.lyr) has the form of the types and
+[text of Wire v1](owned.md). `verify` then checks the rules of the graph and those of
+ownership. Every other tool ends with `unsupported profile` once the reader has found no
+fault. [owned_types.lyr](owned_types.lyr) has the form of the types and
 [owned_code.lyr](owned_code.lyr) that of the instructions and endings. The types stand at
 the end of the room for code, and `unsupported size` says that the code has reached them.
 

@@ -1,0 +1,246 @@
+// What the types of a list say about pointers, owners and states. Whoever gives the values
+// has to show it, and whoever gets them knows it from there on.
+//
+// The place of a pointer or a word counts in the same list, among the inputs of a function
+// or among all values. So everything here takes the values of the list, two bytes each, and
+// those of the inputs. The latter are 0 in the function itself, whose inputs are its first
+// values.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.graph.cells
+
+let env.package.graph.owned_space
+
+let env.package.graph.owned_facts
+
+let env.package.graph.owned_sums
+
+let env.package.graph.owned_types
+
+let env.package.graph.owned_sets
+
+let env.package.graph.owned_grants
+
+let env.package.graph.sight.(refuse)
+
+// The value k of a list of them.
+let {pub} nth : bytes -> u32 -> u32 -> u32 :=
+  | b values k -> values + 2 * k |> cells.load b
+
+// Write the numbers from `first` on.
+let {pub} count_up : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b to first left -> match left with
+    | 0 -> 0
+    | _ -> (
+      let _ := cells.store b to first;
+      count_up b (to + 2) (first + 1) (left - 1)
+    )
+
+let named : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b place k values inputs -> match place with
+    | 0 -> nth b values k
+    | 1 -> match inputs with
+      | 0 -> k
+      | _ -> nth b inputs k
+    | _ -> k
+
+let {pub} pointed : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b at values inputs ->
+    named b (cells.load b at) (cells.load b (at + 2)) values inputs
+
+// The sum for a number of bytes, if it fits.
+let {pub} amount : bytes -> u32 -> u32 -> u32 -> (bool, u32) :=
+  | b at values inputs -> match cells.load b at with
+    | 0 -> (true, owned_sums.make_const b (cells.load4 b (at + 4)) 0)
+    | _ -> (
+      let v := named b (cells.load b at - 1) (cells.load b (at + 2)) values inputs;
+      cells.load4 b (at + 4) |> owned_sums.expr_scale b (owned_sets.sum_of b v)
+    )
+
+let {pub} align_of : bytes -> u32 -> u32 :=
+  | b type -> match owned_types.record b type with
+    | 0 -> 1
+    | _ -> owned_types.record b type + 2 |> cells.load4 b
+
+let {pub} is_pointer : bytes -> u32 -> bool :=
+  | b type -> owned_types.family b type = owned_types.pointer
+
+let {pub} is_owner : bytes -> u32 -> bool :=
+  | b type -> owned_types.family b type = owned_types.owner
+
+let {pub} is_state : bytes -> u32 -> bool :=
+  | b type -> owned_types.family b type = owned_types.state
+
+// Whether a type says what its value has, and not only that it is an owner or a state.
+let {pub} is_listed : bytes -> u32 -> bool :=
+  | b type -> match owned_types.record b type with
+    | 0 -> type = owned_types.no_grants
+    | _ -> true
+
+// Build the set of a state in the third place, and leave its ranges as they are.
+let build : bytes -> u32 -> u32 -> u32 -> bool -> u32 :=
+  | b type values inputs learns -> (
+    let _  := owned_sets.open b owned_space.third_set;
+    let at := owned_types.record b type;
+    match at with
+      | 0 -> 0
+      | _ -> (
+        let count := cells.load b (at + 2);
+        let _     := owned_space.spend b count;
+        build_from b (at + 4) count values inputs learns
+      )
+  )
+
+let build_from : bytes -> u32 -> u32 -> u32 -> u32 -> bool -> u32 :=
+  | b at left values inputs learns -> match left with
+    | 0 -> 0
+    | _ -> (
+      let v := pointed b at values inputs;
+      let (from_fits, from) := amount b (at + 4)  values inputs;
+      let (to_fits, to)     := amount b (at + 12) values inputs;
+      let ordered := match both from_fits to_fits with
+        | false -> false
+        | true  -> match learns with
+          | true  -> learn b from to
+          | false -> is_range b from to;
+      let offset := owned_sets.pointer_offset b v;
+      let (start_fits, start) := owned_sums.expr_add b offset from;
+      let (end_fits, end)     := owned_sums.expr_add b offset to;
+      let _ := match both start_fits end_fits |> both ordered with
+        | false -> refuse b 6
+        | true  -> cells.load b (at + 20)
+          |> adding b (owned_sets.pointer_object b v) start end;
+      build_from b (at + 24) (left - 1) values inputs learns
+    )
+
+let both : bool -> bool -> bool :=
+  | first second -> match first with
+    | true  -> second
+    | false -> false
+
+let adding : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b id from to mode -> owned_sets.add b owned_space.third_set id mode from to
+
+let learn : bytes -> u32 -> u32 -> bool :=
+  | b from to -> (
+    let _ := owned_facts.assume_le b 0    from;
+    let _ := owned_facts.assume_le b from to;
+    let _ := owned_facts.assume_le b to owned_sums.most;
+    true
+  )
+
+let is_range : bytes -> u32 -> u32 -> bool :=
+  | b from to -> match owned_facts.prove_le b 0 from with
+    | false -> false
+    | true  -> match owned_facts.prove_le b from to with
+      | false -> false
+      | true  -> owned_facts.prove_i63 b to
+
+// The grants that a state comes with.
+let {pub} told : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b type values inputs -> (
+    let _ := build b type values inputs true;
+    owned_sets.close b owned_space.third_set
+  )
+
+// Those that a state has to have, each range as it is listed. Two of them can only have a
+// byte in common if both read.
+let {pub} asked : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b type values inputs -> (
+    let _ := build b type values inputs false;
+    let _ := none_twice b owned_space.third_set 0;
+    owned_sets.keep b owned_space.third_set
+  )
+
+let none_twice : bytes -> u32 -> u32 -> u32 :=
+  | b set k -> match k < owned_sets.count b set with
+    | false -> 0
+    | true  -> (
+      let _ := owned_space.spend b (owned_sets.count b set / 8 + 1);
+      let _ := not_again b set k (k + 1);
+      none_twice b set (k + 1)
+    )
+
+let not_again : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b set k other -> match other < owned_sets.count b set with
+    | false -> 0
+    | true  -> (
+      let left  := owned_sets.item set k;
+      let right := owned_sets.item set other;
+      let _     := match both_read b left right with
+        | true  -> 0
+        | false -> match is_apart b left right with
+          | true  -> 0
+          | false -> refuse b 6;
+      not_again b set k (other + 1)
+    )
+
+let both_read : bytes -> u32 -> u32 -> bool :=
+  | b left right -> match owned_sets.grant_mode b left = owned_types.reads with
+    | false -> false
+    | true  -> owned_sets.grant_mode b right = owned_types.reads
+
+// Whether two grants have no byte in common.
+let {pub} is_apart : bytes -> u32 -> u32 -> bool :=
+  | b left right ->
+    match owned_sets.grant_object b left = owned_sets.grant_object b right with
+      | false -> true
+      | true  -> owned_sets.apart b (owned_sets.grant_from b left)
+        (owned_sets.grant_to b left) (owned_sets.grant_from b right)
+        (owned_sets.grant_to b right)
+
+// Hold an owner to its type: the same object, end and size.
+let {pub} owns : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b type v values inputs -> match owned_types.record b type with
+    | 0 -> 0
+    | _ -> (
+      let at     := owned_types.record b type + 2;
+      let id     := owned_sets.owner_object b v;
+      let begins := match id with
+        | 0 -> false
+        | _ -> owned_sets.begins b (pointed b at values inputs) id;
+      let (fits, span) := amount b (at + 4) values inputs;
+      let alike := both begins fits
+        |> both (cells.load b (at + 12) = owned_sets.owner_kind b v)
+        |> both (cells.load b (at + 14) = owned_sets.owner_name b v);
+      let same := match alike with
+        | false -> false
+        | true  -> owned_sets.owner_size b v |> owned_facts.prove_eq b span;
+      match same with
+        | true  -> 0
+        | false -> refuse b 15
+    )
+
+// Make the owner that a type with a place describes. An object with an owner has a size.
+let {pub} own : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b type v values inputs -> match owned_types.record b type with
+    | 0 -> owned_sets.set_owner b v 0 owned_types.by_free 0 0 0
+    | _ -> (
+      let at := owned_types.record b type + 2;
+      let id := pointed b at values inputs |> owned_sets.pointer_object b;
+      let (fits, span) := amount b (at + 4) values inputs;
+      let _ := match fits with
+        | true  -> learn b 0 span
+        | false -> false;
+      let ender := cells.load b (at + 12);
+      let _     := match owned_sets.object_kind b id with
+        | 0 when fits -> owned_sets.measure b id ender span
+        | _           -> 0;
+      match fits with
+        | true  -> owned_sets.set_owner b v id ender (cells.load b (at + 14)) 0 span
+        | false -> owned_sets.set_owner b v 0  ender (cells.load b (at + 14)) 0 0
+    )
+
+// Whether a state has the grants of a list and no others. It can have more than the mode
+// asks for if that is all the same to who gets it.
+let {pub} exactly : bytes -> u32 -> u32 -> bool -> bool :=
+  | b set list alike -> match owned_grants.has_all b set list alike with
+    | false -> false
+    | true  -> owned_grants.covers b list set
+
+// A pointer to an address that its type permits.
+let {pub} aligned : bytes -> u32 -> u32 -> u32 :=
+  | b type v -> match owned_sets.pointer_align b v < align_of b type with
+    | true  -> refuse b 8
+    | false -> 0

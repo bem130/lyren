@@ -262,7 +262,7 @@ instructions](../../lyren/compiler/backends/native/README.md) of five billion un
 each MiB that it asks for, and ends with status 1 and no answer when it has spent them.
 So each tool first counts the work for a module, which is its cells, sixteen more for
 each block and each import, and one for each result of a call.
-[Signatures](references.md#limits) count too. The verifier asks for 11 MiB. For more
+[Signatures](references.md#limits) count too. The verifier asks for 13 MiB. For more
 than 1,900,000, where 25 bytes of [start data](data.md) count as one, it prints
 `unsupported size` and ends with status 1. Checking takes at most 28,000 units for each
 one of these. Only a text with much white space, or with very long names in most calls,

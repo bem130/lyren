@@ -1,0 +1,387 @@
+// What a state permits, and how an access, `split`, `merge` and `free` change its grants.
+//
+// To take a range out of a set, a walk goes from its start to its end. Each step takes the
+// next part from a grant that is known to have it, and leaves there what is known to lie
+// around it. No other grant changes, also if nobody knows where it lies. That is right,
+// since no two ranges of a state overlap unless both only read.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.graph.owned_space
+
+let env.package.graph.cells
+
+let env.package.graph.owned_facts
+
+let env.package.graph.owned_sums
+
+let env.package.graph.owned_types.(by_import, changes, reads, writes)
+
+let env.package.graph.owned_sets
+
+let env.package.graph.sight.(refuse)
+
+// Any grant is enough, also one for bytes without a value.
+let {pub} any_mode := 0
+
+// So much above a mode stands for a grant of that mode and no other.
+let alike_only := 16
+
+// What a walk can find: all of the range, bytes without a value or with too weak a grant,
+// and bytes without a grant.
+let {pub} granted   := 0
+
+let {pub} not_there := 1
+
+let {pub} no_values := 2
+
+// Whether a grant is enough for what is asked.
+let enough : u32 -> u32 -> bool :=
+  | have want -> match want with
+    | 0 -> true
+    | _ when alike_only < want -> have = want - alike_only
+    | _ when have = want       -> true
+    | _ when have = changes    -> want < changes
+    | _                        -> false
+
+// Look for a range in a set without a change to it. Return one of the three above.
+let {pub} look : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b set id from to want -> match owned_facts.prove_eq b from to with
+    | true  -> point b set id from 0
+    | false -> walk b set id from to want false
+
+// No byte at a place: some grant of the object goes up to it or on from it.
+let point : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b set id place k -> match k < owned_sets.count b set with
+    | false -> not_there
+    | true  -> (
+      let at    := owned_sets.item set k;
+      let there := match owned_sets.grant_object b at = id with
+        | false -> false
+        | true  -> reaches b at place;
+      match there with
+        | true  -> granted
+        | false -> point b set id place (k + 1)
+    )
+
+let reaches : bytes -> u32 -> u32 -> bool :=
+  | b at place -> match owned_facts.prove_le b (owned_sets.grant_from b at) place with
+    | false -> false
+    | true  -> owned_sets.grant_to b at |> owned_facts.prove_le b place
+
+// Go from one place to another. A walk that takes moves the parts from this set, which is
+// the second place for one, to the first.
+let walk : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> bool -> u32 :=
+  | b set id from to want takes -> (
+    let _ := owned_sets.count b set |> owned_space.spend b;
+    let (found, k) := whole b set id from to want 0 not_there;
+    match found with
+      | 0 -> match takes with
+        | false -> granted
+        | true  -> (
+          let _ := part b set k from to;
+          granted
+        )
+      | _ -> (
+        let (next_found, next) := next_part b set id from want 0 found;
+        match next_found with
+          | 0 -> on b set id from to want takes next
+          | _ -> next_found
+      )
+  )
+
+let on : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> bool -> u32 -> u32 :=
+  | b set id from to want takes k -> (
+    let next := owned_sets.item set k |> owned_sets.grant_to b;
+    match takes with
+      | false -> behind b set id next to want takes
+      | true  -> match owned_facts.prove_le b next to with
+        | false -> not_there
+        | true  -> (
+          let _ := part b set k from next;
+          behind b set id next to want takes
+        )
+  )
+
+let behind : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> bool -> u32 :=
+  | b set id from to want takes -> match owned_facts.prove_le b to from with
+      | true  -> granted
+      | false -> walk b set id from to want takes
+
+// The first grant that has all bytes between two places.
+let whole : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> (u32, u32) :=
+  | b set id from to want k found -> match k < owned_sets.count b set with
+      | false -> (found, 0)
+      | true  -> (
+        let at  := owned_sets.item set k;
+        let has := match goes_from b at id from with
+          | false -> false
+          | true  -> owned_facts.prove_le b to (owned_sets.grant_to b at);
+        match has with
+          | false -> whole b set id from to want (k + 1) found
+          | true  -> match enough (owned_sets.grant_mode b at) want with
+            | true  -> (granted, k)
+            | false -> whole b set id from to want (k + 1) (lacking b at want found)
+      )
+
+// The first one that has the byte at a place.
+let next_part : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> (u32, u32) :=
+  | b set id from want k found -> match k < owned_sets.count b set with
+      | false -> (found, 0)
+      | true  -> (
+        let at  := owned_sets.item set k;
+        let has := match goes_from b at id from with
+          | false -> false
+          | true  -> owned_facts.prove_lt b from (owned_sets.grant_to b at);
+        match has with
+          | false -> next_part b set id from want (k + 1) found
+          | true  -> match enough (owned_sets.grant_mode b at) want with
+            | true  -> (granted, k)
+            | false -> next_part b set id from want (k + 1) (lacking b at want found)
+      )
+
+let goes_from : bytes -> u32 -> u32 -> u32 -> bool :=
+  | b at id from -> match owned_sets.grant_object b at = id with
+    | false -> false
+    | true  -> match owned_sets.grant_mode b at = owned_sets.lives with
+      | true  -> false
+      | false -> owned_facts.prove_le b (owned_sets.grant_from b at) from
+
+// A grant to write is there where one to read is missing: the bytes have no values.
+let lacking : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b at want found -> match owned_sets.grant_mode b at with
+    | 2 -> match want % alike_only with
+      | 0 -> found
+      | 2 -> found
+      | _ -> no_values
+    | _ -> found
+
+// Move what grant k has between two places. What it has beside them stays.
+let part : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b set k from to -> (
+    let at    := owned_sets.item         set k;
+    let id    := owned_sets.grant_object b   at;
+    let mode  := owned_sets.grant_mode   b   at;
+    let start := owned_sets.grant_from   b   at;
+    let end   := owned_sets.grant_to     b   at;
+    let _     := owned_sets.drop b set k;
+    let _     := rest b set id mode start from;
+    let _     := rest b set id mode to    end;
+    owned_sets.add b owned_space.first_set id mode from to
+  )
+
+let rest : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b set id mode from to -> match owned_facts.prove_le b to from with
+    | true  -> 0
+    | false -> owned_sets.add b set id mode from to
+
+// Take a range out of a set, which goes into the second place, and put it into the first.
+let {pub} take : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b set id from to want -> (
+    let _ := owned_sets.open b owned_space.first_set;
+    let _ := owned_sets.load b owned_space.second_set set;
+    match owned_facts.prove_eq b from to with
+      | true  -> point b set id from 0
+      | false -> walk b owned_space.second_set id from to want true
+  )
+
+// Ask for an access in the order of verification.md, section 4.4. Return whether it is
+// permitted.
+let {pub} may : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> bool :=
+  | b set v length align want -> (
+    let (inside, to) := reach b v length;
+    let id   := owned_sets.pointer_object b v;
+    let from := owned_sets.pointer_offset b v;
+    match inside with
+      | false -> false
+      | true  -> match owned_sets.pointer_align b v < align with
+        | true  -> no b 8
+        | false -> look b set id from to want |> holds b
+  )
+
+let no : bytes -> u32 -> bool :=
+  | b rule -> (
+    let _ := refuse b rule;
+    false
+  )
+
+let {pub} holds : bytes -> u32 -> bool :=
+  | b found -> match found with
+    | 0 -> true
+    | 2 -> no b 10
+    | _ -> no b 12
+
+// The end of so many bytes behind a pointer, if its object lives and has them all.
+let reach : bytes -> u32 -> u32 -> (bool, u32) :=
+  | b v length -> (
+    let id := owned_sets.pointer_object b v;
+    let (exact, to) := owned_sums.expr_add b (owned_sets.pointer_offset b v) length;
+    match owned_sets.is_dead b id with
+      | true  -> (no b 13, 0)
+      | false -> match exact with
+        | false -> (no b 11, 0)
+        | true  -> match inside_of b id (owned_sets.pointer_offset b v) to with
+          | true  -> (true, to)
+          | false -> (no b 11, 0)
+  )
+
+let inside_of : bytes -> u32 -> u32 -> u32 -> bool :=
+  | b id from to -> match owned_facts.prove_le b 0 from with
+    | false -> false
+    | true  -> match owned_facts.prove_le b from to with
+      | false -> false
+      | true  -> match owned_sets.object_kind b id with
+        | 0 -> owned_facts.prove_i63 b to
+        | _ -> owned_sets.object_size b id |> owned_facts.prove_le b to
+
+// The set behind a write, which gives the bytes their values.
+let {pub} written : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b set v length -> (
+    let id   := owned_sets.pointer_object b v;
+    let from := owned_sets.pointer_offset b v;
+    let (_, to) := owned_sums.expr_add b from length;
+    match look b set id from to changes with
+      | 0 -> set
+      | _ -> match take b set id from to writes |> holds b with
+        | false -> set
+        | true  -> (
+          let _ := owned_sets.add b owned_space.second_set id changes from to;
+          owned_sets.close b owned_space.second_set
+        )
+  )
+
+// The range and all others.
+let {pub} split : bytes -> u32 -> u32 -> u32 -> (u32, u32) :=
+  | b set v length -> (
+    let (inside, to) := reach b v length;
+    let from := owned_sets.pointer_offset b v;
+    match inside with
+      | false -> (set, owned_sets.none)
+      | true  -> match take b set (owned_sets.pointer_object b v) from to any_mode with
+        | 0 -> (
+          owned_sets.close b owned_space.first_set,
+          owned_sets.close b owned_space.second_set
+        )
+        | _ -> (
+          let _ := refuse b 12;
+          (set, owned_sets.none)
+        )
+  )
+
+let {pub} merge : bytes -> u32 -> u32 -> u32 :=
+  | b left right -> (
+    let _ := all_apart b left right 0;
+    let _ := owned_sets.load b owned_space.first_set left;
+    let _ := owned_sets.add_all b owned_space.first_set right 0;
+    owned_sets.close b owned_space.first_set
+  )
+
+let all_apart : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b left right k -> match k < owned_sets.count b left with
+    | false -> 0
+    | true  -> (
+      let _ := owned_sets.count b right |> owned_space.spend b;
+      let _ := is_apart b (owned_sets.item left k) right 0;
+      all_apart b left right (k + 1)
+    )
+
+let is_apart : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b at right k -> match k < owned_sets.count b right with
+    | false -> 0
+    | true  -> (
+      let other := owned_sets.item right k;
+      let _ := match owned_sets.grant_object b at = owned_sets.grant_object b other with
+        | false -> 0
+        | true  -> match owned_sets.apart b (owned_sets.grant_from b at)
+            (owned_sets.grant_to b at) (owned_sets.grant_from b other)
+            (owned_sets.grant_to b other) with
+          | true  -> 0
+          | false -> refuse b 6;
+      is_apart b at right (k + 1)
+    )
+
+// End an object. Its owner knows how large it is, and the state has to have all of it.
+let {pub} free : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b set v owning -> (
+    let id := owned_sets.owner_object b owning;
+    match owned_sets.is_dead b id with
+      | true  -> (
+        let _ := refuse b 13;
+        set
+      )
+      | false -> (
+        let ends := match owned_sets.owner_kind b owning = by_import with
+          | true  -> false
+          | false -> has_whole b set v id (owned_sets.owner_size b owning);
+        match ends with
+          | false -> (
+            let _ := refuse b 15;
+            set
+          )
+          | true  -> (
+            let _ := owned_sets.free b id;
+            let _ := owned_sets.open b owned_space.first_set;
+            let _ := others b set id 0;
+            owned_sets.close b owned_space.first_set
+          )
+      )
+  )
+
+let has_whole : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
+  | b set v id span -> match id with
+    | 0 -> false
+    | _ -> match owned_sets.begins b v id with
+      | false -> false
+      | true  -> look b set id 0 span any_mode = granted
+
+let others : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b set id k -> match k < owned_sets.count b set with
+    | false -> 0
+    | true  -> (
+      let at := owned_sets.item set k;
+      let _  := match owned_sets.grant_object b at = id with
+        | true  -> 0
+        | false -> owned_sets.add b owned_space.first_set
+          (owned_sets.grant_object b at) (owned_sets.grant_mode b at)
+          (owned_sets.grant_from b at) (owned_sets.grant_to b at);
+      others b set id (k + 1)
+    )
+
+// Whether the first set has each range of the second, with a grant that is enough for the
+// mode there or, if it has to be so, with the same one.
+let {pub} has_all : bytes -> u32 -> u32 -> bool -> bool :=
+  | b set asked alike -> has_from b set asked alike 0
+
+// Whether the first set has the bytes of each range of the second, in any mode.
+let {pub} covers : bytes -> u32 -> u32 -> bool :=
+  | b set asked -> covers_from b set asked 0
+
+let covers_from : bytes -> u32 -> u32 -> u32 -> bool :=
+  | b set asked k -> match k < owned_sets.count b asked with
+    | false -> true
+    | true  -> (
+      let _  := owned_sets.count b set |> owned_space.spend b;
+      let at := owned_sets.item asked k;
+      match look b set (owned_sets.grant_object b at) (owned_sets.grant_from b at)
+          (owned_sets.grant_to b at) any_mode with
+        | 0 -> covers_from b set asked (k + 1)
+        | _ -> false
+    )
+
+let has_from : bytes -> u32 -> u32 -> bool -> u32 -> bool :=
+  | b set asked alike k -> match k < owned_sets.count b asked with
+    | false -> true
+    | true  -> (
+      let _    := owned_sets.count b set |> owned_space.spend b;
+      let at   := owned_sets.item asked k;
+      let mode := owned_sets.grant_mode b at;
+      let want := match mode = owned_sets.lives with
+        | true  -> any_mode
+        | false -> match alike with
+          | true  -> mode + alike_only
+          | false -> mode;
+      match look b set (owned_sets.grant_object b at) (owned_sets.grant_from b at)
+          (owned_sets.grant_to b at) want with
+        | 0 -> has_from b set asked alike (k + 1)
+        | _ -> false
+    )
