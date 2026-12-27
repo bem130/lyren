@@ -1,0 +1,14 @@
+// R244: the notation has taken its at, so a local name may be called at behind it.
+let blend : u32 -> u32 -> u32 -> u32 :=
+  | x y z -> x + 10 * y + 100 * z
+
+let band := precedence (above := sum, below := product, associativity := left)
+
+let (_ ⊛ _ at _) := mixfix band blend
+
+let main :=
+  | () -> (
+    let n  := 1 ⊛ 2 at 3;
+    let at := n + 1;
+    at
+  )

@@ -1,0 +1,27 @@
+// R206: a copy that may change needs room of its own, so an arena without any refuses
+// it. With room it changes, and the text that it came from stays.
+let env.std.text.builder
+
+let none_left := arena 0
+
+let enough    := arena 16
+
+let changed : provider -> str -> string / alloc, fail oom :=
+  | storage text -> (
+    let own := mut (builder.empty_in storage);
+    builder.add      text own;
+    builder.truncate 2    own;
+    builder.add      "ss" own;
+    builder.text own
+  )
+
+let told : provider -> str -> string / alloc :=
+  | storage text -> match with attempt (changed storage text) with
+    | ok made -> made
+    | err _   -> "no room"
+
+let main :=
+  | () -> (
+    let text := "lent";
+    (told none_left text, told enough text, text)
+  )

@@ -1,0 +1,23 @@
+// R205: 300000 uses of a text of 77 octets live at once in 16 MiB. A copy for each of
+// them would take 23 million octets.
+let list := (
+  | nil
+  | cons (str, list)
+)
+
+let uses : u32 -> list -> list / alloc, fail oom, diverge :=
+  | 0 held -> held
+  | n held -> uses (n - 1) (cons (text (), held))
+
+let text : () -> str :=
+  | () ->
+    "It was the best of times, it was the worst of times, it was the age of wisdom"
+
+let octets : ref list -> u32 -> u32 / diverge :=
+  | nil n                 -> n
+  | (cons (part, rest)) n -> octets rest (n + str.len part)
+
+let main :=
+  | () -> match with attempt (uses 300000 nil) with
+    | ok held -> octets held 0
+    | err _   -> 0

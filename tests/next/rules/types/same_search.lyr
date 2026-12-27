@@ -1,0 +1,12 @@
+// R035: the bound of the index takes a search of its own, r * 4 + c < 12 from the two
+// guards. It counts steps and no time, so each run on each machine gives one answer.
+let at :=
+  | {n @ 0 : nat} (xs : ref (array u32 n)) (i : u32) {h @ 0 : i < n} : u32 -> xs[i]
+
+let main :=
+  | () -> (
+    let xs : array u32 12 := [1, 2, 3, 0, 5, 0, 0, 0, 0, 0, 0, 7];
+    match (u32 2, u32 3) with
+      | (r, c) when r < 3 ∧ c < 4 -> at xs (r * 4 + c)
+      | _                         -> 0
+  )

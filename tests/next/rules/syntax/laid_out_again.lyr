@@ -1,0 +1,8 @@
+// R252: this file is what the formatter made of a tight one with the same notation, and
+// it leaves the file alone.
+let blend : u32 -> u32 -> u32 -> u32 :=
+  | x y z -> x + 10 * y + 100 * z
+
+let band := precedence (above := sum, below := product, associativity := left)
+let (_ ⊛ _ at _) := mixfix band blend
+let main := | () -> 1 ⊛ 2+3*2 at 3

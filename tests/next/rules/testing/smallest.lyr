@@ -1,0 +1,17 @@
+// R095: 1000 is the least number that fails here, and it is the one that the report
+// ends with, whatever the first failing sample drew.
+let env.std.testing.(missed, note)
+let env.std.testing.sample.(draw, each, up_to)
+
+let below : () -> () / draw, missed :=
+  | () -> match up_to 1000000 with
+    | n when n < 1000 -> ()
+    | n               -> missed ("${n}", "a number below 1000")
+
+let last_missed : string -> (() -> () / (missed, note, e)) -> string / e :=
+  | _ (missed (found, _) k) -> k found ()
+  | found (note _ k)        -> k found ()
+  | found _                 -> found
+
+let main :=
+  | () -> with (last_missed "none") (each 100 below)

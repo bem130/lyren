@@ -1,0 +1,9 @@
+// R065: the arm behind the test has the evidence of its failure alone.
+let use :=
+  | {n @ 0 : nat} (xs : ref (array u32 n)) (i : u32) {h @ 0 : i < n} : u32 -> xs[i]
+
+let at_or_zero :=
+  | {n @ 0 : nat} (xs : ref (array u32 n)) (i size : u32) {h @ 0 : size ≤ n} : u32 ->
+    match i with
+      | k when k < size -> 0
+      | k               -> use xs k

@@ -14,3 +14,11 @@ reused.lyr:14:18  error[N37] The checker accepted a run that used a pointer afte
   |     with unsafe (ptr.read old) + x
   |                  ^
 [1]
+$ exec --native --memory 16 live_and_total.lyr
+one at a time: 1000000
+all at once: no room
+value ()
+[0]
+$ exec --native --memory 16 borrowed_text.lyr
+value 0
+[0]

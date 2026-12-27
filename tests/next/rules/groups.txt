@@ -1,2 +1,6 @@
 memory
 numbers
+syntax
+testing
+texts
+types

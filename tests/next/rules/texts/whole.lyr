@@ -1,0 +1,3 @@
+// R204: with its second octet the character is whole.
+let main :=
+  | () -> "café"

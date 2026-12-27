@@ -1,0 +1,35 @@
+$ check broken.lyr
+broken.lyr:3:15  error[N15] Invalid UTF-8 byte 0xC3
+  |   | () -> "caf?"
+  |               ^
+[1]
+$ exec whole.lyr
+value "café"
+[0]
+$ exec --native whole.lyr
+value "café"
+[0]
+$ exec alternative.lyr
+value (false, true)
+[0]
+$ exec --native alternative.lyr
+value (false, true)
+[0]
+$ exec lengths.lyr
+value (3, 2)
+[0]
+$ exec --native lengths.lyr
+value (3, 2)
+[0]
+$ exec fixed_storage.lyr
+value "x=255"
+[0]
+$ exec --native fixed_storage.lyr
+value "x=255"
+[0]
+$ exec own_copy.lyr
+value ("no room", "less", "lent")
+[0]
+$ exec --native own_copy.lyr
+value ("no room", "less", "lent")
+[0]

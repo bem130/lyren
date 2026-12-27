@@ -1,0 +1,16 @@
+// R036: the type of at asks for k < n, and that is what the solver sets out to prove
+// from k < i and i < n. Nobody writes the goal or the proof.
+let at :=
+  | {n @ 0 : nat} (xs : ref (array u32 n)) (i : u32) {h @ 0 : i < n} : u32 -> xs[i]
+
+let earlier :=
+  | {n @ 0 : nat} (xs : ref (array u32 n)) (i j : u32) {h @ 0 : i < n} : u32 ->
+    match j with
+      | k when k < i -> at xs k
+      | _            -> 0
+
+let main :=
+  | () -> (
+    let xs : array u32 4 := [1, 2, 3, 4];
+    earlier xs 3 2
+  )

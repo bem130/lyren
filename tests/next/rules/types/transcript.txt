@@ -1,0 +1,48 @@
+$ check same_search.lyr
+[0]
+$ check same_search.lyr
+[0]
+$ exec goal.lyr
+value 3
+[0]
+$ exec --native goal.lyr
+value 3
+[0]
+$ check goal_missed.lyr
+goal_missed.lyr:8:25  error[N30] Nothing proves what the function asks for
+  |       | k when i < k -> at xs k
+  |                         ^
+[1]
+$ check --dependent moved.lyr
+[0]
+$ check --dependent moved_once.lyr
+moved_once.lyr:3:37  error[E49] Usage contract violated
+  |   | {a b @ 0 : type 0} (p : a = b) (x @ 1 : a) : b -> transport p x
+  |                                     ^
+  = help: Use an @ 0 input only in types and an @ 1 input exactly once.
+[1]
+$ check --dependent named_syntax.lyr
+[0]
+$ check --dependent any_type.lyr
+any_type.lyr:8:28  error[E38] Declared result mismatch. Expected code, found type 0.
+  |   | (t : type 0) : code -> t
+  |                            ^
+  = help: Check the body against its result type. The universe of type u is type (u + 1).
+[1]
+$ exec decided.lyr
+value (9, 0)
+[0]
+$ exec --native decided.lyr
+value (9, 0)
+[0]
+$ check not_decided.lyr
+not_decided.lyr:9:28  error[N30] Nothing proves what the function asks for
+  |       | k               -> use xs k
+  |                            ^
+[1]
+$ exec by_name.lyr
+value (1, 1)
+[0]
+$ exec --native by_name.lyr
+value (1, 1)
+[0]

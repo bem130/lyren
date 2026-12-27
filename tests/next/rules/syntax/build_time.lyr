@@ -1,0 +1,11 @@
+// R261: the notation expands to a call of blend, which asks for nothing, so a build may
+// run it.
+let blend : u32 -> u32 -> u32 -> u32 :=
+  | x y z -> x + 10 * y + 100 * z
+
+let band := precedence (above := sum, below := product, associativity := left)
+
+let (_ ⊛ _ at _) := mixfix band blend
+
+let main :=
+  | () -> comptime (1 ⊛ 2 at 3)
