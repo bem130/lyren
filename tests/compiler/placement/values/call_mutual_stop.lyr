@@ -1,0 +1,32 @@
+// Only back can reach 1 from 4. Its exit reverses the order.
+let one : box u32 -> u32 :=
+  | (box n) -> n
+
+let both :=
+  | (r : provider) (s : provider) -> (
+    with (alloc r) (box (u32 1)),
+    with (alloc s) (box (u32 2))
+  )
+
+let turn : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+  | n r s -> match n with
+    | 3 -> both r s
+    | 0 -> both r s
+    | _ -> back (n - 1) s r
+
+let back : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+  | k x y -> match k with
+    | 1 -> both y x
+    | 0 -> both x y
+    | _ -> turn (k - 1) x y
+
+let main :=
+  | () -> (
+    let r    := arena 4;
+    let kept := (
+      let s := arena 4;
+      let (_, a) := turn 4 r s;
+      a
+    );
+    one kept
+  )

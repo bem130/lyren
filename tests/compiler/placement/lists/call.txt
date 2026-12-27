@@ -7,6 +7,11 @@ call_changing_stride rejected region at s
 call_crossed passed
 call_crossed_inner rejected region at s
 call_escape rejected region at s
+call_exits passed
+call_exits_inner rejected region at s
+call_mutual passed
+call_mutual_inner rejected region at s
+call_mutual_stop passed
 call_part passed in parts
 call_shared passed
 call_shared_on passed

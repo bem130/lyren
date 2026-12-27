@@ -556,10 +556,12 @@ value. Status 1 means it failed and already dropped what it held.
   keep a mask per word. A direct call that
   [selects an arm](../elaborate/regions.md#boxes-returned-in-a-product)
   of a word match uses the masks of that arm in this function instance.
-  A direct countdown that preserves provider order uses the zero arm.
-  If the step swaps the two providers, a literal count tells whether to
-  exchange their bits in each word before substituting the arguments.
-  The ambient and shared bits stay in place.
+  For a countdown, the distance to the first reachable exit determines
+  whether to exchange the two provider bits before substituting the
+  arguments. If [another function](../../tests/compiler/placement/values/call_mutual_stop.lyr)
+  returns the boxes, use its arm row only when all three input words
+  have the same region marks in both functions. The ambient and shared
+  bits stay in place.
   The whole result keeps the function summary. When the arm is unknown
   or its masks did not fit in the table, each word keeps the union over
   the arms.

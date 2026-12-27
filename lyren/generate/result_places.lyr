@@ -268,12 +268,15 @@ let selected_masks : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> (u32, arm_ord
       | 0 -> (0, input_order)
       | _ -> (
         let (input, _, body) := code_parts b value;
-        let (arm, order) := match input = pattern with
-          | false -> (0, input_order)
+        let (arm, order, owner) := match input = pattern with
+          | false -> (0, input_order, 0)
           | true  -> result_arm b g input argument (unwrapped b body);
-        let row := match arm with
-          | 0 -> 0
-          | _ -> find_masks g (arm_row index arm) 0;
+        let row := match true with
+          | _ when arm = 0   -> 0
+          | _ when owner = 0 -> find_masks g (arm_row index arm) 0
+          | _ when same_arm_inputs g index (owner - 1) ->
+            find_masks g (arm_row (owner - 1) arm) 0
+          | _                                          -> 0;
         match true with
           | _ when row = 0 -> (0, input_order)
           | _ when opposite (spread_word g (row_place (row - 1)) = words) ->
@@ -282,6 +285,14 @@ let selected_masks : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> (u32, arm_ord
           | _                                   -> (0, input_order)
       )
   )
+
+// A different clause's row uses its own marks. Reuse it only if both
+// functions assigned the same bits to all three input words.
+let same_arm_inputs : bytes -> u32 -> u32 -> bool :=
+  | g index other -> match true with
+    | _ when opposite (input_mark g index 0 = input_mark g other 0) -> false
+    | _ when opposite (input_mark g index 1 = input_mark g other 1) -> false
+    | _ -> input_mark g index 2 = input_mark g other 2
 
 // Only exchange bits that the function has actually assigned.
 let has_arm_inputs : bytes -> u32 -> arm_order -> bool :=
@@ -293,14 +304,12 @@ let has_arm_inputs : bytes -> u32 -> arm_order -> bool :=
 
 // The selector and both providers each occupy one input word. An
 // unguarded wildcard introduces no local that can hide the function.
-let selector_self : bytes -> bytes -> u32 -> u32 -> bool :=
-  | b g input head -> match true with
-    | _ when opposite (node_kind b head = tree_name) -> false
-    | _ -> match find_declared g b head with
-      | 0     -> false
-      | found -> match only_clause b (declared_value g (found - 1)) with
-        | 0      -> false
-        | clause -> first_child b (first_child b clause) = input
+let selector_target : bytes -> bytes -> u32 -> (u32, u32) :=
+  | b g head -> match node_kind b head = tree_name with
+    | false -> (0, 0)
+    | true  -> match find_declared g b head with
+      | 0     -> (0, 0)
+      | found -> (found, only_clause b (declared_value g (found - 1)))
 
 // Code 47 is the prelude type provider, see elaborate/words.lyr.
 let selector_provider : bytes -> bytes -> u32 -> bool :=

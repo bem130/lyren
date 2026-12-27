@@ -231,9 +231,14 @@ Each function gives a box of the arena `r` and one of `s`. One box leaves
 | call_changing_odd | Three exchanges put the first box in `s`. | rejected region at the arena `s` |
 | call_changing_second | The second box after three exchanges belongs to `r`. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_changing_stride | Subtracting two from 2 takes just one step. | rejected region at the arena `s` |
+| call_exits | Counting from 2 to 1 puts the second box in `r`. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_exits_inner | The first box still needs `s` at 1. | rejected region at the arena `s` |
+| call_mutual | Only `turn` swaps. It runs twice in three steps. | `r+1 s+2 s-2 r-1`, then `value 1` |
+| call_mutual_inner | In two steps `turn` swaps just once. | rejected region at the arena `s` |
+| call_mutual_stop | From 4, `turn` skips 3 and `back` reverses the boxes at 1. | `s+1 r+2 s-1 r-2`, then `value 2` |
 
 The checker follows the [providers of the returned boxes](../../../lyren/elaborate/regions.md#boxes-returned-in-a-product).
 The generator uses the per-word masks of the selected call. Both accept
-the safe cases above. The checker rejects call_crossed_inner and
-call_changing_odd at the use of `a`. For call_changing_stride it reports
+the safe cases above. The checker rejects the escaping boxes at the
+use of `a`, except for call_changing_stride. There it reports
 `unsupported region` and the generator keeps both orders.

@@ -109,18 +109,33 @@ across [a write](../../tests/soundness/ownership/arenas_forwarded_changed.lyr).
 
 A [recursive call](../.x/tests/ownership/allocation/turns.lyr) can also
 give a known order. Consider a function with one `u32` input and two
-providers, in any order. Its body matches the word directly with two
-unguarded arms. In [this example](../../tests/compiler/placement/values/call_changing.lyr),
+providers, in any order. Its body matches the word directly. In
+[this example](../../tests/compiler/placement/values/call_changing.lyr),
 `turn n r s` returns `both r s` at zero and calls `turn (n - 1) s r`
-otherwise. Only odd counts reverse the order. The checker and generator
-use the parity of the literal without expanding the recursive calls.
+otherwise. Only odd counts reverse the order.
 
-If the step [keeps the order](../../tests/soundness/ownership/arenas_turn_stable_twin.lyr),
-every successful call has the order of the zero arm, even when the
-count is unknown. Both cases require a direct call to the same function
-that passes each provider once and subtracts one from the matched word.
-A [different decrement](../../tests/soundness/ownership/arenas_turn_stride.lyr)
-or another possible exit prevents this inference.
+With [several literal exits](../.x/tests/ownership/allocation/exits.lyr),
+the first one reached from `n` is the largest value `k` at most `n`,
+regardless of the order of the arms. The step runs `n - k` times.
+For example, with exits at 0 and 1, starting at 2 exchanges the
+providers just once. [The second box](../../tests/compiler/placement/values/call_exits.lyr)
+can leave the inner arena. The first cannot.
+
+Two functions can [call each other](../.x/tests/ownership/allocation/mutual.lyr).
+The first sees only exits an even number of steps away, the second
+only those an odd number away. Each step can exchange the providers or
+keep their order. Four steps restore the original order, so the checker
+and generator need only the distance modulo four. They use the arm
+and input positions of the function that reaches the nearest exit.
+
+Each function must have unguarded literal exits including zero, then
+a wildcard calling the next function with the word decreased by one
+in the same position and each provider passed once. A
+[guard](../../tests/soundness/ownership/arenas_turn_guarded.lyr) or
+[a different decrement](../../tests/soundness/ownership/arenas_turn_stride.lyr)
+prevents this inference. An unknown count suffices only for a direct
+self call that [keeps the order](../../tests/soundness/ownership/arenas_turn_stable_twin.lyr)
+with zero as its only exit.
 
 These rules need a known source for every box and a payload that keeps
 no storage. A local callee or an undecided choice of order still

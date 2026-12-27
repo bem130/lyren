@@ -68,7 +68,10 @@ let returned_product : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
             // before any local arena has an end.
             | _ when declaration_signature b (declaration_name e index) = 0 -> 0
             | _ when opposite (can_keep e result) -> 0
-            | _ -> arm_product b e clause (argument, input_order) result at
+            | _ -> (
+              let inputs := (argument, input_order, load_word e region_callee);
+              arm_product b e clause inputs result at
+            )
         )
   )
 
@@ -76,7 +79,7 @@ let returned_product : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
 // boxes in one selected arm. Both use the checked shape of the result.
 let product_path := (
   | from_slots (u32, u32)
-  | from_arm   (u32, arm_order)
+  | from_arm   (u32, arm_order, u32)
 )
 
 let product_clause : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
@@ -92,11 +95,15 @@ let product_clause : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
         | _ when 0 < next_sibling b argument -> (
           // Without a selected arm only a direct, unconditional
           // result can qualify. A match itself tells no order.
-          let (arm, order) := result_arm b e input argument values;
+          let (arm, order, owner) := result_arm b e input argument values;
           let selected := match arm with
             | 0 -> clause
             | _ -> arm;
-          arm_product b e selected (argument, order) result at
+          // Match provider types against the signature that bound them.
+          let callee := match owner with
+            | 0 -> load_word e region_callee
+            | _ -> declaration_type e (owner - 1);
+          arm_product b e selected (argument, order, callee) result at
         )
         | _ when 0 < next_sibling b input    -> 0
         | _ when opposite (node_kind b tuple = tree_tuple)  -> 0
@@ -107,7 +114,7 @@ let product_clause : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
         )
     )
 
-let arm_product : bytes -> bytes -> u32 -> (u32, arm_order) -> u32 -> u32 -> u32 :=
+let arm_product : bytes -> bytes -> u32 -> (u32, arm_order, u32) -> u32 -> u32 -> u32 :=
   | b e arm inputs result at -> match arm with
     | 0 -> 0
     | _ -> (
@@ -195,7 +202,7 @@ let arm_call : bytes -> bytes -> u32 -> u32 :=
 
 // Pair the actual regions with the checked labels and payloads. A
 // partial match cannot justify dropping any of the caller's arenas.
-let arm_result : bytes -> bytes -> (u32, arm_order) -> u32 -> u32 -> u32 -> u32 :=
+let arm_result : bytes -> bytes -> (u32, arm_order, u32) -> u32 -> u32 -> u32 -> u32 :=
   | b e inputs source result at -> match true with
     | _ when source = 0 -> 0
     | _ when result = 0 -> 0
@@ -221,7 +228,7 @@ let arm_result : bytes -> bytes -> (u32, arm_order) -> u32 -> u32 -> u32 -> u32 
     )
 
 // Use the arm's actual box, never a region guessed from the joined product.
-let arm_box : bytes -> bytes -> (u32, arm_order) -> u32 -> u32 -> u32 -> u32 :=
+let arm_box : bytes -> bytes -> (u32, arm_order, u32) -> u32 -> u32 -> u32 -> u32 :=
   | b e inputs node part at -> (
     let ty := match node_kind b node with
       | 1  -> noted_type e node
@@ -231,16 +238,16 @@ let arm_box : bytes -> bytes -> (u32, arm_order) -> u32 -> u32 -> u32 -> u32 :=
     provider_box b e inputs ty part at
   )
 
-let provider_box : bytes -> bytes -> (u32, arm_order) -> u32 -> u32 -> u32 -> u32 :=
+let provider_box :
+  bytes -> bytes -> (u32, arm_order, u32) -> u32 -> u32 -> u32 -> u32 :=
   | b e inputs ty part at -> (
-    let callee := load_word e region_callee;
+    let (argument, order, callee) := inputs;
     match true with
       | _ when ty = 0 -> 0
       | _ when opposite (type_kind e ty = type_box) -> 0
       | _ when can_keep e (type_first e part)       -> 0
       | _ -> (
-        let input := region_provider e (type_second e ty);
-        let (argument, order) := inputs;
+        let input  := region_provider e (type_second e ty);
         let actual := argument_for b e callee argument input;
         let source := match order with
           | input_order -> actual
@@ -335,13 +342,11 @@ let product_needs : bytes -> u32 -> u32 -> bool :=
         | false -> product_needs e (type_second e product) end
     )
 
-// The recursive call must resolve to this very clause.
-let selector_self : bytes -> bytes -> u32 -> u32 -> bool :=
-  | b e input head -> match checked_callee b e head with
-    | 0     -> false
-    | found -> match only_clause b (declaration_value e (found - 1)) with
-      | 0      -> false
-      | clause -> first_child b (first_child b clause) = input
+// A countdown can cross into another checked, single-clause function.
+let selector_target : bytes -> bytes -> u32 -> (u32, u32) :=
+  | b e head -> match checked_callee b e head with
+    | 0     -> (0, 0)
+    | found -> (found, only_clause b (declaration_value e (found - 1)))
 
 let selector_provider : bytes -> bytes -> u32 -> bool :=
   | b e pattern -> type_kind e (noted_type e (input_name b pattern)) = type_provider

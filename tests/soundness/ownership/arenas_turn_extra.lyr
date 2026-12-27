@@ -1,6 +1,6 @@
 // attack: a third arm stops the exchange one step early
 // source: own
-// expect: unsupported region
+// expect: rejected region
 
 let one : box u32 -> u32 :=
   | (box n) -> n
