@@ -52,17 +52,21 @@ let p2_off_off           := p2_base + 20
 // Slot zero holds a prefix length. Each other slot heads a chain.
 // Pack a seven-bit hint above a nine-bit row, then add one to
 // reserve zero. The largest hint is 126, so row 511 still fits.
-let p2_buckets       := 256
+let p2_buckets    := 256
 
-let p2_defunc_pos    := 24
+let p2_defunc_pos := 24
 
-let p2_first_pos     := p2_defunc_pos + p2_defunc_limit * 4
+let p2_first_pos  := p2_defunc_pos + p2_defunc_limit * 4
 
-let p2_next_pos      := p2_first_pos + p2_buckets * 2
+let p2_next_pos   := p2_first_pos + p2_buckets * 2
 
-let p2_sig_pos       := p2_next_pos + p2_defunc_limit * 2
+let p2_sig_pos    := p2_next_pos + p2_defunc_limit * 2
 
-let p2_sig_types_pos := p2_sig_pos + 8192
+// Two words per signature leave 4 KiB of the original 8 KiB for
+// 1,024 slots. Each slot holds a 22-bit hint and a ten-bit id plus one.
+let p2_slots_pos     := p2_sig_pos + p2_sig_limit * 8
+
+let p2_sig_types_pos := p2_slots_pos + 4096
 
 let p2_trap_pos      := p2_sig_types_pos + 16384
 
@@ -79,6 +83,8 @@ let p2_first_base     := p2_base + p2_first_pos
 let p2_next_base      := p2_base + p2_next_pos
 
 let p2_sig_base       := p2_base + p2_sig_pos
+
+let p2_slots_base     := p2_base + p2_slots_pos
 
 let p2_sig_types_base := p2_base + p2_sig_types_pos
 
@@ -461,8 +467,11 @@ let p2_arrow_arity : bytes -> u32 -> u32 :=
 let p2_intern_sig_from_atype :
   bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | e f in_at in_c res_at res_c at -> (
-    let found := p2_find_sig f in_at in_c res_at res_c 0
-      (load_word f p2_sig_count_off);
+    let args := p2_hash_types f in_at in_c in_c;
+    let hash := p2_hash_types f res_at res_c (33 * args + res_c);
+    let code := hash * 2654435769;
+    let key  := code % 4194304;
+    let (found, slot) := p2_find_sig f in_at in_c res_at res_c key (code / 4194304) 1;
     match 0 < found with
       | true  -> found - 1
       | false -> (
@@ -477,9 +486,8 @@ let p2_intern_sig_from_atype :
             let _   := p2_copy_atypes_to_sig f res_at (used + in_c) 0 res_c;
             let row := p2_sig_row n;
             let _   := store_word f row used;
-            let _   := store_word f (row + 4) in_c;
-            let _   := store_word f (row + 8) (used + in_c);
-            let _   := store_word f (row + 12) res_c;
+            let _   := store_word f (row + 4) (in_c + res_c * 65536);
+            let _   := store_word f slot (key * 1024 + n + 1);
             let _   := store_word f p2_sig_type_used_off (used + in_c + res_c);
             let _   := store_word f p2_sig_count_off (n + 1);
             n
@@ -487,23 +495,43 @@ let p2_intern_sig_from_atype :
       )
   )
 
-let p2_find_sig : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | f in_at in_c res_at res_c i n -> match i < n with
-    | false -> 0
-    | true  -> (
-      let row := p2_sig_row i;
-      match true with
-        | _ when opposite (load_word f (row + 4) = in_c)   ->
-          p2_find_sig f in_at in_c res_at res_c (i + 1) n
-        | _ when opposite (load_word f (row + 12) = res_c) ->
-          p2_find_sig f in_at in_c res_at res_c (i + 1) n
-        | _ when opposite (p2_same_sig_list f (load_word f row) in_at 0 in_c) ->
-          p2_find_sig f in_at in_c res_at res_c (i + 1) n
-        | _ when opposite (p2_same_sig_list f (load_word f (row + 8))
-          res_at 0 res_c) ->
-          p2_find_sig f in_at in_c res_at res_c (i + 1) n
-        | _ -> i + 1
-    )
+// Fold lengths and type codes in order. Multiplication spreads short
+// signatures across the high ten bits used as the initial slot.
+let p2_hash_types : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | f at left h -> match left with
+    | 0 -> h
+    | _ -> p2_hash_types f (at + 1) (left - 1) (33 * h + ir_atype_get f at)
+
+// Triangular offsets visit all 1,024 slots modulo 1,024. At most
+// 512 are occupied. Even equal hashes need an exact comparison.
+let p2_find_sig :
+  bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> (u32, u32) :=
+  | f in_at in_c res_at res_c key pos step -> (
+    let slot  := p2_slots_base + pos * 4;
+    let tag   := load_word f slot;
+    let found := tag % 1024;
+    match tag with
+      | 0 -> (0, slot)
+      | _ -> (
+        let same := match tag / 1024 = key with
+          | false -> false
+          | true  -> p2_same_sig f (found - 1) in_at in_c res_at res_c;
+        match same with
+          | true  -> (found, slot)
+          | false ->
+            p2_find_sig f in_at in_c res_at res_c key ((pos + step) % 1024) (step + 1)
+      )
+  )
+
+let p2_same_sig : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> bool :=
+  | f i in_at in_c res_at res_c -> (
+    let (start, inc, resc) := p2_signature f i;
+    match true with
+      | _ when opposite (inc = in_c)   -> false
+      | _ when opposite (resc = res_c) -> false
+      | _ when opposite (p2_same_sig_list f start in_at 0 inc) -> false
+      | _ -> p2_same_sig_list f (start + inc) res_at 0 resc
+  )
 
 let p2_same_sig_list : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
   | f sig_off at_off i count -> match i < count with
@@ -554,18 +582,16 @@ let p2_emit_traps : bytes -> bytes -> bytes -> bytes -> u32 -> u32 :=
   | b e o f i -> match i < load_word f p2_trap_count_off with
       | false -> 0
       | true  -> (
-        let row  := p2_sig_row (load_word f (p2_trap_base + i * 4));
-        let inc  := load_word f (row + 4);
-        let resc := load_word f (row + 12);
-        let _    := ir_reset f;
-        let _    := p2_push_sig_types e f (load_word f row) inc;
-        let _    := p2_push_sig_types e f (load_word f (row + 8)) resc;
-        let _    := store_word f ir_fres_start_off inc;
-        let _    := store_word f ir_fres_count_off resc;
-        let _    := ir_new_block e f 0 inc 0 |> ir_enter_block f;
-        let _    := ir_end_trap f;
-        let _    := inst_begin_print o f;
-        let _    := ir_print_func b e o f (cl_trap_fn_base + i);
+        let id := load_word f (p2_trap_base + i * 4);
+        let (start, inc, resc) := p2_signature f id;
+        let _ := ir_reset f;
+        let _ := p2_push_sig_types e f start (inc + resc);
+        let _ := store_word f ir_fres_start_off inc;
+        let _ := store_word f ir_fres_count_off resc;
+        let _ := ir_new_block e f 0 inc 0 |> ir_enter_block f;
+        let _ := ir_end_trap f;
+        let _ := inst_begin_print o f;
+        let _ := ir_print_func b e o f (cl_trap_fn_base + i);
         p2_emit_traps b e o f (i + 1)
       )
 
@@ -580,12 +606,11 @@ let p2_push_sig_types : bytes -> bytes -> u32 -> u32 -> u32 :=
 // Print Wire v1 `["fn",[inputs],[results]]` for interned `sig_id`.
 let p2_print_sig_type : bytes -> bytes -> u32 -> u32 :=
   | o f sig_id -> (
-    let row := p2_sig_row sig_id;
-    let _   := out_say o "[\"fn\",[";
-    let _   := p2_print_sig_list o f (load_word f row) (load_word f (row + 4)) 0;
-    let _   := out_say o "],[";
-    let _   := p2_print_sig_list o f (load_word f (row + 8))
-      (load_word f (row + 12)) 0;
+    let (start, inc, resc) := p2_signature f sig_id;
+    let _ := out_say o "[\"fn\",[";
+    let _ := p2_print_sig_list o f start inc 0;
+    let _ := out_say o "],[";
+    let _ := p2_print_sig_list o f (start + inc) resc 0;
     out_say o "]]"
   )
 
@@ -605,5 +630,14 @@ let p2_sig_type_get : bytes -> u32 -> u32 :=
     get (f, p2_sig_types_base + idx * 2) +
       get (f, p2_sig_types_base + idx * 2 + 1) * 256
 
+// The copied lists are adjacent, even if their sources were apart.
+// The 8,192-code pool bounds both lengths below 2^16.
+let p2_signature : bytes -> u32 -> (u32, u32, u32) :=
+  | f id -> (
+    let row    := p2_sig_row id;
+    let counts := load_word f (row + 4);
+    (load_word f row, counts % 65536, counts / 65536)
+  )
+
 let p2_sig_row : u32 -> u32 :=
-  | sig_id -> p2_sig_base + sig_id * 16
+  | sig_id -> p2_sig_base + sig_id * 8

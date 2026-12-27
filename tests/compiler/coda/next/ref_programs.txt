@@ -290,6 +290,27 @@ let {pub} main : () -> u32 / fail bounds :=
     small[0] 1 * 100 + small[1] 0 * 10 + extra
   )
 
+=== ref_signatures
+// Both callback signatures give the same 32-bit hash. Reuse the
+// displaced one with a different body after calling the other.
+let left :
+  (u32 -> u32 -> u32 -> u32 -> f64 -> i64 ->
+   u32 -> u32 -> f32 -> u32 -> u32 -> f32 -> u32) -> u32 :=
+  | f -> f 1 2 3 4 5.0 6 7 8 9.0 10 11 12.0
+
+let right :
+  (f64 -> u32 -> f32 -> i64 -> u32 -> u32 ->
+   i64 -> u32 -> u32 -> u32 -> i64 -> u32 -> u32) -> u32 :=
+  | f -> f 1.0 2 3.0 4 5 6 7 8 9 10 11 12
+
+let {pub} main : () -> u32 :=
+  | () -> (
+    let a := left (| x _ _ _ _ _ _ _ _ _ _ _ -> x);
+    let b := right (| _ _ _ _ x _ _ _ _ _ _ _ -> x);
+    let c := right (| _ _ _ _ _ _ _ _ x _ _ _ -> x);
+    a * 100 + b * 10 + c
+  )
+
 === ref_coexist
 // Coexistence: u32 -> u32 stored in cell/box/list/array (defunctionalized
 // cl_apply_) alongside i64 -> i64 and f64 -> f64 dispatched via P2 ref /
