@@ -90,9 +90,9 @@ Each unchanged control gives K.
 
 ## Individual uses
 
-Rows 185 to 198 keep the local count. The kernel checks the
+Rows 185 to 200 keep the local count. The kernel checks the
 [occurrence records](../../../lyren/compiler/dependent/trusted.md#source-demand)
-in both directions. The three unchanged controls give K. All other
+in both directions. The four unchanged controls give K. All other
 rows give E38@0 during preparation.
 
 | Byte | Change or control |
@@ -110,6 +110,7 @@ rows give E38@0 during preparation.
 | 196 | Pass an erased input to another erased input |
 | 197 | Replace the symbolic multiplier q by one on the use alone |
 | 198 | Change the tag of the use while the local still points to it |
+| 199, 200 | Keep the multiplier q or substitute the other usage parameter r |
 
 ## Normal form sharing
 

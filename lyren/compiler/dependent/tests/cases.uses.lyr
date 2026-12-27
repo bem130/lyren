@@ -55,6 +55,9 @@ let source_case : u32 -> bytes :=
   | 195 -> "let main := | (x @ 1 : nat) -> (| (x @ 1 : nat) -> x * 0) x"
   | 196 -> "let drop := | (x @ 0 : nat) -> 0 let main := | (y @ 0 : nat) -> drop y"
   | 197 -> source_case 171
+  | 199 ->
+    "let main := | (q r : usage) (f : forall (v @ q : nat) -> nat) (x @ q : nat) -> f x"
+  | 200 -> source_case 199
   | _   -> "let main := | (x @ 1 : nat) -> x * 0"
 
 // Two sums, one of them with a path in two programs. Such a path leads to a record that is
@@ -306,12 +309,14 @@ let damage_source : bytes -> u32 -> u32 -> u32 :=
       | 171 -> input_at b value 2
       | 176 -> input_at b value 2
       | 197 -> input_at b value 2
+      | 199 -> input_at b value 3
+      | 200 -> input_at b value 3
       | _   -> value;
     let key   := first b input;
     let local := source_local b key (key + 20) (load32 b 20);
     match id with
       | _ when local = 0 -> write 256
-      | _ when 184 < id  -> damage_use b id local input
+      | _ when 184 < id  -> damage_use b id local value
       | _ when id < 172  -> 0
       | 173              -> store32 b (local + 16) 2
       | 175              -> store32 b (local + 16) 1
@@ -329,12 +334,12 @@ let damage_source : bytes -> u32 -> u32 -> u32 :=
 // Leave the count on the local intact. Only the evidence from the
 // individual uses can distinguish a missing, duplicate or misbound use.
 let damage_use : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b id local input -> (
+  | b id local value -> (
     let event := at_pos b local;
     match id with
-      | 185 -> node b 93 0 local (first b input) 1
+      | 185 -> node b 93 0 local (first b local) 1
       | 190 -> (
-        let extra := node b 93 0 local (first b input) 1;
+        let extra := node b 93 0 local (first b local) 1;
         store32 b (local + 4) extra
       )
       | 191 -> store32 b (local + 4) 4294967295
@@ -342,16 +347,18 @@ let damage_use : bytes -> u32 -> u32 -> u32 -> u32 :=
       | 193 -> 0
       | 195 -> 0
       | 196 -> 0
+      | 199 -> 0
       | _ when event = 0 -> write 256
       | 186 -> (
         let _ := put (b, event, 19);
         store32 b (local + 4) 0
       )
       | 187 -> store32 b (event + 16) 2
-      | 188 -> store32 b (event + 12) (first b (third b input))
+      | 188 -> store32 b (event + 12) (first b (third b value))
       | 189 -> store32 b (event + 8)  4294967295
       | 194 -> store32 b (event + 16) 0
       | 197 -> store32 b (event + 16) 1
+      | 200 -> store32 b (event + 16) (first b (third b value))
       | _   -> put (b, event, 19)
   )
 

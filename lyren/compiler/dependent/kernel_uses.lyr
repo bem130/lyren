@@ -70,7 +70,7 @@ let check_link : bytes -> u32 -> u32 -> u32 :=
 
 // Every event must be the unique one linked from its older local.
 // A second event cannot satisfy that condition, even if the count
-// on the local is one. Neither pass mutates the evidence.
+// on the local is one. Both checks leave the evidence intact.
 let {super} verify_occurrence : bytes -> u32 -> u32 :=
   | b event -> (
     let _     := arena.check_fields b event 3 (event - 65620);
