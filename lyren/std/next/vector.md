@@ -54,6 +54,8 @@ value ()
 | `at n xs` | A loan of the item behind the first `n`, or `none` |
 | `first xs`, `last xs` | A loan of the item at that end, or `none` |
 | `look step start xs` | `start` with a loan of each item taken in by `step`, the first item first |
+| `look_chunks n step start xs` | The same with slices of `n` items, the last of which has what is left |
+| `look_runs same step start xs` | The same with a slice for each run of neighbors that are the same |
 | `each act xs` | Runs `act` on a loan of each item |
 | `position test xs` | The place of the first item that passes, or `none` |
 | `any test xs`, `all test xs` | Whether some item passes, and whether none fails |
@@ -70,6 +72,7 @@ value ()
 | `truncate n xs` | The first `n` items stay, and the last one goes first. This is the operation of the prelude |
 | `retain test xs` | The items that pass stay |
 | `dedup same xs` | Of neighbors that are the same, the first one stays |
+| `grow n make xs` | Adds `n` items. `make i` gives the one that stands at `i` |
 | `remove n xs` | Gives the item behind the first `n`, and the others move up |
 | `swap_remove n xs` | Gives that item, and the last one takes its place |
 | `sort order xs` | The items stand from the first in the order to the last |
@@ -78,18 +81,24 @@ value ()
 - The vector is the last input, so `xs |> vector.sort order` reads as the call does. A
   function of the first table takes a loan, and one of the second table changes the
   vector of its caller, which has the effect `state` where the caller can see it.
-- Nothing here takes storage or gives it back. Items change places through `mem.swap`,
-  so no item is copied, and one that a function throws out is dropped at once. A vector
-  keeps its capacity.
+- Only `grow` takes storage, and nothing here gives any back. Items change places through
+  `mem.swap`, so no item is copied, and one that a function throws out is dropped at once.
+  A vector keeps its capacity. Where the provider refuses, `grow` fails with `oom`, and
+  the [vector has what it had](../../../tests/next/vectors/rows.lyr). If `make` fails, the
+  items that it gave before stay.
 - Nothing stops the program. A place behind the last item gives `none` or changes
-  nothing, and `truncate 9` of five items leaves all five.
+  nothing, and `truncate 9` of five items leaves all five. Slices of no items would never
+  end, so `look_chunks 0` gives `start`.
+- `look_chunks` and `look_runs` need items that a [slice](../../elaborate/slices.md) can
+  hold: numbers and what is made of them, and texts. No slice holds vectors or boxes yet.
 - `sort` and `search` take an [order](README.md#orders) of loans. `search` and `bound`
   ask for items that stand in that order. Any others give some place, and an order that
   contradicts itself gives the items in some order. Each is still there once.
-- `vector.append part xs` of the prelude adds the items of a slice, if they copy. Other
-  functions that add items, as `insert`, are not here yet. `vector.push` gives an
-  element back with its cause when storage is refused, and a function that pushes several
-  has no way to say so: a type cannot name `alloc_error`.
+- `vector.append part xs` of the prelude adds the items of a slice, if they copy. `insert`
+  and a function that adds the items of another vector are not here yet. `vector.push`
+  gives an element back with its cause when storage is refused, and a function that is
+  given several has no way to say so: a type cannot name `alloc_error`. What `grow` makes
+  is its own, so it needs none.
 
 `search` and `bound` look at one item for each digit that the length has in base two.
 `remove` moves each item behind the place by one, and `swap_remove` moves one. For the
@@ -120,6 +129,8 @@ on each length from 0 to 60 and checks that `sort` keeps equal items in their or
 [laws](../../../tests/next/vectors/laws.lyr) runs what
 [chapter 46](../../.x/spec/46-library-laws.md#items-in-place) says about them,
 [edges](../../../tests/next/vectors/edges.lyr) calls the functions on no item and on one,
-and [owned](../../../tests/next/vectors/owned.lyr) on items with a name and a box. The
+[parts](../../../tests/next/vectors/parts.lyr) runs what it says about slices and `grow`,
+[owned](../../../tests/next/vectors/owned.lyr) has items with a name and a box, and
+[rows](../../../tests/next/vectors/rows.lyr) has vectors as items. The
 [transcript](../../../tests/next/vectors/transcript.txt) runs them as native programs and
 shows the error for an [order of another type](../../../tests/next/vectors/mixed.lyr).

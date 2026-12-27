@@ -1,7 +1,7 @@
 // env.std.vector: work on the items of a vector where they lie, see vector.md.
 //
 // The operations of the prelude, as vector.push and vector.len, keep their names beside
-// these. Nothing here takes storage: items change places through mem.swap, so each one
+// these. Only grow takes storage: items change places through mem.swap, so each one
 // stays in the vector until a function drops it or gives it back. Each index has a
 // guard, so an order that contradicts itself gives items in a wrong order, no failure.
 let env.std.cmp.(greater, less, ordering)
@@ -37,6 +37,40 @@ let visited : (ref a -> () / e) -> ref (vector a) -> u32 -> () / diverge, e :=
     visited act xs (i + 1)
   )
   | _ _ _ -> ()
+
+// Take in the items in slices of n, the last of which has what is left. Slices of
+// nothing would have no end, so there is none.
+let {pub} look_chunks :
+  u32 -> (b -> slice a -> b / e) -> b -> ref (vector a) -> b / diverge, e :=
+  | 0 _ start _     -> start
+  | n step start xs -> chunk_from n step start xs 0
+
+let chunk_from :
+  u32 -> (b -> slice a -> b / e) -> b -> ref (vector a) -> u32 -> b / diverge, e :=
+  | n step so_far xs from when from < vector.len xs ∧ n < vector.len xs - from ->
+    chunk_from n step (step so_far xs[from..from + n]) xs (from + n)
+  | _ step so_far xs from when from < vector.len xs ->
+    step so_far xs[from..vector.len xs]
+  | _ _ so_far _ _ -> so_far
+
+// Take in each run of neighbors that are the same, as a slice.
+let {pub} look_runs :
+  (ref a -> ref a -> bool / e) -> (b -> slice a -> b / e) -> b -> ref (vector a) ->
+    b / diverge, e :=
+  | same step start xs -> run_from same step start xs 0 1
+
+// The run at hand starts at from, and the item at i is the next one to compare.
+let run_from :
+  (ref a -> ref a -> bool / e) -> (b -> slice a -> b / e) -> b -> ref (vector a) ->
+    u32 -> u32 -> b / diverge, e :=
+  | same step so_far xs from i when i < vector.len xs ∧ from < i -> (
+    match same xs[i - 1] xs[i] with
+      | true  -> run_from same step so_far xs from (i + 1)
+      | false -> run_from same step (step so_far xs[from..i]) xs i (i + 1)
+  )
+  | _ step so_far xs from _ when from < vector.len xs ->
+    step so_far xs[from..vector.len xs]
+  | _ _ so_far _ _ _ -> so_far
 
 // The place of the first item that passes.
 let {pub} position : (ref a -> bool / e) -> ref (vector a) -> option u32 / diverge, e :=
@@ -82,6 +116,28 @@ let least_of :
       | false -> least_of order xs best (i + 1)
   )
   | _ _ best _ -> best
+
+// Add n items, of which make gives the one at each place i. Where storage is refused the
+// vector has what it had.
+let {pub} grow :
+  u32 -> (u32 -> a / e) -> mut (vector a) -> () / alloc, fail oom, state, diverge, e :=
+  | n make xs -> grown make xs (vector.len xs) n
+
+let grown :
+  (u32 -> a / e) -> mut (vector a) -> u32 -> u32 ->
+    () / alloc, fail oom, state, diverge, e :=
+  | _ _ _ 0 -> ()
+  | make xs before n -> (
+    match vector.push (make (vector.len xs)) xs with
+      | ok _  -> grown make xs before (n - 1)
+      | err _ -> refused before xs
+  )
+
+let refused : u32 -> mut (vector a) -> () / fail oom, state :=
+  | before xs -> (
+    vector.truncate before xs;
+    fail (oom ())
+  )
 
 // Whether the item at i comes before the one at j.
 let before :

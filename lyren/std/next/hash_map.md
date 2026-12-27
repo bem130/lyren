@@ -69,10 +69,24 @@ need the same hash. The other way round a clash costs time and nothing else. `ha
 | `empty_in r` | A new map, whose storage comes from the provider `r` |
 | `insert hash same key value m` | The value stands under the key. Gives the one that stood there, or `none` |
 | `update hash same act start key m` | `act` changes the value under the key where it lies. A new key gets `start` first |
+| `push hash same p key item m` | The item goes behind the others in the vector under the key. A new key gets a vector from the provider `p` with this item in it |
+| `change act m` | `act` changes each value where it lies and has a loan of its key |
 | `remove hash same key m` | Gives the `entry` with the key and the value, or `none` |
 | `retain test m` | The entries stay whose key and value pass |
 | `clear m` | No entry stays, and the storage does |
 | `reserve n m` | The next `n` new keys move no slot |
+
+`push` puts what belongs together under one key, and it looks for the key once:
+
+```text
+let move :
+  string -> string -> mut (hash_map string (vector string)) ->
+    () / alloc, fail oom, state, diverge :=
+  | name town towns -> hash_map.push hash_of same r town name towns
+```
+
+`hash_map.change turned towns` then does the same with each group, such as putting it in
+order. [Groups](../../../tests/next/hash_maps/groups.lyr) has the whole program.
 
 A set has `empty_in`, `size`, `contains`, `look`, `insert`, `remove`, `retain`, `clear` and
 `reserve` with the item in place of the key. Its `insert` tells whether the item is new, and
@@ -96,12 +110,15 @@ its `remove` gives the item back.
   beside each. A second vector has the slots, 8 bytes for each, a power of two of them, of
   which a quarter or more stays free. Both grow to twice their size. Nothing gives storage
   back before the map ends.
-- **Refused storage.** `insert`, `update` and `reserve` fail with `oom` where the provider
+- **Refused storage.** `insert`, `update`, `push` and `reserve` fail with `oom` where the provider
   refuses. The [map has what it had](../../../tests/next/hash_maps/refused.lyr), and the new
-  key and value are gone.
+  key and value are gone. A key gets a group only together with
+  [its first item](../../../tests/next/hash_maps/groups_refused.lyr).
 - **What a value may be.** Anything that a [vector](../../elaborate/vectors.md) takes from a
-  generic function: numbers, texts, boxes, records. A map whose values are vectors or maps is
-  not checked yet, see [what the language lacks](../core.md#what-the-language-lacks).
+  generic function: numbers, texts, boxes, records, vectors and
+  [other maps](../../../tests/next/hash_maps/nested.lyr). The storage of a value has to
+  last as long as the map, so `push` takes no provider of an arena that
+  [ends before it](../../../tests/next/hash_maps/groups_short.lyr).
 
 [table.lyr](table.lyr) has what both share. A search goes from slot to slot and looks at an
 item only where all 32 bits of the mark agree. `remove` moves the slots behind the free one
@@ -111,6 +128,8 @@ The lines of twelve [walks](../../../tests/next/hash_maps/walks.lyr), each of si
 to a map and to a set, come from a model in Python. In four of them all keys have eight
 hashes, and in four more only one. [Laws](../../../tests/next/hash_maps/laws.lyr) runs what
 [chapter 46](../../.x/spec/46-library-laws.md#maps-in-place) says, and
-[owned](../../../tests/next/hash_maps/owned.lyr) has texts and boxes in both. The
+[owned](../../../tests/next/hash_maps/owned.lyr) has texts and boxes in both.
+[Group laws](../../../tests/next/hash_maps/group_laws.lyr) does the same for `push` and
+`change`. The
 [transcript](../../../tests/next/hash_maps/transcript.txt) runs them as native programs.
 [Speed](../core.md#speed) has the times beside three other languages.

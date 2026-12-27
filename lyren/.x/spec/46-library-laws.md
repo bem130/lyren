@@ -214,10 +214,12 @@ to the executable modules remains a separate refinement obligation.
 
 ## Items in place
 
-These operations of `env.std.vector` change the items of a vector and never ask for
+These operations of `env.std.vector` change the items of a vector, and only `grow` asks for
 storage. `xs` is the row of items, `xs ++ ys` one row behind the other, o an order and f a
 test. The items that `retain` leaves out are dropped, and every other one is still there
-once.
+once. `chunks n xs` and `runs s xs` are the slices that `look_chunks n` and `look_runs s`
+give, one behind the other, `join` puts the items of such a row into one, and g is a
+function of a place.
 
 ```text
 reverse (reverse xs) = xs
@@ -229,18 +231,28 @@ sort o (sort o xs) = sort o xs
 sort_unstable o xs = a permutation of xs in the order o
 search o x (sort o xs) = found i, the least i of an item that is equal to x
 search o x (sort o xs) = gap i, if none is equal and x would keep the order at i
+join (chunks n xs) = xs, if n is not 0
+each slice of chunks n xs has n items, and the last one 1 to n
+join (runs s xs) = xs
+two neighbors of xs are in one slice of runs s xs if s holds for them, and in two otherwise
+grow n g xs = xs ++ [g (len xs), g (len xs + 1), ...] with n items behind xs
 ```
 
 A place that the vector does not have changes nothing. An order that contradicts itself
 gives some permutation, and the call still ends.
 
-A [program](../../../tests/next/vectors/laws.lyr) runs these laws on each length up to 40.
+A `grow` that is refused storage for one of its items, or whose g fails, ends with that
+failure. After a refusal the vector is xs again.
+
+A [program](../../../tests/next/vectors/laws.lyr) runs these laws on each length up to 40,
+and [another one](../../../tests/next/vectors/parts.lyr) those of slices and of `grow`.
 None of them has a proof yet.
 
 ## Maps in place
 
 `env.std.hash_map` changes a map m in place. `get k m` is the value under the key k, j is a
-key that is not the same as k, and f is a test of a key and its value. Two maps are equal
+key that is not the same as k, f is a test of a key and its value, and g a change of a value
+that may read its key. `push k x m` is for a map whose values are vectors. Two maps are equal
 here if they have the same keys with the same values, in whatever order.
 
 ```text
@@ -251,6 +263,10 @@ get k (remove k m) = none
 get j (remove k m) = get j m
 remove k (insert k v m) = m, if m has no k
 get k (retain f m) = get k m, if f passes k with its value, and none otherwise
+get k (push k x m) = some (xs ++ [x]), if get k m = some xs
+get k (push k x m) = some [x], if get k m = none
+get j (push k x m) = get j m
+get k (change g m) = some (g k v), if get k m = some v, and none otherwise
 reserve n m = m
 size m = the number of keys that lead to a value
 look visits each key of m once
@@ -262,7 +278,9 @@ Without that a key may stand in the map twice, and each call still ends. The ord
 of the one that goes. `env.std.hash_set` has the same laws without values.
 
 A [program](../../../tests/next/hash_maps/laws.lyr) runs these laws on maps of up to 30
-keys, also where all keys have one hash. None of them has a proof yet.
+keys, also where all keys have one hash, and
+[another one](../../../tests/next/hash_maps/group_laws.lyr) those of `push` and `change`.
+None of them has a proof yet.
 
 ## The first in place
 

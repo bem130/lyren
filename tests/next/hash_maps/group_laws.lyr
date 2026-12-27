@@ -1,0 +1,140 @@
+// The laws of chapter 46 on push and change, for lists of 0 to 30 pairs of a key and an
+// item. The vector under a key has the items that came with it in their order.
+let env.std.hash
+let env.std.hash_map
+let env.std.hash_map.(hash_map)
+let env.std.vector
+
+let r := arena 4000000
+
+let main :=
+  | () -> log "${sizes 5 0 (sizes 0 0 0)} of 248 laws are broken"
+
+let sizes : u32 -> u32 -> u32 -> u32 / log, alloc, fail oom, state, diverge :=
+  | kind n broken when n < 31 -> (
+    let m     := grouped kind n;
+    let under := law "push" n (all_grouped 0 kind n m) broken;
+    let size  := law "size" n (equal (keys_of 0 0 n) (hash_map.size m)) under;
+    let one   := mut (grouped kind n);
+    hash_map.change doubled one;
+    let twice  := law "change" n (all_twice 0 kind one m) size;
+    let seen   := hash_map.look added 0 one;
+    let before := hash_map.look added 0 m;
+    let summed := law "look of change" n (equal seen (2 * before)) twice;
+    sizes kind (n + 1) summed
+  )
+  | _ _ broken -> broken
+
+let key_of : u32 -> u32 :=
+  | i -> rem (i * i) 7
+
+let item_of : u32 -> u32 :=
+  | i -> i * 13 + 1
+
+let grouped :
+  u32 -> u32 -> hash_map u32 (vector u32) / alloc, fail oom, state, diverge :=
+  | kind n -> (
+    let m : hash_map u32 (vector u32) := mut (hash_map.empty_in r);
+    fill kind 0 n m;
+    m
+  )
+
+let fill :
+  u32 -> u32 -> u32 -> mut (hash_map u32 (vector u32)) ->
+    () / alloc, fail oom, state, diverge :=
+  | kind i n m when i < n -> (
+    hash_map.push (number kind) same r (key_of i) (item_of i) m;
+    fill kind (i + 1) n m
+  )
+  | _ _ _ _ -> ()
+
+let all_grouped :
+  u32 -> u32 -> u32 -> ref (hash_map u32 (vector u32)) -> bool / diverge :=
+  | k kind n m when k < 7 -> (
+    let right := match hash_map.get (number kind) same k m with
+      | some xs -> goes_with k 0 n 0 xs
+      | none    -> equal (count_of k 0 0 n) 0;
+    match right with
+      | true  -> all_grouped (k + 1) kind n m
+      | false -> false
+  )
+  | _ _ _ _ -> true
+
+// Whether the items from at on are those of the pairs from i on with the key k.
+let goes_with : u32 -> u32 -> u32 -> u32 -> ref (vector u32) -> bool / diverge :=
+  | k i n at xs when n ≤ i -> equal at (vector.len xs)
+  | k i n at xs when decide_bool (key_of i = k) -> (
+    match vector.at at xs with
+      | some x when u32 x = item_of i -> goes_with k (i + 1) n (at + 1) xs
+      | _                             -> false
+  )
+  | k i n at xs -> goes_with k (i + 1) n at xs
+
+let count_of : u32 -> u32 -> u32 -> u32 -> u32 / diverge :=
+  | k count i n when n ≤ i -> count
+  | k count i n when decide_bool (key_of i = k) -> count_of k (count + 1) (i + 1) n
+  | k count i n -> count_of k count (i + 1) n
+
+let keys_of : u32 -> u32 -> u32 -> u32 / diverge :=
+  | k count n when k < 7 -> (
+    match count_of k 0 0 n with
+      | 0 -> keys_of (k + 1) count n
+      | _ -> keys_of (k + 1) (count + 1) n
+  )
+  | _ count _ -> count
+
+// Each item twice as large, and the key once more behind them.
+let doubled : ref u32 -> mut (vector u32) -> () / state, diverge :=
+  | _ xs -> double_from 0 xs
+
+let double_from : u32 -> mut (vector u32) -> () / state, diverge :=
+  | i xs when i < vector.len xs -> (
+    xs[i] := xs[i] * 2;
+    double_from (i + 1) xs
+  )
+  | _ _ -> ()
+
+let all_twice :
+  u32 -> u32 -> ref (hash_map u32 (vector u32)) -> ref (hash_map u32 (vector u32)) ->
+    bool / diverge :=
+  | k kind x y when k < 7 -> (
+    let right := match (
+      hash_map.get (number kind) same k x,
+      hash_map.get (number kind) same k y
+    ) with
+      | (some xs, some ys) -> twice_from 0 xs ys
+      | (none, none)       -> true
+      | _                  -> false;
+    match right with
+      | true  -> all_twice (k + 1) kind x y
+      | false -> false
+  )
+  | _ _ _ _ -> true
+
+let twice_from : u32 -> ref (vector u32) -> ref (vector u32) -> bool / diverge :=
+  | i xs ys when i < vector.len xs ∧ i < vector.len ys -> (
+    match equal xs[i] (2 * ys[i]) with
+      | true  -> twice_from (i + 1) xs ys
+      | false -> false
+  )
+  | _ xs ys -> equal (vector.len xs) (vector.len ys)
+
+let added : u32 -> ref u32 -> ref (vector u32) -> u32 / diverge :=
+  | sum _ xs -> vector.look (| (n : u32) (x : ref u32) -> n + u32 x) sum xs
+
+let equal : u32 -> u32 -> bool :=
+  | x y -> decide_bool (x = y)
+
+let law : string -> u32 -> bool -> u32 -> u32 / log :=
+  | _ _ true broken     -> broken
+  | name n false broken -> (
+    log "${name} of ${n} pairs";
+    broken + 1
+  )
+
+let number : u32 -> ref u32 -> u64 :=
+  | 0 k   -> hash.mix (u64 k)
+  | all _ -> u64 all
+
+let same : ref u32 -> ref u32 -> bool :=
+  | x y -> decide_bool (u32 x = u32 y)
