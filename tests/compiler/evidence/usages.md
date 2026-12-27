@@ -5,7 +5,8 @@ the usage that an input states. A source with a wrong one never gets there, sinc
 checker counts first and reports E49. So the
 [kernel probe](mutations.md) first checks a program. Rows 0 to 167
 add a usage to an unrestricted input of its last function and to
-the stated type. Later rows change [source counts](#source-counts).
+the stated type. Later rows change [source counts](#source-counts)
+and [individual uses](#individual-uses).
 
 The first 168 rows in
 [cases.uses.lyr](../../../lyren/compiler/dependent/tests/cases.uses.lyr) use 35
@@ -86,6 +87,31 @@ Each unchanged control gives K.
 | 179–181 | Put an out-of-range word in the count, key or usage |
 | 182 | Keep an unused proof of an order |
 | 183, 184 | Keep or lose a use of an implicit input supplied by a signature |
+
+## Individual uses
+
+Rows 185 to 198 keep the local count. The kernel checks the
+[occurrence records](../../../lyren/compiler/dependent/trusted.md#source-demand)
+in both directions. The three unchanged controls give K. All other
+rows give E38@0 during preparation.
+
+| Byte | Change or control |
+| --- | --- |
+| 185 | Add a second use of x in a body that reduces to zero |
+| 186 | Remove both the use and its link from the local |
+| 187 | Give a single use an unrestricted multiplier |
+| 188 | Record the key of y for a use of x with the same domain and usage |
+| 189 | Point outside the arena for the owner of a use |
+| 190 | Link an erased input to a runtime use |
+| 191 | Put an out-of-range address in the local's link |
+| 192 | Remove the mark from the local alone |
+| 193, 194 | Keep or erase the multiplier on the type t inserted in `k v` |
+| 195 | Keep two inputs with the same name and distinct keys |
+| 196 | Pass an erased input to another erased input |
+| 197 | Replace the symbolic multiplier q by one on the use alone |
+| 198 | Change the tag of the use while the local still points to it |
+
+## Normal form sharing
 
 The kernel keeps the count of each part in a cell, since records are shared. Without
 cells the 40 levels of `shared_counts` in [shared.lyr](shared.lyr) run out of fuel. A cell

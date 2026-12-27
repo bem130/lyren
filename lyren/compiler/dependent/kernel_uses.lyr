@@ -10,7 +10,7 @@
 // Of a sum it counts only the part that uses the input most.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
-let env.s0.mem.(bytes)
+let env.s0.mem.(bytes, get)
 let env.package.dependent.arena
 let env.package.dependent.arena.(
   failed, first, node, second, tag_of, third
@@ -46,10 +46,52 @@ let check_count : bytes -> u32 -> u32 -> u32 :=
       | _ when usage < 65620   -> arena.reject b 38 0
       | _ -> match multiplier b usage with
         | 2 -> arena.reject b 38 0
-        | _ when tag_of b (second b entry) = 70  -> 0
-        | required when third b entry = required -> 0
+        | _ when tag_of b (second b entry) = 70  -> check_link b entry 0
+        | required when third b entry = required -> check_link b entry required
         | _                                      -> arena.reject b 38 0
   )
+
+// A restricted input admits at most one runtime occurrence. Check
+// the forward link even if the event was removed or its tag changed.
+let check_link : bytes -> u32 -> u32 -> u32 :=
+  | b entry required -> (
+    let event := arena.at_pos b entry;
+    match event with
+      | 0 when required = 0       -> 0
+      | _ when required = 0       -> arena.reject b 38 0
+      | _ when event < entry + 20 -> arena.reject b 38 0
+      | _ when arena.load32 b 20 - 1 < event -> arena.reject b 38 0
+      | _ when 0 < (event - entry) % 20      -> arena.reject b 38 0
+      | _ when tag_of b event = 93 -> match first b event = entry with
+        | true  -> 0
+        | false -> arena.reject b 38 0
+      | _                          -> arena.reject b 38 0
+  )
+
+// Every event must be the unique one linked from its older local.
+// A second event cannot satisfy that condition, even if the count
+// on the local is one. Neither pass mutates the evidence.
+let {super} verify_occurrence : bytes -> u32 -> u32 :=
+  | b event -> (
+    let _     := arena.check_fields b event 3 (event - 65620);
+    let entry := first b event;
+    match true with
+      | _ when failed b           -> 0
+      | _ when entry < 65620      -> arena.reject b 38 0
+      | _ when event < entry + 20 -> arena.reject b 38 0
+      | _ when tag_of b entry = 19 -> match get (b, entry + 2) with
+        | 1 when arena.at_pos b entry = event -> verify_use b entry event
+        | _                                   -> arena.reject b 38 0
+      | _                          -> arena.reject b 38 0
+  )
+
+let verify_use : bytes -> u32 -> u32 -> u32 :=
+  | b entry event -> match third b event with
+    | 0 -> arena.reject b 38 0
+    | m when m = third b entry -> match second b event = first b entry with
+      | true  -> 0
+      | false -> arena.reject b 38 0
+    | _                        -> arena.reject b 38 0
 
 // Check the input of a lambda. The scope has this input too.
 let {super} verify_usage : bytes -> u32 -> u32 -> u32 :=

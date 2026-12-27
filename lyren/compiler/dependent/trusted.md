@@ -110,7 +110,7 @@ kernel_glue.lyr and glue.lyr, so a unit without `ua` rests on neither.
 | `derive_bound`, `derive_joint`, `derive_scaled` | Does an order follow from the proof that it names, and are the parts of a proof proofs? |
 | `derive_refuted` | Can no number satisfy the order, and is the motive about its proof? |
 | `derive_recursion` | Has an induction over nat a motive, two methods and a number of the right types? |
-| `verify_demand` | Does each marked local record exactly the demand required by its binder, except for proofs of orders? |
+| `verify_demand`, `verify_occurrence` | Do the marked locals and their individual uses agree with the binder usages, including the exception for order proofs? |
 | `verify_usage` and the rules below it | Does a body use an erased input nowhere, and one with `@ 1` or `@ q` at most once and at that usage, as far as the [normal form](../../.x/spec/12-kernel.md#usage-in-a-normal-form) shows it? |
 | `verify_sum`, `derive_induction` | Is the sum well formed without a usage at a parameter, and has an induction one motive for each sum and one method for each constructor? |
 
@@ -140,19 +140,35 @@ changes individual arguments, the saved head and the result.
 
 ## Source demand
 
-[uses.lyr](uses.lyr) marks byte two of the local entry (19) when the
-clause input has a usage. Its fields already hold the key, domain
-and accumulated demand. [Preparation](kernel.lyr) visits the entry
-even when the normal body no longer mentions the input. It checks
-the references on both the entry and its key before reading the usage.
-[The kernel](kernel_uses.lyr) then checks the count independently of
-`terms.honoured`. This costs no extra records or kernel rounds.
+[uses.lyr](uses.lyr) marks byte two of a restricted local entry (19)
+before checking the clause body. Its fields hold the key, domain
+and accumulated demand. Its position word starts at zero. A theorem
+outline has no body to check.
+
+A runtime use of a marked input, written or inserted, leaves one
+record (93) with the local entry, the resolved key and the multiplier.
+The local's position word points to that record. An erased position,
+an unrestricted input and a proof of an order need no record. Each
+record takes 20 bytes in the existing arena. The limit remains E39.
+
+[Preparation](kernel.lyr) visits both ends of each link. A marked
+input needs exactly one record if its usage is one or a parameter,
+and none for zero or an order proof. [The kernel](kernel_uses.lyr)
+checks the forward link against the arena bounds, tag and owner.
+Every occurrence must point back to an older marked entry that links
+to it, with the same key and demand. Two records cannot both be the
+one a local links to. This checks multiplicity in one pass without
+extra kernel rounds or a separate table.
 
 With just the call to `terms.honoured` replaced by `true`, the kernel
 still refuses an input `x @ 1` in `0`, `x + x` or `x * 0 + x * 0`, and
 an input `x @ 0` in `x * 0`. The
 [mutation rows](../../../tests/compiler/evidence/usages.md#source-counts)
-also check a signature and a symbolic multiplier.
+also check a signature and a symbolic multiplier. To isolate a counting
+fault, let the last arm of `demand` store m in place of 2. Both `x + x`
+and `x * 0 + x * 0` then leave a count of one for `x @ 1`. The two
+[occurrences](../../../tests/compiler/evidence/usages.md#individual-uses)
+still expose the duplicate.
 
 ## What the kernel cannot see
 
@@ -162,11 +178,11 @@ a unit that should fail.
 - **Reading.** If the parser takes a number or a name for another one, the records state
   something else, and that is checked. The same holds for what the source leaves out:
   levels, implicit arguments and the arm of an overload.
-- **Usage.** The [count](#source-demand) and the set of marked locals
-  come from the elaborator. The kernel cannot reconstruct an omitted
-  use or a wrong multiplier from the source. Its separate
-  [normal form check](../../.x/spec/12-kernel.md#usage-in-a-normal-form)
-  can miss a use lost in `x * 0` or combined with another in `x + x`.
+- **Usage.** The elaborator still marks the inputs, resolves names,
+  decides which uses to record and supplies each multiplier. If it
+  drops the same use from the [records and count](#source-demand),
+  only the [normal form](../../.x/spec/12-kernel.md#usage-in-a-normal-form)
+  can expose it. A use in `x * 0` disappears there.
 - **Completeness.** The kernel checks the declarations and calls that it finds among the
   records. `read_unit`, `check_unit` and [`reduce_call`](calls.lyr) have to hand
   over all of them. A delayed call records the prefix arguments and one final

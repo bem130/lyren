@@ -4,7 +4,7 @@
 let env.core.bool.(false, true)
 let env.core.num.(u32)
 let env.s0.io.(write)
-let env.s0.mem.(bytes, get, size)
+let env.s0.mem.(bytes, get, put, size)
 let env.package.dependent.arena
 let env.package.dependent.arena.(at_pos, first, load32, node, second, store32, third)
 let env.package.dependent.terms.(globals)
@@ -12,8 +12,17 @@ let env.package.dependent.tests.mutations.(copy_specimen)
 
 let {super} copy_case : bytes -> u32 -> u32 :=
   | b id -> match id < 168 with
-    | false -> copy_specimen b (source_case id) 0 0
+    | false -> (
+      let start := match id with
+        | 193 -> implicit_head b
+        | 194 -> implicit_head b
+        | _   -> 0;
+      copy_specimen b (source_case id) start 0
+    )
     | true  -> normal_case b id
+
+let implicit_head : bytes -> u32 :=
+  | b -> copy_specimen b "let k := | {a @ 1 : type 0} (x : a) -> a " 0 0
 
 let normal_case : bytes -> u32 -> u32 :=
   | b id -> (
@@ -39,6 +48,13 @@ let source_case : u32 -> bytes :=
   | 182 -> "let main := | (x @ 1 : 0 <= 1) -> 0"
   | 183 -> "let main : forall {x @ 1 : nat} -> nat -> nat := | y -> x * 0"
   | 184 -> source_case 183
+  | 188 -> "let main := | (x @ 1 y @ 1 : nat) -> x * 0 + y * 0"
+  | 190 -> source_case 175
+  | 193 -> "let main := | (t @ 1 : type 0) (v : t) -> k v"
+  | 194 -> source_case 193
+  | 195 -> "let main := | (x @ 1 : nat) -> (| (x @ 1 : nat) -> x * 0) x"
+  | 196 -> "let drop := | (x @ 0 : nat) -> 0 let main := | (y @ 0 : nat) -> drop y"
+  | 197 -> source_case 171
   | _   -> "let main := | (x @ 1 : nat) -> x * 0"
 
 // Two sums, one of them with a path in two programs. Such a path leads to a record that is
@@ -289,11 +305,13 @@ let damage_source : bytes -> u32 -> u32 -> u32 :=
     let input := match id with
       | 171 -> input_at b value 2
       | 176 -> input_at b value 2
+      | 197 -> input_at b value 2
       | _   -> value;
     let key   := first b input;
     let local := source_local b key (key + 20) (load32 b 20);
     match id with
       | _ when local = 0 -> write 256
+      | _ when 184 < id  -> damage_use b id local input
       | _ when id < 172  -> 0
       | 173              -> store32 b (local + 16) 2
       | 175              -> store32 b (local + 16) 1
@@ -306,6 +324,35 @@ let damage_source : bytes -> u32 -> u32 -> u32 :=
       | 182              -> 0
       | 183              -> 0
       | _                -> store32 b (local + 16) 0
+  )
+
+// Leave the count on the local intact. Only the evidence from the
+// individual uses can distinguish a missing, duplicate or misbound use.
+let damage_use : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b id local input -> (
+    let event := at_pos b local;
+    match id with
+      | 185 -> node b 93 0 local (first b input) 1
+      | 190 -> (
+        let extra := node b 93 0 local (first b input) 1;
+        store32 b (local + 4) extra
+      )
+      | 191 -> store32 b (local + 4) 4294967295
+      | 192 -> put (b, local + 2, 0)
+      | 193 -> 0
+      | 195 -> 0
+      | 196 -> 0
+      | _ when event = 0 -> write 256
+      | 186 -> (
+        let _ := put (b, event, 19);
+        store32 b (local + 4) 0
+      )
+      | 187 -> store32 b (event + 16) 2
+      | 188 -> store32 b (event + 12) (first b (third b input))
+      | 189 -> store32 b (event + 8)  4294967295
+      | 194 -> store32 b (event + 16) 0
+      | 197 -> store32 b (event + 16) 1
+      | _   -> put (b, event, 19)
   )
 
 let source_local : bytes -> u32 -> u32 -> u32 -> u32 :=

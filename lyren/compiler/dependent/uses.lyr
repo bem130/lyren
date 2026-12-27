@@ -3,12 +3,27 @@
 // their keys and has its own rule for normal forms in kernel_uses.lyr.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
-let env.s0.mem.(bytes, put)
+let env.s0.mem.(bytes, get, put)
 let env.package.dependent.arena
 let env.package.dependent.arena.(first, load32, second, store32, tag_of, third)
 let env.package.dependent.higher.(is_higher)
 let env.package.dependent.kernel_uses
 let env.package.dependent.terms
+
+// Mark a restricted clause input before visiting its body. A theorem
+// outline has no body to account for. The local entry (19) starts with
+// both a zero count and an empty link to its runtime use.
+let {super} input_entry : bytes -> u32 -> u32 -> u32 :=
+  | b value domain -> (
+    let entry := terms.typed b value domain;
+    let _     := match tag_of b value with
+      | _ when entry = 0          -> 0
+      | _ when second b value = 0 -> 0
+      | _ when load32 b (arena.outline b) = 1 -> 0
+      | 1 -> put (b, entry + 2, 1)
+      | _ -> 0;
+    entry
+  )
 
 // Demand the locals in a normal term that nobody wrote, such as an implicit
 // argument, at multiplier m.
@@ -43,7 +58,11 @@ let {super} spend : bytes -> u32 -> u32 -> u32 :=
     let _     := match tag_of b term with
       | _ when arena.failed b -> 0
       | _ when env = 0        -> 0
-      | 1  -> demand b (terms.local_of b env term)
+      | 1  -> (
+        let local := terms.local_of b env term;
+        let _     := occurrence b local term;
+        demand b local
+      )
       | 10 -> (
         let _  := spend b env (first b term);
         let ty := terms.neutral_type b env (first b term);
@@ -119,12 +138,6 @@ let {super} met : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
       | _ when kernel_uses.chooses b env (first b local) body ->
         store32 b (local + 16) 2
       | _                                                     -> 0;
-    // Keep the restricted source local (19) for a separate kernel check.
-    // Its third field holds the count before computation discarded uses.
-    let _ := match usage with
-      | 0                -> 0
-      | _ when local = 0 -> 0
-      | _                -> put (b, local + 2, 1);
     terms.honoured b usage local
   )
 
@@ -179,6 +192,21 @@ let {super} scaled : bytes -> u32 -> u32 :=
       | _ when m = usage          -> m
       | _                         -> 2
   )
+
+// Record the resolved identity and multiplier before reduction,
+// independently of the count below. The position word of a marked
+// local links to its occurrence. A second use leaves an unlinked
+// record that the kernel will reject even if the count stayed one.
+let {super} occurrence : bytes -> u32 -> u32 -> u32 :=
+  | b local key -> match local with
+    | 0 -> 0
+    | _ when get (b, local + 2) = 0         -> 0
+    | _ when load32 b 56 = 0                -> 0
+    | _ when tag_of b (second b local) = 70 -> 0
+    | _ -> (
+      let event := arena.node b 93 0 local key (load32 b 56);
+      store32 b (local + 4) event
+    )
 
 // A local entry sums its runtime demand in the third field. Uses on one
 // path add up. A single use of q stays symbolic, and every other sum is
