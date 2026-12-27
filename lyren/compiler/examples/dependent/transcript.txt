@@ -158,3 +158,11 @@ reject/carry.lyr:49:48  error[E38] Declared result mismatch. Expected (yes = no)
   |                                                ^
   = help: Check the body against its result type. The universe of type u is type (u + 1).
 [1]
+$ check --dependent incremental.lyr
+[0]
+$ check --dependent reject/incremental.lyr
+reject/incremental.lyr:27:55  error[E38] Declared result mismatch. Expected (1 = 2), found (1 = 1).
+  | let stale : update (total rules) 2 1 = total fewer := refl
+  |                                                       ^
+  = help: Check the body against its result type. The universe of type u is type (u + 1).
+[1]

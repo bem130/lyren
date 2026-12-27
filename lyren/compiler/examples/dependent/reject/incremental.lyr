@@ -1,0 +1,27 @@
+// Subtracting one whenever a rule loses a witness gives 1 for the two rules
+// that still have evidence after the first count falls from 2 to 1.
+let table : type 0 := (
+  | empty
+  | row (nat, table)
+)
+
+let if_zero : nat -> nat -> nat -> nat :=
+  | n zero more -> elim (| (k : nat) -> nat) zero (| (k r : nat) -> more) n
+
+let shown : nat -> nat :=
+  | n -> if_zero n 0 1
+
+let total : table -> nat :=
+  | rows -> elim (| (t : table) -> nat) 0 (| x r -> shown x.0 + r) rows
+
+let pred : nat -> nat :=
+  | n -> elim (| (k : nat) -> nat) 0 (| k r -> k) n
+
+let update : nat -> nat -> nat -> nat :=
+  | cache old new -> if_zero old (if_zero new cache (cache + 1)) (pred cache)
+
+let rules : table := row (2, row (1, row (0, empty)))
+
+let fewer : table := row (1, row (1, row (0, empty)))
+
+let stale : update (total rules) 2 1 = total fewer := refl

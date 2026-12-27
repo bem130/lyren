@@ -77,11 +77,21 @@ lyr check --dependent lyren/compiler/examples/dependent/reject/levels.lyr
 | [append](dependent/append.lyr) | A list append and the law of its length | [An append that drops words](dependent/reject/append.lyr) |
 | [insert](dependent/insert.lyr) | An insert into an ordered list, for every order | [The two cases of the comparison swapped](dependent/reject/insert.lyr) |
 | [numbers](dependent/numbers.lyr) | Laws of sums and products by counting, one by induction, and lists whose lengths add up | [A length that is multiplied](dependent/reject/numbers.lyr) |
+| [incremental](dependent/incremental.lyr) | Updating a cached count after one row changes gives the same answer as counting every row again | [Subtracting one while a witness remains](dependent/reject/incremental.lyr) |
 | [grid](dependent/grid.lyr) | Reads of a grid that cannot go past the end, with proofs that leave no code | [A row that starts in the wrong place](dependent/reject/grid.lyr) |
 | [bounds](dependent/bounds.lyr) | A small library of laws about an order, each one [opaque](../dependent/README.md#opaque-definitions) | [A look into an opaque proof](dependent/reject/bounds.lyr) |
 
 A line such as `let same : twice swap grid = grid := refl` is a test. The
 checker computes both sides and accepts `refl` only when they agree.
+
+In [incremental](dependent/incremental.lyr), a row holds the number of witnesses
+for one rule. With counts 2, 1 and 0, two rules have evidence. Removing one
+witness from the first rule leaves two rules covered. Removing the only witness
+from the second instead leaves one. Giving the third rule its first witness
+brings the original count to three. The proof assumes a correct initial count
+and covers any replacement in any finite table. The
+[report](../../../.x/coverage.md#rules-and-their-evidence) also distinguishes
+stages and sides, which this example leaves out.
 
 The [transcript](dependent/transcript.txt) holds each command with its exact
 output, and the [tests of the command line](../../build/tests/README.md) replay
