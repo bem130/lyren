@@ -1,0 +1,21 @@
+// attack: a losing child may borrow an empty box in cleanup
+// source: own
+// expect: rejected ownership
+
+let give_turn : () -> () / async
+
+let read : ref (box u32) -> u32 :=
+  | (box n) -> n + 0
+
+let child : () -> u32 / async, alloc, fail oom :=
+  | () -> (
+    let x   := mut (box (u32 6));
+    let _   := with defer (read x);
+    let old := x;
+    give_turn ();
+    x := old;
+    u32 1
+  )
+
+let main :=
+  | () -> (race (future (child ()), future (u32 4))).await

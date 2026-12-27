@@ -1,0 +1,24 @@
+// attack: await a child before restoring a deferred borrow
+// source: own
+// expect: rejected ownership
+
+let give_turn : () -> () / async
+
+let read : ref (box u32) -> u32 :=
+  | (box n) -> n + 0
+
+let main :=
+  | () -> (
+    let x   := mut (box (u32 6));
+    let _   := with defer (read x);
+    let old := x;
+    let _   := (
+      future (
+        give_turn ();
+        u32 1
+      )
+    ).await;
+    x := old;
+    give_turn ();
+    u32 1
+  )

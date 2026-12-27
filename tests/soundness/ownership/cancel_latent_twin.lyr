@@ -1,0 +1,19 @@
+// attack: the twin of cancel_latent, delay the first pause
+// source: own
+// expect: value 1
+
+let give_turn : () -> () / async
+
+let read : ref (box u32) -> u32 :=
+  | (box n) -> n + 0
+
+let main :=
+  | () -> (
+    let x   := mut (box (u32 6));
+    let _   := with defer (read x);
+    let old := x;
+    let _   := future (give_turn ());
+    x := old;
+    give_turn ();
+    u32 1
+  )

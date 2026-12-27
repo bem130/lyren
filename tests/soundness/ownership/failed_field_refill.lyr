@@ -1,0 +1,25 @@
+// attack: a failed replacement leaves a field empty
+// source: own
+// expect: rejected ownership
+
+let pair := (
+  a : box u32,
+  b : box u32
+)
+
+let take : box u32 -> u32 :=
+  | (box n) -> n
+
+let check : u32 -> u32 / fail u32 :=
+  | 0 -> fail 7
+  | n -> n
+
+let main :=
+  | () -> (
+    let p   := mut (pair (a := box 1, b := box 2));
+    let old := take p.a;
+    let _   := with (attempt u32) (
+      p.a := box (check 0);
+    );
+    old * 10 + take p.a
+  )

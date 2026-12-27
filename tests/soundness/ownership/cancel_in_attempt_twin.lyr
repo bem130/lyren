@@ -1,0 +1,20 @@
+// attack: the twin of cancel_in_attempt, move after the pause
+// source: own
+// expect: value 1
+
+let give_turn : () -> () / async
+
+let read : ref (box u32) -> u32 :=
+  | (box n) -> n + 0
+
+let main :=
+  | () -> (
+    let x   := mut (box (u32 6));
+    let _   := with defer (read x);
+    let old := with attempt (
+      give_turn ();
+      x
+    );
+    x := old?;
+    u32 1
+  )

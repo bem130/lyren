@@ -133,7 +133,7 @@ let synth_answers : bytes -> bytes -> u32 -> u32 :=
     let _     := match lost with
       | 0 -> 0
       | _ -> try_duties e at;
-    let _ := add_effect_word e left;
+    let _ := gather_effect_word e left;
     let _ := end_value e base held_by_value (0 < set);
     match lost with
       | _ when elaborate_failed e -> 0

@@ -298,7 +298,16 @@ cleanup is pure or only logs. The [evaluator](../interpret/ownership.md#turns-of
 and [generator](../generate/turns.md#children-that-pause) run the work of
 each active scope before the winner of a race or a sibling's failure is
 visible. Neither an unstarted child nor a child cancelled before registration
-has that cleanup. See [RUN.UNIT.331–342](../.x/tests/evaluation/units/cancellation.lyr).
+has that cleanup. See [RUN.UNIT.331–342 and 367](../.x/tests/evaluation/units/cancellation.lyr).
+
+At each suspension the checker remembers which owners and fields the
+innermost cleanup could find missing. A deferred read or move must be valid
+there as well as on return and failure. Putting a field back after a pause
+is too late for cancellation. The inner cleanup can put it back before the
+outer cleanup uses it. Only the work sees these extra paths, so a successful
+return can still use a field restored after the pause. See the
+[scoped field](../../tests/soundness/ownership/cancel_scoped_field_twin.lyr)
+and [nested cleanup](../../tests/soundness/ownership/cancel_field_refill_twin.lyr).
 
 The checker reports unsupported `effects` in these cases, see
 [kept_work.lyr](kept_work.lyr):

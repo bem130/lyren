@@ -1,0 +1,22 @@
+// attack: pause after moving a box out of an inner scope
+// source: own
+// expect: rejected ownership
+
+let give_turn : () -> () / async
+
+let read : ref (box u32) -> u32 :=
+  | (box n) -> n + 0
+
+let main :=
+  | () -> (
+    let x     := mut (box (u32 6));
+    let spare := box (u32 8);
+    let _     := with defer (read x);
+    let _     := with (defer (u32 42)) (
+      let old := x;
+      give_turn ();
+      u32 0
+    );
+    x := spare;
+    u32 1
+  )

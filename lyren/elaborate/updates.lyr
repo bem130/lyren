@@ -99,7 +99,10 @@ let write_place : bytes -> bytes -> u32 -> u32 -> u32 :=
       | _ when place = root       -> lent_type e found
       | _ -> (
         let hidden := hide_parted e (owner - 1);
+        let saved  := load_word e cancel_reading;
+        let _      := store_word e cancel_reading 0;
         let own    := contents_of_field b e place;
+        let _      := store_word e cancel_reading saved;
         let _      := show_parted e (owner - 1) hidden;
         own
       );
@@ -130,6 +133,9 @@ let write_place : bytes -> bytes -> u32 -> u32 -> u32 :=
           | _                                         -> 0;
         let _ := mark_local e root index;
         let (part, use) := written_part b e place root;
+        let _ := match use with
+          | claiming -> refill_cancel e index part (place = root)
+          | _        -> 0;
         let _ := use_local b e index part use_exclusive at;
         let _ := mark_type e root  found;
         let _ := mark_type e place ty;

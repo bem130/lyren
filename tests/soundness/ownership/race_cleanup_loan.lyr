@@ -1,0 +1,23 @@
+// attack: take the owner a losing child still needs at cancellation
+// source: own
+// expect: rejected ownership
+
+let give_turn : () -> () / async
+
+let read : ref (box u32) -> u32 :=
+  | (box n) -> n + 0
+
+let take : box u32 -> u32 :=
+  | (box n) -> n
+
+let main :=
+  | () -> (
+    let x     := box (u32 6);
+    let child := future (
+      let _ := with defer (read x);
+      give_turn ();
+      u32 1
+    );
+    let n := take x;
+    (race (child, future (u32 4))).await + n
+  )

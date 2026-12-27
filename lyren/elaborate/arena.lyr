@@ -226,7 +226,12 @@ let hidden_hole := 34000
 // A byte for each declaration that others may import, see scope_mark in scope.lyr.
 let elaborate_public := 38108
 
-// Free behind the tables of stores.lyr, refusals.lyr and others: 83604..86096.
+// The innermost registered cleanup and the one being checked, see kept_work.lyr.
+let cancel_pending := 83604
+
+let cancel_reading := 83608
+
+// Free behind the tables of stores.lyr, refusals.lyr and others: 83612..86096.
 let elaborate_raised_loan := 41204
 
 let elaborate_decl_raised := 42228

@@ -81,6 +81,7 @@ let note_parted : bytes -> u32 -> u32 -> elements -> bool -> u32 :=
     let bit := match told with
       | true  -> parted_bit e index part 0 1
       | false -> parted_other;
+    let _ := take_on_cancel e index bit;
     put (e, parted_marks + index, with_flag before bit)
   )
 
@@ -99,15 +100,16 @@ let part_state := (
 
 // What a body captured may have moved before the body runs, so nothing is told there.
 let find_part : bytes -> u32 -> elements -> part_state :=
-  | e index part -> (
-    let mask := parted_fields e index;
+  | e index part -> find_mask e index part (parted_fields e index)
+
+let find_mask : bytes -> u32 -> elements -> u32 -> part_state :=
+  | e index part mask ->
     match true with
       | _ when parted_whole < mask + 1       -> part_gone
       | _ when meets_row e index part mask 0 -> part_gone
       | _ when index < capture_floor e       -> part_unknown
       | _ when mask_has mask parted_other    -> part_unknown
       | _                                    -> part_there
-  )
 
 let meets_row : bytes -> u32 -> elements -> u32 -> u32 -> bool :=
   | e index part mask slot -> match true with
@@ -253,7 +255,7 @@ let move_field : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
           | true  -> use_elements e index part parting at
           | false -> use_place e index perhaps_taking at;
         let _ := note_move e index;
-        let _ := mark_moved e index;
+        let _ := mark_taken e index;
         let _ := note_parted e index before part told;
         let _ := defer b e (takes_field (unwrapped b node)) 0;
         let _ := match lends_beside e index part (loan_count e) with

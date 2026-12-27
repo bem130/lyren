@@ -165,7 +165,7 @@ let main : u32 -> u32 :=
   | _ -> (
     let request := read 0;
     let b       := alloc spelled_tree_size;
-    let e       := alloc marked_arena_size;
+    let e       := alloc (marked_arena_size + elaborate_snapshot_limit * 2);
     let _       := match request with
       | 67 -> elaborate_whole b e (load_tree b)
       | 77 -> elaborate_whole b e (load_tree b)

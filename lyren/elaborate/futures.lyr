@@ -126,7 +126,7 @@ let retain : bytes -> bytes -> u32 -> u32 :=
       close_future_crossing e crossed (capture_floor e) latent at;
     let _    := store_word e 88 floor;
     let _    := end_capture e base loan_owing;
-    let _    := store_word e elaborate_flow flow;
+    let _    := restore_flow   e flow;
     let _    := restore_duties e duties;
     let _    := judge_captures e (scope_floor e) (binding_count e);
     let _    := end_effects e saved_effects;

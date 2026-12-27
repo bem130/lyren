@@ -1,0 +1,23 @@
+// attack: the twin of cancel_nested, refill in cleanup
+// source: own
+// expect: value 1
+
+let give_turn : () -> () / async
+
+let read : ref (box u32) -> u32 :=
+  | (box n) -> n + 0
+
+let main :=
+  | () -> (
+    let x     := mut (box (u32 6));
+    let spare := box (u32 8);
+    let _     := with defer (read x);
+    let _     := with defer (
+      x := spare;
+      u32 0
+    );
+    let old := x;
+    give_turn ();
+    x := old;
+    u32 1
+  )

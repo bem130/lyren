@@ -1,0 +1,21 @@
+// attack: attempt cannot catch cancellation while a box is absent
+// source: own
+// expect: rejected ownership
+
+let give_turn : () -> () / async
+
+let read : ref (box u32) -> u32 :=
+  | (box n) -> n + 0
+
+let main :=
+  | () -> (
+    let x   := mut (box (u32 6));
+    let _   := with defer (read x);
+    let old := x;
+    let _   := with attempt (
+      give_turn ();
+      u32 1
+    );
+    x := old;
+    u32 1
+  )

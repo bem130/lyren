@@ -1,0 +1,22 @@
+// attack: the twin of cancel_inner_scope, move after resuming
+// source: own
+// expect: value 1
+
+let give_turn : () -> () / async
+
+let read : ref (box u32) -> u32 :=
+  | (box n) -> n + 0
+
+let main :=
+  | () -> (
+    let x     := mut (box (u32 6));
+    let spare := box (u32 8);
+    let _     := with defer (read x);
+    let _     := with (defer (u32 42)) (
+      give_turn ();
+      let old := x;
+      u32 0
+    );
+    x := spare;
+    u32 1
+  )

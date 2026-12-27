@@ -1,0 +1,24 @@
+// attack: the twin of defer_double_failure, use the other field
+// source: own
+// expect: value 2
+
+let pair := (
+  a : box u32,
+  b : box u32
+)
+
+let take : box u32 -> u32 :=
+  | (box n) -> n
+
+let main :=
+  | () -> (
+    let p := mut (pair (a := box 1, b := box 2));
+    let _ := with (attempt u32) (
+      let _ := with defer (
+        let _ := take p.a;
+        fail (u32 1)
+      );
+      fail (u32 7)
+    );
+    take p.b
+  )

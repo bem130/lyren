@@ -58,7 +58,7 @@ let storage_within : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
     let latent := body_effects e - marker;
     let _      := restore_effects e saved;
     let _      := store_word e region_current around;
-    let _      := add_effect_word e latent;
+    let _      := gather_effect_word e latent;
     match true with
       | _ when elaborate_failed e -> 0
       | _ when opposite own       -> ty

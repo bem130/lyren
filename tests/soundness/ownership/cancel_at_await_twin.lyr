@@ -1,0 +1,24 @@
+// attack: the twin of cancel_at_await, restore before await
+// source: own
+// expect: value 1
+
+let give_turn : () -> () / async
+
+let read : ref (box u32) -> u32 :=
+  | (box n) -> n + 0
+
+let main :=
+  | () -> (
+    let x   := mut (box (u32 6));
+    let _   := with defer (read x);
+    let old := x;
+    x := old;
+    let _ := (
+      future (
+        give_turn ();
+        u32 1
+      )
+    ).await;
+    give_turn ();
+    u32 1
+  )

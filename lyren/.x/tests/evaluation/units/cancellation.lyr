@@ -492,3 +492,56 @@ let failure_on_resume := (
     native := pass,
   ),
 )
+
+// Both deferred reads see live owners. The box was put back before the
+// child paused. Its release and the file destructor precede the return.
+let restored_before_pause := (
+  id := "RUN.UNIT.367",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let inspect : ref file -> u32 :=
+      | (file n) -> n + 0
+
+    let peek : ref (box u32) -> u32 :=
+      | (box n) -> n + 0
+
+    let child : () -> u32 / async, log, alloc, fail oom :=
+      | () -> (
+        let f := file 7;
+        let x := mut (box (u32 8));
+        let _ := with defer (log "saw ${inspect f}");
+        let _ := with defer (log "held ${peek x}");
+        let old := x;
+        x := old;
+        log "ready";
+        give_turn ();
+        log "resumed";
+        u32 1
+      )
+
+    let main :=
+      | () -> (
+        let n := (race (future (child ()), future (log "winner"; u32 4))).await;
+        log "returned";
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("ready", "winner", "held 8", "saw 7", "closed 7", "returned"),
+    drops := ("child", "drop"),
+    destroys := ("box", "file"),
+    native := pass,
+  ),
+)

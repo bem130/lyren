@@ -62,6 +62,7 @@ let use_binding : bytes -> u32 -> elements -> u32 -> u32 -> u32 :=
         | false -> lost_part e index part
       | false -> false;
     let copies := leaves_value e index how read_only;
+    let _      := check_cancel e index part at;
     let _      := match moved with
       | true  -> 0
       | false -> use_held e index;

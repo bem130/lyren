@@ -132,7 +132,7 @@ let check_clause : bytes -> bytes -> u32 -> clause_goal -> (u32, u32) :=
     let word := check_result b e bound row body;
     let _    := leave_body e base mark result (node_start b body);
     let _    := end_duties e mark (node_start b body);
-    let _    := store_word e elaborate_flow flow;
+    let _    := restore_flow   e flow;
     let _    := restore_duties e duties;
     let _    := match expected with
       | 0 -> 0

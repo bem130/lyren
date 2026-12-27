@@ -50,6 +50,17 @@ let body_effects : bytes -> u32 :=
 // comes back, may leave the computation here.
 let add_effect_word : bytes -> u32 -> u32 :=
   | e word -> (
+    let _ := match load_word e cancel_pending with
+      | 0     -> 0
+      | frame -> match row_has word effect_async with
+        | false -> 0
+        | true  -> remember_pause e frame 0 (scope_floor e);
+    gather_effect_word e word
+  )
+
+// A scope reports the effects of its body again. It does not suspend at its end.
+let gather_effect_word : bytes -> u32 -> u32 :=
+  | e word -> (
     let _ := meet_duties e word;
     let _ := wait_lock e word;
     let _ := meet_around e (names_of word);
@@ -399,7 +410,7 @@ let handled_scope :
       | _ when hides_failure e (names_of latent) (names_of effect) ->
         unsupported e missing_effect_set at
       | _ -> (
-        let _ := add_effect_word e handled;
+        let _ := gather_effect_word e handled;
         match handled with
           | _ when effect = effect_unsafe -> ty
           | _ when 0 < task_scope e ty    -> unsupported e missing_region at
@@ -519,7 +530,7 @@ let attempt_within : bytes -> bytes -> u32 -> protected -> u32 -> u32 -> u32 -> 
     let _      := restore_effects e saved;
     let ty     := close_attempt b e kept at tried;
     let _      := give_type e around ty;
-    let _      := add_effect_word e left;
+    let _      := gather_effect_word e left;
     let others := row_has left effect_fail;
     let hidden := hides_caught e ty unseen first;
     let _      := match how = use_discard with
