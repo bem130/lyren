@@ -1,3 +1,7 @@
-atomic_cell unsupported expression at atomic.new
-atomic_fence unsupported expression at atomic.fence
-atomic_input unsupported name at atomic
+atomic_cell passed
+atomic_compared passed in parts
+atomic_failure passed
+atomic_fence passed
+atomic_input passed
+atomic_reuse passed
+atomic_updates passed

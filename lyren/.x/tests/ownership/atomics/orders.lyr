@@ -14,7 +14,7 @@ let load_orders := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "15"),
+  execute := (status := pass, value := "15", native := pass),
 )
 
 // Every order that a store may have.
@@ -33,7 +33,7 @@ let store_orders := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "678"),
+  execute := (status := pass, value := "678", native := pass),
 )
 
 // R084: a load only reads, so it cannot release.
@@ -151,7 +151,7 @@ let hidden_atomic := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "4"),
+  execute := (status := pass, value := "4", native := pass),
 )
 
 // Nothing gives the numeral a type, which says less than the wrong order.

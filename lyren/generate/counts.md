@@ -94,8 +94,8 @@ the inner weak handle in the child before the join. The
 the only strong handle. The [logging case](../../tests/compiler/program/count_logs.lyr)
 also returns a new string. The [cancellation case](../../tests/compiler/program/count_cancel.lyr)
 checks that discarding the result keeps the log. Captures inside containers,
-deeper owners and records with owned fields stay local. Native atomic and
-mutex operations remain open.
+deeper owners and records with owned fields stay local, and so does a task
+that operates on an atomic cell. Native mutex operations remain open.
 
 In a [local race](turns.md#children-that-pause) each future keeps its
 handles until it runs or is cancelled. The [race program](../../tests/compiler/program/count_race.lyr)

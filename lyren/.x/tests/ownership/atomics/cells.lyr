@@ -17,7 +17,7 @@ let store_then_load := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "2"),
+  execute := (status := pass, value := "2", native := pass),
 )
 
 // The four unsigned widths at the ends of their ranges.
@@ -42,6 +42,7 @@ let unsigned_widths := (
   execute := (
     status := pass,
     value  := "(255, 65535, 4294967295, 18446744073709551615)",
+    native := pass,
   ),
 )
 
@@ -67,6 +68,7 @@ let signed_widths := (
   execute := (
     status := pass,
     value  := "(-128, -32768, -2147483648, -9223372036854775808)",
+    native := pass,
   ),
 )
 
@@ -88,7 +90,7 @@ let shared_loan := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "65535"),
+  execute := (status := pass, value := "65535", native := pass),
 )
 
 // An exclusive loan is reborrowed for the operation.
@@ -106,7 +108,7 @@ let exclusive_loan := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "-5"),
+  execute := (status := pass, value := "-5", native := pass),
 )
 
 // A read is an effect, whatever its order, so a pure signature refuses it.
@@ -276,7 +278,7 @@ let atomic_default_named := (
       | () -> origin ()
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "3"),
+  execute := (status := pass, value := "3", native := pass),
 )
 
 // An arena serves what allocates and hides no other effect.
@@ -308,7 +310,7 @@ let width_later := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "0"),
+  execute := (status := pass, value := "0", native := pass),
 )
 
 // Nothing gives the first numeral a type, which says less than the wrong number.

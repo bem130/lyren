@@ -1,0 +1,13 @@
+// Cells of numbers of 64 bits.
+let bump : ref (cell u64) -> u64 / state :=
+  | c -> cell.replace c (cell.get c + 4294967296)
+
+let main :=
+  | () -> (
+    let c : cell u64 := cell 1;
+    let a := bump c;
+    let b := bump c;
+    let d := bump (cell (u64 5));
+    cell.set c (cell.get c + 1);
+    (a, b, d, cell.get c)
+  )

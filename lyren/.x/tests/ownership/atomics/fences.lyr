@@ -19,7 +19,7 @@ let fence_orders := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "7"),
+  execute := (status := pass, value := "7", native := pass),
 )
 
 // A relaxed fence would order nothing.

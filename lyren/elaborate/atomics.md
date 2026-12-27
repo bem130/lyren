@@ -74,7 +74,10 @@ order means between threads.
 - The names of the operations and of the orders are no prelude words, so a
   program may use them. A local or a declaration that takes the name of an order
   hides it.
-- The [generator](../generate/) lowers none of this and says `unsupported`.
+- The [generator](../generate/README.md) keeps a cell as it keeps a `cell t` and runs
+  each operation on one thread, so the order changes nothing there. A task with the
+  effect `sync` stays on its worker, see [turns](../generate/turns.md#tasks-on-other-workers).
+  Cells that several workers share are not lowered yet.
 
 ## Conditions that hold for every thread
 

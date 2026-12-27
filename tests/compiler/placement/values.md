@@ -440,9 +440,6 @@ The [value programs](README.md#value-programs), output, checks and evaluation.
 | array_word | `n[0]` of a word. | rejected type at `0` |
 | attempt_moved | An owned local moves into `attempt` before a request that an arena refuses. | `heap+5 heap+6 r!1 heap-5 heap-6`, then `value 6` |
 | attempt_owner | One would move after such a request. | `heap+5 r!1 heap-5`, then `value 3` |
-| atomic_cell | A local atomic cell and a load. | unsupported expression at `atomic.new` |
-| atomic_input | An input that borrows an atomic cell. | unsupported name at `atomic` |
-| atomic_fence | A fence without a signature around it. | unsupported expression at `atomic.fence` |
 | option_kinds | Options of a record and of a text, in fields and results. | `value (entry (key 1, name none, place none), entry (key 2, name some "b", place some (point (x 3, y 4))), (0, 12))` |
 | option_arms | Arms that look into the payload: a numeral, a guard, a bool and parts. | `value ((1, 2, 3), (2, 0, 1), (1, 5, 106))` |
 | option_letters | A type parameter that stands for a payload or for an option. | `value (some (some 2), (true, 3, 3), (some true, some 3))` |
@@ -637,9 +634,6 @@ The checker accepts attempt_moved and attempt_owner. The evaluator gives 6 and 3
 and the events come from the rules of
 [lowering](../../../lyren/generate/lowering.md).
 
-The checker accepts atomic_cell, atomic_input and atomic_fence, whose runs give
-7, 1 and 1.
-
 It accepts array_index, bounds, kinds, passed, order, held and frame, whose runs
 give the same values and logs, array_turns, whose run reaches limit 7, and
 array_pairs, whose run is unsupported, so the values of these two come from the
@@ -657,7 +651,7 @@ other four open programs unsupported. Its verdict and run of enum_array are enum
 
 The programs of [functions that call each other](cycles.md), of
 [results and failures](results.md), of [slices](slices.md), of
-[wide integers](integers.md), of [writes](writes.md), of [storage](storage.md), of
+[wide integers](integers.md), of [atomic cells](atomics.md), of [writes](writes.md), of [storage](storage.md), of
 [vectors](vectors.md), of [futures and tasks](futures.md), of [pointers](pointers.md), of
 [sums that copy](variants.md), of [sums with type parameters](applied.md), of
 [functions in places](stored.md), of [wide values](wide.md), of [long runs of

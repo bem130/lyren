@@ -164,7 +164,7 @@ let expect_within :=
         | false -> 0
       | _ when 0 < expect_instance g b node ty -> 0
       | _ when is_cell ty ->
-        expect_held g b node (cell_word b (first_child b node)) (cell_held g ty)
+        expect_held g b node (makes_cell b (first_child b node)) (cell_held g ty)
       | _ when is_box ty  ->
         expect_held g b node (box_word b (first_child b node)) (box_held g ty)
       | _ when kind = tree_string           -> expect_text g b node ty

@@ -1,4 +1,4 @@
-// Without a signature the operation itself waits, here a fence.
+// A fence touches no cell and gives unit.
 let main :=
   | () -> (
     atomic.fence seq_cst;

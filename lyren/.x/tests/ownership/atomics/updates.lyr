@@ -16,7 +16,7 @@ let previous_number := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "(5, 9, 12)"),
+  execute := (status := pass, value := "(5, 9, 12)", native := pass),
 )
 
 // One past the greatest number of each unsigned width is 0.
@@ -42,7 +42,7 @@ let unsigned_border := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "(0, 0, 0, 0)"),
+  execute := (status := pass, value := "(0, 0, 0, 0)", native := pass),
 )
 
 // One past the greatest number of each signed width is the least one.
@@ -70,7 +70,8 @@ let signed_border := (
   check := (status := pass, checker := next, verdict := accept),
   execute := (
     status := pass,
-    value  := "(-128, -32768, -2147483648, -9223372036854775808)"
+    value  := "(-128, -32768, -2147483648, -9223372036854775808)",
+    native := pass,
   ),
 )
 
@@ -99,7 +100,8 @@ let unsigned_floor := (
   check := (status := pass, checker := next, verdict := accept),
   execute := (
     status := pass,
-    value  := "(255, 65535, 4294967295, 18446744073709551615)"
+    value  := "(255, 65535, 4294967295, 18446744073709551615)",
+    native := pass,
   ),
 )
 
@@ -126,7 +128,11 @@ let signed_floor := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "(127, 32767, 2147483647, 9223372036854775807)"),
+  execute := (
+    status := pass,
+    value  := "(127, 32767, 2147483647, 9223372036854775807)",
+    native := pass,
+  ),
 )
 
 // fetch_and, fetch_or and fetch_xor join the bits: 12 & 10 is 8, 8 | 3 is 11 and
@@ -144,7 +150,7 @@ let bit_updates := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "(12, 8, 11, 13)"),
+  execute := (status := pass, value := "(12, 8, 11, 13)", native := pass),
 )
 
 // -1 is the lesser of -1 and 1 where the cell has a sign.
@@ -161,7 +167,7 @@ let signed_order := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "(-1, 1)"),
+  execute := (status := pass, value := "(-1, 1)", native := pass),
 )
 
 // The octet 255 has the bits of -1 and is the greater one without a sign.
@@ -178,7 +184,7 @@ let unsigned_order := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "(1, 255)"),
+  execute := (status := pass, value := "(1, 255)", native := pass),
 )
 
 // An update may have each of the five orders.
@@ -197,7 +203,7 @@ let update_orders := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "11111"),
+  execute := (status := pass, value := "11111", native := pass),
 )
 
 // A shared loan is enough to update a cell, and an exclusive one serves as well.
@@ -222,7 +228,7 @@ let counted_through_loans := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "(0, 2, 3)"),
+  execute := (status := pass, value := "(0, 2, 3)", native := pass),
 )
 
 // An update has the effect sync, also where nothing reads what it gives.

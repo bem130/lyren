@@ -1,0 +1,24 @@
+// An update gives the number before it. A sum wraps at the width of the cell, and
+// fetch_min and fetch_max read the sign.
+let bytes_of :=
+  | () -> (
+    let c : atomic i8 := atomic.new 127;
+    let a := atomic.fetch_add c 1 relaxed;
+    let b := atomic.fetch_min c 5 relaxed;
+    let d := atomic.fetch_max c 5 relaxed;
+    let e := atomic.fetch_xor c 3 relaxed;
+    (a, b, d, e, atomic.load c relaxed)
+  )
+
+let halves_of :=
+  | () -> (
+    let c : atomic u64 := atomic.new 4294967295;
+    let a := atomic.fetch_add c 1 relaxed;
+    let b := atomic.fetch_max c 8589934592 relaxed;
+    let d := atomic.fetch_or c 1 relaxed;
+    let e := atomic.fetch_sub c 8589934594 relaxed;
+    (a, b, d, e, atomic.load c relaxed)
+  )
+
+let main :=
+  | () -> (bytes_of (), halves_of ())
