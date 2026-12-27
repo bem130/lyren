@@ -64,6 +64,10 @@ Each of these changes makes the suite fail:
 - [count_drop.lyr](count_drop.lyr) moves the final owner of a receiver
   with a declared destructor to a child. The replay checks that the
   generator allows its frame to leave.
+- [count_logs.lyr](count_logs.lyr) checks the child's own log and its
+  destructor log before a text result, with and without a spare worker.
+- [count_cancel.lyr](count_cancel.lyr) checks that a sibling failure
+  discards the result but keeps the final release and its log.
 - [shared_counts.lyr](shared_counts.lyr) races a weak upgrade against final
   release. After both joins no strong handle may remain. The program also
   checks a live and a dead payload separately and transfers two strong handles

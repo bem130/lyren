@@ -144,8 +144,8 @@ let text_record :=
     | true  -> machine_built_base + (key - immediate_base - 1) * 8
     | false -> text_entry (key - literal_base)
 
-// A log entry is a line of the output, spelled as a value's text is. It goes
-// out at once, so a program that stops half way has shown its entries.
+// A log entry is a line of the output, spelled as a value's text is.
+// The main worker sends it at once. A child sends it through its file.
 let log_start :=
   | (_ : bytes) : u32 -> 0
 
@@ -169,8 +169,37 @@ let machine_write :=
 let machine_flush :=
   | (m : bytes) (stream : u32) : u32 -> (
     let used := word_at m 48;
-    let _    := set_word m 48 0;
-    send_output m stream machine_output_base used
+    let away := word_at m machine_away;
+    match stream with
+      | 1 when away_once < away -> (
+        let _ := match used with
+          | 0 -> 0
+          | _ -> worker_output m away used;
+        set_word m 48 0
+      )
+      | _ -> (
+        let _ := set_word m 48 0;
+        send_output m stream machine_output_base used
+      )
+  )
+
+// A worker cannot write stdout. Its private file starts with chunks
+// of the log, each prefixed by the byte count at 48. Zero terminates
+// the stream before the result texts or a failure report.
+let worker_output :=
+  | (m : bytes) (away used : u32) : u32 -> (
+    let file := away - away_once - 1;
+    let (failed, _) := give_rest m file 48 4;
+    let (lost, _) := give_rest m file machine_output_base used;
+    match failed + lost with
+      | 0 -> 0
+      | _ -> process_exit 1
+  )
+
+let end_worker_output :=
+  | (m : bytes) (away : u32) : u32 -> (
+    let _ := set_word m 48 0;
+    worker_output m away 0
   )
 
 // The system may take less than it is given. An error is above every count.
@@ -224,7 +253,7 @@ let machine_stop :=
     let _    := match away with
       | 0 -> machine_flush m 1
       | _ when away < away_once -> process_exit 2
-      | _                       -> set_word m 48 0;
+      | _                       -> end_worker_output m away;
     let _ := machine_text m lead  0;
     let _ := machine_text m what  0;
     let _ := machine_text m trail 0;

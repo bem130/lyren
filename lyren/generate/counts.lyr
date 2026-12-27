@@ -114,10 +114,9 @@ let view_counted :=
 // It cannot replay an operation on those counts. Refuse tasks that may
 // suspend or use an enclosing arena, as well as host connections.
 let may_share_counts :=
-  | (g b : bytes) (argument known at : u32) : bool -> (
+  | (g b : bytes) (known at : u32) : bool -> (
     let index := shape_code g known - 1;
     match true with
-      | _ when talks b argument  -> false
       | _ when may_pause g index -> false
       | _ when mask_has (pause_flags g index) names_arena -> false
       | _ when 31 < words_of known            -> false

@@ -55,9 +55,15 @@ let may_leave :=
     | _ when pause_register g home_register % 2 = 1  -> false
     | _ when pause_register g away_register = 0      -> false
     | _ when opposite (node_kind b head = tree_name) -> false
-    | _ when node_height b head < 128                -> false
+    | _ when node_height b head < 128 -> match talks b argument with
+      | false -> false
+      | true  -> match pause_register g home_register with
+        | 2 -> may_share_counts g b known at
+        | _ -> false
     | _ when pause_register g home_register = 2 ->
-      may_share_counts g b argument known at
+      match talks b argument with
+        | true  -> false
+        | false -> may_share_counts g b known at
     | _ when talks b argument -> match may_talk g known with
       | true  -> may_come_back g b known at
       | false -> false
@@ -69,10 +75,17 @@ let may_come_back :=
     | false -> false
     | true  -> comes_back g (function_type g b (shape_code g known - 1) at)
 
-// Whether the checker found that the task has connections. argument is that of the fork.
+// A mark on future means the task cannot replay. With a mark on fork
+// it has connections. Without one it logs and must share arc counts.
 let talks :=
-  | (b : bytes) (argument : u32) : bool ->
-    127 < node_height b (first_child b (unwrapped b argument))
+  | (b : bytes) (argument : u32) : bool -> (
+    let node := unwrapped b argument;
+    let word := first_child b node;
+    match true with
+      | _ when opposite (node_kind b node = tree_apply) -> false
+      | _ when node_height b word < 128                 -> false
+      | _ -> prelude_code b word = word_future
+  )
 
 // Which functions pause, and which name a declared arena, is not known while they get
 // their types. A captured vector may grow in such an arena too.
@@ -240,11 +253,11 @@ let wrap_frame :=
     let _    := emit_decimal g (further_words given);
     let _    := emit_byte g 32;
     let _    := emit_decimal g (text_words g given);
-    let mode := match once with
-      | true  -> 1
-      | false -> match pause_register g home_register with
-        | 2 -> 2 * arc_captures g known 0 0 0
-        | _ -> 0;
+    let mode := match pause_register g home_register with
+      | 2 -> 2 * arc_captures g known 0 0 0
+      | _ -> match once with
+        | true  -> 1
+        | false -> 0;
     let _ := emit_byte    g 32;
     let _ := emit_decimal g mode;
     emit_byte g 41

@@ -129,7 +129,7 @@ let check_clause :=
     let body := check_guarded b e after result next_clause;
     let _    := match first with
       | 0 -> unsupported e missing_pattern (node_start b clause)
-      | _ -> 0;
+      | _ -> counted_inputs b e ty inner (node_start b clause);
     let word := check_result b e bound row body;
     let _    := leave_body e base mark result (node_start b body);
     let _    := end_duties e mark (node_start b body);
@@ -637,6 +637,7 @@ let elaborate_unit :=
         let _ := collect_declarations b e (first_child b root);
         let _ := collect_constructors b e 0 (declaration_count e);
         let _ := store_word e 40 checker_frames;
+        let _ := store_word e first_cleanup (find_cleanup b e 0);
         let _ := check_all b e 0;
         check_finished b e root
       );

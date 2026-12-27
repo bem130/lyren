@@ -50,7 +50,9 @@ value. A remaining count leaves an unclaimed live slot and fails the test.
 [Other workers](turns.md#tasks-on-other-workers) receive a private copy of
 the machine. Each worker can read its own copy of immutable data. An `arc`
 can hold plain words, a box of plain words or one strong or weak `arc` of
-plain words. A pure destructor on plain data can run on either worker.
+plain words. A destructor on plain data can run on either worker, even
+if it logs. The parent [collects the log](turns.md#tasks-on-other-workers)
+when it joins the worker.
 All workers must agree on the strong and weak counts.
 
 The [generator](counts.lyr) scans the whole unit for selections on `rc`
@@ -89,6 +91,8 @@ and compares two captures of one slot with and without a spare worker.
 The [nested case](../../tests/compiler/program/count_cleanup.lyr) tries
 the inner weak handle in the child before the join. The
 [destructor case](../../tests/compiler/program/count_drop.lyr) transfers
-the only strong handle. Captures inside containers, deeper owners and
+the only strong handle. The [logging case](../../tests/compiler/program/count_logs.lyr)
+also returns a new string. The [cancellation case](../../tests/compiler/program/count_cancel.lyr)
+checks that discarding the result keeps the log. Captures inside containers, deeper owners and
 records with owned fields stay local. Owned captures in `race` and native
 atomic and mutex operations remain open.

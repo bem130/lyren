@@ -188,7 +188,7 @@ let counted_call :=
           | _ when holds_kind e payload type_guard -> unsupported e missing_region at
           | _ when has_duty e payload -> unsupported e missing_expression at
           | _ when node_fact b node = cleanup_counted ->
-            check_counted_cleanup b e (destroyed_index e (resolve e payload)) at 0
+            check_counted_cleanup b e (destroyed_index e (resolve e payload)) at true
           | _                                         -> 0
       )
       | clones_handle -> match true with

@@ -52,12 +52,18 @@ its request for storage fails. Otherwise the last strong release runs
 `drop` once, before the remaining fields end. A weak handle keeps only
 the control block alive.
 
-A pure destructor can travel with a transferable handle. For a destructor
-that logs, the checker charges `log` at construction in `main`. This is
-supported only when `main` and `drop` are the only functions and there is
-no future. The [cleanup cases](../.x/tests/ownership/sharing/cleanup.lyr)
-cover the last clone, provider refusal, unwinding, owned fields, a fork
-and a missing effect.
+The checker accepts a pure destructor or one that logs. It charges `log`
+at construction because the provider can refuse the block. After that,
+any strong owner can be the last. A function that takes such an owner
+needs the effect even for a wildcard input, an owned record field or an
+owner it forwards. The checker follows call results, including clones
+and upgrades, and charges a consuming capture to the future or closure.
+Borrowing the handle or keeping a weak handle adds no release effect.
+
+The [cleanup cases](../.x/tests/ownership/sharing/cleanup.lyr) cover the
+last clone, provider refusal, unwinding, owned fields, a fork, cancellation
+and missing effects. See [native workers](../generate/counts.md#workers)
+for which of these tasks can leave the caller.
 
 ## Borrowing the payload
 
@@ -126,8 +132,8 @@ Handles inside captured containers and deeper payload ownership still keep
 native tasks local. Native `race` refuses a future with an owned capture. Views require a
 local place, including an input or a projection. A view of a temporary
 such as `rc.view (rc.clone x)` is unsupported. Transferring a deferred
-destructor from a local into a block, or tracking its effects across
-function and task boundaries, remains open.
+destructor from a local into a block, effects beyond `log` and inferring
+a release effect from an abstract type parameter remain open.
 [Mutexes](mutexes.md) support try_lock and whole-value
 writes in the evaluator. Reader-writer lock acquisition and recovery
 remain open.

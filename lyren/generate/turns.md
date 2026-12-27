@@ -218,8 +218,8 @@ does so if
 
 - its scope states a number, and fewer than `n - 1` of its tasks run elsewhere,
 - the source writes the future at the fork, as in `fork (future (e))`,
-- its effects are at most `async`, `diverge`, `state`, `alloc` and `net`. A `log`, a failure
-  or another request to the host would be lost,
+- its effects are at most `async`, `diverge`, `state`, `alloc` and `net`.
+  A task sharing counts can log but cannot use `net`,
 - it changes no place that it captures and does not own. It may read them,
 - its result is a number, a `fin`, a `bool`, `()`, an enumeration, a `string` or a product of
   these with at most 32 words,
@@ -229,6 +229,14 @@ In a unit that uses counted handles, the [capture and payload
 restrictions](counts.md#workers) apply too. An update to a shared count can
 be visible to another worker immediately. A task with such a capture can
 fall back to local execution before it starts, but never runs a second time.
+
+The checker marks `fork` for a private task, both `fork` and `future` for
+connections, and only `future` for a task that logs. The last form needs
+a direct `arc` capture and cannot pause. A worker has no standard output.
+For tasks that cannot run again, its file starts with log chunks, each
+with a four-byte length. A zero length separates them from the text of
+the result or a failure report. The caller prints the chunks in order at
+the join, even if a sibling failed and nobody wants the result.
 
 Every other task runs on the worker of the scope, as all do without a number. The same
 holds if the system has no thread to give, for 16 of them run already, and for a scope

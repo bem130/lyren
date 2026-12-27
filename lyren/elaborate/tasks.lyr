@@ -360,6 +360,7 @@ let fork_task :=
 //
 // A connection belongs to the whole process, so what a task does with one is not lost. But
 // it happens once, so such a task cannot start again. The name future tells that.
+// Marking future alone permits logging only on the non-replayable arc path.
 let note_leaving :=
   | (b e : bytes) (head argument future : u32) : u32 -> match true with
     | _ when opposite (node_kind b head = tree_name)          -> 0
@@ -370,7 +371,11 @@ let note_leaving :=
       let _    := defer b e (leaves_worker head) 0;
       defer b e (leaves_worker word) 0
     )
-    | _                                             -> 0
+    | _ when row_has (type_effects e future) effect_log ->
+      match stays_inside e (type_effects e future - effect_log) with
+        | false -> 0
+        | true  -> defer b e (leaves_worker (first_child b (unwrapped b argument))) 0
+    | _                                                 -> 0
 
 let stays_inside :=
   | (e : bytes) (effects : u32) : bool -> (

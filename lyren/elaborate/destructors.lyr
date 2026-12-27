@@ -18,56 +18,124 @@ let env.s0.mem.(bytes)
 // A destructor that breaks its contract.
 let rule_destructor := 19
 
-// A counted payload can die in a different frame. A pure destructor
-// may travel. For log, keep the entire lifetime inside the entry body
-// until effect rows also describe transfers to other functions.
+// The first registered destructor, or declaration_count when there
+// is none. Units without a destructor need no cleanup effect walk.
+let first_cleanup := 83592
+
+let find_cleanup :=
+  | (b e : bytes) (i : u32) : u32 -> match i = declaration_count e with
+    | true  -> i
+    | false -> (
+      let value := declaration_value e i;
+      match node_kind b value with
+        | 12 when node_fact b value = cleanup_type -> i
+        | _                                        -> find_cleanup b e (i + 1)
+    )
+
+// The provider can refuse a new block and drop the receiver before
+// returning. Later, every strong owner can be the last. Resolve the
+// same registered receiver at both sites, regardless of local names.
 let check_counted_cleanup :=
+  | (b e : bytes) (owner at : u32) (required : bool) : u32 -> (
+    let arrow := counted_arrow b e owner at (load_word e first_cleanup);
+    match true with
+      | _ when elaborate_failed e -> 0
+      | _ when arrow = 0 -> match required with
+        | true  -> unsupported e missing_destructor at
+        | false -> 0
+      | _ when type_effects e arrow = 0          -> 0
+      | _ when type_effects e arrow = effect_log -> add_effect_word e effect_log
+      | _                                        -> unsupported e missing_destructor at
+  )
+
+let counted_arrow :=
   | (b e : bytes) (owner at i : u32) : u32 -> match true with
-    | _ when owner = 0               -> unsupported e missing_destructor at
-    | _ when i = declaration_count e -> unsupported e missing_destructor at
+    | _ when owner = 0               -> 0
+    | _ when i = declaration_count e -> 0
     | _ when opposite (in_module b e (declaration_name e i) (owner - 1)) ->
-      check_counted_cleanup b e owner at (i + 1)
-    | _ when opposite (drop_word b (declaration_name e i)) ->
-      check_counted_cleanup b e owner at (i + 1)
+      counted_arrow b e owner at (find_cleanup b e (i + 1))
     | _ -> (
       let ty := resolve e (check_declaration b e i);
       match true with
         | _ when elaborate_failed e -> 0
         | _ when opposite (type_kind e ty = type_arrow) ->
           unsupported e missing_destructor at
-        | _ when opposite (destroyed_index e (resolve e (type_first e ty)) = owner) ->
-          unsupported e missing_destructor at
-        | _ when type_effects e ty = 0 -> 0
-        | _ when opposite (type_effects e ty = effect_log) ->
-          unsupported e missing_destructor at
-        | _ when local_cleanup_body b e -> add_effect_word e effect_log
-        | _                             -> unsupported e missing_destructor at
+        | _ when destroyed_index e (resolve e (type_first e ty)) = owner -> ty
+        | _                                                              -> 0
     )
 
-let local_cleanup_body :=
-  | (b e : bytes) : bool -> (
-    let entry := load_word e elaborate_decl_now % raised_loan;
-    match entry with
-      | 0 -> false
-      | _ when opposite (names_entry b (declaration_name e (entry - 1)))    -> false
-      | _ when node_kind b (declaration_value e (entry - 1)) = tree_clauses ->
-        only_entry_and_drop b syntax_node_base 0
-      | _                                                                   -> false
+// Charge the receiving frame even for a wildcard input. The last
+// arrow carries the effects of a multi-argument clause.
+let counted_inputs :=
+  | (b e : bytes) (ty inner at : u32) : u32 -> match true with
+    | _ when inner = 0          -> 0
+    | _ when elaborate_failed e -> 0
+    | _ when load_word e first_cleanup = declaration_count e -> 0
+    | _ when opposite (type_kind e ty = type_arrow)          -> 0
+    | _ -> (
+      let _ := counted_effect b e (type_first e ty) at;
+      match ty = inner with
+        | true  -> 0
+        | false -> counted_inputs b e (type_second e ty) inner at
+    )
+
+let counted_capture :=
+  | (b e : bytes) (index how at : u32) : u32 -> match true with
+    | _ when opposite (index < capture_floor e) -> 0
+    | _ when how = use_shared    -> 0
+    | _ when how = use_exclusive -> 0
+    | _                          -> counted_effect b e (binding_type e index) at
+
+// Follow owned components only. Loans and weak handles cannot retire
+// their referent. An upgrade produces a fresh optional strong owner.
+let counted_effect :=
+  | (b e : bytes) (ty at : u32) : u32 -> match true with
+    | _ when load_word e first_cleanup = declaration_count e -> 0
+    | _ when ty = 0             -> 0
+    | _ when elaborate_failed e -> 0
+    | _ when opposite (elaborate_step e at) -> 0
+    | _ -> (
+      let t     := resolve e ty;
+      let kind  := type_kind  e t;
+      let first := type_first e t;
+      match kind with
+        | _ when kind - type_rc < 2 -> (
+          let owner := destroyed_index e (resolve e first);
+          let _     := check_counted_cleanup b e owner at false;
+          counted_effect b e first at
+        )
+        | 6  -> counted_effect b e (type_second e t) at
+        | 16 -> counted_effect b e first at
+        | _ when kind = type_field -> (
+          let _ := counted_part b e (field_type e t) at;
+          counted_effect b e (next_field e t) at
+        )
+        | 33 -> counted_pair   b e t     at
+        | 44 -> counted_pair   b e t     at
+        | 7  -> counted_effect b e first at
+        | 15 -> counted_effect b e first at
+        | 27 -> counted_effect b e first at
+        | 29 -> counted_effect b e first at
+        | 30 -> counted_effect b e first at
+        | 43 -> counted_effect b e first at
+        | 46 -> counted_effect b e first at
+        | 48 -> counted_pair   b e t     at
+        | 58 -> counted_effect b e first at
+        | 68 -> counted_effect b e first at
+        | 77 -> counted_effect b e first at
+        | _  -> 0
+    )
+
+let counted_pair :=
+  | (b e : bytes) (t at : u32) : u32 -> (
+    let _ := counted_part b e (type_first e t) at;
+    counted_effect b e (type_second e t) at
   )
 
-// Every match (kind 17) contributes one arm matrix. Discount those
-// matrices. The two remaining functions must be main and its drop.
-let only_entry_and_drop :=
-  | (b : bytes) (node clauses : u32) : bool -> match true with
-    | _ when node = load_word b 20 -> clauses = 2
-    | _ when node_kind b node = tree_clauses ->
-      only_entry_and_drop b (node + 20) (clauses + 1)
-    | _ when node_kind b node = 17 ->
-      only_entry_and_drop b (node + 20) (clauses - 1)
-    | _ when node_kind b node = tree_name -> match true with
-      | _ when word_code b node = word_future -> false
-      | _ -> only_entry_and_drop b (node + 20) clauses
-    | _                                   -> only_entry_and_drop b (node + 20) clauses
+let counted_part :=
+  | (b e : bytes) (ty at : u32) : u32 -> match branch e at with
+    | false -> 0
+    | true  -> ascend e (counted_effect b e ty at)
 
 let check_destructors :=
   | (b e : bytes) (index : u32) : u32 -> match true with

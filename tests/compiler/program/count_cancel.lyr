@@ -1,0 +1,20 @@
+// A failing sibling cancels the join but the last release still logs.
+let token := new u32
+
+let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+let refuse : u32 -> u32 / fail u32 := | n -> fail n
+
+let main :=
+  | () -> (
+    let x := arc.new (token 7);
+    let w := arc.downgrade x;
+    log "before";
+    let result := with attempt (with (scope 2) (
+      let child := fork (future (x; u32 1));
+      let error := fork (future (refuse 9));
+      error.await + child.await
+    ));
+    log "after";
+    (result, match arc.upgrade w with | some _ -> false | none -> true)
+  )
