@@ -532,4 +532,33 @@ same program tells other times:
 | `fib 20`, 21,891 calls | 383 µs | 51 µs | 28 µs |
 
 Any program that asks for the time gained as much, not only a benchmark. One that reads a
-file or its arguments [still goes](../../lyren/generate/program.md) without the passes.
+file or its arguments still went without the passes, see the next section.
+
+## A file by lines — 2026-12-27
+
+[`env.std.text.scan`](../../lyren/std/next/scan.md) gives the lines and the words of what a
+program reads. Both programs here take 84,281,504 bytes from their standard input,
+3,000,000 lines with 16,129,363 words, and add up the lengths. Linux x86-64, the machine of
+the [library probe](std/README.md), the lowest of 9 and of 5 runs in turn and in brackets
+the median:
+
+| | Lines (ms) | Words (ms) |
+| --- | ---: | ---: |
+| Without the passes of Coda | 1,641 (1,897) | 5,870 (5,943) |
+| With them | 166 (185) | 416 (434) |
+| With eight bytes at a time | 107 (123) | 418 (429) |
+| Go, `bufio.Scanner` | 91 (104) | 261 (292) |
+| Rust, `read_line` and `split_ascii_whitespace` | 105 (112) | 201 (206) |
+
+1. **The imports of a file.** A program that read its input, a file or an argument went
+   without the passes, since the lifter knew three imports of a process alone. It
+   [has 21 more](../../coda/lift/README.md) now. What starts programs or talks over a
+   network still goes to the process linker.
+2. **Eight bytes at a time.** The end of a line is a byte that a loop looks for.
+   [`seek`](../../coda/graph/reduction.md#a-byte-that-a-loop-looks-for) puts a loop in
+   front of such a one that asks eight bytes at once. The tables of `rows` and the texts of
+   `documents` have such loops too, and both take 3 to 4 percent less time.
+
+What is left stands in the words. One has five letters on the average, so no eight bytes
+help, and each goes through a call for its first letter, one for its end, one for the part
+of the vector and one that sees that it is UTF-8. Rust asks the last of a whole line.

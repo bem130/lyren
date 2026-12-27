@@ -53,9 +53,9 @@ v2 [cannot say](../../../../coda/graph/wire.md#the-way-back), and then a line sa
 A new module without a line in written.txt fails the suite, and so does a line with a weaker
 result than the one that holds. Most lines are `moved`: a literal of the text has several
 uses, none, or stands further up. [moved.lyr](moved.lyr) puts the literals in front of their
-uses in the text alone, without the graph, and the result has to be the same bytes. One
-line has an order of blocks too, since a block of that module stands in front of its
-dominator.
+uses in the text alone, without the graph, and the result has to be the same bytes. Two
+lines have an order of blocks for each function too, since a pass puts new blocks behind
+the others there, also those that dominate them.
 
 For each module of written.txt the bytes of Wire v2 also have to be valid, the same after
 one more round and after `write`, and all passes and `narrow` have to make the same module

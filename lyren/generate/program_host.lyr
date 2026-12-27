@@ -221,9 +221,13 @@ let append_read :=
     refused
   )
 
-// The vector has room for all that the task wants before anything is taken.
 let host_pour_input :=
-  | (m : bytes) (wanted vector : u32) : (u32, u32) -> (
+  | (m : bytes) (wanted vector : u32) : (u32, u32) -> host_pour_open m 0 wanted vector
+
+// The next bytes of a file that is open. The vector has room for all that the task wants
+// before anything is taken.
+let host_pour_open :=
+  | (m : bytes) (file wanted vector : u32) : (u32, u32) -> (
     let count := match wanted < 65536 with
       | true  -> wanted
       | false -> 65536;
@@ -233,12 +237,25 @@ let host_pour_input :=
       | _ -> (
         let length := vector_length m vector;
         let at     := block_start m (vector_buffer m vector) + length;
-        let n      := host_read (0, at, count, m);
+        let n      := host_read (file, at, count, m);
         match host_failed n with
           | true  -> (1, 0 - n)
           | false -> (0, n + 0 * block_put m vector 1 (length + n))
       )
   )
+
+let host_open_file :=
+  | (m : bytes) (path : u32) : (u32, u32) -> (
+    let file := open_named m path 0 0;
+    match host_failed file with
+      | true  -> (1, 0 - file)
+      | false -> (0, file)
+  )
+
+let host_close_file :=
+  | (_ : bytes) (file : u32) : (u32, u32) -> match host_close file with
+    | 0 -> (0, 0)
+    | _ -> (1, 9)
 
 // Write octets or a text to the output, 1, or the error stream, 2. Each log entry is
 // out by now. Another stream is EBADF, and a system that takes nothing EIO.

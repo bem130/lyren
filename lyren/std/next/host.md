@@ -40,6 +40,7 @@ $ echo $?
 What a program reads goes behind the bytes of a vector that it owns, so the memory ends
 with the vector, or serves the next piece if the program clears it.
 [gathered.lyr](../../../tests/next/host/gathered.lyr) shows each way.
+[`env.std.text.scan`](scan.md) cuts the input into lines or words while it comes.
 
 [`env.std.process`](process.md) runs a `command`, and `process.output` gives what it wrote as
 `finished`. A `command` starts with the path of a program and takes its arguments one by one.

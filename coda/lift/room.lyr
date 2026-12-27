@@ -1,5 +1,5 @@
 // Where the lifter keeps an image and what it finds out about it.
-let {pub} extent := 5861948
+let {pub} extent := 5861996
 
 // The image has a header of four bytes, then five for each record. C0 writes no longer
 // one.
@@ -58,9 +58,6 @@ let {pub} begun    := 3235309
 // Whether the module counts no units.
 let {pub} free := 3235310
 
-// Whether the program asks for the time.
-let {pub} timed := 3235311
-
 // The page count that the request asks for in four bytes, or 0 for that of the image.
 let {pub} asked_pages := 3235316
 
@@ -103,6 +100,9 @@ let {pub} import_count := 5859704
 let {pub} most_imports := 48
 
 let {pub} import_rows  := 5859708
+
+// A byte for each import, 1 if the program calls it.
+let {pub} asked := 5861948
 
 // Two bytes for each word on the stack. The numbers of a list wait there until all of
 // them are known.

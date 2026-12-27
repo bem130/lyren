@@ -24,18 +24,22 @@ let values    := lib (name := "values",    deps := [refusal])
 
 let out       := lib (name := "out",       deps := [values])
 
+let calls     := lib (name := "calls",     deps := [out])
+
+let bodies    := lib (name := "bodies",    deps := [imports, calls])
+
 let joins     := lib (name := "joins",     deps := [functions, out])
 
 let copies    := lib (name := "copies",    deps := [runtime, out])
 
 let wide      := lib (name := "wide",      deps := [functions, shapes, out])
 
-let body      := lib (name := "body",      deps := [joins, copies, wide])
+let body      := lib (name := "body",      deps := [bodies, joins, copies, wide])
 
 let {pub} project := package (
   targets := [
     room, refusal, imports, image, runtime, reals, shapes, functions, values, out,
-    joins, copies, wide, body,
+    calls, bodies, joins, copies, wide, body,
     binary (name := "lift",        source := "lift_main.lyr",   deps := [body]),
     binary (name := "write_reals", source := "write_reals.lyr", deps := [functions]),
   ],

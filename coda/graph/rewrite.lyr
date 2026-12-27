@@ -30,6 +30,8 @@ let env.package.graph.plain.(literal, operands, trace_of)
 
 let env.package.graph.reduction
 
+let env.package.graph.eight
+
 let env.package.graph.shorter
 
 let env.package.graph.interface
@@ -51,6 +53,11 @@ let owner := stand.rest + 8
 
 // Write the function at a place and return the place after it.
 let {pub} function :=
+  | (b : bytes) (at to : u32) : u32 -> match stand.is_seek b with
+    | true  -> eight.function b at to
+    | false -> anew b at to
+
+let anew :=
   | (b : bytes) (at to : u32) : u32 -> (
     let reached := flow.order b 0;
     let list    := code.blocks b at;

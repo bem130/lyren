@@ -19,6 +19,14 @@ let operation_type :=
       | op_pour_input -> passed_type e word (pouring_type e (request_of host_io) at) at
       | op_pour_file    ->
         passed_type e lent (pouring_type e (request_of host_fs_read) at) at
+      | op_open_file    ->
+        request_type e lent (number_result e word at) host_fs_read at
+      | op_pour_open    -> (
+        let last := pouring_type e (request_of host_fs_read) at;
+        passed_type e word (passed_type e word last at) at
+      )
+      | op_close_file   ->
+        request_type e word (number_result e unit at) host_fs_read at
       | op_give_bytes   -> passed_type e word (stream_type e (byte_type e at) at) at
       | op_give_text    -> passed_type e word (stream_type e lent at) at
       | op_put_file     -> saved_type e (byte_type e at) at

@@ -122,7 +122,7 @@ vector can take them in some seconds.
 behind the built texts, and the program gets a record of it.
 What it writes is written from there without a copy, so `cat` moves each byte once.
 The room of a text comes [back](runtime.md#room-of-texts) with the end of its owner.
-`pour_file`, `pour_input`, `pour_random` and `pour_peer` let
+`pour_file`, `pour_input`, `pour_open`, `pour_random` and `pour_peer` let
 the system write to the room of a vector, so nothing stays. Only while that is full, the
 next 64 KiB of a file go behind the built texts first, and from there to the vector.
 
@@ -196,10 +196,10 @@ The `F` asks the lifter for a module that [counts no
 units](../../coda/lift/README.md#programs-of-c0-as-modules). The program does the same, has
 about a third of the bytes and is
 [2.2 to 5.8 times as fast](../../.x/bench/performance.md#generated-programs-through-coda--2026-12-25).
-A program that calls more of the system than to write, to end and to ask for the time,
-such as one that reads a file or its arguments, has no module. The
+A program that starts another one, waits for several files, talks over a network or has a
+file as the input or the output of another program has no module. The
 [lifter](../../coda/lift/README.md#processes) says so with `unsupported import N`, and
-`link` makes that program. A large unit can also be too much for a pass, with
+`link` makes that program. One that reads files, arguments or its input has one. A large unit can also be too much for a pass, with
 `unsupported size`, and takes the same way. So does a program with
 [other workers](turns.md#tasks-on-other-workers), whose table of imports is longer than
 the lifter reads. If one of the filters has an error, `link` makes the program too, and

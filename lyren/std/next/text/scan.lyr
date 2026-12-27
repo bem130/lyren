@@ -1,0 +1,199 @@
+// env.std.text.scan: the lines of a file, a connection or the standard input, one after
+// another, by the names that bufio of Go and BufRead of Rust have for them.
+//
+// A scanner holds the bytes that have come and that nobody has taken yet. Every function
+// here takes the one that reads the next bytes, as read_input_into of env.std.host, or
+// read_from of env.std.fs and read_into of env.std.net.tcp with what they read from. A
+// line is a loan of the scanner, so the next one comes once the program is done with it,
+// and all lines of a file take the memory of the longest.
+let env.core.array.(slice, vector)
+let env.core.bool.(bool, false, true)
+let env.core.effect.(diverge, fail, state)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, mut, provider)
+let env.core.num.(u8, u32)
+let env.core.option.(none, option, some)
+let env.core.result.(err, ok, result)
+let env.core.text.(bytes, str)
+let env.std.host.(io_error, named)
+
+let {pub} scanner := (
+  data : vector u8,
+  from : u32,
+)
+
+// A scanner that holds nothing. Its bytes lie in the memory of the provider.
+let {pub} empty_in : provider -> () -> scanner :=
+  | r () -> scanner (data := vector.empty_in r (), from := 0)
+
+// The next line without its line feed and a carriage return before that, or none at the
+// end. A last line needs no line feed. If the bytes of a line are no UTF-8, the answer is
+// no_text and the next call goes on behind it.
+let {pub} line :
+  (u32 -> mut (vector u8) -> result u32 io_error / (alloc, fail oom, state, e)) ->
+    mut scanner ->
+    result (option str) io_error / (alloc, fail oom, state, diverge, e) :=
+  | more s -> match until 10 more s with
+    | err cause        -> err cause
+    | ok none          -> ok none
+    | ok (some octets) -> as_text (without_return octets)
+
+let as_text : bytes -> result (option str) io_error :=
+  | octets -> match str.from_utf8 octets with
+    | ok text -> ok (some text)
+    | err _   -> err (named 84)
+
+let without_return : bytes -> bytes :=
+  | octets when 0 < slice.len octets -> (
+    let last := slice.len octets - 1;
+    match octets[last] with
+      | 13 -> octets[0..last]
+      | _  -> octets
+  )
+  | octets -> octets
+
+// The bytes in front of the next one with this value, or none at the end. What stands
+// behind the last one counts if it has a byte.
+let {pub} until :
+  u8 -> (u32 -> mut (vector u8) -> result u32 io_error / (alloc, fail oom, state, e)) ->
+    mut scanner ->
+    result (option bytes) io_error / (alloc, fail oom, state, diverge, e) :=
+  | mark more s -> match filled (found mark) more s.from s with
+    | err cause -> err cause
+    | ok stop   -> ok (taken stop s)
+
+// The next word, which has no blank and stands between blanks, or none at the end. The
+// blanks are those of env.std.text, so an end of a line is one. If the bytes of a word are
+// no UTF-8, the answer is no_text and the next call goes on behind it.
+let {pub} word :
+  (u32 -> mut (vector u8) -> result u32 io_error / (alloc, fail oom, state, e)) ->
+    mut scanner ->
+    result (option str) io_error / (alloc, fail oom, state, diverge, e) :=
+  | more s -> match solid more s with
+    | err cause -> err cause
+    | ok none   -> ok none
+    | ok (some start) -> (
+      s.from := start;
+      match filled blank_from more start s with
+        | err cause -> err cause
+        | ok stop   -> match taken stop s with
+          | none        -> ok none
+          | some octets -> as_text octets
+    )
+
+// The place of the next byte that is no blank, or none at the end. No blank before it is
+// kept.
+let solid :
+  (u32 -> mut (vector u8) -> result u32 io_error / (alloc, fail oom, state, e)) ->
+    mut scanner ->
+    result (option u32) io_error / (alloc, fail oom, state, diverge, e) :=
+  | more s -> match solid_from s.from (vector.view s.data) with
+    | some start -> ok (some start)
+    | none -> (
+      vector.truncate 0 s.data;
+      s.from := 0;
+      match more 65536 s.data with
+        | err cause -> err cause
+        | ok 0      -> ok none
+        | ok _      -> solid more s
+    )
+
+// The bytes from s.from to stop, or none if nothing is left. The one at stop goes too.
+let taken : u32 -> mut scanner -> option bytes / state :=
+  | stop s -> (
+    let from := s.from;
+    let size := vector.len s.data;
+    s.from := behind stop size;
+    match from with
+      | _ when from < size -> some (part from stop (vector.view s.data))
+      | _                  -> none
+  )
+
+let behind : u32 -> u32 -> u32 :=
+  | stop size when stop < size -> stop + 1
+  | _ size -> size
+
+let part : u32 -> u32 -> bytes -> bytes :=
+  | from to data when from ≤ to ∧ to ≤ slice.len data -> data[from..to]
+  | _ _ data -> data
+
+// The first place that seek finds, or the length if the end comes first. It has been
+// there from s.from to at. If it finds none, what is left goes to the front and the next
+// bytes go behind it. So each byte moves once for each read that its line needs.
+let filled :
+  (u32 -> bytes -> option u32) ->
+    (u32 -> mut (vector u8) -> result u32 io_error / (alloc, fail oom, state, e)) ->
+    u32 -> mut scanner -> result u32 io_error / (alloc, fail oom, state, diverge, e) :=
+  | seek more at s -> match seek at (vector.view s.data) with
+    | some stop -> ok stop
+    | none -> (
+      let rest := kept s.from s.data;
+      s.from := 0;
+      match more 65536 s.data with
+        | err cause -> err cause
+        | ok 0      -> ok rest
+        | ok _      -> filled seek more rest s
+    )
+
+// The next place from at on of a byte with this value, of one that is no blank and of a
+// blank.
+let found : u8 -> u32 -> bytes -> option u32 :=
+  | mark at data when at < slice.len data -> (
+    match data[at] with
+      | octet when octet = mark -> some at
+      | _                       -> found mark (at + 1) data
+  )
+  | _ _ _ -> none
+
+let solid_from : u32 -> bytes -> option u32 :=
+  | at data when at < slice.len data -> (
+    match blank data[at] with
+      | true  -> solid_from (at + 1) data
+      | false -> some at
+  )
+  | _ _ -> none
+
+let blank_from : u32 -> bytes -> option u32 :=
+  | at data when at < slice.len data -> (
+    match blank data[at] with
+      | true  -> some at
+      | false -> blank_from (at + 1) data
+  )
+  | _ _ -> none
+
+// Most bytes stand behind the space, so that test comes first.
+let blank : u8 -> bool :=
+  | octet when 32 < octet -> false
+  | 32 -> true
+  | octet when 9 ≤ octet ∧ octet ≤ 13 -> true
+  | _                                 -> false
+
+let kept : u32 -> mut (vector u8) -> u32 / state :=
+  | from data -> (
+    let rest := vector.len data - from;
+    moved from 0 rest data;
+    vector.truncate rest data;
+    rest
+  )
+
+let moved : u32 -> u32 -> u32 -> mut (vector u8) -> () / state :=
+  | from i n data when i < n ∧ i < vector.len data ∧ from + i < vector.len data -> (
+    data[i] := data[from + i];
+    moved from (i + 1) n data
+  )
+  | _ _ _ _ -> ()
+
+// Give each line to step, with what it has made of those before.
+let {pub} lines :
+  (b -> str -> b / (alloc, fail oom, state, e)) -> b ->
+    (u32 -> mut (vector u8) -> result u32 io_error / (alloc, fail oom, state, e)) ->
+    mut scanner -> result b io_error / (alloc, fail oom, state, diverge, e) :=
+  | step made more s -> match line more s with
+    | err cause -> err cause
+    | ok none   -> ok made
+    | ok (some text) -> (
+      let next := step made text;
+      lines step next more s
+    )
+
+let env.module := env.std.text.scan

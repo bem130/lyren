@@ -338,7 +338,7 @@ two halves of `window` with 300,000 numbers each took these instructions, in mil
   or `fold` in the round changed nothing.
 
 The optimizer takes 13 percent more instructions for `window`, about 10 ms for each build,
-and a module can have 53,000 units of [work](../../coda/graph/README.md#size-of-a-request) in
+and a module can have 57,000 units of [work](../../coda/graph/README.md#size-of-a-request) in
 one run of `all` in place of 65,000. The tools of the compiler have 10.61 MB in place of
 10.56, and take as many instructions as before on fixed inputs, to within 0.3 percent.
 

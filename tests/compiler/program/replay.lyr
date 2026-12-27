@@ -47,7 +47,7 @@ let main :=
     match failed with
       | 0 -> (
         let _ := match has_lowerer tools with
-          | true  -> ensure (69 < twice) "Fewer programs go through Coda.\n"
+          | true  -> ensure (75 < twice) "Fewer programs go through Coda.\n"
           | false -> 0;
         out (cat (literal "programs of a user: ") count (literal " passed\n"))
       )
@@ -184,12 +184,6 @@ let holds :=
       | true  -> true
       | false -> holds b part (i + 1)
 
-let stands_at :=
-  | (b part : bytes) (i j : u32) : bool -> match true with
-    | _ when get (part, j) = 0              -> true
-    | _ when get (b, i + j) = get (part, j) -> stands_at b part i (j + 1)
-    | _                                     -> false
-
 let program_path :=
   | (leaf : u32) : u32 -> append (literal "tests/compiler/program/") leaf
 
@@ -228,7 +222,7 @@ let replay_one :=
     let (output, errors, code) := ended_program work name plain;
     let both := match has_lowerer tools with
       | true  ->
-        through_coda tools work bound |> must_do_same work name output errors code
+        through_coda tools bound |> must_do_same work name output errors code
       | false -> 0;
     let actual := told output errors code;
     match same actual (file (program_path name)) with
@@ -293,58 +287,6 @@ let ran_out :=
 let with_more_fuel :=
   | (name : u32) : u32 ->
     append (slice name 0 (length name - 4)) (literal ".256.out") |> program_path
-
-let has_lowerer :=
-  | (tools : u32) : bool -> under tools "x64_linux" |> file_exists
-
-// The program of a bound unit as lyr build makes it, or 0 if it uses another import or
-// has a longer table of them than the lifter reads.
-let through_coda :=
-  | (tools work bound : u32) : u32 -> (
-    let status := append (literal "F") bound |> filter_status (under tools "lift");
-    let module := stream 1;
-    match status with
-      | 0 -> append (literal "all\n") module
-        |> optimized tools
-        |> lowered tools
-      | _ -> match has_other_imports module with
-        | true  -> 0
-        | false -> (
-          let _ := log module;
-          fail "The lifter refuses a program.\n"
-        )
-  )
-
-let has_other_imports :=
-  | (verdict : u32) : bool -> (
-    let start := literal "unsupported import " |> buffer;
-    match is verdict "unsupported size\n" with
-      | true  -> true
-      | false -> stands_at (buffer verdict) start 0 0
-  )
-
-// One run of the passes may not be enough. A module starts with a brace, and a request
-// for the rest does not.
-let optimized :=
-  | (tools request : u32) : u32 -> (
-    let answer := run_filter (under tools "optimize") request;
-    match is (slice answer 0 1) "{" with
-      | true  -> answer
-      | false -> optimized tools answer
-  )
-
-// The same holds for the lowerer, whose rest stands behind the module.
-let lowered :=
-  | (tools module : u32) : u32 ->
-    run_filter (under tools "x64_linux") module |> all_code tools module
-
-let all_code :=
-  | (tools module answer : u32) : u32 -> match is (slice answer 0 1) "[" with
-    | true  ->
-      append module answer
-        |> run_filter (under tools "x64_linux")
-        |> all_code tools module
-    | false -> answer
 
 // The generated program of a source with its runtime, bound. Without the marks in front
 // of its declarations the binder reads all of the runtime, and it has to make the same.

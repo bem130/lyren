@@ -24,6 +24,7 @@ the module header that gives its import path.
 | [num/u8.lyr](num/u8.lyr) and its neighbors | `env.std.num.u8` to `u64`, also for [bits](bits.md), and `env.std.num.i8` to `i64` |
 | [num/arithmetic.lyr](num/arithmetic.lyr) | `env.std.num.arithmetic`, see [steps that fail](#steps-that-fail) |
 | [text.lyr](text.lyr) and [five below it](text/) | `env.std.text`, and in it `ascii`, `place`, `utf8` and `utf16`, see [texts](text.md), and `builder`, see [texts that grow](builder.md) |
+| [text/scan.lyr](text/scan.lyr) | `env.std.text.scan`, see [lines and words of a file](scan.md) |
 | [parse.lyr](parse.lyr) | `env.std.parse`, see [numbers from texts](parse.md) |
 | [flags.lyr](flags.lyr) | `env.std.flags`, see [options of a command line](flags.md) |
 | [fmt.lyr](fmt.lyr) | `env.std.fmt`, see [numbers as texts](fmt.md) |

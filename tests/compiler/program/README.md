@@ -17,10 +17,9 @@ shows. To add one, write both files. A program without its `.out` and an `.out` 
 its program stop the replay, and it prints how many runs passed.
 
 On Linux on x86-64 each program is built a second time [through
-Coda](../../../lyren/generate/program.md#through-coda) and has to do the same, if it only
-writes, ends and asks for the time. The others also read files or arguments, start
-programs or use workers, so the lifter has to refuse them. The suite fails if fewer than
-70 runs go through Coda. Raise the number in replay.lyr when new programs do.
+Coda](../../../lyren/generate/program.md#through-coda) and has to do the same. The lifter
+has to refuse those that start programs or use workers. The suite fails if fewer than
+76 runs go through Coda. Raise the number in replay.lyr when new programs do.
 
 The generator writes each program twice, with request `P` and with `p`, which takes no
 [draft](../../../lyren/generate/drafts.lyr) of an earlier pass. The two have to be the
@@ -120,6 +119,8 @@ Each of these changes makes the suite fail:
   that may leave.
 - A task that leaves although a call of it writes to a place around it or waits: at_home
   prints other numbers and counts more tasks.
+- A generator that takes a write of a number for one of a whole input: written_numbers is
+  an unsupported instance.
 - A program with tasks on other workers, with files or with other programs that does not
   say so in its [second line](../../../lyren/generate/program.md), or one with log entries
   alone that does: the replay names it.

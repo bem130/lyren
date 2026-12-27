@@ -16,6 +16,8 @@ let env.package.lift.functions
 
 let env.package.lift.imports
 
+let env.package.lift.bodies
+
 let env.package.lift.values
 
 let env.package.lift.out
@@ -29,29 +31,21 @@ let env.package.lift.wide
 let {pub} function :=
   | (b : bytes) (n : u32) : u32 ->
     match functions.head b n |> imports.starting_at b with
-      | imports.at it   -> imported b n it
+      | imports.at k    -> imported b n (imports.used b k)
       | imports.nowhere -> own b n
 
-// Nothing calls an import that has no blocks, so the module goes without it. The clock
-// has none in a program that never asks for the time, since they need the import.
+// The module goes without an import that nothing calls.
 let imported :=
-  | (b : bytes) (n : u32) (it : imports.import) : u32 -> match it with
-    | imports.other _      -> 0
-    | imports.process_exit -> linked b n it
-    | imports.host_write   -> linked b n it
-    | imports.clock_import -> match imports.asks_time b with
-      | true  -> linked b n it
-      | false -> 0
-
-let linked :=
-  | (b : bytes) (n : u32) (it : imports.import) : u32 -> (
-    let _ := out.set_round b out.written;
-    let _ := functions.head b n |> out.name b;
-    let _ := given b n |> out.types b;
-    let _ := out.say b ",\"blocks\":[\n    ";
-    let _ := imports.blocks it;
-    out.say b "]}"
-  )
+  | (b : bytes) (n : u32) (it : imports.answer) : u32 -> match it with
+    | imports.cannot     -> 0
+    | imports.can wanted -> (
+      let _ := out.set_round b out.written;
+      let _ := functions.head b n |> out.name b;
+      let _ := given b n |> out.types b;
+      let _ := out.say b ",\"blocks\":[";
+      let _ := bodies.write_blocks b (functions.inputs b n) wanted;
+      out.say b "]}"
+    )
 
 let own :=
   | (b : bytes) (n : u32) : u32 -> (

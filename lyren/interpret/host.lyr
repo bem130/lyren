@@ -23,6 +23,9 @@ let recorded_form :=
     | op_argument     -> ("argument",   "n", "os")
     | op_pour_input   -> ("pour_input", "n", "rb")
     | op_pour_file    -> ("pour_file",  "s", "rb")
+    | op_open_file    -> ("open_file",  "s",  "rn")
+    | op_pour_open    -> ("pour_open",  "nn", "rb")
+    | op_close_file   -> ("close_file", "n",  "ru")
     | op_give_bytes   -> ("give_bytes", "nb", "ru")
     | op_give_text    -> ("give_text",  "ns", "ru")
     | op_put_file     -> ("put_file",   "sb", "ru")
@@ -79,7 +82,7 @@ let run_operation :=
       )
       | 228 -> pass_time b v argument open at
       | 237 -> pass_answer b v (pour_whole b v head argument at) open at
-      | 234 -> pass_answer b v (pour_peer  b v head argument at) open at
+      | 234 -> pass_answer b v (pour_part  b v head argument at) open at
       | _ when word_code b head < 232 -> ask_now b v head argument at
       | _ -> (
         let given := ask_host b v head argument at;
@@ -89,6 +92,7 @@ let run_operation :=
 // The answer to an operation that waits for nothing.
 let ask_now :=
   | (b v : bytes) (head argument at : u32) : u32 -> match word_code b head with
+    | 197 -> end_pour b v (pour_part  b v head argument at) at
     | 201 -> end_pour b v (pour_whole b v head argument at) at
     | 202 -> end_pour b v (pour_whole b v head argument at) at
     | 208 -> end_pour b v (pour_whole b v head argument at) at
@@ -100,11 +104,13 @@ let ask_now :=
 let value_poured := 58
 
 // The third input is the vector. It gets room for all that the second input wants before
-// the task waits, as in a native program. One read takes 65,536 bytes at most.
-let pour_peer :=
+// the task waits, as in a native program. One read takes 65,536 bytes at most. The first
+// input is the number of a connection or of a file that is open.
+let pour_part :=
   | (b v : bytes) (head argument at : u32) : u32 -> (
     let second := next_sibling b argument;
-    let _      := expect v "pour_peer";
+    let (name, _, _) := recorded_form (asked_operation (word_code b head));
+    let _      := expect v name;
     let _      := expect_next b v 110 argument;
     let wanted := expect_next b v 110 second;
     pour_behind b v head (next_sibling b second) (wanted_room v wanted 65536) at

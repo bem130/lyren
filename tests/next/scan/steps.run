@@ -1,0 +1,16 @@
+open_file "a.txt" = ok 3
+pour_open 3 65536 = ok (bytes "on")
+pour_open 3 65536 = ok (bytes "e\ntw")
+pour_open 3 65536 = err 5
+pour_open 3 65536 = ok (bytes "o\r\n\nthree\n")
+close_file 3 = ok ()
+open_file "b.txt" = err 13
+open_file "c.txt" = ok 3
+pour_open 3 65536 = err 12
+close_file 3 = err 5
+pour_input 65536 = ok (bytes "  a\xc3")
+pour_input 65536 = ok (bytes "\xa9b c")
+pour_input 65536 = ok (bytes "\n")
+pour_input 65536 = ok (bytes " ")
+pour_input 65536 = ok (bytes "")
+pour_input 65536 = ok (bytes "")

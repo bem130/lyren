@@ -209,6 +209,9 @@ let operation_function :=
     | op_argument     -> "host_argument m"
     | op_pour_input   -> "host_pour_input m"
     | op_pour_file    -> "host_pour_file m"
+    | op_open_file    -> "host_open_file m"
+    | op_pour_open    -> "host_pour_open m"
+    | op_close_file   -> "host_close_file m"
     | op_give_bytes   -> "host_give_bytes m"
     | op_give_text    -> "host_give_text m"
     | op_put_file     -> "host_put_file m"
@@ -253,6 +256,9 @@ let answer_type :=
     | op_argument     -> option_type g type_string lacking_instance at
     | op_pour_input   -> outcome_type g type_word type_word lacking_instance at
     | op_pour_file    -> outcome_type g type_word type_word lacking_instance at
+    | op_open_file    -> outcome_type g type_word type_word lacking_instance at
+    | op_pour_open    -> outcome_type g type_word type_word lacking_instance at
+    | op_close_file   -> outcome_type g type_unit type_word lacking_instance at
     | op_give_bytes   -> outcome_type g type_unit type_word lacking_instance at
     | op_give_text    -> outcome_type g type_unit type_word lacking_instance at
     | op_put_file     -> outcome_type g type_unit type_word lacking_instance at

@@ -336,6 +336,29 @@ A [program](../../../tests/next/deques/laws.lyr) runs these laws on rows of up t
 from each of ten slots on, against [items in place](#items-in-place). None of them has a
 proof yet.
 
+## Lines of what comes in pieces
+
+`env.std.text.scan` cuts what a function `more` gives, piece by piece. t is the text of all
+pieces, s a scanner that holds nothing, f a step and x where it starts. `parts c t` are the
+bytes of t between the bytes c, and what is behind the last c counts if it has a byte.
+`all n` calls n until it gives none and folds the answers with f from x on.
+
+```text
+lines f x more s = ok (text.lines f x t)
+all (line more) = text.lines f x t
+all (word more) = text.words f x t
+all (until c more) = the fold of parts c t with f from x on
+```
+
+They hold for every way to cut t into pieces that have a byte each. If `more` gives an
+error, that is the answer, and the calls after it go on as if it had not been. If a line or
+a word is no UTF-8, the answer is `no_text` in its place, and the others are as before.
+
+A [program](../../../tests/next/scan/laws.lyr) runs these laws on each text of up to five
+letters from a set of four, in pieces of one to three bytes. Two others show the
+[errors](../../../tests/next/scan/steps.lyr) and the
+[bytes that are no text](../../../tests/next/scan/files.lyr). None of them has a proof yet.
+
 ## Texts in place
 
 `env.std.text.builder` changes a text b in place. `view b` is the text so far, "" the empty

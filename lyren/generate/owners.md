@@ -128,6 +128,11 @@ let main :=
   `| b -> (b := box 8;)` does, it is a place, and so is each local box of the unit that a
   call takes. The same holds for `mem.replace b e` and `mem.swap a b`, and for a
   declaration that hands an input on to such a one, over any number of calls.
+  An arrow such as `mut (vector u8) -> u32` has the word alone, so a function that takes
+  a place is no value of it, which is unsupported. An input `mut n` of a number is a place
+  in every function, so `at := u32 at + 1;` changes nothing for the other inputs, see
+  [written_numbers](../../tests/compiler/program/written_numbers.lyr). It does if a guard
+  or a pattern chooses by `at` itself, since that match gives the number another name.
 - So it is in a declaration whose written type ends with `mut t`, as that of `| p ->
   p.left`. It gives the records of the field back. The box stays with `p`: a write
   through the loan drops the old one, `mem.replace` moves it out, and the scope of `p`

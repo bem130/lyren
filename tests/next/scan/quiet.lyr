@@ -1,0 +1,15 @@
+// What reads a file says so in its type.
+let env.std.fs
+let env.std.text.scan
+let env.std.host.(io_error)
+
+let first :
+  ref fs.handle -> mut scan.scanner ->
+    result bool io_error / alloc, fail oom, state, diverge :=
+  | file s -> match scan.line (fs.read_from file) s with
+    | ok (some _) -> ok true
+    | ok none     -> ok false
+    | err cause   -> err cause
+
+let main : () -> () :=
+  | () -> ()

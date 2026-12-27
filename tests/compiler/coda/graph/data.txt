@@ -26,3 +26,39 @@ bytes_overflow | byte_sum | 1000 bytes 1 8 -1 | return 529
 bytes_last | byte_sum | 1000 bytes 65532 4 7 | return 7
 bytes_beyond | byte_sum | 1000 bytes 65533 4 7 | trap
 bytes_end | byte_sum | 1000 bytes 65536 0 7 | return 7
+sought_at_once | sought | 300000 line 5 20 | return 0
+sought_next | sought | 300000 line 4 20 | return 1
+sought_sixth | sought | 300000 line 0 30 | return 5
+sought_last_of_word | sought | 300000 line 13 30 | return 7
+sought_first_of_next | sought | 300000 line 12 30 | return 8
+sought_third_word | sought | 300000 line 8 60 | return 12
+sought_behind_likes | sought | 300000 line 14 30 | return 6
+sought_ends_before | sought | 300000 line 8 8 | return 8
+sought_ends_at | sought | 300000 line 8 12 | return 12
+sought_one_word | sought | 300000 line 21 8 | return 8
+sought_one_more | sought | 300000 line 21 9 | return 9
+sought_nothing | sought | 300000 line 5 0 | return 0
+sought_wraps | sought | 300000 line -3 8 | trap
+sought_memory_ends | sought | 300000 line 65504 16 | return 16
+sought_memory_past | sought | 300000 line 65504 17 | trap
+sought_memory_just | sought | 300000 line 65512 8 | return 8
+sought_quoted | sought | 300000 quote 52 64 | return 61
+sought_control | sought | 300000 quote 37 68 | return 37
+sought_slash | sought | 300000 quote 60 70 | return 61
+sought_high | sought | 300000 quote 38 45 | return 42
+sought_passed_end | sought | 300000 quote 61 60 | return 61
+sought_no_end | sought | 300000 quote 65520 -1 | return 65520
+sought_mark_ten | sought | 300000 mark 4 10 | return 9
+sought_mark_zero | sought | 300000 mark 0 0 | return 1
+sought_mark_high | sought | 300000 mark 25 172 | return 41
+sought_mark_no_byte | sought | 300000 mark 65500 266 | trap
+sought_mark_gone | sought | 300000 mark 65500 10 | trap
+sought_mark_first | sought | 300000 mark 5 9 | return 6
+sought_comma | sought | 300000 field 30 64 | return 36
+sought_return | sought | 300000 field 37 64 | return 37
+sought_comma_late | sought | 300000 field 38 64 | return 54
+sought_field_ends | sought | 300000 field 52 60 | return 54
+sought_twice | sought | 300000 twice 22 | return 36
+sought_same | sought | 300000 same 31 | return 36
+sought_other | sought | 300000 other 21 | return 21
+sought_other_ends | sought | 300000 other 65000 | trap

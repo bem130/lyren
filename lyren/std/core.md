@@ -24,8 +24,8 @@ Read on 2026-12-26: the standard library of go1.27.5, `core`, `alloc` and `std` 
 | 7 | [`num.big`](next/big.md) | `math/big` | none | `bigint` | [Exact numbers](next/exact.md) stop at 128 bits | done |
 | 8 | [`testing.sample`](next/sample.md), [`testing.bench`](next/bench.md) | `testing/quick`, `testing.B` | none | `quickcheck`, `bench` | The programs that measure the steps above keep their own clocks | done |
 | 9 | Groups: a vector or a map of vectors, [`hash_map.push` and `change`](next/hash_map.md), [`look_chunks`, `look_runs` and `grow`](next/vector.md) | `slices.Chunk`, `slices.Grow` | `Entry`, `chunks`, `chunk_by` | `chunks`, `chunk_by`, `makei` of `array` | The neighbors of a place, the rows under a key and the cells of a row are lists in a list | done |
-| 10 | `text.scan`: the lines of a file and of the standard input, one after another | `bufio.Scanner` | `BufRead::lines` | `lexbuf`, `async/io` | Most programs read their data by lines, and one that [reads a file](#speed) goes without the passes of Coda | next |
-| 11 | `sorted_map`: a map in the order of its keys that changes in place, with the next key and all between two | none | `BTreeMap` | `sorted_map` | `hash_map` has no order, and the [map](next/map.md) that has one makes new nodes for each change | open |
+| 10 | [`text.scan`](next/scan.md): the lines and words of a file and of the standard input, one after another, and [`fs.open`](next/fs.md#a-file-piece-by-piece) | `bufio.Scanner` | `BufRead::lines` | `lexbuf`, `async/io` | Most programs read their data by lines, and one that read a file went without the passes of Coda | done |
+| 11 | `sorted_map`: a map in the order of its keys that changes in place, with the next key and all between two | none | `BTreeMap` | `sorted_map` | `hash_map` has no order, and the [map](next/map.md) that has one makes new nodes for each change | next |
 | 12 | `vector`: `insert`, `split_off`, `extend` for items that move | `slices.Insert` | `Vec` | `insert`, `drain` of `array` | The rest of step 1 | waits for [a name for `alloc_error`](#what-the-language-lacks) |
 | 13 | `regex` | `regexp` | none | `Regex` in `string` | A search that `find` and `matches` of a [text](next/text.md) cannot say. The [library in S0](regex/README.md) shows the contract | open |
 | 14 | `net.url` | `net/url` | none | `net/url` | The [parts of a text with %](next/encoding.md#texts-inside-of-a-url) are here, the address around them is not | open |
@@ -71,14 +71,15 @@ in brackets the median, in milliseconds.
 | `samples`: 1,000,000 rows of up to 20 numbers that a test draws, then 1,000,000 pairs | 547.3 (553.1) | 605.9 (639.2) | | 418.7 (424.3) |
 | `groups`: 3,000,000 numbers under 200,000 keys, each group in order | 603.8 (665.8) | 453.0 (497.7) | 336.4 (394.0) | 431.9 (479.0) |
 | `roads`: 1,000,000 places with 6,000,000 neighbors in vectors of their own, and a walk to all of them | 1,237.8 (1,490.8) | 623.3 (735.1) | 656.1 (725.0) | 848.4 (883.3) |
+| `reads`: a file of 1,500,000 lines, written, then read four times by lines and once by words | 568.3 (645.4) | 602.3 (657.2) | 334.8 (355.8) | |
 
 The library of Rust has no checksums, no encodings, no long numbers and no samples, and
-that of MoonBit no checksums. Their `sums` are loops with a table of 256 numbers. The
-machine is a shared one. `names` waits for the memory most of all, and took 16 to 50
+that of MoonBit no checksums and no files. Their `sums` are loops with a table of 256
+numbers. The machine is a shared one. `names` waits for the memory most of all, and took 16 to 50
 percent longer in each of the four than in the table of step 7.
 
-The machine had less to spare when `groups` and `roads` ran, which wait for the memory. So
-compare their columns with each other and not with the rows above.
+The machine had less to spare when `groups` and `roads` ran, which wait for the memory, and
+when `reads` ran. So compare their columns with each other and not with the rows above.
 
 Before step 1 the first four took 1,409, 2,153, 2,297 and 276 ms. The reports on
 [step 1](../../.x/bench/containers.md#a-vector-in-place--2026-12-26),
@@ -88,8 +89,9 @@ Before step 1 the first four took 1,409, 2,153, 2,297 and 276 ms. The reports on
 [step 5](../../.x/bench/optimizer.md#a-row-with-two-ends--2026-12-26),
 [step 6](../../.x/bench/optimizer.md#data-for-others--2026-12-26),
 [step 7](../../.x/bench/optimizer.md#words-of-64-bits--2026-12-27),
-[step 8](../../.x/bench/performance.md#tests-that-draw-values--2026-12-27) and
-[step 9](../../.x/bench/containers.md#vectors-in-a-vector--2026-12-27) say what changed.
+[step 8](../../.x/bench/performance.md#tests-that-draw-values--2026-12-27),
+[step 9](../../.x/bench/containers.md#vectors-in-a-vector--2026-12-27) and
+[step 10](../../.x/bench/performance.md#a-file-by-lines--2026-12-27) say what changed.
 
 What is left, in the order of what it costs:
 
@@ -119,9 +121,11 @@ What is left, in the order of what it costs:
 - A number from a table takes a shift, an addition and a load, where the processor has one
   instruction for all three. `sums` reads eight of them for each four bytes. Go has the
   processor multiply polynomials there.
-- A program that reads a file or its arguments goes [without the
-  passes](../generate/program.md) of Coda, since the lifter knows no more of the system
-  than to write, to end and to ask for the time. Its own work takes two to six times as long.
+- A word of a file goes through four small functions, each with a loop or a check, for the
+  five letters that it has. `scan.word` takes twice the time of Rust, which looks for the
+  words in a line that it knows to be UTF-8.
+- A program that starts others, talks over a network or has workers goes [without the
+  passes](../generate/program.md) of Coda. Its own work takes two to ten times as long.
 - `draw` is an operation, so each number of a sample goes to a handler and back, through
   a call of a function that nobody knows before the program runs.
 - A hash of a text asks for each byte by its number, and each of these calls looks up where
@@ -141,6 +145,11 @@ What is left, in the order of what it costs:
 - **More loans in a value.** An `option` holds a shared loan of a box, but no run has one
   that holds a `mut` loan, nor a `result` with a loan of a box. `deque` has `replace` and
   no `update`. A pattern such as `some (x : mut a)` could give it one now.
+- **A row of loans.** `vector.push line all` for a line of a scanner is an unsupported
+  region. A program that keeps lines makes a text of each.
+- **A value that closes itself.** A file is on loan to a function while it is open, since
+  no [destructor](../.x/spec/26-destruction.md) of a program runs yet. If the function fails
+  in a way that `fs.open` does not know, nothing closes the file.
 - **A part of a field.** `p.xs[a..b]` is not checked yet, as a range takes a name in
   front. A `let` for `vector.view p.xs` gives it one.
 - **A row of its own.** A generic function that makes an arena and a vector in it cannot
