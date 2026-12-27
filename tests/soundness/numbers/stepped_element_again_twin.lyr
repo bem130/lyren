@@ -1,0 +1,40 @@
+// attack: the twin of stepped_element_again, which takes the next step
+// source: own
+// expect: value (2, 0)
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (| s -> true) (
+  | old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done))
+)
+
+let code : run -> u32 :=
+  | idle    -> 0
+  | running -> 1
+  | done    -> 2
+
+let turn : mut run -> () / state :=
+  | q -> match q with
+    | idle -> (
+      q := running;
+    )
+    | _    -> ()
+
+let go : mut (array run 2) -> () / state :=
+  | xs -> match xs[0] with
+    | idle -> (
+      xs[0] := running;
+      xs[0x0] := done;
+    )
+    | _    -> ()
+
+let main :=
+  | () -> (
+    let xs : array run 2 := mut [idle, idle];
+    go xs;
+    (code xs[0], code xs[1])
+  )

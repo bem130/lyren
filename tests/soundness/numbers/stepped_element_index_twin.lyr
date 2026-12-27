@@ -1,0 +1,44 @@
+// attack: the twin of stepped_element_index, which writes the other one
+// source: own
+// expect: value (1, 1)
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (| s -> true) (
+  | old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done))
+)
+
+let code : run -> u32 :=
+  | idle    -> 0
+  | running -> 1
+  | done    -> 2
+
+let turn : mut run -> () / state :=
+  | q -> match q with
+    | idle -> (
+      q := running;
+    )
+    | _    -> ()
+
+let go : mut (array run 2) -> fin 2 -> () / state :=
+  | xs i -> match xs[0] with
+    | idle -> (
+      match xs[1] with
+        | idle -> (
+          xs[1] := running;
+        )
+        | _    -> ();
+      xs[0] := running;
+    )
+    | _    -> ()
+
+let main :=
+  | () -> (
+    let xs : array run 2 := mut [idle, idle];
+    go xs 0;
+    (code xs[0], code xs[1])
+  )

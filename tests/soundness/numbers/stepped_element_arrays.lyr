@@ -1,0 +1,40 @@
+// attack: a state that is known in one array stands for that in another one
+// source: own
+// expect: unsupported expression
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (| s -> true) (
+  | old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done))
+)
+
+let code : run -> u32 :=
+  | idle    -> 0
+  | running -> 1
+  | done    -> 2
+
+let turn : mut run -> () / state :=
+  | q -> match q with
+    | idle -> (
+      q := running;
+    )
+    | _    -> ()
+
+let go : mut (array run 2) -> mut (array run 2) -> () / state :=
+  | xs ys -> match xs[0] with
+    | idle -> (
+      ys[0] := running;
+    )
+    | _    -> ()
+
+let main :=
+  | () -> (
+    let xs : array run 2 := mut [idle,    idle];
+    let ys : array run 2 := mut [running, idle];
+    go xs ys;
+    (code xs[0], code xs[1])
+  )

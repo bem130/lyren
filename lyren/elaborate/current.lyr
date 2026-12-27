@@ -1,18 +1,18 @@
 // What a proof knows of the numbers in places that may change, for the refinements that
 // say which number may follow another one, see transitions.md. A place that was read or
-// written lately has a step here. It is a local, a field of a local or the contents of
-// the mutex whose guard a local has.
+// written lately has a step here. It is a local, a field of a local, an element of a local
+// with a numeral for its index, or the contents of the mutex whose guard a local has.
 //
 // Whatever this file does not know forgets all places: a name that may change and stands
 // anywhere else, a function, and parts that may run later or in another order. Two names
 // may stand for one place, as a pattern takes the loan that it matches. Nobody tells here
-// whether they do, so a write leaves only what is known of other fields of the same local.
+// whether they do, so a write leaves only what is known of other parts of the same local.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
 
-// Each row has a local as marks.lyr counts it, or zero, the name of a field or zero, and
-// the step.
+// Each row has a local as marks.lyr counts it, or zero, the part of it as place_named gives
+// it, and the step.
 let current_places := 84128
 
 let most_places    := 4
@@ -76,22 +76,32 @@ let forget_rows : bytes -> u32 -> u32 :=
 let type_of_row : bytes -> bytes -> u32 -> u32 :=
   | b e node -> load_word b (unsettled_base + refined_row e node * 12 - 4) |> resolve e
 
-// The local and the field that a place names, or zeros.
+// The local that a place names and the part of it, or zeros. The part is the name of a
+// field, the numeral of an element, or zero for the local itself. Any other index may
+// stand for each element, so it names none.
 let place_named : bytes -> bytes -> u32 -> (u32, u32) :=
   | b e written -> (
     let place := unwrapped b written;
-    let root  := match node_kind b place with
-      | 26 -> unwrapped b (first_child b place)
-      | _  -> place;
-    let meaning := match node_kind b root = tree_name with
-      | true  -> marked_meaning e root
-      | false -> 0;
-    match true with
-      | _ when meaning = 0 -> (0,       0)
-      | _ when opposite (meaning < declared_meaning) -> (0,       0)
-      | _ when root = place -> (meaning, 0)
-      | _                   -> (meaning, next_sibling b (first_child b place))
+    let part  := match node_kind b place with
+      | 26 -> next_sibling b (first_child b place)
+      | 30 -> unwrapped b (place_index b place)
+      | _  -> 0;
+    let meaning := match part with
+      | 0 -> named_root e b place
+      | _ -> named_root e b (unwrapped b (first_child b place));
+    match node_kind b place with
+      | _ when meaning = 0 -> (0, 0)
+      | 30 when opposite (plain_count b part) -> (0, 0)
+      | _                                     -> (meaning, part)
   )
+
+// The local that a name stands for, or zero.
+let named_root : bytes -> bytes -> u32 -> u32 :=
+  | e b node -> match node_kind b node = tree_name with
+    | false -> 0
+    | true  -> match marked_meaning e node < declared_meaning with
+      | true  -> marked_meaning e node
+      | false -> 0
 
 // Whether a row has the place, or for other fields whether it has another one of the same
 // local, which no write to the place changes.
@@ -104,17 +114,27 @@ let row_names : bytes -> bytes -> u32 -> (u32, u32) -> bool :=
       | _ when field = known -> true
       | _ when field = 0     -> false
       | _ when known = 0     -> false
-      | _                    -> same_name b field known
+      | _                    -> same_part b field known
   )
+
+// Whether two parts of one local are the same field or element.
+let same_part : bytes -> u32 -> u32 -> bool :=
+  | b one other -> match node_kind b one = node_kind b other with
+    | false -> false
+    | true  -> match node_kind b one = tree_number with
+      | true  -> word_value b one = word_value b other
+      | false -> same_name b one other
 
 let other_field : bytes -> bytes -> u32 -> (u32, u32) -> bool :=
   | b e row place -> (
     let (meaning, field) := place;
+    let known := load_word e (row + 4);
     match true with
       | _ when opposite (load_word e row = meaning) -> false
-      | _ when field = 0                 -> false
-      | _ when load_word e (row + 4) = 0 -> false
-      | _                                -> opposite (row_names b e row place)
+      | _ when field = 0 -> false
+      | _ when known = 0 -> false
+      | _ when opposite (node_kind b field = node_kind b known) -> false
+      | _ -> opposite (same_part b field known)
   )
 
 // The number of the row that has the place, or most_places.
@@ -244,6 +264,41 @@ let wraps_value : bytes -> u32 -> bool :=
     | 28 -> true
     | code when code - 33 < 7 -> true
     | code -> result_word code
+
+// An element. Reading it as a value may forget nothing of the whole, see read_sized. So
+// what is known of the element ends here, or of each one if the index is no numeral. A
+// number that says nothing of the next one is no such place.
+let read_element : bytes -> bytes -> bytes -> u32 -> u32 :=
+  | b e p node -> match load_word e stepped_made with
+    | 0 -> read_element_of b e p node
+    | _ -> (
+      let named := place_named b e node;
+      let (meaning, _) := named;
+      let kept := keep_current e;
+      let step := read_element_of b e p node;
+      let _    := match meaning with
+        | 0 -> forget_elements b e node
+        | _ -> (
+          let _ := set_current e kept;
+          match holds_no_state b e node with
+            | true  -> 0
+            | false -> keep_fields b e named 0
+        );
+      let _ := drop_kept e kept;
+      step
+    )
+
+let forget_elements : bytes -> bytes -> u32 -> u32 :=
+  | b e node -> match named_root e b (unwrapped b (first_child b node)) with
+    | 0       -> 0
+    | meaning -> forget_written b e (meaning, 0) 0
+
+let holds_no_state : bytes -> bytes -> u32 -> bool :=
+  | b e node -> match stepped_in b e node with
+    | 0 -> match gives_integer b e node with
+      | true  -> true
+      | false -> type_kind e (marked_type b e node) = type_bool
+    | _ -> false
 
 // Keep what is known and return the number of its table, or zero for none. Each of them
 // goes with drop_kept, the last one first.
