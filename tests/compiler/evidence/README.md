@@ -485,9 +485,12 @@ part and writes K.
 | 24–27 | 12 pairs of orders each, for the rules of their proofs |
 
 Part 23 compares 324 distinct terms with their reversal using just 325
-free words without advancing the allocation cursor. Repeated terms exercise the
-first sufficient match and the rule that each place is used at most once,
-also when the arena lacks room for the index. With 46 records free,
+free words without advancing the allocation cursor. In the six-term
+expansion, the coefficient of xy must be 43. Both 42 and 44 must fail.
+Omitting xy on the left must also fail even though every remaining term
+has an exact match on the right. Repeated terms exercise the first
+sufficient match and the rule that each place is used at most once.
+A 40-term sum also exercises the search fallback. With 46 records free,
 adding the first four terms to a 40-term sum must still double all
 four coefficients. Building 44 links would leave only two records.
 
