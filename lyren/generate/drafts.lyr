@@ -25,8 +25,8 @@
 // room as it found it.
 //
 // A pass that writes meets limits that one without output does not. So where a run with
-// drafts ends without a program, the unit is lowered again from the start without them,
-// see taken.lyr, and the verdict is that of the passes without output. A request in a
+// drafts ends with a limit, the unit is lowered again from the start without them, see
+// taken.lyr, and the verdict is that of the passes without output. A request in a
 // small letter has no drafts at all and has to give the same program. They may differ
 // only where a function is almost full: a pass without output does not count the word
 // that the question for the room of the calls takes, see emit_room. So it can meet a
@@ -238,12 +238,12 @@ let calls_hold :=
         | true  -> false
         | false -> calls_hold g index (callee + 1)
 
-// Whether a run ended without a program and the unit has to be lowered without drafts,
-// as if there had been no run.
+// Whether a run with drafts met a limit and the unit has to be lowered without them, as
+// if there had been no run. Any other verdict comes from the path that both take.
 let gives_up_drafts :=
   | (g : bytes) : bool -> match true with
-    | _ when opposite (generation_failed g) -> false
-    | _ when draft_word g 0 = 1             -> false
+    | _ when opposite (generation_verdict g = generation_limit) -> false
+    | _ when draft_word g 0 = 1 -> false
     | _ -> (
       let stop := generate_arena_size + generate_pause_size;
       let _    := clear_registers g generate_arena_size stop;

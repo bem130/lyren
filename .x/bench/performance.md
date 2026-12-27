@@ -295,6 +295,10 @@ All 6,192 units give the same program or verdict as before, but for the names of
 two programs whose parts begin later. The passes without output did not count a word that
 the text takes, met a limit at it, and the parts began early.
 
+A unit that ends with a [limit](../../lyren/generate/limits.md) is lowered once more
+without drafts, since the text can meet one that the types do not. So it takes up to
+twice as long until its verdict. Any other refusal takes the time that it took.
+
 ## Linux measurements · 2026-12-21
 
 Blacksmith Linux x86-64, four vCPUs. Each column links to a separate
