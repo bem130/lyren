@@ -1,0 +1,14 @@
+// A pair whose second part is no tree.
+let tree :=
+  | a -> (
+    | leaf a
+    | node (tree a, tree a)
+  )
+
+let main :=
+  | () -> (
+    let p := (leaf (u32 1), u32 2);
+    match node p with
+      | leaf n -> n
+      | node _ -> 0
+  )

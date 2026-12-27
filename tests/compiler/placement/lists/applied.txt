@@ -11,6 +11,8 @@ applied_lists passed
 applied_mark passed
 applied_other rejected type at give
 applied_owned passed
+applied_pair passed
+applied_pair_other unsupported instance at p
 applied_three passed
 applied_tree passed
 applied_wrap passed
