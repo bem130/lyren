@@ -63,14 +63,26 @@ let copy : bytes -> u32 -> u32 -> u32 :=
     let words_down := down b 8 eight_down
       |> encoder.load b 1 rax (encoder.at (rsi, 0))
       |> encoder.store b 1 rax (encoder.at (rdi, 0));
-    let backward := number b words.sub rcx 8 words_down
+    let line_down := number b words.sub rcx 8 words_down
       |> branches.back b (branches.jump_if encoder.not_below) eight_down
       |> number b words.add rcx 8
       |> branches.back b branches.jump rest;
+    let lines_down := down b 32 line_down |> line b;
+    let backward   := number b words.sub rcx 32 lines_down
+      |> branches.back b (branches.jump_if encoder.not_below) line_down
+      |> number b words.add rcx 32
+      |> branches.back b branches.jump words_down;
     let start := add b rsi rcx backward
       |> add b rdi rcx
-      |> branches.back b branches.jump words_down;
-    let (few, forward, entry) := short b start;
+      |> branches.back b branches.jump lines_down;
+    let (few, forward, behind) := short b start;
+    let lines := line b behind
+      |> number b words.add rsi 32
+      |> number b words.add rdi 32
+      |> number b words.sub rcx 32;
+    let entry := number b words.eq rcx 32 lines
+      |> branches.back b (branches.jump_if encoder.not_below) behind
+      |> branches.back b branches.jump forward;
     let _ := cells.store4 b tables.copy entry;
     save b entry
       |> operand b rdi 0
@@ -88,14 +100,32 @@ let copy : bytes -> u32 -> u32 -> u32 :=
       |> encoder.operation b words.sub 1 rax rsi
       |> encoder.compare b 1 rax rcx
       |> branches.back b (branches.jump_if encoder.below) backward
-      |> number b words.eq rcx few_words
+      |> number b words.eq rcx 32
       |> branches.back b (branches.jump_if encoder.below) forward
+      |> number b words.eq rcx few_lines
+      |> branches.back b (branches.jump_if encoder.below) lines
+      |> number b words.eq rax (0 - 64)
+      |> branches.back b (branches.jump_if encoder.above) lines
       |> encoder.repeat_move b
       |> finish b
   )
 
-// The processor needs longer to start `rep movsb` than to copy so many bytes in words.
-let few_words := 129
+// The processor needs longer to start `rep movsb` than to copy so many bytes in lines of
+// 32. It also moves one byte after another if the target starts less than 64 bytes in
+// front of the source.
+let few_lines := 1024
+
+// The two registers of the lowerer for vectors hold all of a line before a byte changes.
+let line : bytes -> u32 -> u32 :=
+  | b to -> encoder.packed b load_line 14 (encoder.at (rsi, 0)) to
+      |> encoder.packed b load_line  15 (encoder.at (rsi, 16))
+      |> encoder.packed b store_line 14 (encoder.at (rdi, 0))
+      |> encoder.packed b store_line 15 (encoder.at (rdi, 16))
+
+// `movups x, [place]` and `movups [place], x` need no aligned address.
+let load_line  := 16
+
+let store_line := 17
 
 // The parts for short ranges, which are most of them: one for less than 8 bytes, the
 // one that goes forward in words, and the place behind them. Each reads its last bytes

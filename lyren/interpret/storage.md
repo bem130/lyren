@@ -84,6 +84,7 @@ A box is a level of a value, and a value has at most 16, as
 [their parts](../.x/tests/evaluation/units/vector_parts.lyr) and of a
 [pop](../.x/tests/evaluation/units/vector_pops.lyr), a
 [truncate](../.x/tests/evaluation/units/vector_truncates.lyr), a
+[turn and a pour](../.x/tests/evaluation/units/vector_turns.lyr), a
 [view](../.x/tests/evaluation/units/vector_views.lyr) and an
 [append](../.x/tests/evaluation/units/vector_appends.lyr) observe it.
 
@@ -108,6 +109,10 @@ A box is a level of a value, and a value has at most 16, as
 - **Removal.** `vector.pop xs` moves the last element out as `some x`, or gives `none`.
   `vector.truncate n xs` runs n first and drops the elements behind the first n, the last
   one first. The capacity stays, so the next push asks `r` for nothing.
+- **Moving.** `vector.turn from middle to xs` and `vector.pour n ys xs`, in
+  [vector_turns.lyr](vector_turns.lyr), run their numbers first. A turn reverses both
+  parts and then all of it, a step for each trade. A pour asks for the slots of all
+  elements at once and moves them one after another. Neither drops anything.
 - **Views.** `vector.view xs` and `xs[a..b]` are slices of the elements where they lie.
   They copy and drop nothing, and a range that nothing proves raises `bounds` first.
 - **Access.** `xs[i]` compares the index with the length and raises the failure

@@ -32,7 +32,7 @@ Join [program.lyr](program.lyr), [program_host.lyr](program_host.lyr),
 `socket_process.lyr` and `tree_process.lyr` of the
 [native backends](../compiler/backends/native/), runtime.lyr,
 runtime_texts.lyr, runtime_integers.lyr, runtime_quotients.lyr, runtime_elements.lyr,
-runtime_vectors.lyr, [runtime_counts.lyr](runtime_counts.lyr),
+runtime_vectors.lyr, runtime_turns.lyr, [runtime_counts.lyr](runtime_counts.lyr),
 runtime_utf8.lyr,
 the files of [floats.files](floats.files) if the first
 line of the program says `with floats`, those of [workers.files](workers.files) if it

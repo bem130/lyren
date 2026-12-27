@@ -62,6 +62,7 @@ lyren/interpret/mutexes.lyr
 lyren/interpret/counts.lyr
 lyren/interpret/vectors.lyr
 lyren/interpret/appends.lyr
+lyren/interpret/vector_turns.lyr
 lyren/interpret/general.lyr
 lyren/interpret/features.lyr
 lyren/interpret/stages.lyr

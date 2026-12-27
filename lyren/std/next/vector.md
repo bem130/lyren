@@ -73,19 +73,22 @@ value ()
 | `retain test xs` | The items that pass stay |
 | `dedup same xs` | Of neighbors that are the same, the first one stays |
 | `grow n make xs` | Adds `n` items. `make i` gives the one that stands at `i` |
+| `insert n x xs` | Puts `x` behind the first `n` items, or behind all of fewer, and gives `ok ()`. Without room it gives `err x` |
 | `remove n xs` | Gives the item behind the first `n`, and the others move up |
 | `swap_remove n xs` | Gives that item, and the last one takes its place |
+| `split_off n ys xs` | The items of `ys` behind the first `n` go to the end of `xs` |
+| `extend ys xs` | The same with all items of `ys` |
 | `sort order xs` | The items stand from the first in the order to the last |
 | `sort_unstable order xs` | The same, but items that the order finds equal may trade places |
 
 - The vector is the last input, so `xs |> vector.sort order` reads as the call does. A
   function of the first table takes a loan, and one of the second table changes the
   vector of its caller, which has the effect `state` where the caller can see it.
-- Only `grow` takes storage, and nothing here gives any back. Items change places through
-  `mem.swap`, so no item is copied, and one that a function throws out is dropped at once.
-  A vector keeps its capacity. Where the provider refuses, `grow` fails with `oom`, and
-  the [vector has what it had](../../../tests/next/vectors/rows.lyr). If `make` fails, the
-  items that it gave before stay. In [grow.lyr](../../../tests/next/vectors/grow.lyr)
+- Only `grow`, `insert`, `split_off` and `extend` take storage, and nothing here gives any
+  back. Items move, so no item is copied, and one that a function throws out is dropped at
+  once. A vector keeps its capacity. Where the provider refuses, all but `insert` fail with
+  `oom`, and each [vector has what it had](../../../tests/next/vectors/moves.lyr). If `make`
+  fails, the items that it gave before stay. In [grow.lyr](../../../tests/next/vectors/grow.lyr)
   both failures give `oom` on the fifth item. The provider leaves the vector empty
   and a failing `make` leaves four items.
 - Nothing stops the program. A place behind the last item gives `none` or changes
@@ -96,14 +99,14 @@ value ()
 - `sort` and `search` take an [order](README.md#orders) of loans. `search` and `bound`
   ask for items that stand in that order. Any others give some place, and an order that
   contradicts itself gives the items in some order. Each is still there once.
-- `vector.append part xs` of the prelude adds the items of a slice, if they copy. `insert`
-  and a function that adds the items of another vector are not here yet. `vector.push`
-  gives an element back with its cause when storage is refused, and a function that is
-  given several has no way to say so: a type cannot name `alloc_error`. What `grow` makes
-  is its own, so it needs none.
+- `vector.append part xs` of the prelude adds the items of a slice, if they copy, and
+  `extend` those of a vector, which gives them away. Both ask for all slots at once.
+  `vector.push` gives an item back with the cause of the refusal and `insert` without it,
+  since a type cannot name `alloc_error` yet.
 
 `search` and `bound` look at one item for each digit that the length has in base two.
-`remove` moves each item behind the place by one, and `swap_remove` moves one. For the
+`insert` and `remove` move each item behind the place by one, all in one step of the
+[prelude](../../elaborate/vectors.md), `vector.turn`. `swap_remove` moves one item. For the
 sorts, [steps](../../../tests/next/vectors/steps.lyr) counts how often 2,000 items are
 compared. No sort can always do with less than 19,053 comparisons.
 
@@ -121,14 +124,15 @@ compared. No sort can always do with less than 19,053 comparisons.
   cut badly too often it goes on as a heap, so no order of the items makes it
   quadratic.
 - `sort` puts runs of 20 items in order and merges them in place, as SymMerge of Kim and
-  Kutzner does. It turns neighbors round instead of taking a second vector, so it moves
+  Kutzner does. Neighbors trade places instead of going to a second vector, so it moves
   items more often than a merge into other storage would. [Speed](../core.md#speed) has
   the times of both.
 
 The lines of twelve [walks](../../../tests/next/vectors/walks.lyr), each of forty changes,
 come from Python's lists. [Orders](../../../tests/next/vectors/orders.lyr) runs both sorts
 on each length from 0 to 60 and checks that `sort` keeps equal items in their order,
-[laws](../../../tests/next/vectors/laws.lyr) runs what
+[laws](../../../tests/next/vectors/laws.lyr) and
+[moves](../../../tests/next/vectors/moves.lyr) run what
 [chapter 46](../../.x/spec/46-library-laws.md#items-in-place) says about them,
 [edges](../../../tests/next/vectors/edges.lyr) calls the functions on no item and on one,
 [parts](../../../tests/next/vectors/parts.lyr) runs what it says about slices and `grow`,

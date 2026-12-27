@@ -116,11 +116,11 @@ output and a verdict. These files follow.
 | [lock_types.lyr](lock_types.lyr) pairs mutex and guard types with their payload. | [mutexes.lyr](mutexes.lyr) lowers acquisition, guard release and poisoning for [local](counts.md#local-mutexes) and [shared](counts.md#shared-mutexes) mutexes. |
 | | [host.lyr](host.lyr) calls the [operations of the host](../elaborate/host.md), which [host_words.lyr](../elaborate/host_words.lyr) lists, and finds the `exit` of a `main`. [requests.lyr](requests.lyr) does so for [those of the program](../elaborate/handlers.md#in-native-code) and finds their handlers, [leaving.lyr](leaving.lyr) for one that never comes back, and [settled.lyr](settled.lyr) for what a clause does after the rest. |
 | | [elements.lyr](elements.lyr) says how many bytes an element takes in a block and writes its [load and its store](arrays.md#loads-and-stores), also behind the check of an index of a vector. |
-| | [places.lyr](places.lyr) has the types of places, and [pointers.lyr](pointers.lyr) lowers the members of `ptr` and keeps the locals that they or `x := e;` write. [last_calls.lyr](last_calls.lyr) ends what a function owns before its last call. |
+| | [places.lyr](places.lyr) has the types of places, [fillers.lyr](fillers.lyr) finds the declarations that write a whole input, also through a function value that lacks an argument, and [pointers.lyr](pointers.lyr) lowers the members of `ptr` and keeps the locals that they or `x := e;` write. [last_calls.lyr](last_calls.lyr) ends what a function owns before its last call. |
 | | [exchanges.lyr](exchanges.lyr) lowers `mem.replace x e` and `mem.swap x y` of elements that hold words, and of locals, inputs and fields that may also [own something](owners.md#places). |
 | | [lent_elements.lyr](lent_elements.lyr) lends `xs[i]` and `xs[i].y` to a `mut` input, and [lent_rows.lyr](lent_rows.lyr) an `xs[i]` that is an array. [small_places.lyr](small_places.lyr) has the places of elements of one or two bytes. |
 | | [arrays.lyr](arrays.lyr) lowers `[x, y]` and `xs[i]` and writes the helper that prints an [array](arrays.md). [nested.lyr](nested.lyr) does so for [arrays of arrays](arrays.md#inner-arrays), [flat_elements.lyr](flat_elements.lyr) for [records with arrays as elements](arrays.md#records-with-arrays-as-elements), and [shown_arrays.lyr](shown_arrays.lyr) prints a tuple with arrays. |
-| | [slices.lyr](slices.lyr) lowers `xs[a..b]`, [octets.lyr](octets.lyr) `bytes`, `slice.len` and `slice.get`, [general.lyr](general.lyr) the general `len` and [vectors.lyr](vectors.lyr) what a program does with a [vector](vectors.md), and [appends.lyr](appends.lyr) puts a slice behind one. |
+| | [slices.lyr](slices.lyr) lowers `xs[a..b]`, [octets.lyr](octets.lyr) `bytes`, `slice.len` and `slice.get`, [general.lyr](general.lyr) the general `len` and [vectors.lyr](vectors.lyr) what a program does with a [vector](vectors.md), [appends.lyr](appends.lyr) puts a slice behind one, and [vector_turns.lyr](vector_turns.lyr) moves elements within one and to another. |
 | | [writes.lyr](writes.lyr) lowers `x := e;`, `xs[i] := e;` and `mut xs[a..b]`, [whole_arrays.lyr](whole_arrays.lyr) does so for `a := e;` of a [whole array](arrays.md#whole-arrays), [storage.lyr](storage.lyr) lowers `stack.array t n` and [tables.lyr](tables.lyr) makes constant tables, whose options, results and sums [choices.lyr](choices.lyr) writes. |
 | | [texts.lyr](texts.lyr) lowers the operations of `str` and `string.view` and literals with holes. |
 | | [evidence.lyr](evidence.lyr) proves an index by the guards around it. |
@@ -149,7 +149,8 @@ program of a test. Join [runtime.lyr](runtime.lyr), [runtime_texts.lyr](runtime_
 [runtime_integers.lyr](runtime_integers.lyr),
 [runtime_quotients.lyr](runtime_quotients.lyr), [runtime_utf8.lyr](runtime_utf8.lyr),
 [runtime_elements.lyr](runtime_elements.lyr),
-[runtime_vectors.lyr](runtime_vectors.lyr), [runtime_counts.lyr](runtime_counts.lyr),
+[runtime_vectors.lyr](runtime_vectors.lyr), [runtime_turns.lyr](runtime_turns.lyr),
+[runtime_counts.lyr](runtime_counts.lyr),
 [runtime_events.lyr](runtime_events.lyr)
 and the program with one LF between them and compile the result with C0. If the first
 line of the program says `with floats`, also join

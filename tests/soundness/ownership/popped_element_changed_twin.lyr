@@ -1,0 +1,22 @@
+// attack: the twin of popped_element_changed: the vector that it came from changes
+// source: own
+// expect: value 1
+
+let look : mut (vector (vector u32)) -> u32 / state :=
+  | xs -> match vector.pop xs with
+    | none    -> 0
+    | some ys -> (
+      let part := vector.view ys;
+      vector.truncate 0 xs;
+      slice.len part
+    )
+
+let main :=
+  | () -> (
+    let r  := arena 99;
+    let xs := mut (vector.empty_in r ());
+    let ys := mut (vector.empty_in r ());
+    vector.push 7  ys;
+    vector.push ys xs;
+    look xs
+  )

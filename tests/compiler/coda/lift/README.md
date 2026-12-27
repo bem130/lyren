@@ -34,6 +34,8 @@ beside it in which one number, one name or the order differs. The suite counts t
 instructions, since a program does the same without. [copied.lyr](programs/copied.lyr) has
 two loops that become a `copy` in a module without a budget, and others that do not. Its
 lines copy apart, over each other in both directions, up to the end and past it.
+[copied_back.lyr](programs/copied_back.lyr) does the same from the last byte to the first.
+Its lines come from a model in Python.
 [halves.lyr](programs/halves.lyr) has the twelve functions of 64 bits in halves that
 become one instruction each in such a module, and twelve that do not. The suite counts
 the instructions that split a number of 64 bits and those that join one. The lines of

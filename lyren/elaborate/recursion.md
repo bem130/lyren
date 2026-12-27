@@ -411,6 +411,10 @@ depth of its own, so 15 types whose summaries each need the next one's
 are accepted and a 16th ends with `limit depth`. Before it did, a chain
 of 22 overflowed the native frames and stopped without a verdict. A ring
 of 10 functions, each calling the next on the same input, retains
-`diverge` after 0.18 s, and a ring of 14 ends with `limit calls` after
-0.19 s. No one call is to blame for a group that spends its steps or
-fills its graphs, so the limit points at the group's root.
+`diverge` after 0.18 s, and a ring of 14 total ones ends with `limit calls`
+after 0.19 s. No one call is to blame for a group that spends its steps or
+fills its graphs, so the limit points at the group's root. Where no
+member asks to be total, nothing depends on the closure. Such a group
+keeps `diverge` once it exceeds a limit, as if a loop had been found that
+shrinks no input, and a parser or an engine of many functions that call
+one another on is accepted.

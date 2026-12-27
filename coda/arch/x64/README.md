@@ -263,10 +263,16 @@ three places as `send` and keeps all registers. It adds the count to each addres
 bits and compares the ends with that of the memory. A range that is not inside is a trap
 before the first byte changes. A handler could not do this, since the fault would come in
 the middle. `copy` moves the last bytes first if the target starts inside of the source, so
-the result is that of a snapshot. All other ranges of more than 128 bytes use the string
-instructions of the processor. These take long to start, and most copies are short. So up to
-128 bytes go in words of 8, and less than 8 bytes in one or two pieces that may overlap. The
-last bytes are read before the first ones are written.
+the result is that of a snapshot. Either way 32 bytes or more go in lines of 32, through the
+two registers of 128 bits that the lowerer keeps for itself, 8 or more in words, and fewer
+in one or two pieces that may overlap. The last bytes are read before the first ones are
+written.
+
+The string instructions of the processor take long to start, so `copy` leaves only 1,024
+bytes or more to them. It does not where the target stands less than 64 bytes in front of
+the source, as when an item goes out of a vector and the others move up. The processor
+moves one byte after another there: 8,192 bytes took 2,061 ns, and lines take 155. `fill`
+always uses them.
 
 ## Units
 

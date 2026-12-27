@@ -194,6 +194,8 @@ gives the same values and the same failure, and 2 for exchanged_field.
 | assigned_input | A callee writes the field of its caller. | `heap-1` in the callee, then `value (4, 9)` |
 | assigned_rounds | A loop writes the field three times. | Each round drops one box, then `value 1` |
 | assigned_sum | A list in a slot is replaced twice. | Three times `heap-N`, then `value 2` |
+| filled_applied | A function calls `put 5`, which lacks the input that it writes, while another function of the unit writes a whole input. | `value (8, 12, 1)` |
+| filled_given | A name and a function that lacks an argument go to a function that writes no input, while another one writes a whole input. | `value (3, 23, 0)` |
 | refilled_box | `b := grow b` twice. | Each box once, then `value 3` |
 | refilled_arms | One arm takes the box, one fills the place again, and one leaves it alone. A write follows. | `heap-6` last each time, then `value (16, 26, 96)` |
 | refilled_refused | An arena refuses the box for an empty place. | `r-1` before `r!4`, then `r-3` and `fail oom` |

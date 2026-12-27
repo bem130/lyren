@@ -62,13 +62,15 @@ direction. The first loop starts at the second call. The group filter
 must print `rejected termination@86`.
 
 The suite then writes 32 rings of ten functions and a last ring of eleven.
-Each function calls the next with its one input unchanged. Each ten-member
+Each function calls the next with its one input unchanged. The ones of the
+last ring ask to be total and all others have `diverge`. Each ten-member
 ring fits the [closure budget](../../../lyren/elaborate/recursion.md)
 with 100 graphs and 57,471 steps including the first idempotent loop check.
 Only the last ring exceeds the budget, at `f320`. The filter must print
-`limit calls@18984`.
+`limit calls@18984`. It accepts the same unit where the last ring has
+`diverge` as well, since that ring asks for nothing.
 
-Three further units check graph composition.
+Three further units check graph composition, each with such a twin.
 
 - With two inputs passed unchanged, 96 rings of ten fit. Each ring has
   100 graphs and 5,050 meetings. Only 1,010 ordered compositions

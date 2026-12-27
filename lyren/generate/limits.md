@@ -90,8 +90,11 @@ from it, see [places.lyr](places.lyr). A read of a word takes some 30 instructio
 budget below, so one look at each of 12,000 nodes takes about nine million. A
 question that each call or each input asks must not walk that far.
 [A program](../../tests/compiler/program/searches.lyr) of 70 functions that did takes 6
-instead of 25 billion. `writes_input` still goes round again as long as a round finds
-another declaration.
+instead of 25 billion. `writes_input` asks which declarations write a whole input or lead
+to one that does, and [fillers.lyr](fillers.lyr) finds them in rounds until one finds no
+more. A round goes over the nodes of the unit once. It went over those that the checker has
+added once for each declaration in question, which a program with
+[regular expressions](../std/next/regex.md) had no steps for.
 
 ## Local names
 

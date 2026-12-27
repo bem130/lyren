@@ -118,6 +118,7 @@ of each function stay.
 | [distant](modules/distant.json) | Accesses at sums with literals behind comparisons that say enough for a [distance](../../../../coda/arch/x64/README.md#distances) and behind some that do not, over both ends of an i32, with sums that something else needs, and with more distances than one place of the table |
 | [bounded](modules/bounded.json) | Accesses at sums of a literal and a value that no comparison limits, but its own operation: a byte, half a word, a remainder, a mask, a shift or a product. Beside them are the same operations with too large a result or with a second operand that nobody knows, where the sum begins again at 0 |
 | [lengths](modules/lengths.json) | A `copy` of each length up to 136 bytes by a distance, up or down, and a number for the words at both ends and in the middle of each |
+| [distances](modules/distances.json) | One `copy` of up to 3,001 bytes, up or down by 1 to 3,001 bytes, and a number for all words of the memory after it. A target may do long copies in another way than short ones, and those by a few bytes in a third one |
 | [top_long](modules/top_long.json) | A word of 64 bits in the largest memory |
 | [top_data](modules/top_data.json), [top_send](modules/top_send.json) | Start data on both sides of 2^31 and up to the last byte of the largest memory, and that byte for a stream |
 | [shown](modules/shown.json) | Exports, imports, start data, references and functions that only a part of the exports needs, for [components](../component/README.md#what-stays) |

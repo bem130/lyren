@@ -78,17 +78,22 @@ value (2, 2, 7, 11)
   vector says what its elements own, so `vector_cut` drops those behind the first n, the
   last one first, and only writes the length where they own nothing. The end of a vector
   is a cut to 0.
+- **Moving.** `vector.turn` and `vector.pour`, in [vector_turns.lyr](vector_turns.lyr), run
+  their numbers in order and then lend the vectors. No type of an element matters to
+  [the runtime](runtime_turns.lyr), which moves bytes. A `turn` puts the shorter part aside
+  if it has at most 200 bytes, moves the longer one and puts the shorter one back. Else as
+  much of the longer part as the shorter one has goes to its place, and the rest follows.
+  A `pour` asks for all slots at once, as an append does, and copies one block.
 - **Writing.** `xs[i] := e;` checks i before it runs e, so a failure of either leaves
   the old element. It is dropped once the new one stands in its place. `xs` may be a
   field, as in `p.xs[i] := e;`: e may write `p.n` and nothing that holds the vector, so
   the word of the vector is read once, before the index. `xs[i].y := e;`
   does the same with the words of one field and keeps the others.
-- **Lending.** `f xs[i]` for a `mut` input checks i, then takes the words of the element
-  out of the buffer and puts them back after the call, also after one that fails, as for
-  an [array](arrays.md). So does `f xs[i].y`. Where an element has a block of its
-  own, the words come from there and return there, so the owners stay with the
-  element. The checker keeps the buffer and the length as they are until then. `xs` may
-  be a field here, and in a write and an exchange.
+- **Lending.** `f xs[i]` for a `mut` input checks i, then gives the places of the words of
+  the element in the buffer, as for an [array](arrays.md). So does `f xs[i].y`. Where an
+  element has a block of its own, the places are there. The checker keeps the buffer and the
+  length as they are until the call ends. An element of one or two bytes goes to a record
+  and back. `xs` may be a field here, and in a write and an exchange.
   [lent_elements.lyr](lent_elements.lyr) does it.
   A box or a sum in a slot goes to an input that no write fills anew as the word of its
   slot, which stays with the element, see `names_slot_inside`. A vector goes there as

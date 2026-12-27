@@ -136,8 +136,11 @@ and 32,760 nodes. If the files have more than 96 KiB, [cli/joined.lyr](../cli/jo
 leaves out what the parser does not need:
 
 - each line that holds nothing but a comment
-- of an imported module of the library, each declaration with a type that nothing in the
-  unit names
+- of an imported module of the library, each declaration with a type that nothing names.
+  The words that count are those of the program's own files and of each declaration that
+  stays. Any of them names a declaration of its own file. It names one of another module
+  behind a dot, as in `vector.len`, or if an import of its file lists it, see
+  [cli/named.lyr](../cli/named.lyr)
 - of an import in such a module, each name that nothing in the module uses, or nothing in
   the unit if the import is public. An import costs eight nodes and one for each name.
 

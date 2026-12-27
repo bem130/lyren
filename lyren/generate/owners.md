@@ -143,9 +143,12 @@ let main :=
   p.left`. It gives the records of the field back. The box stays with `p`: a write
   through the loan drops the old one, `mem.replace` moves it out, and the scope of `p`
   drops what is there last, also if nobody uses the loan.
-- Once a unit has such a declaration, a function that the unit names as a value takes
-  places too, as does an arrow in the declaration of a type and a function that calls one
-  of its inputs. The arrow does not tell what the function behind it writes.
+- Once a unit has such a declaration, a function that hands an input to one of its inputs
+  takes places too, as `| more xs -> more 3 xs` does, and so does an arrow in the
+  declaration of a type. The arrow does not tell what the function behind it writes. If a
+  call gives a function to another one, as `until (put 5) xs`, it takes places if that one
+  does. A function that the unit names as a value elsewhere always does. See
+  [fillers.lyr](fillers.lyr).
 - A vector and a cell have such a place too, whose record holds the word that names them.
   `x := e;` puts another vector there, while `vector.push` and `cell.set` change the one
   that is there and make no place of its local. After a move the record holds

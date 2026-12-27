@@ -1,0 +1,102 @@
+// Write a log of 100,000 lines, 7 million bytes long. Then take its dates apart, find the
+// words that end with ed and the addresses, look for something that is not there and
+// write every date in another order.
+let env.std.regex
+let env.std.regex.(hit, regex)
+let env.std.text.builder
+let env.std.text.builder.(builder)
+
+let r := arena 4000000000
+
+let main :=
+  | () -> (
+    let page := mut (builder.empty_in r);
+    let out  := mut (builder.empty_in r);
+    write_lines 100000 1 page;
+    let log_text := builder.view page;
+    match with (attempt regex.problem) (search log_text out) with
+      | ok made -> log "${str.len log_text} ${made} ${hash_of 0 0 (builder.view out)}"
+      | err why -> log (regex.message why)
+  )
+
+let write_lines : u32 -> u32 -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | 0 _ _ -> ()
+  | n seed page -> (
+    let x := seed >> 8;
+    add_number 4 (2000 + rem x 30) page;
+    builder.add "-" page;
+    add_number 2 (1 + rem (div x 30) 12) page;
+    builder.add "-" page;
+    add_number 2 (1 + rem (div x 360) 28) page;
+    builder.add " " page;
+    add_number 2 (rem (div x 10080) 24) page;
+    builder.add ":" page;
+    add_number 2 (rem x 60) page;
+    builder.add " user" page;
+    builder.add_u64 (u64 (rem x 5000)) page;
+    builder.add "@example-" page;
+    builder.add_u64 (u64     (rem x 7)) page;
+    builder.add     (word_of (rem x 5)) page;
+    builder.add " /files/report-" page;
+    builder.add_u64 (u64 (rem x 90001)) page;
+    builder.add ".txt in " page;
+    builder.add_u64 (u64 (rem (div x 7) 1000)) page;
+    builder.add " ms\n" page;
+    write_lines (n - 1) (seed * 1664525 + 1013904223) page
+  )
+
+let word_of : u32 -> str :=
+  | 0 -> ".org opened"
+  | 1 -> ".net wanted to read"
+  | 2 -> ".com closed"
+  | 3 -> ".org did not find"
+  | _ -> ".net removed"
+
+let add_number : u32 -> u32 -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | 0 _ _ -> ()
+  | size n page -> (
+    add_number (size - 1) (div n 10) page;
+    builder.add_char (0x30 + rem n 10) page
+  )
+
+let search :
+  str -> mut builder -> string / alloc, fail oom, fail regex.problem, state, diverge :=
+  | text out -> (
+    let date    := mut (regex.parse_in r "(\\d{4})-(\\d\\d)-(\\d\\d)");
+    let word    := mut (regex.parse_in r "\\b[a-z]+ed\\b");
+    let address := mut (regex.parse_in r "[a-z]+\\d*@[a-z0-9-]+\\.(?:org|net)");
+    let failure := mut (regex.parse_in r "error|(?:disk|memory) (?:is )?full");
+    let first   := regex.first text date;
+    let days    := sum_days first 0 text date;
+    let words   := regex.fold add_place 0 text word;
+    let places  := regex.fold add_place 0 text address;
+    let missing := regex.occurs text failure;
+    regex.replace "$3.$2.$1" text date out;
+    "${days} ${words} ${places} ${missing}"
+  )
+
+let sum_days :
+  option hit -> u32 -> str -> mut regex -> u32 / alloc, fail oom, state, diverge :=
+  | none sum _ _ -> sum
+  | (some found) sum text date -> (
+    let day := match regex.group 3 (regex.groups_of found text date) with
+      | some place -> number_in place.from place.to 0 text
+      | none       -> 0;
+    sum_days (regex.after found text date) (sum + day) text date
+  )
+
+let number_in : u32 -> u32 -> u32 -> str -> u32 / diverge :=
+  | at to n text when at < to -> (
+    match str.get at text with
+      | some byte -> number_in (at + 1) to (n * 10 + u32 byte - 0x30) text
+      | none      -> n
+  )
+  | _ _ n _ -> n
+
+let add_place : u32 -> hit -> u32 :=
+  | sum (from := from, to := to) -> sum * 31 + from + to
+
+let hash_of : u32 -> u32 -> str -> u32 / diverge :=
+  | at sum text -> match str.get at text with
+    | some byte -> hash_of (at + 1) (sum * 31 + u32 byte) text
+    | none      -> sum

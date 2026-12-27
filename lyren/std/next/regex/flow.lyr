@@ -1,0 +1,366 @@
+// env.std.regex.flow: an expression as steps over the bytes of a text, see regex.md.
+//
+// A step names the one behind it, so the last ones come first and the step that ends a
+// match is step 0. A character above 127 is a row of steps, one for each of its bytes. A
+// text is valid UTF-8, so a class need not say which bytes make a character.
+let env.core.array.(vector)
+let env.core.bool.(bool, false, true)
+let env.core.effect.(diverge, fail, state)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, mut, provider, ref)
+let env.core.num.(u32)
+let env.core.option.(none, option, some)
+let env.core.result.(err, ok)
+let env.std.regex.code
+let env.std.regex.code.(
+  code, done, empty_set, fork, note, pass, same, set, step, take, with_bytes
+)
+let env.std.regex.tree.(
+  both, either, endless, group, least, letters, node, nothing, place, problem, repeat,
+  too_large, tree
+)
+let env.std.vector
+
+let lead := (
+  from : u32,
+  to   : u32,
+  next : u32
+)
+
+let draft := (
+  steps : vector step,
+  sets  : vector set,
+  leads : vector lead
+)
+
+// How many steps an expression may have.
+let most : u32 := 65536
+
+let {pub} compile :
+  provider -> ref tree -> code / alloc, fail oom, fail problem, state, diverge :=
+  | p t -> (
+    let c := mut (
+      draft (
+        steps := vector.empty_in p (),
+        sets  := vector.empty_in p (),
+        leads := vector.empty_in p ()
+      )
+    );
+    let end   := add done c;
+    let entry := flow t.top end t c;
+    code.ready p entry c.steps c.sets
+  )
+
+let add : step -> mut draft -> u32 / alloc, fail oom, fail problem, state :=
+  | x c -> match vector.len c.steps with
+    | n when n = most -> fail (problem (at := 0, what := too_large))
+    | n -> match vector.push x c.steps with
+      | ok _  -> n
+      | err _ -> fail (oom ())
+
+// The first step of a node in front of the step next.
+let flow :
+  u32 -> u32 -> ref tree -> mut draft ->
+    u32 / alloc, fail oom, fail problem, state, diverge :=
+  | n next t c -> match node_at n t with
+    | nothing        -> next
+    | letters (a, b) -> characters a b next t c
+    | place here     -> add (pass (here, next)) c
+    | both (a, b) -> (
+      let after := flow b next t c;
+      flow a after t c
+    )
+    | either _    -> choices n none next t c
+    | repeat (a, from, to, eager) -> repeated a from to eager next t c
+    | group (number, a) -> (
+      let close := add (note (2 * number + 1, next)) c;
+      let body  := flow a close t c;
+      add (note (2 * number, body)) c
+    )
+
+let node_at : u32 -> ref tree -> node :=
+  | n t when n < vector.len t.nodes -> t.nodes[n]
+  | _ _ -> nothing
+
+// The choices of a node in front of the others, which a fork leads to.
+let choices :
+  u32 -> option u32 -> u32 -> ref tree -> mut draft ->
+    u32 / alloc, fail oom, fail problem, state, diverge :=
+  | n others next t c -> match node_at n t with
+    | either (a, b) -> (
+      let last := flow b next t c;
+      let way  := before last others c;
+      choices a (some way) next t c
+    )
+    | _ -> (
+      let first := flow n next t c;
+      before first others c
+    )
+
+let before :
+  u32 -> option u32 -> mut draft -> u32 / alloc, fail oom, fail problem, state :=
+  | way none _          -> way
+  | way (some others) c -> add (fork (way, others)) c
+
+let repeated :
+  u32 -> u32 -> u32 -> bool -> u32 -> ref tree -> mut draft ->
+    u32 / alloc, fail oom, fail problem, state, diverge :=
+  | n from to eager next t c -> match (from, to) with
+    | (0, 0xffffffff) -> star n eager next t c
+    | (_, 0xffffffff) -> (
+      let last := plus n eager next t c;
+      copies (from - 1) n last t c
+    )
+    | _ -> (
+      let rest := optional (to - from) n eager next next t c;
+      copies from n rest t c
+    )
+
+let copies :
+  u32 -> u32 -> u32 -> ref tree -> mut draft ->
+    u32 / alloc, fail oom, fail problem, state, diverge :=
+  | 0 _ next _ _    -> next
+  | left n next t c -> (
+    let first := flow n next t c;
+    copies (left - 1) n first t c
+  )
+
+// So many times at most, each one inside of the one before.
+let optional :
+  u32 -> u32 -> bool -> u32 -> u32 -> ref tree -> mut draft ->
+    u32 / alloc, fail oom, fail problem, state, diverge :=
+  | 0 _ _ after _ _ _ -> after
+  | left n eager after next t c -> (
+    let body := flow n after t c;
+    let way  := add (either_way eager body next) c;
+    optional (left - 1) n eager way next t c
+  )
+
+let either_way : bool -> u32 -> u32 -> step :=
+  | true body next  -> fork (body, next)
+  | false body next -> fork (next, body)
+
+// What can match the empty text comes once or not at all, and then again. So the ways
+// keep their order where a turn takes nothing.
+let star :
+  u32 -> bool -> u32 -> ref tree -> mut draft ->
+    u32 / alloc, fail oom, fail problem, state, diverge :=
+  | n eager next t c -> match can_be_empty n t with
+    | true  -> (
+      let body := plus n eager next t c;
+      add (either_way eager body next) c
+    )
+    | false -> looped n eager next t c
+
+let plus :
+  u32 -> bool -> u32 -> ref tree -> mut draft ->
+    u32 / alloc, fail oom, fail problem, state, diverge :=
+  | n eager next t c -> (
+    let turn := looped n eager next t c;
+    match step_at turn c with
+      | fork (body, _) when eager -> body
+      | fork (_, body)            -> body
+      | _                         -> turn
+  )
+
+// A fork whose body comes back to it.
+let looped :
+  u32 -> bool -> u32 -> ref tree -> mut draft ->
+    u32 / alloc, fail oom, fail problem, state, diverge :=
+  | n eager next t c -> (
+    let turn := add done c;
+    let body := flow n turn t c;
+    match turn < vector.len c.steps with
+      | true  -> put turn (either_way eager body next) c
+      | false -> ();
+    turn
+  )
+
+let put : u32 -> step -> mut draft -> () / state :=
+  | n x c when n < vector.len c.steps -> (
+    c.steps[n] := x;
+    ()
+  )
+  | _ _ _ -> ()
+
+let step_at : u32 -> ref draft -> step :=
+  | n c when n < vector.len c.steps -> c.steps[n]
+  | _ _ -> done
+
+let can_be_empty : u32 -> ref tree -> bool / diverge :=
+  | n t -> match node_at n t with
+    | nothing             -> true
+    | letters _           -> false
+    | place _             -> true
+    | group (_, a)        -> can_be_empty a t
+    | repeat (_, 0, _, _) -> true
+    | repeat (a, _, _, _) -> can_be_empty a t
+    | both (a, b)   -> (
+      match can_be_empty b t with
+        | true  -> can_be_empty a t
+        | false -> false
+    )
+    | either (a, b) -> (
+      match can_be_empty b t with
+        | true  -> true
+        | false -> can_be_empty a t
+    )
+
+// A class of characters. The ways through their bytes start with the same byte or go on
+// with the same step, and one step takes all first bytes that go on with the same one.
+let characters :
+  u32 -> u32 -> u32 -> ref tree -> mut draft ->
+    u32 / alloc, fail oom, fail problem, state, diverge :=
+  | from to next t c -> (
+    let mark := vector.len c.steps;
+    vector.truncate 0 c.leads;
+    spell from to next mark t c;
+    match gathered 0 none c with
+      | some way -> way
+      | none     -> (
+        let nobody := set_of empty_set c;
+        add (take (nobody, next)) c
+      )
+  )
+
+let spell :
+  u32 -> u32 -> u32 -> u32 -> ref tree -> mut draft ->
+    () / alloc, fail oom, fail problem, state, diverge :=
+  | n stop next mark t c when n < stop ∧ n < vector.len t.ranges -> (
+    let (from := from, to := to) := t.ranges[n];
+    match from < 128 with
+      | true  -> put_lead from (least to 127) next c
+      | false -> ();
+    zone 128     0x7ff    128 0x7ff    1 0xc0 from to next mark c;
+    zone 0x800   0xffff   0   0xffff   2 0xe0 from to next mark c;
+    zone 0x10000 0x10ffff 0   0x13ffff 3 0xf0 from to next mark c;
+    spell (n + 1) stop next mark t c
+  )
+  | _ _ _ _ _ _ -> ()
+
+let put_lead : u32 -> u32 -> u32 -> mut draft -> () / alloc, fail oom, state :=
+  | from to next c -> (
+    match vector.push (lead (from := from, to := to, next := next)) c.leads with
+      | ok _  -> ()
+      | err _ -> fail (oom ())
+  )
+
+// The part of a range whose characters take so many bytes behind the first one. Where it
+// reaches the end of these characters it may go on, since no text has what follows.
+let zone :
+  u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> mut draft ->
+    () / alloc, fail oom, fail problem, state, diverge :=
+  | low high wide_low wide_high size base from to next mark c -> (
+    let first := match low < from with
+      | true  -> from
+      | false -> wide_low;
+    let last := match to < high with
+      | true  -> to
+      | false -> wide_high;
+    match (from ≤ high, low ≤ to) with
+      | (true, true) -> front size base first last next mark c
+      | _            -> ()
+  )
+
+let front :
+  u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> mut draft ->
+    () / alloc, fail oom, fail problem, state, diverge :=
+  | size base from to next mark c -> (
+    let (low, high, inner_from, inner_to, rest) := piece (6 * size) from to;
+    let inner := behind size inner_from inner_to next mark c;
+    put_lead (base + low) (base + high) inner c;
+    match rest with
+      | none            -> ()
+      | some (from, to) -> front size base from to next mark c
+  )
+
+// The first bytes of a part of a range that go on in the same way, the bits behind them
+// from one number to another one, and what is left of the range. So many bits are behind
+// a first byte.
+let piece : u32 -> u32 -> u32 -> (u32, u32, u32, u32, option (u32, u32)) :=
+  | bits from to when bits < 32 -> (
+    let one : u32 := 1;
+    let all  := (one << bits) - 1;
+    let low  := from >> bits;
+    let high := to >> bits;
+    match (from & all, all - (to & all)) with
+      | _ when low = high -> (low, low, from & all, to & all, none)
+      | (0, 0)            -> (low, high, 0, all, none)
+      | (0, _)            -> (high, high, 0, to & all, some (from, (high << bits) - 1))
+      | _                 -> (low, low, from & all, all, some ((low + 1) << bits, to))
+  )
+  | _ _ _ -> (0, 0, 0, 0, none)
+
+// The steps for so many bytes behind the first one.
+let behind :
+  u32 -> u32 -> u32 -> u32 -> u32 -> mut draft ->
+    u32 / alloc, fail oom, fail problem, state, diverge :=
+  | 0 _ _ next _ _ -> next
+  | size from to next mark c -> (
+    let (low, high, inner_from, inner_to, rest) := piece (6 * (size - 1)) from to;
+    let inner := behind (size - 1) inner_from inner_to next mark c;
+    let bytes := set_of (with_bytes (128 + low) (128 + high) empty_set) c;
+    let way   := once bytes inner mark c;
+    match rest with
+      | none -> way
+      | some (from, to) -> (
+        let other := behind size from to next mark c;
+        add (fork (way, other)) c
+      )
+  )
+
+// A step like one that the same class has already is that one.
+let once :
+  u32 -> u32 -> u32 -> mut draft ->
+    u32 / alloc, fail oom, fail problem, state, diverge :=
+  | bytes next n c when n < vector.len c.steps -> (
+    match c.steps[n] with
+      | take (x, y) when (x = bytes) ∧ (y = next) -> n
+      | _                                         -> once bytes next (n + 1) c
+  )
+  | bytes next _ c -> add (take (bytes, next)) c
+
+// The number of a set. Equal sets have one.
+let set_of : set -> mut draft -> u32 / alloc, fail oom, state, diverge :=
+  | s c -> set_from 0 s c
+
+let set_from : u32 -> set -> mut draft -> u32 / alloc, fail oom, state, diverge :=
+  | n s c when n < vector.len c.sets -> (
+    match same s c.sets[n] with
+      | true  -> n
+      | false -> set_from (n + 1) s c
+  )
+  | n s c -> match vector.push s c.sets with
+    | ok _  -> n
+    | err _ -> fail (oom ())
+
+// One step for all first bytes from lead n on that go on in the same way, and so on.
+let gathered :
+  u32 -> option u32 -> mut draft ->
+    option u32 / alloc, fail oom, fail problem, state, diverge :=
+  | n others c when n < vector.len c.leads -> (
+    match c.leads[n].next with
+      | 0xffffffff -> gathered (n + 1) others c
+      | next -> (
+        let all   := joined n next empty_set c;
+        let bytes := set_of all c;
+        let way   := add (take (bytes, next)) c;
+        let more  := before way others c;
+        gathered (n + 1) (some more) c
+      )
+  )
+  | _ others _ -> others
+
+let joined : u32 -> u32 -> set -> mut draft -> set / state, diverge :=
+  | n next s c when n < vector.len c.leads -> (
+    let (from := from, to := to, next := here) := c.leads[n];
+    match here with
+      | _ when here = next -> (
+        c.leads[n].next := 0xffffffff;
+        joined (n + 1) next (with_bytes from to s) c
+      )
+      | _                  -> joined (n + 1) next s c
+  )
+  | _ _ s _ -> s
+
+let env.module := env.std.regex.flow

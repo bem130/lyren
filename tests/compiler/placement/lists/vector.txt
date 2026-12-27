@@ -22,6 +22,7 @@ vector_inner_failure passed
 vector_inner_letters passed in parts
 vector_inner_parts passed in parts
 vector_kept passed
+vector_lent_paused passed
 vector_letters passed
 vector_loop passed
 vector_marks passed
@@ -35,6 +36,7 @@ vector_parts passed
 vector_parts_failing passed
 vector_picked passed
 vector_popped passed
+vector_poured passed
 vector_rows passed in parts
 vector_seen unsupported expression at vector.view
 vector_sole passed
@@ -44,6 +46,7 @@ vector_sum_lent passed in parts
 vector_told passed
 vector_told_ahead passed in parts
 vector_truncated passed in parts
+vector_turned passed
 vector_viewed passed
 vector_wide passed
 vector_words passed

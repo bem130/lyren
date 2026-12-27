@@ -166,7 +166,8 @@ let find_components : bytes -> bytes -> u32 :=
 // The closure of a group's size-change graphs under composition. A loop
 // of calls is the composition of their graphs, see termination.lyr.
 // Charge each meeting, entry and comparison. Exhaustion points at the
-// group's root since no one call is to blame.
+// group's root since no one call is to blame. A group with a failure
+// needs no closure.
 let closure_work_limit := 65536
 
 let closure_cost : bytes -> bytes -> u32 -> bool :=
@@ -175,12 +176,20 @@ let closure_cost : bytes -> bytes -> u32 -> bool :=
     let _     := store_word g 52 taken;
     match true with
       | _ when elaborate_failed e -> false
+      | _ when 0 < load_word g 40 -> false
       | _ when closure_work_limit < taken -> (
-        let _ := exhausted e limit_calls (load_word g 60);
+        let _ := give_up e g (load_word g 60);
         false
       )
       | _                                 -> true
   )
+
+// A group is larger than its graphs can show. Register 60 is zero if no
+// member asks to be total, and such a group just keeps diverge.
+let give_up : bytes -> bytes -> u32 -> u32 :=
+  | e g at -> match load_word g 60 with
+    | 0 -> keep_failure g (declaration_name e (load_word g 32))
+    | _ -> exhausted e limit_calls at
 
 // Return an empty slot or zero on a hit, and the number of comparisons
 // the linear search would make. Only endpoints enter the key because
@@ -207,7 +216,7 @@ let add_graph : bytes -> bytes -> u32 -> u32 :=
     match true with
       | _ when opposite (closure_cost e g cost) -> 0
       | _ when slot = 0 -> 0
-      | _ when graph = group_graph_limit -> exhausted e limit_calls at
+      | _ when graph = group_graph_limit -> give_up e g at
       | _ -> (
         let _ := store_word g slot ((root + 1) * 65536 + graph);
         store_word g 44 (graph + 1)
@@ -271,7 +280,7 @@ let compose : bytes -> bytes -> u32 -> u32 -> u32 :=
 
 let compose_into_group : bytes -> bytes -> u32 -> u32 -> u32 :=
   | e g a c -> match graph_count g = group_graph_limit with
-      | true  -> exhausted e limit_calls (load_word g 60)
+      | true  -> give_up e g (load_word g 60)
       | false -> (
         let _ := compose e g a c;
         add_graph e g (load_word g 60)

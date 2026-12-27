@@ -131,12 +131,16 @@ value ()
 $ exec owned.lyr
 came: Mio 4 Ada 2 Leo 9 Eve 7 Ada 5 Kim 1
 sorted: Ada 2 Ada 5 Eve 7 Kim 1 Leo 9 Mio 4
+two more: Ada 2 Bob 3 Ada 5 Eve 7 Kim 1 Leo 9 Mio 4 Zoe 8
+stayed: Ada 2 Bob 3 Ada 5 Eve 7 Kim 1
+went: Leo 9 Mio 4 Zoe 8
+back without Bob: Ada 2 Ada 5 Eve 7 Kim 1 Leo 9 Mio 4 Zoe 8
 Eve left
-without the third: Ada 2 Ada 5 Kim 1 Leo 9 Mio 4
+without the third: Ada 2 Ada 5 Kim 1 Leo 9 Mio 4 Zoe 8
 Ada left
-the last one took the place: Mio 4 Ada 5 Kim 1 Leo 9
-low seats: Mio 4 Ada 5 Kim 1
-one: Mio 4
+the last one took the place: Zoe 8 Ada 5 Kim 1 Leo 9 Mio 4
+low seats: Ada 5 Kim 1 Mio 4
+one: Ada 5
 nobody left
 empty:
 value ()
@@ -144,12 +148,16 @@ value ()
 $ exec --native owned.lyr
 came: Mio 4 Ada 2 Leo 9 Eve 7 Ada 5 Kim 1
 sorted: Ada 2 Ada 5 Eve 7 Kim 1 Leo 9 Mio 4
+two more: Ada 2 Bob 3 Ada 5 Eve 7 Kim 1 Leo 9 Mio 4 Zoe 8
+stayed: Ada 2 Bob 3 Ada 5 Eve 7 Kim 1
+went: Leo 9 Mio 4 Zoe 8
+back without Bob: Ada 2 Ada 5 Eve 7 Kim 1 Leo 9 Mio 4 Zoe 8
 Eve left
-without the third: Ada 2 Ada 5 Kim 1 Leo 9 Mio 4
+without the third: Ada 2 Ada 5 Kim 1 Leo 9 Mio 4 Zoe 8
 Ada left
-the last one took the place: Mio 4 Ada 5 Kim 1 Leo 9
-low seats: Mio 4 Ada 5 Kim 1
-one: Mio 4
+the last one took the place: Zoe 8 Ada 5 Kim 1 Leo 9 Mio 4
+low seats: Ada 5 Kim 1 Mio 4
+one: Ada 5
 nobody left
 empty:
 value ()
@@ -175,6 +183,13 @@ value ()
 [0]
 $ exec --native laws.lyr
 0 of 656 laws are broken
+value ()
+[0]
+$ exec --native moves.lyr
+0 of 2450 laws are broken
+24 refused: 7 24
+3 went: 10 21
+7 came back: 16
 value ()
 [0]
 $ exec --native steps.lyr

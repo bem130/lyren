@@ -396,7 +396,7 @@ let keeps_owner : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
     | _ when opposite (lends_made g floor entry) -> 0
     | _                                          -> lacking g lacking_expression at
 
-// The records that stand for an element during a call are gone after it, too.
+// The record that stands for an element during a call is gone after it, too.
 let gives_loan : u32 -> bool :=
   | ty -> match is_storage ty with
     | true  -> true
@@ -460,7 +460,7 @@ let keep_lent : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
         | 20  -> unwind_mutex
         | 21  -> unwind_guard
         | _ when shows_product action -> lent_owner action
-        | _ when waits_element action -> action - 3
+        | _ when waits_element action -> action - 2
         | _ when shows_part action    -> action
         | _ when holds_part action    -> action - action % 2
         | _                           -> 0;

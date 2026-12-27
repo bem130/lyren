@@ -562,3 +562,41 @@ the median:
 What is left stands in the words. One has five letters on the average, so no eight bytes
 help, and each goes through a call for its first letter, one for its end, one for the part
 of the vector and one that sees that it is UTF-8. Rust asks the last of a whole line.
+
+## Searches with an expression — 2026-12-27
+
+[`finds`](std/README.md) writes a log of 7 million bytes and searches it with four
+expressions of [`env.std.regex`](../../lyren/std/next/regex.md). Three of them have 100,000
+matches or a part of that, one has none, and the dates come in another order in a new text.
+Linux x86-64, the machine of the [library probe](std/README.md), the lowest of 9 runs in
+turn and in brackets the median:
+
+| | `finds` (ms) |
+| --- | ---: |
+| The library as first written | 433 |
+| With known starts, and groups that take the only way at once | 270 (272) |
+| With elements lent where they lie | 225 (226) |
+| With a turn of its own for a state that leads to itself | 200 (203) |
+| Go, `regexp` | 1,604 (1,728) |
+| MoonBit, `Regex` | 198 (206) |
+
+1. **Starts and groups.** Each match cost 1.3 µs beside its bytes. The machines made the
+   state that they start with anew and then looked for it in the table. Now the table has
+   those behind its first row. The groups of `(\d{4})-(\d\d)-(\d\d)` have one way only, so
+   no machine has to come back from the end for them.
+2. **Elements that stay.** A `regex` holds its parts in a vector of one element, and a call
+   that takes `mut x.inside[0]` got a copy of its 21 words and gave them back. The
+   [generator](../../lyren/generate/arrays.md) lends the places of the words in the block
+   now. Such a call can also be the last one of a function, and a callee that pauses is no
+   longer refused. The program is 11 KB smaller.
+3. **A state that stays.** Between two matches the machine is in one state for nearly each
+   byte. An arm for that saves the way through a variable.
+
+Writing the log takes 39 ms of these 200. What is left in each byte is one load for its
+class, one for the next state and the checks of both.
+
+The module also found faults that no program had shown before. A group of functions that
+nobody asks to be [total](../../lyren/elaborate/recursion.md) was refused where the search for
+a proof took too long, and keeps `diverge` now. `[]` where a slice is expected kept the checker
+busy without end. A [long unit](../../lyren/build/next.md#modules-and-files) leaves out more of
+what it does not need, since a program with this module and one for files had too many nodes.

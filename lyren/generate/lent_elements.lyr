@@ -1,43 +1,35 @@
-// xs[i] and a field xs[i].y of it as the argument of a mut input. The place that such
-// an input takes has a record for each word in the table of the cells, see places.lyr,
-// and an element lies in a block. So the words of the part go to records for the call.
-// After the call, and also where it fails, the block gets what the records hold, and
-// these go back. Nothing else uses the part meanwhile, which the checker proves, so
-// nobody sees the difference. Other fields of the element may be lent at the same time.
-// An element of a vector lies in its buffer, or in a block of its own where it owns
-// something. The checker lets nothing push, pop or replace it meanwhile, so both stay
-// where they are. An owner is a word like any other here: the element has it before and
-// after the call, and a callee that replaces it has dropped the old one.
+// xs[i] and a field xs[i].y of it as the argument of a mut input. Such an input takes a
+// place for each word, see places.lyr. An element lies in a block, in the buffer of a
+// vector, or in a block of its own where it owns something. The checker lets nothing
+// push, pop or replace it meanwhile, so all of them stay where they are. The callee gets
+// the places of the words there, see bind_inside, and nothing has to go back after the
+// call. An owner is a word like any other here: the element has it before and after the
+// call, and a callee that replaces it has dropped the old one. Other fields of the
+// element may be lent at the same time.
 //
-// The entry on the unwind stack has the number of the first record as its operand. The
-// two variables after the records are the block and the place of the first word in it.
-// An action has six codes for each count of words. The first three tell how many bytes
-// a word takes, and the others stand for the entry while the call waits for its other
-// arguments. An element has up to row_words words, and no other action lies between.
+// An element of one or two bytes goes to a record in the table of the cells for the call.
+// After the call, and also where it fails, the block gets what the record holds, and that
+// goes back. Nothing else uses the element meanwhile, which the checker proves, so nobody
+// sees the difference.
+//
+// The entry on the unwind stack has the number of the record as its operand. The two
+// variables after the record are the block and the place of the element in it. An action
+// tells how many bytes the element takes, and two more stand for the entry while the call
+// waits for its other arguments.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
 
 let unwind_element := 32768
 
-let element_codes  := 6
-
 let gives_element : u32 -> bool :=
-  | action -> action - unwind_element < row_words * element_codes
+  | action -> action - unwind_element < 4
 
 let waits_element : u32 -> bool :=
-  | action -> match gives_element action with
-    | true  -> 2 < (action - unwind_element) % element_codes
-    | false -> false
+  | action -> action - unwind_element - 2 < 2
 
-let given_words : u32 -> u32 :=
-  | action -> (action - unwind_element) / element_codes + 1
-
-let waiting_element : bytes -> u32 -> u32 -> u32 :=
-  | g element words -> (
-    let codes := (words - 1) * element_codes;
-    unwind_element + codes + 3 + packed_bytes g element
-  )
+let waiting_element : bytes -> u32 -> u32 :=
+  | g element -> unwind_element + 1 + packed_bytes g element
 
 let borrows_element : bytes -> u32 -> u32 -> u32 -> bool :=
   | b argument expected early -> (
@@ -160,6 +152,7 @@ let held_element : bytes -> bytes -> u32 -> u32 :=
 let pass_element : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> bool -> u32 -> u32 :=
   | g b row pattern argument expected named at -> (
     let (action, record) := copy_element g b argument expected named;
+    let _     := note_effect g;
     let taken := match generation_failed g with
       | true  -> 0
       | false -> fit_argument g b row pattern argument expected expected;
@@ -318,6 +311,16 @@ let name_element : bytes -> bytes -> u32 -> (u32, u32) :=
       | _ -> not_lowered g (node_start b node)
   )
 
+// Whether the callee gets the places of the words where they lie. A call that gives the
+// loan back has to. Any other one gets records for an element of less than a word, whose
+// places take longer to use, and for the arrays of a flat one, which have no blocks.
+let lends_words : bytes -> u32 -> u32 -> bool -> bool -> bool :=
+  | g element ty flat named -> match true with
+    | _ when named -> true
+    | _ when opposite (packed_bytes g element = 0) -> false
+    | _ when flat -> opposite (lies_flat g ty)
+    | _           -> true
+
 let copy_element : bytes -> bytes -> u32 -> u32 -> bool -> (u32, u32) :=
   | g b argument expected named -> (
     let node    := rooted b argument;
@@ -357,7 +360,7 @@ let copy_element : bytes -> bytes -> u32 -> u32 -> bool -> (u32, u32) :=
         failed_pair (refuse g violated_type at)
       | _ when keeps_blocks g ty flat named -> failed_pair
         (lacking g lacking_expression at)
-      | _ when named -> (
+      | _ when lends_words g element ty flat named -> (
         let first := load_word g 36 + 1;
         let _     := note_cell_use g uses_read;
         let _     := note_cell_use g uses_inner;
@@ -372,7 +375,6 @@ let copy_element : bytes -> bytes -> u32 -> u32 -> bool -> (u32, u32) :=
         let value := match flat with
           | true  -> read_part  g b (block, start, place) element before  count at
           | false -> read_plain g b (block, start, place) element skipped count at;
-        let _      := note_effect g;
         let _      := note_cell_use g uses_read;
         let record := new_records g b value (words_of ty) at;
         let _      := emit_binding g (fresh_variable g at);
@@ -387,32 +389,21 @@ let copy_element : bytes -> bytes -> u32 -> u32 -> bool -> (u32, u32) :=
           | false -> false;
         match own with
           | true  -> (held_part_base + product_place ty * 2 + 1, record)
-          | false -> (waiting_element g element (words_of ty), record)
+          | false -> (waiting_element g element, record)
       )
   )
 
-// The block gets the words of the records, which then go back.
+// The block gets what the record holds, which then goes back.
 let emit_element_return : bytes -> u32 -> u32 -> u32 :=
   | g action record -> (
-    let words := given_words action;
-    let _     := give_words g ((action - unwind_element) % 3) record words 0;
-    emit_place_drop g record words
+    let _ := match action = unwind_element with
+      | true  -> emit_text g "octet_put m "
+      | false -> emit_text g "half_put m ";
+    let _ := emit_variable g (record + 1);
+    let _ := emit_text g " (";
+    let _ := emit_variable g (record + 2);
+    let _ := emit_text     g ") (cell_read m ";
+    let _ := emit_variable g record;
+    let _ := emit_text     g ") + ";
+    emit_place_drop g record 1
   )
-
-let give_words : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | g kind record words i -> match i = words with
-    | true  -> 0
-    | false -> (
-      let _ := match kind with
-        | 0 -> emit_text g "block_put m "
-        | 1 -> emit_text g "octet_put m "
-        | _ -> emit_text g "half_put m ";
-      let _ := emit_variable g (record + words);
-      let _ := emit_text g " (";
-      let _ := emit_variable g (record + words + 1);
-      let _ := emit_offset g " + " i;
-      let _ := emit_text g ") (cell_read m ";
-      let _ := emit_variable g (record + i);
-      let _ := emit_text g ") + ";
-      give_words g kind record words (i + 1)
-    )

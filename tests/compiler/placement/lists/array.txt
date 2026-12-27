@@ -4,6 +4,7 @@ array_bounds passed
 array_box_cancel passed
 array_box_exchange passed in parts
 array_box_failure passed
+array_box_lent passed
 array_box_option passed
 array_box_tail passed
 array_box_temporary passed

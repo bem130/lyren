@@ -1,0 +1,99 @@
+// Providers with little storage. A search that one of them refuses fails with oom, and the
+// expression goes on to answer what it can and never says anything wrong. A line has the
+// texts without an answer in two rounds over forty texts, and the wrong answers.
+let env.core.arith.(rem)
+let env.core.array.(slice)
+let env.core.effect.(attempt, diverge, fail, log, state)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, arena, mut, provider)
+let env.core.num.(u32, u64)
+let env.core.option.(none, some)
+let env.core.result.(err, ok)
+let env.core.text.(str, string)
+let env.std.regex
+let env.std.regex.(hit, regex)
+let env.std.text.builder
+let env.std.text.builder.(builder)
+
+let r  := arena 4000000
+
+let r1 := arena 1000
+
+let r2 := arena 2600
+
+let r3 := arena 2700
+
+let r4 := arena 2900
+
+let r5 := arena 3200
+
+let r6 := arena 3500
+
+let r7 := arena 20000
+
+let main :=
+  | () -> (
+    tried r1;
+    tried r2;
+    tried r3;
+    tried r4;
+    tried r5;
+    tried r6;
+    tried r7
+  )
+
+let form := "(a|b)+?(?:(ab)|ba){2}c?\\b"
+
+let tried : provider -> () / alloc, fail oom, log, state, diverge :=
+  | p -> match with (attempt regex.problem) (compared p) with
+    | ok line -> log line
+    | err why -> log (regex.message why)
+
+let compared :
+  provider -> string / alloc, fail oom, fail regex.problem, log, state, diverge :=
+  | p -> match with (attempt oom) (with_problem p) with
+    | err _   -> "the expression does not fit"
+    | ok made -> (
+      let x     := mut made;
+      let whole := mut (regex.parse_in r form);
+      let (first, wrong) := round 40 0 0 x whole;
+      let (then, worse) := round 40 0 0 x whole;
+      "refused ${first}, then ${then}, wrong ${wrong + worse}"
+    )
+
+let with_problem :
+  provider -> regex / alloc, fail oom, fail regex.problem, state, diverge :=
+  | p -> regex.parse_in p form
+
+let round :
+  u32 -> u32 -> u32 -> mut regex -> mut regex ->
+    (u32, u32) / alloc, fail oom, state, diverge :=
+  | 0 refused wrong _ _     -> (refused, wrong)
+  | n refused wrong x whole -> (
+    let page := mut (builder.empty_in r);
+    letters 12 (n * 7919) page;
+    let text := builder.view page;
+    let want := places_in text whole;
+    match with (attempt oom) (places_in text x) with
+      | err _ -> round (n - 1) (refused + 1) wrong x whole
+      | ok found when found = want -> round (n - 1) refused wrong x whole
+      | ok _ -> round (n - 1) refused (wrong + 1) x whole
+  )
+
+let letters : u32 -> u32 -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | 0 _ _ -> ()
+  | n seed page -> (
+    builder.add_char (0x61 + rem (seed >> 12) 3) page;
+    letters (n - 1) (seed * 1664525 + 1013904223) page
+  )
+
+// A number for the places of the first match and its groups.
+let places_in : str -> mut regex -> u64 / alloc, fail oom, state, diverge :=
+  | text x -> match regex.first text x with
+    | none       -> 0
+    | some found -> joined 0 7 (regex.groups_of found text x)
+
+let joined : u32 -> u64 -> slice u32 -> u64 / diverge :=
+  | n h places when n < slice.len places ->
+    joined (n + 1) (h * 1099511628211 + u64 places[n]) places
+  | _ h _ -> h

@@ -127,12 +127,17 @@ let arrow_with_row : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
     made
   )
 
-// The last alternative is checked, so the rows have all their effects.
+// The last alternative is checked, so the rows have all their effects. Without any, as in
+// [], the unknown stays one. It must not come to stand for itself, since resolve would
+// not end.
 let close_joined : bytes -> u32 -> u32 -> u32 :=
-  | e unknown at -> match true with
-    | _ when unknown = 0        -> 0
-    | _ when elaborate_failed e -> 0
-    | _ -> store_word e (unknown + 4) (closed_rows e (resolve e unknown) at)
+  | e unknown at -> (
+    let found := resolve e unknown;
+    match true with
+      | _ when found = unknown    -> 0
+      | _ when elaborate_failed e -> 0
+      | _                         -> store_word e (unknown + 4) (closed_rows e found at)
+  )
 
 // The type with the effects found so far in place of each such letter. An unknown in a
 // later alternative, as in that of a local, takes this one: its values go where the

@@ -214,12 +214,12 @@ to the executable modules remains a separate refinement obligation.
 
 ## Items in place
 
-These operations of `env.std.vector` change the items of a vector, and only `grow` asks for
-storage. `xs` is the row of items, `xs ++ ys` one row behind the other, o an order and f a
+These operations of `env.std.vector` change the items of a vector, and only `grow`,
+`insert`, `split_off` and `extend` ask for storage. `xs` is the row of items, `xs ++ ys` one row behind the other, o an order and f a
 test. The items that `retain` leaves out are dropped, and every other one is still there
 once. `chunks n xs` and `runs s xs` are the slices that `look_chunks n` and `look_runs s`
 give, one behind the other, `join` puts the items of such a row into one, and g is a
-function of a place.
+function of a place. A law with an arrow says what two vectors hold after the call.
 
 ```text
 reverse (reverse xs) = xs
@@ -236,16 +236,25 @@ each slice of chunks n xs has n items, and the last one 1 to n
 join (runs s xs) = xs
 two neighbors of xs are in one slice of runs s xs if s holds for them, and in two otherwise
 grow n g xs = xs ++ [g (len xs), g (len xs + 1), ...] with n items behind xs
+insert (len xs) x (xs ++ ys) = xs ++ [x] ++ ys
+insert n x xs = xs ++ [x], if n is larger than len xs
+remove (len xs) (xs ++ [x] ++ ys) = xs ++ ys, and it gives some x
+split_off (len xs) (xs ++ ys) zs -> xs and zs ++ ys
+split_off n xs zs -> xs and zs, if n is larger than len xs
+extend xs zs -> [] and zs ++ xs
 ```
 
-A place that the vector does not have changes nothing. An order that contradicts itself
-gives some permutation, and the call still ends.
+Any other place that the vector does not have changes nothing. An order that contradicts
+itself gives some permutation, and the call still ends.
 
 A `grow` that is refused storage for one of its items, or whose g fails, ends with that
-failure. After a refusal the vector is xs again.
+failure. After a refusal the vector is xs again. An `insert` that is refused storage gives
+x back, a `split_off` or an `extend` fails, and each vector is what it was.
 
 A [program](../../../tests/next/vectors/laws.lyr) runs these laws on each length up to 40,
-and [another one](../../../tests/next/vectors/parts.lyr) those of slices and of `grow`.
+[another one](../../../tests/next/vectors/parts.lyr) those of slices and of `grow`, and
+[a third one](../../../tests/next/vectors/moves.lyr) those of `insert` and what stands below
+it at each place of each length up to 24.
 None of them has a proof yet.
 
 ## Maps in place
@@ -396,6 +405,37 @@ A [program](../../../tests/next/scan/laws.lyr) runs these laws on each text of u
 letters from a set of four, in pieces of one to three bytes. Two others show the
 [errors](../../../tests/next/scan/steps.lyr) and the
 [bytes that are no text](../../../tests/next/scan/files.lyr). None of them has a proof yet.
+
+## Searches with an expression
+
+`env.std.regex` finds the matches of an expression in a text t. a and b are expressions,
+`a|b`, `ab`, `a*` and the like the ones whose parts they are, each within `(?:` and `)`.
+s is an offset in t at which a character starts, or its end, and `behind h` where the search
+goes on after a hit h: its end, or one character on if h is empty.
+
+```text
+here s t x = the match of x that starts at s, or none
+next s t x = the first of here s t x, here s' t x, ... for the offsets from s on, or none
+first t x = next 0 t x
+after h t x = next (behind h) t x, but not an empty one at the end of h
+occurs t x = whether first t x is some
+here s t (a|b) = here s t a, or here s t b if that is none
+whole t (a|b) = whole t a or whole t b
+whole t a = occurs t (\Aa\z)
+a+ finds what aa* does, a? what a| does, a?? what |a does, and a{2} what aa does
+first t (escape u) = the first place of the text u in t
+fold f z t x visits first t x, then after h t x for each h before, until that is none
+split f z t x visits the parts between those, but for empty ones at the start and the end of t
+replace "$0" t x = t, and replace u t x = the same parts with u between them, if u has no $
+group 0 (groups_of h t x) = h
+```
+
+An offset at which no character starts counts as the next one that does. Where two ways
+lead to a match at the same place the first one wins, which `here` of `a|b` says. Go
+[finds the same](../../std/next/regex.md#how-it-is-tested).
+
+A [program](../../../tests/next/regex/laws.lyr) runs these laws for each two of thirteen
+expressions and four texts. None of them has a proof yet.
 
 ## Texts in place
 

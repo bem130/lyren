@@ -1,0 +1,191 @@
+// env.std.regex.groups: what the groups of a match have found, see regex.md.
+//
+// The machine that goes backward leaves its states behind. They say at each place which
+// steps lead to the end of the match, so one walk forward can take the first way of all
+// and never comes back over a byte.
+let env.core.array.(slice, vector)
+let env.core.bool.(bool, decide_bool, false, true)
+let env.core.effect.(diverge, fail, state)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, mut, provider, ref)
+let env.core.num.(u32)
+let env.core.option.(none, some)
+let env.core.text.(bytes)
+let env.std.regex.code.(accepts, class_of, code, fork, note, pass, step_at, take)
+let env.std.regex.states
+let env.std.regex.states.(
+  begin_back, class_before, finished, has_step, holds, is_new, kind_at, kind_before,
+  machine, matched, nowhere, push, settle, step_back, tick
+)
+let env.std.vector
+
+// trail has the states from the end of the match to its start. notes are the starts and
+// ends that the way has passed at a place.
+let {pub} walk := (
+  trail : vector u32,
+  notes : vector u32
+)
+
+let {pub} walk_in : provider -> walk :=
+  | p -> walk (trail := vector.empty_in p (), notes := vector.empty_in p ())
+
+// Put the starts and ends of so many groups of the match between two offsets into
+// places. A group that took no part has nowhere for both, and so has every group if no
+// match is there.
+let {pub} fill :
+  u32 -> u32 -> u32 -> bytes -> mut machine -> mut walk -> mut (vector u32) ->
+    () / alloc, fail oom, state, diverge :=
+  | count from to data m w places -> (
+    clear count places;
+    keep 0 from places;
+    keep 1 to   places;
+    let (n, at) := only_way m.code.entry from to data m.code places;
+    let all := match step_at n m.code with
+      | fork _ -> choose n at to data m w places
+      | _      -> decide_bool ((n = 0) ∧ (at = to));
+    match all with
+      | true  -> ()
+      | false -> clear count places
+  )
+
+let clear : u32 -> mut (vector u32) -> () / alloc, fail oom, state, diverge :=
+  | count places -> (
+    vector.truncate 0 places;
+    vector.grow (2 * count) (| (_ : u32) -> nowhere) places
+  )
+
+// Go on from a step up to the end of the match or to the first fork: that step and its
+// offset. Where a byte or an edge does not fit it is a step that takes a byte.
+let only_way :
+  u32 -> u32 -> u32 -> bytes -> ref code -> mut (vector u32) ->
+    (u32, u32) / state, diverge :=
+  | n at to data c places -> match step_at n c with
+    | take (bytes, next) when at < to ∧ takes bytes at data c ->
+      only_way next (at + 1) to data c places
+    | note (slot, next) -> (
+      keep slot at places;
+      only_way next at to data c places
+    )
+    | pass (edge, next) -> (
+      match holds edge (kind_before at data c, kind_at at data c) with
+        | true  -> only_way next at to data c places
+        | false -> (n, nowhere)
+    )
+    | _                 -> (n, at)
+
+let takes : u32 -> u32 -> bytes -> ref code -> bool :=
+  | bytes at data c when at < slice.len data -> accepts bytes (class_of data[at] c) c
+  | _ _ _ _ -> false
+
+// Go on from a fork. The machine that comes back from the end of the match tells which
+// way leads there. The answer is whether one does.
+let choose :
+  u32 -> u32 -> u32 -> bytes -> mut machine -> mut walk -> mut (vector u32) ->
+    bool / alloc, fail oom, state, diverge :=
+  | n at to data m w places -> (
+    vector.truncate 0 w.trail;
+    let end := begin_back to data m;
+    push end w.trail;
+    let all := match leave at to end data m w with
+      | true  -> follow n at to data m w places
+      | false -> false;
+    settle m;
+    all
+  )
+
+// Whether the machine comes from the end back to an offset.
+let leave :
+  u32 -> u32 -> u32 -> bytes -> mut machine -> mut walk ->
+    bool / alloc, fail oom, state, diverge :=
+  | from at here data m w when from < at -> (
+    let class := class_before at data m.code;
+    match step_back false here class m with
+      | next when next < matched  -> (
+        push next w.trail;
+        leave from (at - 1) next data m w
+      )
+      | next when next < finished -> (
+        push (next - matched) w.trail;
+        leave from (at - 1) (next - matched) data m w
+      )
+      | _                         -> false
+  )
+  | _ _ _ _ _ _ -> true
+
+let follow :
+  u32 -> u32 -> u32 -> bytes -> mut machine -> mut walk -> mut (vector u32) ->
+    bool / alloc, fail oom, state, diverge :=
+  | n at to data m w places -> (
+    let sides := (kind_before at data m.code, kind_at at data m.code);
+    let here  := match to - at with
+      | back when back < vector.len w.trail -> w.trail[back]
+      | _                                   -> 0;
+    tick m;
+    vector.truncate 0 m.todo;
+    vector.truncate 0 w.notes;
+    let stop := seek n sides here m w;
+    keep_notes 0 at w.notes places;
+    match step_at stop m.code with
+      | take (_, next) when at < to -> (
+        let (n, at) := only_way next (at + 1) to data m.code places;
+        match step_at n m.code with
+          | fork _ -> follow n at to data m w places
+          | _      -> decide_bool ((n = 0) ∧ (at = to))
+      )
+      | _                           -> decide_bool ((stop = 0) ∧ (at = to))
+  )
+
+// The step at which the first way from here waits for the next byte, 0 at the end, or
+// nowhere if there is no way. todo has the second way of each fork and how many notes
+// there were in front of it.
+let seek :
+  u32 -> (u32, u32) -> u32 -> mut machine -> mut walk ->
+    u32 / alloc, fail oom, state, diverge :=
+  | n sides here m w -> match is_new n m with
+    | false -> other_way sides here m w
+    | true  -> match step_at n m.code with
+      | fork (first, second) -> (
+        push second m.todo;
+        push (vector.len w.notes) m.todo;
+        seek first sides here m w
+      )
+      | note (slot, next)    -> (
+        push slot w.notes;
+        seek next sides here m w
+      )
+      | pass (edge, next)    -> (
+        match holds edge sides with
+          | true  -> seek next sides here m w
+          | false -> other_way sides here m w
+      )
+      | _ -> match has_step here n m with
+        | true  -> n
+        | false -> other_way sides here m w
+
+let other_way :
+  (u32, u32) -> u32 -> mut machine -> mut walk ->
+    u32 / alloc, fail oom, state, diverge :=
+  | sides here m w -> match (vector.pop m.todo, vector.pop m.todo) with
+    | (some notes, some n) -> (
+      vector.truncate notes w.notes;
+      seek n sides here m w
+    )
+    | _                    -> nowhere
+
+let keep_notes :
+  u32 -> u32 -> ref (vector u32) -> mut (vector u32) -> () / state, diverge :=
+  | n at notes places when n < vector.len notes -> (
+    let slot := notes[n];
+    keep slot at places;
+    keep_notes (n + 1) at notes places
+  )
+  | _ _ _ _ -> ()
+
+let keep : u32 -> u32 -> mut (vector u32) -> () / state :=
+  | slot at places when slot < vector.len places -> (
+    places[slot] := at;
+    ()
+  )
+  | _ _ _ -> ()
+
+let env.module := env.std.regex.groups

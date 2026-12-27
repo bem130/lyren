@@ -1,0 +1,90 @@
+// What the functions answer to an offset, a hit, a number or a name that fits nothing, and
+// what escape makes of every sign.
+let env.core.bool.(false)
+let env.core.effect.(diverge, fail, log, state)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, arena, mut, ref)
+let env.core.num.(u32)
+let env.core.option.(none, option, some)
+let env.core.text.(str, string)
+let env.std.regex
+let env.std.regex.(hit, regex)
+let env.std.text.builder
+let env.std.text.builder.(builder)
+
+let r := arena 4000000
+
+let main :=
+  | () -> (
+    let x := mut (regex.parse_in r "(?<one>a)(b)?|(é)|$");
+    offsets 0 "aé" x;
+    places "all"       (0, 2) x;
+    places "no way"    (1, 3) x;
+    places "too short" (0, 0) x;
+    places "too long"  (0, 3) x;
+    places "behind the end" (3, 9) x;
+    places "upside down"    (3, 0) x;
+    names "one" x;
+    names "two" x;
+    names ""    x;
+    log "groups ${regex.count x}";
+    log "part ${regex.part (hit (from := 1, to := 9)) "abc"}.";
+    in_place "$0 $1 $2 $4 $12 $99999999999" x;
+    in_place "$<one> $<two> $<one $x $<>. $$1 $" x;
+    log "signs that escape changes the meaning of: ${signs 33 ""}"
+  )
+
+let offsets : u32 -> str -> mut regex -> () / alloc, fail oom, log, state, diverge :=
+  | at text x when at < 6 -> (
+    log "from ${at}: ${told (regex.next at text x)}, at ${told (regex.here at text x)}";
+    offsets (at + 1) text x
+  )
+  | _ _ _ -> ()
+
+let told : option hit -> string :=
+  | none -> "none"
+  | some (from := from, to := to) -> "${from}-${to}"
+
+let places :
+  str -> (u32, u32) -> mut regex -> () / alloc, fail oom, log, state, diverge :=
+  | what (from, to) x -> (
+    let found := regex.groups_of (hit (from := from, to := to)) "abc" x;
+    let first := told (regex.group 0 found);
+    let one   := told (regex.group 1 found);
+    let two   := told (regex.group 2 found);
+    let last  := told (regex.group 4 found);
+    log "${what}: ${first}, ${one}, ${two}, ${last}"
+  )
+
+let names : str -> ref regex -> () / log, diverge :=
+  | name x -> match regex.number_of name x with
+    | some n -> log "group ${name} is ${n}"
+    | none   -> log "no group [${name}]"
+
+let in_place : str -> mut regex -> () / alloc, fail oom, log, state, diverge :=
+  | form x -> (
+    let page := mut (builder.empty_in r);
+    regex.replace form "-ab" x page;
+    log "${form} gives [${builder.view page}]"
+  )
+
+// The signs from one on that have to stand behind a \, and those whose escaped form finds
+// something else.
+let signs :
+  u32 -> str -> string / alloc, fail oom, fail regex.problem, state, diverge :=
+  | 127 so_far  -> "${so_far}"
+  | sign so_far -> (
+    let one := mut (builder.empty_in r);
+    builder.add_char sign one;
+    let text := builder.view one;
+    let page := mut (builder.empty_in r);
+    regex.escape text page;
+    let form := builder.view page;
+    let x    := mut (regex.parse_in r form);
+    let is   := regex.whole text x;
+    let more := match (is, str.len form) with
+      | (false, _) -> "${so_far} wrong"
+      | (_, 1)     -> "${so_far}"
+      | _          -> "${so_far}${text}";
+    signs (sign + 1) (string.view more)
+  )

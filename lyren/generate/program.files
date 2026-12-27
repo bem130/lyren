@@ -23,5 +23,6 @@ lyren/generate/runtime_integers.lyr
 lyren/generate/runtime_quotients.lyr
 lyren/generate/runtime_elements.lyr
 lyren/generate/runtime_vectors.lyr
+lyren/generate/runtime_turns.lyr
 lyren/generate/runtime_counts.lyr
 lyren/generate/runtime_utf8.lyr

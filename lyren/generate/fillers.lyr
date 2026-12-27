@@ -1,0 +1,323 @@
+// The declarations that write a whole input, or hand one on to what may. An input of such
+// a declaration is a place of its caller, see places.lyr, and any other one the slot that
+// its owner names. A program without any keeps every vector and box in its slot.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+
+// Whether the declaration around an offset writes a whole input, as | b ->
+// (b := box 8;) does, or hands an input on to what may. An input mut (box u32) of it is
+// then a place, and that of any other one is the slot, which a field of a sum has too.
+let writes_input : bytes -> bytes -> u32 -> bool :=
+  | g b at -> match names_writers g b with
+    | false -> false
+    | true  -> (
+      let _ := find_fillers g b;
+      is_filler g (row_of_declaration g b (nodes_at b at))
+    )
+
+// Whether some declaration of the unit writes a whole input.
+let has_fillers : bytes -> bytes -> bool :=
+  | g b -> (
+    let _ := find_fillers g b;
+    1 < load_word g generate_filler_base
+  )
+
+// The row of a declaration in the table of the unit, plus one, or zero for one that
+// main does not need.
+let row_of_declaration : bytes -> bytes -> u32 -> u32 :=
+  | g b declaration -> match declaration with
+    | 0 -> 0
+    | _ -> find_declared g b (bound_name b declaration)
+
+// What a declaration may do with an input, by whether mut stands in it at all.
+let writes_none  := 0
+
+let writes_maybe := 1
+
+let writes_whole := 2
+
+let filler_place : u32 -> u32 :=
+  | row -> generate_filler_base + row * 4
+
+// Whether the declaration of a row is among the found ones.
+let is_filler : bytes -> u32 -> bool :=
+  | g row -> match row with
+    | 0 -> false
+    | _ -> load_word g (filler_place row) = writes_whole
+
+// The declarations for which writes_input holds. Their number plus one lies at
+// generate_filler_base, then a word for each row. Those that say so themselves are found
+// once. Then each round finds what leads to any found before, until it finds none.
+let find_fillers : bytes -> bytes -> u32 :=
+  | g b -> match load_word g generate_filler_base with
+    | 0 -> (
+      let rows := declared_count g;
+      let _    := clear_registers g (filler_place 1) (filler_place (rows + 1));
+      let _    := store_word g generate_filler_base 1;
+      let _    := note_writers g b syntax_node_base false;
+      let _    := add_filling g b (first_declaration b);
+      spread_fillers g b
+    )
+    | _ -> 0
+
+// The parser puts the nodes of a declaration in front of it, and what the checker adds
+// comes behind the root.
+let note_writers : bytes -> bytes -> u32 -> bool -> u32 :=
+  | g b node seen -> match true with
+    | _ when opposite (node < load_word b 20)    -> 0
+    | _ when node_kind b node = tree_declaration -> (
+      let _ := match seen with
+        | true  -> note_writer g b node
+        | false -> 0;
+      note_writers g b (node + 20) false
+    )
+    | _ when opposite (prelude_code b node = word_mut) ->
+      note_writers g b (node + 20) seen
+    | _ when load_word b 52 < node -> (
+      let _ := note_writer g b (nodes_at b (node_start b node));
+      note_writers g b (node + 20) seen
+    )
+    | _                            -> note_writers g b (node + 20) true
+
+let note_writer : bytes -> bytes -> u32 -> u32 :=
+  | g b declaration -> (
+    let row := row_of_declaration g b declaration;
+    match row with
+      | 0 -> 0
+      | _ -> store_word g (filler_place row) writes_maybe
+  )
+
+// Functions that stand somewhere as values wait until nothing else is found, since what
+// takes them decides.
+let spread_fillers : bytes -> bytes -> u32 :=
+  | g b -> (
+    let before := load_word g generate_filler_base;
+    let _      := match before with
+      | 1 -> 0
+      | _ -> add_held g b (first_declaration b);
+    let _     := add_handing g b (load_word b 20 - 20) 0;
+    let after := load_word g generate_filler_base;
+    let _     := match true with
+      | _ when before < after -> 0
+      | _ when after = 1      -> 0
+      | _                     -> add_values g b syntax_node_base;
+    match before < load_word g generate_filler_base with
+      | true  -> spread_fillers g b
+      | false -> 0
+  )
+
+let add_filler : bytes -> u32 -> u32 :=
+  | g row -> (
+    let _ := store_word g (filler_place row) writes_whole;
+    store_word g generate_filler_base (load_word g generate_filler_base + 1)
+  )
+
+// The row of a declaration that may still turn out to be one of them, or zero.
+let writer_row : bytes -> bytes -> u32 -> u32 :=
+  | g b node -> match true with
+    | _ when node = 0 -> 0
+    | _ when opposite (node_kind b node = tree_declaration) -> 0
+    | _ -> (
+      let row := row_of_declaration g b node;
+      match row with
+        | 0 -> 0
+        | _ -> match load_word g (filler_place row) = writes_maybe with
+          | true  -> row
+          | false -> 0
+      )
+
+let add_filling : bytes -> bytes -> u32 -> u32 :=
+  | g b node -> match node with
+    | 0 -> 0
+    | _ -> (
+      let row   := writer_row g b node;
+      let found := match true with
+        | _ when row = 0                 -> false
+        | _ when fills_input b node node -> true
+        | _ -> gives_mut b (child_of b (next_sibling b (bound_name b node)));
+      let _ := match found with
+        | false -> 0
+        | true  -> add_filler g row;
+      add_filling g b (next_sibling b node)
+    )
+
+// A value that is no function in the text may hold any of those that are found.
+let add_held : bytes -> bytes -> u32 -> u32 :=
+  | g b node -> match node with
+    | 0 -> 0
+    | _ -> (
+      let row   := writer_row g b node;
+      let value := last_sibling b (first_child b node);
+      let found := match row with
+        | 0 -> false
+        | _ -> opposite (node_kind b value = tree_clauses);
+      let _ := match found with
+        | false -> 0
+        | true  -> add_filler g row;
+      add_held g b (next_sibling b node)
+    )
+
+// Go over the nodes of the unit from the last one to the first, so that a declaration
+// comes in front of its own. It is zero for one that has no answer left to find. What the
+// checker has added comes behind the root and asks for its declaration.
+let add_handing : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | g b node declaration -> match true with
+    | _ when node < syntax_node_base -> 0
+    | _ when node_kind b node = tree_declaration -> (
+      let writer := match writer_row g b node with
+        | 0 -> 0
+        | _ -> node;
+      add_handing g b (node - 20) writer
+    )
+    | _ when opposite (node_kind b node = tree_apply) ->
+      add_handing g b (node - 20) declaration
+    | _ when load_word b 52 < node -> (
+      let _ := add_call g b node (nodes_at b (node_start b node));
+      add_handing g b (node - 20) 0
+    )
+    | _ when declaration = 0 -> add_handing g b (node - 20) 0
+    | _ -> match add_call g b node declaration with
+      | true  -> add_handing g b (node - 20) 0
+      | false -> add_handing g b (node - 20) declaration
+
+// Whether this call makes its declaration one of them, since it gives an input to a
+// declaration that was found, to mem.replace or mem.swap, or to a function value, of
+// which the text does not tell what it writes.
+let add_call : bytes -> bytes -> u32 -> u32 -> bool :=
+  | g b node declaration -> (
+    let head  := first_child b node;
+    let hands := match true with
+      | _ when declaration = 0 -> false
+      | _ when opposite (lies_inside b node declaration) -> false
+      | _ when may_fill g b head -> hands_name g b (next_sibling b head) declaration
+      | _                        -> false;
+    let row := match hands with
+      | true  -> writer_row g b declaration
+      | false -> 0;
+    let _ := match row with
+      | 0 -> 0
+      | _ -> add_filler g row;
+    hands
+  )
+
+// A function that the unit names elsewhere than at the head of a call, or with too few
+// arguments behind it. If a call gives it to another function, it takes places if that one
+// does, since its arrow does then. An arrow anywhere else does not tell, so a function
+// that a name alone gives there takes places, and so does an arrow in the declaration of
+// a type.
+let add_values : bytes -> bytes -> u32 -> u32 :=
+  | g b node -> match true with
+    | _ when opposite (node < load_word b 20)        -> 0
+    | _ when opposite (node_kind b node = tree_name) -> add_values g b (node + 20)
+    | _ -> (
+      let row   := find_declared g b node;
+      let maybe := match row with
+        | 0 -> false
+        | _ -> load_word g (filler_place row) = writes_maybe;
+      let found := match true with
+        | _ when opposite maybe -> false
+        | _ when declared_name g (row - 1) = node -> false
+        | _                                       -> fills_as_value g b row node;
+      let _ := match found with
+        | false -> 0
+        | true  -> add_filler g row;
+      add_values g b (node + 20)
+    )
+
+let fills_as_value : bytes -> bytes -> u32 -> u32 -> bool :=
+  | g b row name -> (
+    let heads := heads_call b name;
+    let taker := taker_of g b name (name + 20);
+    match true with
+      | _ when opposite heads -> match taker with
+        | 0 -> true
+        | _ -> is_filler g taker
+      | _ when opposite (missing_from g b row name) -> false
+      | _                                           -> is_filler g taker
+  )
+
+// The row of the function that a call gives this name to, or a call that starts with the
+// name, or zero. What holds a name follows it in the arena.
+let taker_of : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | g b name node -> match true with
+    | _ when opposite (node < load_word b 20) -> 0
+    | _ when opposite (node_start b node < node_start b name) ->
+      taker_of g b name (node + 20)
+    | _ when node_end b node < node_end b name        -> taker_of g b name (node + 20)
+    | _ when opposite (unwrapped b node = node)       -> taker_of g b name (node + 20)
+    | _ when opposite (node_kind b node = tree_apply) -> 0
+    | _ -> (
+      let row := called_row g b (first_child b node);
+      match row with
+        | 0 -> 0
+        | _ -> match node_kind b (declared_value g (row - 1)) = tree_clauses with
+          | true  -> row
+          | false -> 0
+    )
+
+// Whether a written type ends with mut t, so that the caller may write what it gets.
+let gives_mut : bytes -> u32 -> bool :=
+  | b written -> match arrow_of b written with
+    | 0 -> written_mut b written
+    | _ -> gives_mut b (arrow_target b (arrow_of b written))
+
+// Whether a written type is mut t.
+let written_mut : bytes -> u32 -> bool :=
+  | b written -> prelude_code b (child_of b (unwrapped b written)) = word_mut
+
+// Whether the call that starts with this name has too few arguments for the declaration of
+// a row.
+let missing_from : bytes -> bytes -> u32 -> u32 -> bool :=
+  | g b row name -> (
+    let value := declared_value g (row - 1);
+    match node_kind b value = tree_clauses with
+      | true  -> (
+        let patterns := first_child b (first_child b (first_child b value));
+        lacks_argument b patterns (next_sibling b name)
+      )
+      | false -> false
+  )
+
+let lacks_argument : bytes -> u32 -> u32 -> bool :=
+  | b pattern argument -> match true with
+    | _ when pattern = 0  -> false
+    | _ when argument = 0 -> true
+    | _ -> lacks_argument b (next_sibling b pattern) (next_sibling b argument)
+
+// Whether a call has this name as its function. The node that holds a name follows it
+// in the arena, after what starts behind the name.
+let heads_call : bytes -> u32 -> bool :=
+  | b name -> heads_next b name (name + 20)
+
+let heads_next : bytes -> u32 -> u32 -> bool :=
+  | b name node -> match true with
+    | _ when opposite (node < load_word b 20)      -> false
+    | _ when node_start b name < node_start b node -> heads_next b name (node + 20)
+    | _ when node_kind b node = tree_apply         -> first_child b node = name
+    | _                                            -> false
+
+let may_fill : bytes -> bytes -> u32 -> bool :=
+  | g b head -> (
+    let callee := called_row g b head;
+    let named  := called_name b head;
+    match true with
+      | _ when 0 < callee -> is_filler g callee
+      | _ when prelude_code b named = word_mem -> true
+      | _ when 0 < prelude_code b named        -> false
+      | _                                      -> 1 < load_word g generate_filler_base
+  )
+
+// The row of the declaration that the head of a call names, or zero.
+let called_row : bytes -> bytes -> u32 -> u32 :=
+  | g b head -> (
+    let named := called_name b head;
+    match node_kind b named = tree_name with
+      | true  -> find_declared g b named
+      | false -> 0
+  )
+
+let called_name : bytes -> u32 -> u32 :=
+  | b head -> match node_kind b head with
+    | 26 -> first_child b head
+    | _  -> head

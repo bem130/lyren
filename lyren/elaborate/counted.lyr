@@ -120,6 +120,8 @@ let names_vector_length : bytes -> u32 -> bool :=
     | appends        -> false
     | pops           -> false
     | cuts           -> false
+    | trades_parts   -> false
+    | moves_parts    -> false
     | gives_view     -> false
     | no_member      -> false
 

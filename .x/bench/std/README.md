@@ -12,8 +12,9 @@ Each program here makes its input itself, does its work with
 [env.std.checksum](../../../lyren/std/next/checksum.md),
 [env.std.encoding](../../../lyren/std/next/encoding.md),
 [env.std.num.big](../../../lyren/std/next/big.md),
-[env.std.testing.sample](../../../lyren/std/next/sample.md) or
-[env.std.text.scan](../../../lyren/std/next/scan.md) and prints a line that depends
+[env.std.testing.sample](../../../lyren/std/next/sample.md),
+[env.std.text.scan](../../../lyren/std/next/scan.md) or
+[env.std.regex](../../../lyren/std/next/regex.md) and prints a line that depends
 on every item. The report times them, alone or beside the same programs in three other languages. It
 stops if two programs of one name print different lines. The numbers of `samples` are the ones that each library draws, so
 its line only says that all of them passed.
@@ -40,6 +41,8 @@ its line only says that all of them passed.
 | `roads` | 1,000,000 places with 6,000,000 neighbors, then all of them in the order of their distance from the first | `vector` of vectors, `grow`, `push` | slices of slices | `Vec` of `Vec` | `Array` of `Array` |
 | `reads` | The 1,500,000 lines of `lines` in a file, its lines four times and its words once | `scan.lines`, `scan.word`, `fs.open` | `bufio.Scanner` | `BufReader`, `read_line`, `split_ascii_whitespace` | |
 | `spans` | 2,000,000 counts of 500,000 numbers in a map in order, every third key out, 1,000,000 looks for the next key, 200,000 sums between two keys, then the first 100,000 keys out | `update`, `remove`, `first_from`, `look_between`, `pop_first`, `look` | | `BTreeMap` | `sorted_map` |
+| `shelf` | 2,000 records in order, 1,000,000 times one more in its place and one out from anywhere, and every 1,000 times half of them to another row and back | `bound`, `insert`, `remove`, `split_off`, `extend` | `slices.BinarySearchFunc`, `Insert`, `Delete`, `append` | `partition_point`, `insert`, `remove`, `drain`, `extend` | `binary_search_by`, `insert`, `remove`, `drain`, `append` |
+| `finds` | A log of 100,000 lines and 7,000,000 bytes: the parts of its dates, the words that end with ed, the addresses, something that is not there, and every date in another order | `parse_in`, `first`, `after`, `groups_of`, `fold`, `occurs`, `replace` | `regexp` | | `Regex` |
 
 All take the order or the test as a function, as programs with records do, and the
 maps of the other three hash as they do by default. Run the report
@@ -83,8 +86,10 @@ The reports tell what changed it for
 [long numbers](../optimizer.md#words-of-64-bits--2026-12-27), for
 [tests](../performance.md#tests-that-draw-values--2026-12-27), for
 [vectors of vectors](../containers.md#vectors-in-a-vector--2026-12-27), for
-[files](../performance.md#a-file-by-lines--2026-12-27) and for
-[maps in order](../containers.md#a-map-in-order-in-place--2026-12-27).
+[files](../performance.md#a-file-by-lines--2026-12-27), for
+[maps in order](../containers.md#a-map-in-order-in-place--2026-12-27), for
+[items that move](../containers.md#items-that-move--2026-12-27) and for
+[regular expressions](../performance.md#searches-with-an-expression--2026-12-27).
 
 To add a program write it here and put its name into `program_name` in
 [report.lyr](report.lyr).

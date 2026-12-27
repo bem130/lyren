@@ -146,3 +146,33 @@ copy_moved_back_8 | lengths | 20000 moved -8 | return 857048640
 copy_moved_back_9 | lengths | 20000 moved -9 | return 1395537843
 copy_moved_back_40 | lengths | 20000 moved -40 | return 1042858369
 copy_moved_back_136 | lengths | 20000 moved -136 | return -1538315579
+copy_31_up_1 | distances | 200000 moved 1001 1002 31 | return -1883381851
+copy_31_down_1 | distances | 200000 moved 4000 3999 31 | return -564069042
+copy_33_up_5 | distances | 200000 moved 1001 1006 33 | return 1361436893
+copy_33_down_5 | distances | 200000 moved 4000 3995 33 | return 1285062512
+copy_64_up_32 | distances | 200000 moved 1001 1033 64 | return 1185957317
+copy_64_down_32 | distances | 200000 moved 4000 3968 64 | return 935273349
+copy_100_up_4 | distances | 200000 moved 1001 1005 100 | return 418223830
+copy_100_down_4 | distances | 200000 moved 4000 3996 100 | return 1624505920
+copy_1023_up_8 | distances | 200000 moved 1001 1009 1023 | return -968433349
+copy_1023_down_8 | distances | 200000 moved 4000 3992 1023 | return -421510459
+copy_1024_up_1 | distances | 200000 moved 1001 1002 1024 | return -1010383109
+copy_1024_down_1 | distances | 200000 moved 4000 3999 1024 | return 2025914539
+copy_1024_up_8 | distances | 200000 moved 1001 1009 1024 | return 1872875205
+copy_1024_down_8 | distances | 200000 moved 4000 3992 1024 | return 1121993413
+copy_1024_up_63 | distances | 200000 moved 1001 1064 1024 | return 676637677
+copy_1024_down_63 | distances | 200000 moved 4000 3937 1024 | return -712081664
+copy_1024_up_64 | distances | 200000 moved 1001 1065 1024 | return 1109047237
+copy_1024_down_64 | distances | 200000 moved 4000 3936 1024 | return -2016985659
+copy_1024_up_1024 | distances | 200000 moved 1001 2025 1024 | return -151843387
+copy_1024_down_1024 | distances | 200000 moved 4000 2976 1024 | return 400304581
+copy_1055_up_16 | distances | 200000 moved 1001 1017 1055 | return -320018351
+copy_1055_down_16 | distances | 200000 moved 4000 3984 1055 | return 1601308917
+copy_1055_up_2000 | distances | 200000 moved 1001 3001 1055 | return 1071250785
+copy_1055_down_2000 | distances | 200000 moved 4000 2000 1055 | return -310287243
+copy_3001_up_4 | distances | 200000 moved 1001 1005 3001 | return 1079430285
+copy_3001_down_4 | distances | 200000 moved 4000 3996 3001 | return 74124492
+copy_3001_up_40 | distances | 200000 moved 1001 1041 3001 | return -508237663
+copy_3001_down_40 | distances | 200000 moved 4000 3960 3001 | return -869564393
+copy_3001_up_3001 | distances | 200000 moved 1001 4002 3001 | return 1274282940
+copy_3001_down_3001 | distances | 200000 moved 4000 999 3001 | return 1214470240

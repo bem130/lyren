@@ -297,15 +297,18 @@ let main :=
   own and the same words as the shared loans. Such an input takes an array that a local
   owns, a new one, another exclusive loan or a range of these, with `mut` before the
   range or without. An exclusive loan passes for a shared one and never the other way.
-- **One element.** For a `mut` input the words of `xs[i]`, or those of its field
-  `xs[i].y` alone, go to records of their own, as a [local that is written](lowering.md)
-  has them, and back into the block after the call, also where the call fails, see
-  [lent_elements.lyr](lent_elements.lyr). `xs` may be a field `p.xs` of a local too, and
-  a function value may lend either of a local around it. `xs[i].y := e;` stores the
-  words of the field at once: it checks i, runs e and writes last. Unsupported are a
-  write of a field without words, a part that is an array or a loan, a call that may pause
-  and a partial application that keeps the loan. `mem.swap xs[i].x xs[i].y` and `mem.replace xs[i].x e`
-  change the words where they lie.
+- **One element.** A `mut` input gets the places of the words of `xs[i]`, or of those of
+  its field `xs[i].y`, in the block itself, and reads and writes them there, see
+  [lent_elements.lyr](lent_elements.lyr). Nothing goes back after the call, so it can be the
+  last one of a function, and the function may pause. The place of an element of one or two
+  bytes takes longer to use. So the element goes to a record, as a
+  [local that is written](lowering.md) has one, and back into the block after the call, also
+  where the call fails. `xs` may be a field `p.xs` of a local too, and a function value may
+  lend either of a local around it. `xs[i].y := e;` stores the words of the field at once:
+  it checks i, runs e and writes last. Unsupported are a write of a field without words, a
+  part that is an array or a loan, a call that may pause with an element of one or two bytes
+  and a partial application that keeps the loan. `mem.swap xs[i].x xs[i].y` and
+  `mem.replace xs[i].x e` change the words where they lie.
 - **Named loans.** `let q := mut xs[i];` and `let q := mut xs[i].y;` name the
   words in the block itself. [name_element](lent_elements.lyr) gives the same
   place as for a call that can return the loan. A write through `q` updates the

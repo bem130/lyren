@@ -30,6 +30,8 @@ let selects_member : bytes -> bytes -> u32 -> bool :=
     | appends        -> true
     | pops           -> true
     | cuts           -> true
+    | trades_parts   -> true
+    | moves_parts    -> true
     | gives_view     -> true
     | no_member      -> false
 
@@ -42,6 +44,8 @@ let apply_vector : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
     | appends        -> append_argument b v argument at
     | pops           -> pop_element b v argument at
     | cuts           -> cut_vector b v argument at
+    | trades_parts   -> turn_vector b v argument at
+    | moves_parts    -> pour_vector b v argument at
     | gives_view     -> view_vector b v argument at
     | no_member      -> lacking v lacking_expression at
 
@@ -68,6 +72,8 @@ let vector_use : bytes -> u32 -> u32 -> u32 :=
       | appends        -> 1
       | pops           -> 1
       | cuts           -> k
+      | trades_parts   -> k / 3
+      | moves_parts    -> (k + 1) / 2
       | gives_view     -> 1
       | no_member      -> 0
 

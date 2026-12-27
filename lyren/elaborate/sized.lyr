@@ -113,6 +113,8 @@ let counts_vector : bytes -> u32 -> bool :=
       | appends        -> false
       | pops           -> false
       | cuts           -> false
+      | trades_parts   -> false
+      | moves_parts    -> false
       | no_member      -> false
 
 // A name that a pattern binds has the step of its value, but a vector that may change

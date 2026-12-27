@@ -2,7 +2,8 @@
 // a vector is the block that holds its elements' buffer, its length, its capacity and
 // its provider. It is owned as an array is, and the last owner drops it. The members of
 // the prelude's vector that the checker reads are empty_in, len, capacity and push,
-// append, which appends.lyr has, and pop and view, which pops.lyr has.
+// append, which appends.lyr has, pop, truncate and view, which pops.lyr has, and turn and
+// pour, which vector_turns.lyr has.
 //
 // The checker proves who may change a vector, that no loan of an element lives while
 // it changes and that no element outlives its provider. The generator relies on it.
@@ -29,6 +30,8 @@ let calls_vector : bytes -> bytes -> u32 -> bool :=
     | appends        -> true
     | pops           -> true
     | cuts           -> true
+    | trades_parts   -> true
+    | moves_parts    -> true
     | gives_view     -> true
     | no_member      -> false
 
@@ -55,6 +58,12 @@ let lower_vector : bytes -> bytes -> u32 -> (u32, u32) :=
         | _ -> failed_pair (lacking g lacking_input at)
       | cuts    -> match count with
         | 2 -> cut_vector g b node first second at
+        | _ -> failed_pair (lacking g lacking_input at)
+      | trades_parts   -> match count with
+        | 4 -> turn_vector g b node first at
+        | _ -> failed_pair (lacking g lacking_input at)
+      | moves_parts    -> match count with
+        | 3 -> pour_vector g b node first at
         | _ -> failed_pair (lacking g lacking_input at)
       | gives_view     -> match count with
         | 1 -> view_vector g b first at

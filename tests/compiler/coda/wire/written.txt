@@ -41,6 +41,7 @@ debts | text
 deep | moved
 detours | moved
 detours_taken | moved
+distances | file
 distant | moved
 divmod | moved
 doubled | file
