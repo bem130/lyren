@@ -211,7 +211,7 @@ let type_task := 51
 let type_atomic := 52
 
 // A mutex, whose first word holds the type of its contents, a guard, whose first word
-// holds the loan of its mutex, and why a mutex gave none, see mutexes.lyr.
+// holds its loan, and a lock error, whose first word holds a recovery guard.
 let type_mutex      := 68
 
 let type_guard      := 69
@@ -456,7 +456,7 @@ let holds_kind : bytes -> u32 -> u32 -> bool :=
       | 46 -> type_first  e r
       | 58 -> type_first  e r
       | _ when found - 68 < 2 -> type_first  e r
-      | _ when found - 75 < 5 -> type_first  e r
+      | _ when found - 74 < 6 -> type_first  e r
       | 11 -> type_second e r
       | 48 -> type_second e r
       | _  -> 0;
@@ -518,7 +518,7 @@ let holds_part : u32 -> bool :=
     | 57 -> true
     | 58 -> true
     | _ when kind - 68 < 2 -> true
-    | _                    -> kind - 75 < 5
+    | _                    -> kind - 74 < 6
 
 // Whether the second word of a type of this kind holds such a part too: the
 // result of an arrow, the error of a result, the later components of a product

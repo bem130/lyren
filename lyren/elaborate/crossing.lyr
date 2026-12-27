@@ -340,6 +340,7 @@ let passage_of : bytes -> u32 -> arrival -> u32 -> u32 -> passage :=
         passage_of e first for_itself inside (depth - 1)
       )
       | 69 -> never_crosses
+      | 74 -> never_crosses
       | 75 -> never_crosses
       | 76 -> shared_passage e first inside (depth - 1)
       | 77 -> match how with

@@ -32,21 +32,23 @@ condition when the program runs.
 | Operation | Type |
 | --- | --- |
 | `mutex.new` | `a -> mutex a` |
-| `mutex.lock` | `ref {r} (mutex a) -> result (guard a) lock_error / async, state r` |
-| `mutex.try_lock` | `ref {r} (mutex a) -> result (guard a) lock_error / state r` |
+| `mutex.lock` | `ref {r} (mutex a) -> result (guard a) (lock_error a) / async, state r` |
+| `mutex.try_lock` | `ref {r} (mutex a) -> result (guard a) (lock_error a) / state r` |
 | `mutex.get` | `ref (guard a) -> a / state r` |
 | `mutex.write` | `mut (guard a) -> a -> a / state r` |
+| `repair` | `(a -> bool) -> recovery a -> bool / state r` |
 
 `new` moves its argument into the mutex. `write` takes the next value and
 returns the old one. The checker admits a cell or a strong or weak counted
-handle as well as values that copy. Only `get` needs a copy. The mutex
+handle as well as values that copy. Both `get` and `repair` need a copy. The mutex
 drops the value it still holds when it ends. The [ownership cases](../.x/tests/ownership/sharing/mutexes.lyr)
 check the order of both destructors and a weak upgrade after the last release.
 
-`try_lock` gives `err _` immediately if the mutex is busy. `lock` can
-wait for another worker to release it, so the caller needs `async` even
-when the mutex is free. Both return `err _` on poison. The wait ends
-before a successful result owns its guard.
+`try_lock` gives `err busy` immediately if another worker holds the mutex.
+`lock` can wait for that worker to release it, so the caller needs `async`
+even when the mutex is free. The wait ends before either kind of guard
+exists. Reentry gives `err reentrant`. A poisoned mutex gives
+`err (poisoned h)` with exclusive access through `h`.
 
 Storage reachable through a replacement must live as long as the storage
 the guard already reaches. The guard may end before the mutex. See the
@@ -58,6 +60,36 @@ including on failure. A guard dropped by failure after a successful write
 poisons the mutex. Failure while computing the first replacement leaves
 the old value intact and the guard clean. An `attempt` that catches a failure
 inside the guard's scope leaves that guard live.
+
+## Recovery
+
+`lock_error a` can hold a recovery handle. Until a match rules that out,
+the whole error keeps the loan and follows the guard rules below. Matching
+`poisoned h` gives the handle its type. It admits `mutex.get` and
+`mutex.write` just like a guard. Only a recovery handle admits `repair`.
+
+```lyren
+let valid : u32 -> bool :=
+  | n -> decide_bool (n = 8)
+
+let fix : ref (mutex u32) -> u32 -> bool / state :=
+  | m n -> match mutex.try_lock m with
+    | err (poisoned held) -> (
+      let h := mut held;
+      let _ := mutex.write h n;
+      repair valid h
+    )
+    | _ -> false
+```
+
+`repair` (also `mutex.repair`) consumes the handle and runs a named,
+pure, total function on a copy of the current payload while the mutex is
+still locked. It returns the check's answer and releases the mutex. Only
+`true` clears poison. A failed check, a drop, `err _` or an exit by failure
+leaves poison in place. Edits survive all these exits. In the
+[recovery cases](../.x/tests/ownership/sharing/recovery.lyr), writing `7`
+leaves `7` visible under a recovery handle. Writing `8` and passing the check
+lets the next caller read `8` through an ordinary guard.
 
 ## Conditions
 
@@ -74,6 +106,9 @@ whoever has one could write any two numbers.
 ## Guards
 
 - A guard has the loan of its mutex, so the mutex can neither end nor move before it.
+  Unlocking uses that loan even if the guard is unused. An `err _` pattern
+  releases a recovery handle at arm exit. To end the loan inside the arm,
+  name the error and drop it first.
   A [payload view](sharing.md#borrowing-the-payload) lends such a place.
   In `mutex.try_lock (arc.view x)` the guard keeps the loan of `x` until it
   ends. A temporary mutex made for the call has no such owner.
@@ -95,7 +130,6 @@ plain words across workers. The evaluator runs on one thread.
 - Parking a waiting task, operations on `rw_lock` and the import `env.std.mutex`.
 - A loan of the contents, which chapter 21 calls read. `mutex.get` copies them.
 - Other owners, linear duties and contents that hold a loan or a function.
-- The alternatives of `lock_error`. A program can match `err _` alone.
-- Recovery by `repair`. A failure after a write poisons the mutex, and every later
-  acquisition gives an error.
+- Checking a payload that cannot copy, anonymous checks and explicit
+  `recovery a` annotations.
 - Static rejection of `try_lock` reentry. The run gives an error for it.

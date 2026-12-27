@@ -94,6 +94,7 @@ let names_exchange : bytes -> u32 -> bool :=
 let mutex_member := (
   | makes_mutex
   | acquires_mutex bool
+  | repairs_mutex
   | copies_guarded
   | writes_guarded
   | no_mutex
@@ -107,6 +108,7 @@ let mutex_member_of : bytes -> u32 -> mutex_member :=
     | _ when label_is b atom 8 (packed 116 114 121 95) (packed 108 111 99 107) ->
       acquires_mutex false
     | _ when label_is b atom 4 (packed 108 111 99 107) 0 -> acquires_mutex true
+    | _ when repair_name b (next_sibling b atom)         -> repairs_mutex
     | _                                                  -> no_mutex
 
 // The code of the prelude word before the dot, or zero.
@@ -138,3 +140,43 @@ let spells_from_utf8 : bytes -> u32 -> bool :=
         | true  -> source_byte b (node_end b label - 1) = 56
         | false -> false
     )
+
+let repair_name : bytes -> u32 -> bool :=
+  | b head -> match node_kind b head = tree_name with
+    | false -> false
+    | true  -> text_is b head 6 (packed 114 101 112 97) (packed 105 114 0 0)
+
+let mutex_operation : bytes -> u32 -> mutex_member :=
+  | b head -> match repair_name b head with
+    | true  -> repairs_mutex
+    | false -> mutex_member_of b (first_child b head)
+
+let lock_error_name : bytes -> u32 -> bool :=
+  | b head -> (
+    let prefix := text_is b head 10 (packed 108 111 99 107) (packed 95 101 114 114);
+    match prefix with
+      | false -> false
+      | true  -> match source_byte b (node_end b head - 2) with
+        | 111 -> source_byte b (node_end b head - 1) = 114
+        | _   -> false
+  )
+
+// Pattern codes below the declared constructors. These names only
+// select an alternative when the subject is a lock_error.
+let lock_busy      := 240
+
+let lock_reentrant := 241
+
+let lock_poisoned  := 242
+
+let lock_case : bytes -> u32 -> u32 :=
+  | b head -> match true with
+    | _ when opposite (node_kind b head = tree_name)    -> 0
+    | _ when text_is b head 4 (packed 98 117 115 121) 0 -> lock_busy
+    | _ when text_is b head 8 (packed 112 111 105 115) (packed 111 110 101 100) ->
+      lock_poisoned
+    | _ when text_is b head 9 (packed 114 101 101 110) (packed 116 114 97 110)  ->
+      match source_byte b (node_end b head - 1) with
+        | 116 -> lock_reentrant
+        | _   -> 0
+    | _                                                                         -> 0

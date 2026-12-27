@@ -114,7 +114,7 @@ let head_at : bytes -> bytes -> u32 -> u32 -> (u32, u32) :=
     let (head, _) := pattern_parts b pattern;
     let numeral := numeral_node b head;
     match true with
-      | _ when opposite numeral -> pattern_head g b pattern
+      | _ when opposite numeral -> lock_head g b (place_type g place) pattern
       | _ when opposite (word < generate_number_words) -> pattern_head g b pattern
       | _ -> (
         let _ := read_number g b head;
@@ -159,7 +159,7 @@ let pattern_of_word : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
       | _ when is_option ty  ->
         pattern_of_word g b payload (option_payload g ty) (word - 1)
       | _ when is_outcome ty -> (
-        let (_, tag) := pattern_head g b pattern;
+        let (_, tag) := lock_head g b ty pattern;
         pattern_of_word g b payload (part_type g ty tag) (word - 1)
       )
       | _ when is_variant ty -> (

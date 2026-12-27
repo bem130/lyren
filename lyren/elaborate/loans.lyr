@@ -464,9 +464,13 @@ let make_stale : bytes -> u32 -> u32 -> u32 -> u32 :=
     let made := match owes with
       | true  -> with_flag (with_flag before sure) state_owing
       | false -> with_flag before sure;
-    match made = before with
-      | true  -> 0
-      | false -> (
+    let unlock := match gone with
+      | true  -> false
+      | false -> unlocks e (binding_type e index) (loan_path flags);
+    match true with
+      | _ when unlock        -> loan_conflict e (mask_has flags loan_doubtful) at
+      | _ when made = before -> 0
+      | _ -> (
         let _ := store_word e (stale_row index) at;
         put (e, binding_row index + 8, made)
       )
@@ -490,11 +494,12 @@ let use_stale : bytes -> u32 -> u32 :=
     loan_conflict e (opposite (mask_has (name_state e index) state_stale))
       (load_word e (stale_row index))
 
-// Whether dropping a value of this type uses its owing loans.
+// Whether dropping a value of this type may use a loan.
 let may_owe : bytes -> u32 -> bool :=
-  | e ty -> match free_of e ty a_future with
-    | false -> true
-    | true  -> type_kind e (resolve e ty) = type_cell
+  | e ty -> match true with
+    | _ when opposite (free_of e ty a_future) -> true
+    | _ when holds_guard e ty                 -> true
+    | _                                       -> type_kind e (resolve e ty) = type_cell
 
 // The end of names from i up to stop drops the futures and cells among them,
 // and ends loans stored into older cells.
@@ -532,7 +537,7 @@ let copy_rows : bytes -> u32 -> u32 -> u32 -> u32 -> portion -> u32 :=
       | false -> 0
       | true  -> (
         let held := loan_holder e i;
-        let (comes, flags) := taken_out (loan_flags e i) out;
+        let (comes, flags) := taken_out e (loan_flags e i) out;
         let made := match holder = held_by_capture with
           | true  -> flags % loan_argument
           | false -> flags;

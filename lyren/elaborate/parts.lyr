@@ -117,15 +117,15 @@ let hold_part : bytes -> u32 -> placing -> u32 :=
       hold_part e (i + 1) to
     )
 
-// What comes out of a value: no loan, all of its loans, those that a future in
-// it owes, or a part, which may be the only one with loans or any of them.
+// What comes out of a value: no loan, all of its loans, those that cleanup
+// uses, or a part, which may be the only one with loans or any of them.
 let portion := (
   | no_loan
   | all_loans
-  | owed_loans
+  | owed_loans u32
   | any_part
-  | only_part u32
-  | one_part  u32
+  | only_part  u32
+  | one_part   u32
 )
 
 // The part with this digit, of type held, of a value of type ty.
@@ -193,14 +193,16 @@ let holds_any : bytes -> u32 -> u32 :=
 
 // Whether a loan is in a portion of the value that holds it, and its flags
 // there. One whose part is not known may be in any of several.
-let taken_out : u32 -> portion -> (bool, u32) :=
-  | flags out -> (
+let taken_out : bytes -> u32 -> portion -> (bool, u32) :=
+  | e flags out -> (
     let digit := loan_path flags % path_radix;
     let inner := at_path flags (loan_path flags / path_radix);
     match out with
-      | no_loan     -> (false, flags)
-      | all_loans   -> (true,  flags)
-      | owed_loans  -> (mask_has flags loan_owing, flags)
+      | no_loan   -> (false, flags)
+      | all_loans -> (true,  flags)
+      | owed_loans ty -> match mask_has flags loan_owing with
+        | true  -> (true, flags)
+        | false -> (unlocks e ty (loan_path flags), flags)
       | any_part    -> (true, inner)
       | only_part n -> (same_part digit n, inner)
       | one_part n  -> match digit with
@@ -219,7 +221,7 @@ let take_part : bytes -> u32 -> portion -> u32 :=
   | e i out -> match i < loan_count e with
     | false -> 0
     | true  -> (
-      let (comes, flags) := taken_out (loan_flags e i) out;
+      let (comes, flags) := taken_out e (loan_flags e i) out;
       let row := loan_row i;
       let _   := match true with
         | _ when 0 < loan_holder e i -> 0
@@ -288,13 +290,13 @@ let hold_matched : bytes -> u32 -> u32 -> u32 :=
   )
 
 // The match drops what a pattern leaves in the subject by _ after the arm, and
-// the drop of a pending future uses its loans.
+// the drop of a pending future or guard uses its loans.
 let leave_part : bytes -> u32 -> u32 -> u32 :=
   | e ty at -> match may_owe e ty with
     | true  -> (
       let (first, _) := subject_rows e;
       let _ := drop_tasks e ty first held_by_subject (current_scope e) at;
-      share_subject e held_by_rest owed_loans
+      share_subject e held_by_rest (owed_loans ty)
     )
     | false -> 0
 

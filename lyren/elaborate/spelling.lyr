@@ -131,7 +131,8 @@ let spell_type : bytes -> bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
         | 57 -> spell_polymorphic b e out i t (0 < place)
         | 36 -> spell_indexed b e out i t place "fin" 0
         | 46 -> spell_indexed b e out i t place "array" (type_first e t)
-        | 69 -> spell_guard b e out i t place
+        | 69 -> spell_guard b e out i t t place
+        | 74 -> spell_guard b e out i t (type_first e t) place
         | 65 -> spell_text out i (failure_word (type_first e t)) 0
         | 44 -> spell_product b e out i t
         | 28 when is_octets e t -> spell_text out i "bytes" 0
@@ -520,12 +521,14 @@ let spell_part : bytes -> bytes -> bytes -> u32 -> u32 -> u32 :=
     | _ -> spell_type b e out (spell_byte out i 32) part place_argument
 
 // A guard is told by its lock and the contents of the lock.
-let spell_guard : bytes -> bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b e out i t place -> (
+let spell_guard : bytes -> bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b e out i t guard place -> (
     let nested   := place = place_argument;
-    let owner    := type_first e (resolve e (type_first e t));
+    let owner    := type_first e (resolve e (type_first e guard));
     let contents := type_first e (resolve e owner);
     let label    := match type_kind e (resolve e owner) with
+      | _ when type_kind e t = type_lock_error -> "lock_error"
+      | _ when type_second e guard = 1         -> "recovery"
       | 77 -> "read_guard"
       | _  -> type_word type_guard;
     let named := spell_text out (spell_paren out i 40 nested) label 0;

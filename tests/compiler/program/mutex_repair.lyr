@@ -1,0 +1,48 @@
+// A failed check publishes the edits with poison. Only a successful
+// check lets the last child observe an ordinary guard.
+let valid : u32 -> bool :=
+  | n -> decide_bool (n = 8)
+
+let spoil : ref (mutex u32) -> u32 / state, fail u8 :=
+  | m -> match mutex.try_lock m with
+    | ok held -> (
+      let g := mut held;
+      let _ := mutex.write g 9;
+      fail (u8 1)
+    )
+    | err _   -> 0
+
+let fix : ref (mutex u32) -> u32 -> bool / async, state :=
+  | m n -> match mutex.lock m with
+    | ok _          -> false
+    | err busy      -> false
+    | err reentrant -> false
+    | err (poisoned held) -> (
+      let h := mut held;
+      let _ := mutex.write h n;
+      repair valid h
+    )
+
+let see : ref (mutex u32) -> u32 / state :=
+  | m -> match mutex.try_lock m with
+    | ok g             -> mutex.get g
+    | err (poisoned h) -> 100 + mutex.get h
+    | err _            -> 0
+
+let run : u32 -> (u32, bool, u32, bool, u32) / async, state :=
+  | workers -> with (scope workers) (
+    let m      := mutex.new (u32 1);
+    let _      := with attempt (spoil m);
+    let first  := fork (future (see m));
+    let before := first.await;
+    let bad    := fork (future (fix m 7));
+    let denied := bad.await;
+    let after  := see m;
+    let good   := fork (future (fix m 8));
+    let fixed  := good.await;
+    let last   := fork (future (see m));
+    (before, denied, after, fixed, last.await)
+  )
+
+let main :=
+  | () -> (run 1, run 3)

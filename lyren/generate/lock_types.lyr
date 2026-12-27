@@ -1,13 +1,15 @@
-// A mutex and its guard each occupy a word and lend like a cell. Two
+// A mutex, its guard and a recovery handle take one word each. Three
 // ranges in the cell codes, above the counted payloads, name the same
 // entry of the product table. Neither value is a slot handle.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
 
-let type_mutex_base := type_cell_base + type_counted_base + 4 * type_place_limit
+let type_mutex_base    := type_cell_base + type_counted_base + 4 * type_place_limit
 
-let type_guard_base := type_mutex_base + type_place_limit
+let type_guard_base    := type_mutex_base + type_place_limit
+
+let type_recovery_base := type_guard_base + type_place_limit
 
 let mutex_name : bytes -> u32 -> bool :=
   | b node -> spelled b node 5 (packed 109 117 116 101) 120
@@ -19,7 +21,28 @@ let is_mutex : u32 -> bool :=
   | ty -> ty - type_mutex_base < type_place_limit
 
 let is_guard : u32 -> bool :=
-  | ty -> ty - type_guard_base < type_place_limit
+  | ty -> ty - type_guard_base < 2 * type_place_limit
+
+let is_recovery : u32 -> bool :=
+  | ty -> ty - type_recovery_base < type_place_limit
+
+// A lock error uses the same tagged row and drop helper as a result.
+// Only tag 2 carries a word, the block of the recovery handle.
+let lock_error_owner := 65531
+
+let is_lock_error : bytes -> u32 -> bool :=
+  | g ty -> match is_outcome ty with
+    | false -> false
+    | true  -> record_owner g ty = lock_error_owner
+
+let lock_error_type : bytes -> u32 -> u32 -> u32 :=
+  | g guard at -> (
+    let _     := wait_part g type_unit at;
+    let _     := wait_part g type_unit at;
+    let _     := wait_part g (guard + type_place_limit) at;
+    let place := entry_kept g lock_error_owner 3 at;
+    type_outcome_base + place * 128 + owner_mark + 2
+  )
 
 let lock_contents : bytes -> u32 -> u32 :=
   | g ty -> load_word g (product_word ((ty - type_mutex_base) % type_place_limit + 2))

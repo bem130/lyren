@@ -65,7 +65,6 @@ let leaf_kind : u32 -> bool :=
     | 52 -> true
     | 56 -> true
     | 66 -> true
-    | 74 -> true
     | _  -> false
 
 // Whether a type is a parameter or an unknown. A provider and a handler are none, so

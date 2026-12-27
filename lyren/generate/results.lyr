@@ -93,6 +93,7 @@ let expect_result : bytes -> bytes -> u32 -> u32 -> u32 :=
 // The number of cases of a result: one where the other would carry a never.
 let result_cases : bytes -> u32 -> u32 :=
   | g ty -> match true with
+    | _ when is_lock_error g ty            -> 3
     | _ when part_type g ty 0 = type_never -> 1
     | _ when part_type g ty 1 = type_never -> 1
     | _                                    -> 2

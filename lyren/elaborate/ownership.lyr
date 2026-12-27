@@ -247,7 +247,7 @@ let newest_owners : bytes -> u32 -> u32 -> u32 -> portion -> (u32, u32) :=
   | e i sure perhaps out -> match i < loan_count e with
       | false -> (sure, perhaps)
       | true  -> (
-        let (comes, flags) := taken_out (loan_flags e i) out;
+        let (comes, flags) := taken_out e (loan_flags e i) out;
         let owner := match comes with
           | true  -> lent_owner e i
           | false -> 0;

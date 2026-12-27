@@ -136,12 +136,12 @@ let take_value : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
       | _ when generation_failed g -> 0
       | _ when opposite (owned ty) -> bind_copies g b pattern ty operand
       | _ when 0 < part            -> take_members g b part ty 0 operand
-      | _ when names_value g b pattern -> match is_holder ty with
+      | _ when names_alternative g b ty pattern -> match is_holder ty with
         | true  -> take_carried g b pattern ty operand
         | false -> take_sum     g b pattern ty operand
-      | _ when wildcard_name b name    -> push_unwind g (drop_action ty) operand at
-      | _ when opposite named -> lacking g lacking_expression at
-      | _                     -> push_local g b name ty operand 0 at
+      | _ when wildcard_name b name -> push_unwind g (drop_action ty) operand at
+      | _ when opposite named       -> lacking g lacking_expression at
+      | _                           -> push_local g b name ty operand 0 at
   )
 
 let take_members : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
@@ -193,11 +193,11 @@ let show_product : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
       | _ when generation_failed g -> 0
       | _ when opposite (owned ty) -> bind_copies g b pattern ty operand
       | _ when 0 < part            -> show_parts g b part ty 0 operand
-      | _ when names_value g b pattern -> match is_holder ty with
+      | _ when names_alternative g b ty pattern -> match is_holder ty with
         | true  -> show_carried g b pattern ty operand
         | false -> bind_place g b pattern ty operand (place_at g 0 0)
-      | _ when wildcard_name b name    -> 0
-      | _ when opposite named -> lacking g lacking_expression at
+      | _ when wildcard_name b name -> 0
+      | _ when opposite named       -> lacking g lacking_expression at
       | _ when holds_owner ty -> push_local g b name ty operand (local_storage + 1) at
       | _                     -> push_shown g b name ty operand at
   )

@@ -253,6 +253,8 @@ let meets : bytes -> bytes -> u32 -> u32 -> u32 :=
     let (head, argument) := pattern_parts b node;
     let declared := named_constructor b e head;
     let code     := match declared with
+      | 0 when type_kind e (carrier_of e (type_first e value)) = type_lock_error ->
+        lock_case b head
       | 0 -> pattern_word b head argument
       | _ -> known_constructors + declared - 1;
     let known := load_word e value;
@@ -402,6 +404,11 @@ let split : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
           | false -> (word_ok, word_err);
         let _ := assume b e clause value unknown first (type_first e t) row at;
         assume b e clause value unknown second (type_second e t) row at
+      )
+      | 74 -> (
+        let _ := assume b e clause value unknown lock_busy 0 row at;
+        let _ := assume b e clause value unknown lock_reentrant 0 row at;
+        assume b e clause value unknown lock_poisoned (type_first e t) row at
       )
       | 43 -> (
         let first := first_constructor e (type_second e t);

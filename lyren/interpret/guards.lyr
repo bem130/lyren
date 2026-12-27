@@ -198,6 +198,7 @@ let bind_arm : bytes -> bytes -> u32 -> u32 -> bool :=
       | _ when opens_nominal b v head argument ->
         bind_arm b v argument (opened_part b v argument seen)
       | _ when opens_linear b v head argument  -> bind_arm b v argument value
+      | 0 when lock_alternative b v head seen  -> matches_lock b v head argument seen
       | _ when result_word word -> match holds_result b v head seen with
         | false -> false
         | true  -> bind_arm b v argument (matched_part b v argument seen 8)
@@ -232,11 +233,12 @@ let fields_pattern : bytes -> bytes -> u32 -> bool :=
       | _ when node_kind b head = tree_tuple -> true
       | _ when 0 < constructor_at b v head   -> true
       | _ when argument = 0 -> false
-      | _ when opens_nominal b v head argument -> true
-      | _ when linear_word b head              -> false
-      | _ when word_code b head = 1            -> fields_pattern b v argument
-      | _ when result_word (word_code b head)  -> fields_pattern b v argument
-      | _                                      -> true
+      | _ when opens_nominal b v head argument  -> true
+      | _ when linear_word b head               -> false
+      | _ when word_code b head = 1             -> fields_pattern b v argument
+      | _ when lock_case b head = lock_poisoned -> fields_pattern b v argument
+      | _ when result_word (word_code b head)   -> fields_pattern b v argument
+      | _                                       -> true
   )
 
 // Evaluate the guard once and record its entry. Its loans end with it.

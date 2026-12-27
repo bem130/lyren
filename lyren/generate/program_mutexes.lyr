@@ -94,14 +94,14 @@ let worker_mutex : bytes -> u32 -> u32 -> (u32, u32) :=
           | _ -> wait_mutex m record 16777216;
         match true with
           | _ when 0 < busy -> (1, 0)
-          | _ when 0 < shared_word (record + 4) -> (
-            let _ := shared_put record 0;
-            (1, 0)
-          )
           | _ -> (
-            let _ := copy_mutex m block record (shared_word (record + 8)) false;
-            let _ := block_put m block 0 (header + 1);
-            (0, block)
+            let _      := copy_mutex m block record (shared_word (record + 8)) false;
+            let poison := shared_word (record + 4);
+            let held   := match poison with
+              | 0 -> header + 1
+              | _ -> header + 1 + mutex_recovery;
+            let _ := block_put m block 0 held;
+            (poison, block)
           )
       )
       | false -> (
@@ -110,7 +110,7 @@ let worker_mutex : bytes -> u32 -> u32 -> (u32, u32) :=
           | _ -> 0;
         let _ := match op with
           | 3 -> shared_put (record + 4) 3
-          | _ -> 0;
+          | _ -> shared_put (record + 4) 0;
         let _ := block_put m block 0 (header / 4 * 4);
         let _ := shared_put record 0;
         (0, 0)

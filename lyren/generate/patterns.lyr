@@ -103,11 +103,10 @@ let pattern_head : bytes -> bytes -> u32 -> (u32, u32) :=
         | _ -> visible_word g b head type_outcome_base tag
     )
 
-// The same for a value of type ty. The constructor of a template is that of its
-// instance ty, which has the fields.
+// A template's constructor belongs to its instance, which has the fields.
 let typed_head : bytes -> bytes -> u32 -> u32 -> (u32, u32) :=
   | g b ty pattern -> (
-    let (own, index) := pattern_head g b pattern;
+    let (own, index) := lock_head g b ty pattern;
     let member := match has_constructors own with
       | true  -> constructor_in g ty index
       | false -> 0;
@@ -255,6 +254,7 @@ let check_plain : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
       | _ when opposite named    -> lacking g lacking_expression at
       | _ when own = 0              -> check_binder g b head payload root
       | _ when hidden               -> lacking g lacking_expression at
+      | _ when is_lock_error g ty   -> check_lock_case g b ty pattern root at
       | _ when opposite fits        -> mismatched g b head ty own
       | _ when is_variant own       -> check_carried g b own index payload root at
       | _ when is_box own           -> check_fields g b index payload root at
@@ -328,7 +328,7 @@ let named_before : bytes -> u32 -> u32 -> bool :=
 // arm, since one looks into a payload, has a guard or takes all but is not last.
 let check_shapes : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
   | g b ty operand first at -> (
-    let nested := check_arm_patterns g b ty first 0 false;
+    let nested := check_arm_patterns g b ty first 0 (decides_lock g ty);
     let quiet  := load_word g 44;
     let _      := decide_on g ty operand at;
     let _      := match quiet with

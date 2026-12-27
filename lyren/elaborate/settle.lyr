@@ -142,6 +142,7 @@ let holds_shapes : bytes -> u32 -> bool :=
       | 29 -> true
       | 43 -> true
       | 44 -> true
+      | 74 -> true
       | 7 when elaborate_step e 0 -> holds_shapes e (type_first e t)
       | _                         -> 0 < sum_within e t
   )

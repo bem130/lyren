@@ -1,0 +1,632 @@
+// MEM.SHARE - chapters 21 and 29. Only a successful check clears poison.
+// Each observation adds 100 to a payload seen under a recovery handle.
+// The same mutex must be available after each arm, including on failure.
+
+let repair_twice := (
+  id := "MEM.SHARE.203",
+  source := raw """
+    let valid : u32 -> bool :=
+      | n -> decide_bool (n = 8)
+
+    let spoil : ref (mutex u32) -> u32 / state, fail u8 :=
+      | m -> match mutex.try_lock m with
+        | ok held -> (
+          let g := mut held;
+          let _ := mutex.write g 9;
+          fail (u8 1)
+        )
+        | err _ -> 0
+
+    let fix : ref (mutex u32) -> u32 -> bool / state :=
+      | m n -> match mutex.try_lock m with
+        | ok _ -> false
+        | err busy -> false
+        | err reentrant -> false
+        | err (poisoned held) -> (
+          let h := mut held;
+          let _ := mutex.write h n;
+          repair valid h
+        )
+
+    let see : ref (mutex u32) -> u32 / state :=
+      | m -> match mutex.try_lock m with
+        | ok g -> mutex.get g
+        | err (poisoned h) -> 100 + mutex.get h
+        | err _ -> 0
+
+    let main :=
+      | () -> (
+        let m := mutex.new (u32 1);
+        let _ := with attempt (spoil m);
+        (see m, fix m 7, see m, fix m 8, see m)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(109, false, 107, true, 8)", native := pass),
+)
+
+let pair_check := (
+  id := "MEM.SHARE.204",
+  source := raw """
+    let valid : (u32, u32) -> bool :=
+      | (n, j) -> decide_bool (n = j)
+
+    let spoil : ref (mutex (u32, u32)) -> u32 / state, fail u8 :=
+      | m -> match mutex.try_lock m with
+        | ok held -> (
+          let g := mut held;
+          let _ := mutex.write g (9, 8);
+          fail (u8 1)
+        )
+        | err _ -> 0
+
+    let fix : ref (mutex (u32, u32)) -> u32 -> bool / state :=
+      | m n -> match mutex.try_lock m with
+        | ok _ -> false
+        | err busy -> false
+        | err reentrant -> false
+        | err (poisoned held) -> (
+          let h := mut held;
+          let _ := mutex.write h (n, 8);
+          mutex.repair valid h
+        )
+
+    let see : ref (mutex (u32, u32)) -> u32 / state :=
+      | m -> match mutex.try_lock m with
+        | ok g -> (let (n, _) := mutex.get g; n)
+        | err (poisoned h) -> (let (n, _) := mutex.get h; 100 + n)
+        | err _ -> 0
+
+    let main :=
+      | () -> (
+        let m := mutex.new (u32 1, u32 1);
+        let _ := with attempt (spoil m);
+        (see m, fix m 7, see m, fix m 8, see m)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(109, false, 107, true, 8)", native := pass),
+)
+
+let ordinary_reentry := (
+  id := "MEM.SHARE.205",
+  source := raw """
+    let main :=
+      | () -> (
+        let m := mutex.new (u32 4);
+        match mutex.try_lock m with
+          | ok g -> (match mutex.try_lock m with
+            | ok _ -> 0
+            | err e -> match e with
+              | busy -> 1
+              | reentrant -> mutex.get g
+              | poisoned _ -> 3)
+          | err _ -> 9
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "4", native := pass),
+)
+
+let recovery_reentry := (
+  id := "MEM.SHARE.206",
+  source := raw """
+    let spoil : ref (mutex u32) -> u32 / state, fail u8 :=
+      | m -> match mutex.try_lock m with
+        | ok held -> (
+          let g := mut held;
+          let _ := mutex.write g 9;
+          fail (u8 1)
+        )
+        | err _ -> 0
+
+    let main :=
+      | () -> (
+        let m := mutex.new (u32 1);
+        let _ := with attempt (spoil m);
+        match mutex.try_lock m with
+          | ok _ -> 0
+          | err (poisoned h) -> (
+            match mutex.try_lock m with
+              | ok _ -> 1
+              | err busy -> 2
+              | err reentrant -> mutex.get h
+              | err (poisoned _) -> 3
+          )
+          | err _ -> 4
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "9", native := pass),
+)
+
+let pass_error := (
+  id := "MEM.SHARE.207",
+  source := raw """
+    let spoil : ref (mutex u32) -> u32 / state, fail u8 :=
+      | m -> match mutex.try_lock m with
+        | ok held -> (
+          let g := mut held;
+          let _ := mutex.write g 9;
+          fail (u8 1)
+        )
+        | err _ -> 0
+
+    let use_error : lock_error u32 -> u32 / state :=
+      | e -> match e with
+        | busy -> 10
+        | reentrant -> 20
+        | poisoned h -> mutex.get h
+
+    let main :=
+      | () -> (
+        let m := mutex.new (u32 1);
+        let _ := with attempt (spoil m);
+        match mutex.try_lock m with
+          | ok _ -> 6
+          | err e -> use_error e
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "9", native := pass),
+)
+
+let discard_error := (
+  id := "MEM.SHARE.208",
+  source := raw """
+    let spoil : ref (mutex u32) -> u32 / state, fail u8 :=
+      | m -> match mutex.try_lock m with
+        | ok held -> (
+          let g := mut held;
+          let _ := mutex.write g 9;
+          fail (u8 1)
+        )
+        | err _ -> 0
+
+    let see : ref (mutex u32) -> u32 / state :=
+      | m -> match mutex.try_lock m with
+        | ok g -> mutex.get g
+        | err (poisoned h) -> 100 + mutex.get h
+        | err _ -> 0
+
+    let main :=
+      | () -> (
+        let m := mutex.new (u32 1);
+        let _ := with attempt (spoil m);
+        let _ := match mutex.try_lock m with
+          | ok _ -> false
+          | err e -> (drop e; true);
+        let _ := match mutex.try_lock m with
+          | ok _ -> false
+          | err _ -> true;
+        see m
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "109", native := pass),
+)
+
+let fail_during_recovery := (
+  id := "MEM.SHARE.209",
+  source := raw """
+    let spoil : ref (mutex u32) -> u32 / state, fail u8 :=
+      | m -> match mutex.try_lock m with
+        | ok held -> (
+          let g := mut held;
+          let _ := mutex.write g 9;
+          fail (u8 1)
+        )
+        | err _ -> 0
+
+    let see : ref (mutex u32) -> u32 / state :=
+      | m -> match mutex.try_lock m with
+        | ok g -> mutex.get g
+        | err (poisoned h) -> 100 + mutex.get h
+        | err _ -> 0
+
+    let abandon : ref (mutex u32) -> u32 / state, fail u8 :=
+      | m -> match mutex.try_lock m with
+        | ok _ -> 0
+        | err (poisoned held) -> (
+          let h := mut held;
+          let _ := mutex.write h 3;
+          fail (u8 4)
+        )
+        | err _ -> 0
+
+    let main :=
+      | () -> (
+        let m := mutex.new (u32 1);
+        let _ := with attempt (spoil m);
+        let _ := with attempt (abandon m);
+        see m
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "103", native := pass),
+)
+
+let user_repair := (
+  id := "MEM.SHARE.210",
+  source := raw """
+    let repair : u32 -> u32 -> u32 := | a b -> a + b
+
+    let main := | () -> repair 1 2
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "3", native := pass),
+)
+
+let spent_handle := (
+  id := "MEM.SHARE.211",
+  source := raw """
+    let valid : u32 -> bool :=
+      | n -> decide_bool (n = 8)
+
+    let fix : lock_error u32 -> bool / state :=
+      | e -> match e with
+        | poisoned h -> (let _ := repair valid h; repair valid h)
+        | _ -> false
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := use_after_move,
+    at := (line := 6, text := "h)"),
+    message := "The first repair consumed the handle.",
+  ),
+)
+
+let spent_error := (
+  id := "MEM.SHARE.212",
+  source := raw """
+    let test : lock_error u32 -> bool :=
+      | e -> (drop e; drop e; false)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := use_after_move,
+    at := (line := 2, text := "e; false"),
+    message := "A lock error can own a recovery handle.",
+  ),
+)
+
+let logging_check := (
+  id := "MEM.SHARE.213",
+  source := raw """
+    let valid : u32 -> bool / log :=
+      | n -> (log "ran"; true)
+
+    let fix : lock_error u32 -> bool / state, log :=
+      | e -> match e with
+        | poisoned h -> repair valid h
+        | _ -> false
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 6, text := "valid h"),
+    message := "A repair check must be pure even if the caller can log.",
+  ),
+)
+
+let partial_check := (
+  id := "MEM.SHARE.214",
+  source := raw """
+    let valid : u32 -> bool / diverge :=
+      | n -> decide_bool (n = 8)
+
+    let fix : lock_error u32 -> bool / state :=
+      | e -> match e with
+        | poisoned h -> repair valid h
+        | _ -> false
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 6, text := "valid h"),
+    message := "The check must be total.",
+  ),
+)
+
+let wrong_answer := (
+  id := "MEM.SHARE.215",
+  source := raw """
+    let valid : u32 -> u32 :=
+      | n -> n
+
+    let fix : lock_error u32 -> bool / state :=
+      | e -> match e with
+        | poisoned h -> repair valid h
+        | _ -> false
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 6, text := "valid h"),
+    message := "The check must return a Boolean.",
+  ),
+)
+
+let ordinary_guard := (
+  id := "MEM.SHARE.216",
+  source := raw """
+    let valid : u32 -> bool :=
+      | n -> decide_bool (n = 8)
+
+    let fix : guard u32 -> bool / state :=
+      | held ->
+        repair valid held
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 6, text := "held"),
+    message := "Only a recovery handle admits repair.",
+  ),
+)
+
+let as_ordinary_guard := (
+  id := "MEM.SHARE.217",
+  source := raw """
+    let free : guard u32 -> bool := | g -> (drop g; true)
+
+    let fix : lock_error u32 -> bool / state :=
+      | e -> match e with
+        | poisoned held ->
+          free held
+        | _ -> false
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 6, text := "held"),
+    message := "A recovery handle cannot stand for an ordinary guard.",
+  ),
+)
+
+let missing_reentry := (
+  id := "MEM.SHARE.218",
+  source := raw """
+    let test : lock_error u32 -> bool :=
+      | e -> match e with
+        | busy -> true
+        | poisoned _ -> false
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := missing_case,
+    at := (line := 2, text := "match e"),
+    message := "The reentrant error is missing.",
+  ),
+)
+
+let missing_handle := (
+  id := "MEM.SHARE.219",
+  source := raw """
+    let fix : lock_error u32 -> bool / state :=
+      | e -> match e with
+        | poisoned -> true
+        | _ -> false
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 3, text := "poisoned"),
+    message := "The poisoned alternative needs a handle pattern.",
+  ),
+)
+
+let pending_error := (
+  id := "MEM.SHARE.220",
+  source := raw """
+    let wait : lock_error u32 -> u32 / async :=
+      | e -> (
+        let f := future (u32 1);
+        let x := f.await;
+        drop e;
+        x
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := guard_suspension,
+    at := (line := 4, text := "f.await"),
+    message := "An error may still carry a guard.",
+  ),
+)
+
+let pending_recovery := (
+  id := "MEM.SHARE.221",
+  source := raw """
+    let wait : lock_error u32 -> u32 / async :=
+      | e -> match e with
+        | poisoned h -> (
+          let f := future (u32 1);
+          let x := f.await;
+          drop h;
+          x
+        )
+        | _ -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := guard_suspension,
+    at := (line := 5, text := "f.await"),
+    message := "End recovery before suspension.",
+  ),
+)
+
+let owner_of_recovery := (
+  id := "MEM.SHARE.222",
+  source := raw """
+    let main :=
+      | () -> (
+        let x := arc.new (mutex.new (u32 3));
+        match mutex.try_lock (arc.view x) with
+          | ok _ -> u32 0
+          | err (poisoned g) -> (drop x; mutex.get g)
+          | err _ -> u32 0
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := overlapping_loans,
+    at := (line := 6, text := "x;"),
+    message := "The recovery handle keeps the loan of the view.",
+  ),
+)
+
+let owner_of_error := (
+  id := "MEM.SHARE.223",
+  source := raw """
+    let main :=
+      | () -> (
+        let x := arc.new (mutex.new (u32 3));
+        match mutex.try_lock (arc.view x) with
+          | ok _ -> u32 0
+          | err g -> (drop x; drop g; u32 0)
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := overlapping_loans,
+    at := (line := 6, text := "x;"),
+    message := "The lock error keeps the loan until it is consumed.",
+  ),
+)
+
+let check_cell := (
+  id := "MEM.SHARE.224",
+  source := raw """
+    let valid : cell u32 -> bool := | n -> (drop n; true)
+
+    let f : lock_error (cell u32) -> bool / state :=
+      | e -> match e with
+        | poisoned h -> repair valid h
+        | _ -> false
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := missing_copy,
+    at := (line := 5, text := "repair"),
+    message := "The check cannot take the cell away from the mutex.",
+  ),
+)
+
+let unused_guard := (
+  id := "MEM.SHARE.225",
+  source := raw """
+    let test : mutex u32 -> u32 / state :=
+      | m -> match mutex.try_lock m with
+        | ok g -> (drop m; u32 5)
+        | err _ -> 8
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := overlapping_loans,
+    at := (line := 3, text := "m;"),
+    message := "Even an unused guard unlocks its mutex when the arm ends.",
+  ),
+)
+
+let unused_recovery := (
+  id := "MEM.SHARE.226",
+  source := raw """
+    let test : mutex u32 -> u32 / state :=
+      | m -> match mutex.try_lock m with
+        | ok _ -> 0
+        | err (poisoned h) -> (drop m; u32 5)
+        | err _ -> 8
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := overlapping_loans,
+    at := (line := 4, text := "m;"),
+    message := "Implicit recovery cleanup still needs the mutex.",
+  ),
+)
+
+let discarded_recovery := (
+  id := "MEM.SHARE.227",
+  source := raw """
+    let test : mutex u32 -> u32 / state :=
+      | m -> match mutex.try_lock m with
+        | ok _ -> 0
+        | err _ -> (drop m; u32 5)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := overlapping_loans,
+    at := (line := 4, text := "m;"),
+    message := "The wildcard releases any recovery handle at arm exit.",
+  ),
+)
+
+let unused_result := (
+  id := "MEM.SHARE.228",
+  source := raw """
+    let test : mutex u32 -> u32 / state :=
+      | m -> (
+        let result := mutex.try_lock m;
+        drop m;
+        u32 1
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := overlapping_loans,
+    at := (line := 4, text := "m;"),
+    message := "The result owns its guard until it is dropped.",
+  ),
+)
+
+let release_before_owner := (
+  id := "MEM.SHARE.229",
+  source := raw """
+    let main :=
+      | () -> (
+        let m := mutex.new (u32 7);
+        match mutex.try_lock m with
+          | ok g -> (let x := mutex.get g; drop g; drop m; x)
+          | err e -> (drop e; drop m; u32 0)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "7", native := pass),
+)

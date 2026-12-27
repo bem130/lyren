@@ -136,6 +136,7 @@ A view of a temporary such as `rc.view (rc.clone x)` is unsupported.
 Transferring a deferred destructor from a local into a block,
 effects beyond `log` and inferring
 a release effect from an abstract type parameter remain open.
-[Mutexes](mutexes.md) support `try_lock`, `lock` and whole-value writes.
+[Mutexes](mutexes.md) support `try_lock`, `lock`, whole-value writes and
+[recovery](mutexes.md#recovery) with a declared check on a copy.
 [Native workers](../generate/counts.md#shared-mutexes) can share plain
-payloads. Reader-writer lock acquisition and recovery remain open.
+payloads. Reader-writer lock acquisition remains open.

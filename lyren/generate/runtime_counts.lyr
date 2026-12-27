@@ -93,26 +93,42 @@ let end_unwind : bytes -> u32 :=
 // The low bits of the mutex header are open, held, dirty or poisoned.
 // An owner has one plus its drop row above the low bits. A plain value
 // carries its width instead. A pinned block names a shared record.
-let mutex_plain  := 1048576
+let mutex_plain := 1048576
 
-let mutex_shared := 2147483648
+// Set only on this worker, from a poisoned acquisition until repair
+// succeeds or the handle drops. Writes change only the low two bits.
+let mutex_recovery := 1073741824
 
-let mutex_try : bytes -> u32 -> (u32, u32) :=
+let mutex_shared   := 2147483648
+
+let mutex_try : bytes -> u32 -> (u32, u32, u32) :=
   | m block -> mutex_enter m block 0
 
-let mutex_lock : bytes -> u32 -> (u32, u32) :=
+let mutex_lock : bytes -> u32 -> (u32, u32, u32) :=
   | m block -> mutex_enter m block 1
 
-let mutex_enter : bytes -> u32 -> u32 -> (u32, u32) :=
+// ok guard, err busy, err reentrant, or err (poisoned recovery).
+// The poisoned acquisition keeps the gate just as a clean one does.
+let mutex_enter : bytes -> u32 -> u32 -> (u32, u32, u32) :=
   | m block wait -> (
     let header := block_word m block 0;
     match header % 4 with
       | 0 when header < mutex_shared -> (
         let _ := block_put m block 0 (header + 1);
-        (0, block)
+        (0, block, 0)
       )
-      | 0 -> worker_mutex m block wait
-      | _ -> (1, 0)
+      | 0 -> (
+        let (status, held) := worker_mutex m block wait;
+        match status with
+          | 0 -> (0, held, 0)
+          | 3 -> (1, 2, held)
+          | _ -> (1, 0, 0)
+      )
+      | 3 -> (
+        let _ := block_put m block 0 (mutex_recovery + header - 2);
+        (1, 2, block)
+      )
+      | _ -> (1, 1, 0)
   )
 
 let mutex_dirty : bytes -> u32 -> u32 :=
@@ -120,19 +136,33 @@ let mutex_dirty : bytes -> u32 -> u32 :=
 
 let guard_drop : bytes -> u32 -> u32 :=
   | m block -> (
-    let header := block_word m block 0;
-    let state  := match header % 4 with
+    let held     := block_word m block 0;
+    let recovery := held / mutex_recovery % 2;
+    let header   := held - recovery * mutex_recovery;
+    let state    := match header % 4 with
+      | _ when recovery = 1 -> 3
       | 2 when 0 < word_at m machine_unwinding -> 3
       | _                                      -> 0;
     match header < mutex_shared with
       | true  -> block_put m block 0 (header / 4 * 4 + state)
       | false -> (
+        let _  := block_put m block 0 header;
         let op := match state with
           | 3 -> 3
           | _ -> 2;
         let (status, _) := worker_mutex m block op;
         status
       )
+  )
+
+let mutex_repair : bytes -> u32 -> u32 -> u32 :=
+  | m block valid -> (
+    let header := block_word m block 0;
+    let _      := match header / mutex_recovery % 2 with
+      | 0                -> machine_fault m "repair without recovery"
+      | _ when valid = 1 -> block_put m block 0 (header - mutex_recovery)
+      | _                -> 0;
+    guard_drop m block
   )
 
 let mutex_drop : bytes -> u32 -> u32 :=

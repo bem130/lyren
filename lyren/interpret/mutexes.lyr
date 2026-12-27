@@ -6,16 +6,17 @@ let env.s0.mem.(bytes)
 
 // A mutex holds its contents, 1 while a guard of it lives, and 1 once it is poisoned. A
 // guard holds its mutex, and 1 once it wrote. Both hold zero first when they ended.
-let value_mutex      := 59
+let value_mutex := 59
 
-let value_guard      := 60
-
-let value_lock_error := 61
+let value_guard := 60
 
 let names_mutex : bytes -> bytes -> u32 -> bool :=
   | b v head -> (
     let family := first_child b head;
     match true with
+      | _ when repair_name b head -> match local_place b v head with
+        | true  -> false
+        | false -> lookup_declaration b v head = 0
       | _ when opposite (node_kind b head = tree_select) -> false
       | _ when 0 < word_code b family         -> false
       | _ when opposite (mutex_word b family) -> false
@@ -32,6 +33,7 @@ let lends_mutex : bytes -> u32 -> bool :=
       match mutex_word b family with
         | false -> false
         | true  -> match mutex_member_of b family with
+          | repairs_mutex    -> false
           | makes_mutex      -> false
           | acquires_mutex _ -> true
           | copies_guarded   -> true
@@ -42,17 +44,21 @@ let lends_mutex : bytes -> u32 -> bool :=
 let evaluate_mutex : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
   | b v head argument at -> (
     let _ := take_steps v 1;
-    match mutex_member_of b (first_child b head) with
-      | makes_mutex -> new_mutex v (evaluate b v argument take_consume) at
+    match mutex_operation b head with
+      | repairs_mutex -> evaluate_repair b v argument at
+      | makes_mutex   -> new_mutex v (evaluate b v argument take_consume) at
       | acquires_mutex _ -> (
         let mutex := locked_place v value_mutex (evaluate b v argument take_loan) at;
         match true with
-          | _ when run_halted v             -> 0
-          | _ when 0 < value_second v mutex -> refuse_lock b v at
-          | _ when 0 < value_third v mutex  -> refuse_lock b v at
+          | _ when run_halted v -> 0
+          | _ when 0 < value_second v mutex ->
+            lock_refusal b v lock_reentrant (shared_value shared_unit) at
           | _ -> (
-            let _ := store_word v (mutex + 8) 1;
-            made_result b v word_ok (plain_value v value_guard mutex at) at
+            let _     := store_word v (mutex + 8) 1;
+            let guard := plain_value v value_guard mutex at;
+            match value_third v mutex with
+              | 0 -> made_result b v word_ok guard at
+              | _ -> lock_refusal b v lock_poisoned guard at
           )
       )
       | copies_guarded   -> (
@@ -79,8 +85,46 @@ let evaluate_mutex : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
       | no_mutex -> lacking v lacking_call at
   )
 
-let refuse_lock : bytes -> bytes -> u32 -> u32 :=
-  | b v at -> made_result b v word_err (plain_value v value_lock_error 1 at) at
+// The error is a sum, so a wildcard drops its recovery handle and a
+// poisoned pattern moves the handle into the arm just once.
+let lock_refusal : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b v tag held at -> made_result b v word_err (made_result b v tag held at) at
+
+let evaluate_repair : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b v argument at -> (
+    let test   := evaluate b v argument take_consume;
+    let handle := evaluate b v (next_sibling b argument) take_consume;
+    let guard  := locked_place v value_guard handle at;
+    match run_halted v with
+      | true  -> 0
+      | false -> (
+        let mutex := value_first v guard;
+        let value := own_arrays v (value_first v mutex) at;
+        let valid := call_waiting b v test value at;
+        let _     := match true with
+          | _ when run_halted v            -> 0
+          | _ when holds_boolean v valid 1 -> store_word v (mutex + 12) 0
+          | _                              -> 0;
+        let _ := release_mutex v guard at;
+        valid
+      )
+  )
+
+let lock_alternative : bytes -> bytes -> u32 -> u32 -> bool :=
+  | b v head value -> match true with
+    | _ when opposite (value_kind v value = value_sum)         -> false
+    | _ when value_first v value - result_base - lock_busy < 3 -> 0 < lock_case b head
+    | _                                                        -> false
+
+let matches_lock : bytes -> bytes -> u32 -> u32 -> u32 -> bool :=
+  | b v head argument seen -> (
+    let tag := value_first v seen - result_base;
+    match tag = lock_case b head with
+      | false -> false
+      | true  -> match argument with
+        | 0 -> true
+        | _ -> bind_arm b v argument (matched_part b v argument seen 8)
+  )
 
 let new_mutex : bytes -> u32 -> u32 -> u32 :=
   | v contents at -> match true with

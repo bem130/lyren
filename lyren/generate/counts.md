@@ -121,8 +121,11 @@ The [generator](mutexes.lyr) keeps the protected words in a block. Its
 header names the drop row of an owned payload or the width of plain data.
 The low two bits record
 whether the mutex is open, held, dirty or poisoned. A successful
-`mutex.lock` or `mutex.try_lock` returns a guard pointing to that block. Reentry and
-poison both give `err _`. A write evaluates the replacement first, marks
+`mutex.lock` or `mutex.try_lock` returns a guard pointing to that block.
+The three words of the result are `(0, block, 0)` for success, `(1, 0, 0)`
+for busy, `(1, 1, 0)` for reentry and `(1, 2, block)` for poison. The
+[error row](lock_types.lyr) owns the guard only in the last case.
+A write evaluates the replacement first, marks
 the guard dirty and returns the previous words. The [release program](../../tests/compiler/program/count_mutex.lyr)
 checks which handle the caller drops and which the mutex drops.
 
@@ -130,6 +133,11 @@ On a failure the generator checks the active cleanup entries down to the
 nearest `attempt`, including guards inside tuples. A [runtime](runtime_counts.lyr)
 counter marks that cleanup so even a shared drop helper poisons a dirty
 guard. A guard outside the attempt can still unlock normally.
+
+A poisoned acquisition keeps the gate and marks the holder's private
+block for recovery. A write keeps that mark. [Repair](../elaborate/mutexes.md#recovery)
+clears it only when the check returns true, then drops the guard. Every
+release with the mark still set restores poison, even on a clean drop.
 
 ## Shared mutexes
 
@@ -147,7 +155,9 @@ the gate, poison flag, width, pin count and payload. Further captures
 reuse that record. The last join or failed spawn restores the words and
 poison flag to the parent's block before recycling the record.
 
-`try_lock` exchanges the gate once. `lock` polls until it acquires the gate.
+`try_lock` exchanges the gate once and reports [busy](../../tests/compiler/program/mutex_busy.lyr)
+if it finds another holder. The local header detects reentry before that
+exchange. `lock` polls until it acquires the gate.
 The worker spins synchronously. If the holder stops with no fuel, the wait
 must also end. After 16,777,216 unsuccessful iterations the program stops
 with `Not completed: mutex stalled`. There is no fairness guarantee.
@@ -158,4 +168,6 @@ gate. Run `lyr exec --dialect full --native tests/compiler/program/mutex_tasks.l
 to check two additions with one and four workers. [Two handles](../../tests/compiler/program/shared_mutex.lyr)
 exercise the same rule on a pair and check the final weak upgrade.
 [Failure in a child](../../tests/compiler/program/mutex_poison.lyr) leaves
-the next worker and the parent unable to acquire the mutex.
+the mutex poisoned for the next worker and the parent.
+[Repair across workers](../../tests/compiler/program/mutex_repair.lyr)
+checks that the next holder sees both the edits and the new poison flag.

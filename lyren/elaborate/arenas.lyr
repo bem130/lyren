@@ -151,6 +151,7 @@ let shown_parts : bytes -> u32 -> (u32, u32) :=
     | 48 -> (type_first e t, 0)
     | 68 -> (type_first e t, 0)
     | 69 -> (type_first e t, 0)
+    | 74 -> (type_first e t, 0)
     | _  -> (0, 0)
 
 // What a value may keep: storage that an arena serves, an arena, which a loan
@@ -209,6 +210,7 @@ let may_keep : bytes -> u32 -> arena_part -> bool :=
       | 66 -> first
       | 68 -> first
       | 69 -> first
+      | 74 -> first
       | _  -> 0;
     match true with
       | _ when elaborate_failed e    -> false

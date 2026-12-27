@@ -1,0 +1,35 @@
+// Both children may succeed, or one may find the other holding the gate.
+// Only busy counts as a missed write. Check the exact sum after both finish.
+let try_add : ref (mutex u32) -> u32 / state :=
+  | m -> match mutex.try_lock m with
+    | ok held  -> (
+      let g := mut held;
+      let n := mutex.get g;
+      let _ := mutex.write g (n + 1);
+      1
+    )
+    | err busy -> 0
+    | err reentrant    -> 11
+    | err (poisoned _) -> 99
+
+let check : ref (mutex u32) -> u32 -> bool / state :=
+  | m hits -> match mutex.try_lock m with
+    | ok g  -> (
+      let total := mutex.get g;
+      match hits with
+        | 0 -> false
+        | _ -> decide_bool (total = hits)
+    )
+    | err _ -> false
+
+let run : u32 -> bool / async, state :=
+  | workers -> with (scope workers) (
+    let m    := mutex.new (u32 0);
+    let a    := fork (future (try_add m));
+    let b    := fork (future (try_add m));
+    let hits := a.await + b.await;
+    check m hits
+  )
+
+let main :=
+  | () -> (run 1, run 3)

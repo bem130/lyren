@@ -146,6 +146,8 @@ let made_place : bytes -> bytes -> u32 -> u32 -> placing :=
     | _ when prelude_head b e head word_err -> into_part 2
     | _ when prelude_head b e head word_inl -> into_part 1
     | _ when prelude_head b e head word_inr -> into_part 2
+    // Only acquisition can return a loan. Either guard keeps the same one.
+    | _ when locks b e head                 -> into_part path_any
     | _                                     -> hidden_place
 
 // Arguments from this one on share its number, and no type tells their loans.

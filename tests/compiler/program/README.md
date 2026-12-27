@@ -67,6 +67,11 @@ Each of these changes makes the suite fail:
   through cloned handles and a final strong release on a worker.
 - [mutex_poison.lyr](mutex_poison.lyr) fails with a dirty guard inside a
   tuple. The next worker and the parent must both see the poison.
+- [mutex_busy.lyr](mutex_busy.lyr) counts successful writes by two children.
+  A competing `try_lock` can report `busy`. Reentry would be an error.
+- [mutex_repair.lyr](mutex_repair.lyr) passes the mutex between workers.
+  A failed check leaves the new value poisoned. A successful one gives
+  the next worker an ordinary guard.
 - [mutex_cell.lyr](mutex_cell.lyr) keeps a borrower local because the
   protected cell belongs to the parent's heap.
 - [count_mutex.lyr](count_mutex.lyr) checks the two releases after a

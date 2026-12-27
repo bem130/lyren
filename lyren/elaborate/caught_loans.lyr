@@ -36,7 +36,7 @@ let note_caught : bytes -> u32 -> portion -> u32 :=
   | e i out -> match i < loan_count e with
     | false -> 0
     | true  -> (
-      let (comes, flags) := taken_out (loan_flags e i) out;
+      let (comes, flags) := taken_out e (loan_flags e i) out;
       let _ := match loan_holder e i with
         | 0 when comes -> note_place e i flags
         | _            -> 0;
