@@ -90,6 +90,11 @@ name without a type and an alternative with three payloads. The
 [usage fixture](../../dependent/usage.lyr) must check and print braces and
 each written usage in its interface.
 
+The same replay checks [long equality errors](../../../lyren/compiler/dependent/paths.md#reading-a-long-equality-error)
+for both a signature and a clause. The constant or coefficient hidden by
+the preview must appear in the detail after E38. Changing x to y on
+one side must suppress the coefficient comparison.
+
 ## Erasure
 
 The erasure rows are the cases TYP.ERASE.001 to 022 of the

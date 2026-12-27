@@ -210,6 +210,10 @@ shrink to one more slot than the pair bound. Each group checks its
 own space before the result can overwrite an unread triple. With 29
 variables the same comparison still runs out of space.
 
+When a long natural equality hides the right side of a goal for `refl`,
+the [diagnostic](../lyren/compiler/dependent/paths.md#reading-a-long-equality-error)
+can show a differing constant or the coefficient of a shared product.
+
 Ownership, dependent types and effects come first. The
 [roadmap](../lyren/.x/roadmap.md) says in which order they are finished and then
 used in the tools, and [the ticks](../lyren/.x/tests/finish.md) say what has to

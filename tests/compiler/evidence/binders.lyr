@@ -71,7 +71,36 @@ let binder_replay : bytes -> u32 :=
   | dir -> (
     let cli := append_bytes dir "evidence-cli";
     let _   := usage_rejections dir cli 0;
-    usage_facts dir cli
+    let _   := usage_facts dir cli;
+    long_equalities dir cli
+  )
+
+// The two previews run out before showing the right endpoint. Check the
+// difference in the written equation, with the type on either side of :=.
+let long_equalities : bytes -> bytes -> u32 :=
+  | dir cli -> (
+    let p     := "(x+y+z)*(x+y+z)*(x+y+z)*(x+y+z)";
+    let typed := append_bytes "let t : \xe2\x88\x80 (x y z : nat) -> " p;
+    let sides := append_bytes (append_bytes typed " = ") p;
+    let one   := append_bytes sides " + 1 := | x y z -> refl";
+    let why   := "The constant term is 0 on the left and 1 on the right.\n";
+    let _     := explained dir cli one "E38@102 " why;
+    let head  := append_bytes "let t := | (x y z : nat) : " p;
+    let left  := append_bytes (append_bytes head " + 2*x = ") p;
+    let more  := append_bytes left " + 3*x -> refl";
+    let count := "The coefficient of x is 2 on the left and 3 on the right.\n";
+    let _     := explained dir cli more "E38@108 " count;
+    let other := append_bytes left " + 3*y -> refl";
+    let _     := rejected_as dir other (cli_status dir cli "D" other) "E38@108 ";
+    let text  := read_text (append_bytes dir "stdout");
+    require_row other (key_end text 0 (size text) "The coefficient" = 0)
+  )
+
+let explained : bytes -> bytes -> bytes -> bytes -> bytes -> u32 :=
+  | dir cli source code tail -> (
+    let _      := rejected_as dir source (cli_status dir cli "D" source) code;
+    let output := read_text (append_bytes dir "stdout");
+    require_row source (key_end output 0 (size output) tail = size output)
   )
 
 let usage_rejections : bytes -> bytes -> u32 -> u32 :=

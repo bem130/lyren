@@ -46,6 +46,21 @@ universe and checks every endpoint against the carrier. `refl` keeps its point x
 alone. The kernel derives `x = x` for it at the type of x, so a checker that gave
 `refl` its expected type would still be caught.
 
+## Reading a long equality error
+
+For `s = (x+y+z)*(x+y+z)*(x+y+z)*(x+y+z)`, expanding the left side of
+`s = s + 1` can use the whole type preview. Both the goal and the type
+of `refl` then end with `= ...`. The [renderer](display.lyr) adds
+“The constant term is 0 on the left and 1 on the right.” Left and right
+mean the two sides of the goal.
+
+When the constants agree, the renderer follows matching product records
+in both [normal forms](numbers.md). For `s + 2*x = s + 3*x` it can name
+the coefficient of x. At the first unshared product it stops, since
+two sums can list their terms in different orders. The renderer reads
+the saved terms only when the goal uses the full preview budget and the
+witness has a reflexive natural equality as its result type.
+
 ## Points of a path
 
 A path has a point at each place between its ends. A clause gives a path by its
