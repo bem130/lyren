@@ -57,9 +57,12 @@ path and the selected child bindings locally.
 
 ## Stage trusted siblings
 
-The [workspace builder](../../../../.x/workspace.lyr) runs `install_tool_host`
-once per package after staging C0 and the filter lowerer. It keeps the
-generator in the private work area and installs two siblings alongside lyr.
+The [workspace builder](../../../../.x/workspace.lyr) installs two siblings
+alongside lyr, once per package after staging C0 and the filter lowerer.
+`install_system` makes `lyr-sys` and keeps its generator in the private work area.
+`process_unit` has the source of `lyr-tools`, which `./x boot` sends
+[through Coda](../../../../coda/lift/README.md#processes) and the tests to the
+process linker.
 
 For `lyr-sys`, compile the native backend's `linux_x64.lyr` followed by
 `sys.lyr` with C0. Lower the result with the filter lowerer. Run that
