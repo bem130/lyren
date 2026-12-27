@@ -6,7 +6,10 @@ let env.package.dependent.arena.(at_pos, first, node, reject_at, second, tag_of,
 let env.package.dependent.calls
 let env.package.dependent.kernel.(distinct_heads)
 let env.package.dependent.kernel_sums.(head_of)
-let env.package.dependent.kernel_uses.(verify_binding, require_visit, visit_children)
+let env.package.dependent.kernel_uses.(enter_binding, enter_levels, switch_scope)
+let env.package.dependent.kernel_uses.(
+  require_visit, verify_scope, visit_argument, visit_children
+)
 let env.package.dependent.numbers
 let env.package.dependent.pairs
 let env.package.dependent.paths
@@ -93,10 +96,10 @@ let {super} reached : bytes -> u32 -> bool :=
 
 let synthesize : bytes -> u32 -> u32 -> u32 -> bool -> u32 :=
   | b env term expected more -> (
-    let depth := arena.enter b;
-
+    let depth  := arena.enter b;
     let pos    := at_pos b term;
     let kind   := tag_of b term;
+    let _      := verify_scope b env;
     let _      := visit_children b term true;
     let result := match kind with
       | _ when arena.failed b -> 0
@@ -154,9 +157,10 @@ let synthesize : bytes -> u32 -> u32 -> u32 -> bool -> u32 :=
 
 let call : bytes -> u32 -> u32 -> u32 -> u32 -> bool -> u32 :=
   | b env head arg expected more -> (
-    let fn := synthesize b env head 0 true;
-    let ty := second b fn;
-    match tag_of b ty with
+    let fn     := synthesize b env head 0 true;
+    let ty     := second b fn;
+    let _      := visit_argument b ty arg true;
+    let result := match tag_of b ty with
       | 36 -> paths.at   b env fn   arg
       | 38 -> paths.from b env head arg
       | 43 -> paths.induction_from b env head arg
@@ -187,7 +191,9 @@ let call : bytes -> u32 -> u32 -> u32 -> u32 -> bool -> u32 :=
         | 0 -> reject_at b 36 arg
         | _ -> named_call b env fn arg
       | _ when terms.implicit_input b ty -> implicit_call b env fn arg expected
-      | _ -> calls.supplied b env fn (argument b env fn arg) more
+      | _ -> calls.supplied b env fn (argument b env fn arg) more;
+    let _ := visit_argument b ty arg false;
+    result
   )
 
 // The split guarantees one u32 and one bool arm. For a scalar input
@@ -249,9 +255,7 @@ let argument : bytes -> u32 -> u32 -> u32 -> u32 :=
       | 17 when fills -> terms.rank_of b env value
       | 11 when fills -> (
         let outer  := uses.push b (uses.multiplier b key);
-        let _      := require_visit b value true;
         let filled := checked b env value (second b ty) 37;
-        let _      := require_visit b value false;
         let _      := uses.pop b outer;
         filled
       )
@@ -430,9 +434,10 @@ let passed : bytes -> u32 -> u32 -> u32 -> bool -> u32 -> u32 -> u32 -> u32 :=
     let value  := substitution.parameter b key domain;
     let local  := uses.input_entry b value domain;
     let inner  := node b 18 0 (third b old) local env;
-    let _      := verify_binding b env (third b old) local inner;
+    let _      := enter_binding b env (third b old) local inner;
     let rest   := substitution.instance b expected value;
     let body   := telescope b head inner term prefix previous cached rest;
+    let _      := switch_scope b inner env;
     let met    := match uses.met b inner (second b old) local (first b body) with
       | true  -> 0
       | false -> reject_at b 49 (first b term);
@@ -484,7 +489,7 @@ let bound : bytes -> u32 -> u32 -> u32 -> bool -> u32 -> u32 -> u32 -> u32 :=
     let inner := match id with
       | 0 -> env
       | _ -> node b 18 0 id local env;
-    let _ := verify_binding b env (first b term) local inner;
+    let _ := enter_binding b env (first b term) local inner;
 
     // A lambda may return an overload when the caller supplies a function
     // domain for that result. Open the expected Pi with this same binder.
@@ -499,6 +504,7 @@ let bound : bytes -> u32 -> u32 -> u32 -> bool -> u32 -> u32 -> u32 -> u32 :=
         telescope b head inner tail schema input entry target
       | _ when kind = 12 -> clause_body b inner tail target
       | _                -> contextual b inner tail target;
+    let _   := switch_scope b inner env;
     let met := match kind with
       | 12 when arena.load32 b (arena.outline b) = 1        -> 0
       | 12 when uses.met b inner usage local (first b body) -> 0
@@ -574,9 +580,11 @@ let {super} clause_body : bytes -> u32 -> u32 -> u32 -> u32 :=
     let chain   := arena.load32 b (arena.levels b);
     let scope   := terms.inserted_locals b chain env;
     let paused  := arena.store32 b (arena.levels b) 0;
+    let _       := enter_levels b env chain scope;
     let _       := require_visit b tail true;
     let body    := contextual b scope tail target;
     let _       := require_visit b tail false;
+    let _       := switch_scope b scope env;
     let resumed := arena.store32 b (arena.levels b) chain;
     body
   )

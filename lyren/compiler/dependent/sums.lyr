@@ -10,6 +10,7 @@ let env.package.dependent.check.(annotation, fits)
 let env.package.dependent.declarations.(declare, unused)
 let env.package.dependent.kernel_sums
 let env.package.dependent.kernel_sums.(head_of, parameters)
+let env.package.dependent.kernel_uses.(enter_binding, switch_scope)
 let env.package.dependent.signatures.(definition)
 let env.package.dependent.substitution
 let env.package.dependent.substitution.(apply)
@@ -255,9 +256,12 @@ let constructor_type : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
       let key    := node b 1 0 0 (second b old) (third b old);
       let flags  := arena.mark_braces b key 3;
       let value  := substitution.parameter b key domain;
-      let inner  := node b 18 0 (third b old) (typed b value domain) env;
+      let local  := typed b value domain;
+      let inner  := node b 18 0 (third b old) local env;
+      let _      := enter_binding b env (third b old) local inner;
       let rest   := substitution.instance b family value;
       let body   := constructor_type b inner (apply b own value) rest item (n - 1);
+      let _      := switch_scope b inner env;
       node b (tag_of b family) 0 key domain body
     )
 

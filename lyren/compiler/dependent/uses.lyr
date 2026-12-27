@@ -60,6 +60,7 @@ let {super} pop : bytes -> (u32, u32) -> u32 :=
 let {super} spend : bytes -> u32 -> u32 -> u32 :=
   | b env term -> (
     let depth := arena.enter b;
+    let _     := kernel_uses.verify_scope b env;
     let _     := match tag_of b term with
       | _ when arena.failed b -> 0
       | _ when env = 0        -> 0
@@ -148,12 +149,21 @@ let {super} met : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
   )
 
 // Every name in scope, for the sum that a declaration introduces.
+// Visit each key at the head of its own scope to keep this walk linear.
 let {super} spend_scope : bytes -> u32 -> u32 :=
+  | b env -> (
+    let _ := spend_locals b env;
+    kernel_uses.switch_scope b 0 env
+  )
+
+let spend_locals : bytes -> u32 -> u32 :=
   | b env -> match env with
     | 0 -> 0
     | _ -> (
-      let _ := spend_freely b env (second b env |> first b);
-      spend_scope b (third b env)
+      let _    := spend_freely b env (second b env |> first b);
+      let rest := third b env;
+      let _    := kernel_uses.switch_scope b env rest;
+      spend_locals b rest
     )
 
 let spend_type : bytes -> u32 -> u32 -> u32 :=
@@ -208,6 +218,7 @@ let {super} scaled : bytes -> u32 -> u32 :=
 // from both occurrence and demand, even for an inserted argument.
 let {super} observe : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b env term found -> (
+    let _     := kernel_uses.verify_scope b env;
     let local := kernel_uses.verify_lookup b env term found;
     match get (b, local + 2) with
       | 0 -> 0

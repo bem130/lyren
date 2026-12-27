@@ -10,6 +10,7 @@ let env.package.dependent.arena
 let env.package.dependent.arena.(at_pos, first, node, reject_at, second, tag_of)
 let env.package.dependent.arena.(third, token)
 let env.package.dependent.check.(applied, checked, infer, placed, repeated)
+let env.package.dependent.kernel_uses.(require_visit)
 let env.package.dependent.modules
 let env.package.dependent.substitution.(instance, project, subst)
 let env.package.dependent.syntax
@@ -208,7 +209,12 @@ let {super} dotted : bytes -> u32 -> u32 -> u32 :=
     let id     := second b term;
     let module := module_of b env whole;
     match module with
-      | 0 -> labeled_component b env (infer b env whole) id
+      | 0 -> (
+        let _     := require_visit b whole true;
+        let entry := infer b env whole;
+        let _     := require_visit b whole false;
+        labeled_component b env entry id
+      )
       | _ -> modules.named b module id
   )
 

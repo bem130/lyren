@@ -200,6 +200,40 @@ though the value alone would pass.
   Check `let k := | (v @ 1 : nat) -> v * 0` followed by
   `let main := | (x @ 0 : nat) -> k (x * 0)`.
 
+## Active scope and call arguments
+
+The [scopes probe](../../../lyren/compiler/dependent/tests/cases.scopes.lyr)
+starts its own numbering. It first checks a sum that uses both parameters
+and a declaration with inputs x and y. Each change below gives E38@0
+except the controls 0, 9, 15, 17, 19, 20, 22 and 23, which give K.
+
+| Byte | Change or control |
+| --- | --- |
+| 0 | Visit a literal under both names and again after leaving y |
+| 1, 2 | Visit it under x alone or under no name |
+| 3 | Substitute a different cell with the same fields |
+| 4, 5 | Observe x under the outer scope or spend it in the empty scope |
+| 6, 7 | Enter or leave a binder from the wrong scope |
+| 8 | Restore the empty scope instead of the one with x |
+| 9 | Copy the locals and add the inserted level at the end |
+| 10, 11 | Omit the level or the first local |
+| 12, 13 | Substitute the entry or the name in the first cell |
+| 14 | Change the scope when no level was inserted |
+| 15, 16 | Visit a positional argument or skip it |
+| 17, 18 | Visit a named value or another literal with the same value |
+| 19, 20 | Leave an explicit level or a dimension to its own reader |
+| 21 | Skip the motive passed to `elim` |
+| 22 | Supply the named level |
+| 23, 24 | Skip the implicit level and visit or omit the supplied type |
+| 25 | Omit the type under the last label of a pair type |
+
+For a test build, pass the outer `env` to `clause_body` in `bound`.
+The new cell is correct but `let x : nat := 3 let main := | (x @ 0 : nat) -> x * 0`
+would then use the global. Separately, infer `second b arg` instead of
+`arg` in `inferred_call`. Check `let k := | {a : type 0} (v @ 1 : a) -> v`
+followed by `let main := | (x @ 0 : nat) -> k (x * 0)`. The healthy checker
+gives E49 at x in each case. Each faulty build should give E38@0.
+
 ## Normal form sharing
 
 The kernel keeps the count of each part in a cell, since records are shared. Without

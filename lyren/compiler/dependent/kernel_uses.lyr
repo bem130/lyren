@@ -23,6 +23,15 @@ let env.package.dependent.substitution.(convertible, instance)
 let env.package.dependent.syntax.(same_bytes)
 let env.package.dependent.terms.(neutral_type)
 
+// Between reading a module and reporting facts the lexer needs no
+// token payload. The word at byte 16 then holds the expected scope.
+// Check the exact cell, even at a literal with no lookup of its own.
+let {super} enter_binding : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b env id entry cell -> (
+    let _ := verify_binding b env id entry cell;
+    switch_scope b env cell
+  )
+
 // A lookup cannot find a binder left out of the chain. Compare the
 // new cell with the source binder and the scope before the extension.
 // An unnamed arrow needs no cell. A level wraps its key in a level value.
@@ -50,6 +59,42 @@ let check_tail : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
       | _                          -> arena.reject b 38 0
   )
 
+// Locals keep their order and entries when a clause body takes the
+// inserted levels as its outermost bindings. The level chain ends at 1.
+let {super} enter_levels : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b env levels scope -> (
+    let _ := match true with
+      | _ when failed b   -> 0
+      | _ when levels < 2 -> verify_scope b scope
+      | _                 -> check_copy b env levels scope;
+    switch_scope b env scope
+  )
+
+let check_copy : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b env rest cell -> match true with
+    | _ when env < 2 -> match rest with
+      | 0 when cell = 0 -> 0
+      | 0               -> arena.reject b 38 0
+      | _               -> check_copy b rest 0 cell
+    | _ when tag_of b cell = 18 -> match first b cell = first b env with
+      | false -> arena.reject b 38 0
+      | true  -> match second b cell = second b env with
+        | true  -> check_copy b (third b env) rest (third b cell)
+        | false -> arena.reject b 38 0
+    | _                         -> arena.reject b 38 0
+
+// The caller keeps both scopes across the body. Check the outgoing
+// scope before changing it, including when restoring the outer one.
+let {super} switch_scope : bytes -> u32 -> u32 -> u32 :=
+  | b before after -> match arena.load32 b 16 = before with
+    | true  -> arena.store32 b 16 after
+    | false -> arena.reject  b 38 0
+
+let {super} verify_scope : bytes -> u32 -> u32 :=
+  | b env -> match arena.load32 b 16 = env with
+    | true  -> 0
+    | false -> arena.reject b 38 0
+
 // Set byte 3 on each required child before descending. Only completion
 // of that very term clears it. A previous visit cannot discharge a new
 // obligation, even when an arena is reused. Never mask a source error.
@@ -64,6 +109,7 @@ let {super} visit_children : bytes -> u32 -> bool -> u32 :=
       match kind with
         | 10 -> require_visit b (first b term) start
         | 48 -> require_visit b (first b term) start
+        | 81 -> require_visit b (first b term) start
         | 9  -> visit_both b term start
         | 13 -> visit_both b term start
         | 44 -> visit_both b term start
@@ -82,6 +128,27 @@ let visit_both : bytes -> u32 -> bool -> u32 :=
       | _                               -> right;
     let _ := require_visit b (first b term) start;
     require_visit b child start
+  )
+
+// Use the source argument before the elaborator can replace it. An
+// overload shares its first inputs. A named argument wraps its value.
+// A dimension, a level and the line of a path have their own readers.
+let {super} visit_argument : bytes -> u32 -> u32 -> bool -> u32 :=
+  | b ty arg start -> (
+    let input := match tag_of b ty with
+      | 29 when 0 < third b ty -> first b ty
+      | _                      -> ty;
+    match tag_of b input with
+      | 36 -> 0
+      | 38 when tag_of b arg = 20 -> 0
+      | 17 when arena.braces b (first b input) = 0 -> 0
+      // A different label skips the implicit level to supply a type.
+      | 17 when tag_of b arg = 20 ->
+        match same_spelling b (third b (first b input)) (first b arg) with
+          | true  -> 0
+          | false -> require_visit b (second b arg) start
+      | _ when tag_of b arg = 20  -> require_visit b (second b arg) start
+      | _                         -> require_visit b arg start
   )
 
 let {super} require_visit : bytes -> u32 -> bool -> u32 :=
@@ -137,9 +204,11 @@ let by_name : bytes -> u32 -> u32 -> u32 :=
 // Parsed names have positive length. Compare bytes independently of
 // the hash that lookup uses and that resolution later overwrites.
 let spells : bytes -> u32 -> u32 -> bool :=
-  | b cell term -> (
-    let id := first b cell;
-    let n  := first b term;
+  | b cell term -> same_spelling b (first b cell) term
+
+let same_spelling : bytes -> u32 -> u32 -> bool :=
+  | b id term -> (
+    let n := first b term;
     match first b id = n with
       | true  -> same_bytes b (arena.at_pos b term) (arena.at_pos b id) n
       | false -> false

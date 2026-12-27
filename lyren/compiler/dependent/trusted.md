@@ -112,8 +112,10 @@ kernel_glue.lyr and glue.lyr, so a unit without `ua` rests on neither.
 | `derive_bound`, `derive_joint`, `derive_scaled` | Does an order follow from the proof that it names, and are the parts of a proof proofs? |
 | `derive_refuted` | Can no number satisfy the order, and is the motive about its proof? |
 | `derive_recursion` | Has an induction over nat a motive, two methods and a number of the right types? |
+| `verify_scope`, `switch_scope` | Is this the scope that the enclosing binder set up? |
+| `enter_levels` | Does the copy keep all locals in order before the inserted levels? |
 | `verify_binding` | Does the cell extend the previous scope with the written name and the intended local? |
-| `visit_children`, `require_visit` | Did synthesis reach the required children of this expression? |
+| `visit_children`, `visit_argument`, `require_visit` | Did synthesis reach the required children of this expression? |
 | `verify_lookup` | Did a written name find the nearest spelling and an inserted variable its own key? |
 | `verify_context` | Is the active multiplier still the one requested on entry? |
 | `verify_scale` | Does the argument multiplier agree with the outer multiplier and the input key? |
@@ -159,6 +161,21 @@ old scope. The key of that entry must carry the same name, also inside
 a level. An unnamed arrow can leave the scope unchanged. An implicit
 input that the clause leaves out takes the name of the signature.
 
+A correct cell can still be lost on the way to the body. After reading
+a module, the kernel takes over the lexer word at byte 16 until the
+reporter needs it again. It starts at zero. Each binder checks the
+previous scope, installs the new cell and checks it again on return
+before restoring the old one. This includes dimensions and parameters
+of constructors. Each declaration or group must finish at zero.
+Synthesis, spending an inserted term and recording a lookup all check
+the exact active scope. When a sum demands all parameters, it takes
+one key at a time, moving both scopes down the chain together.
+
+A body with inserted levels gets a copy of the locals with those
+levels at the end. The kernel walks the copy once, comparing the name
+and local entry of every cell in order, including the end of the chain.
+Without inserted levels the scope must be the original cell.
+
 Reduction can hide a missing operand even from a correct lookup. On
 entry to `synthesize` the kernel sets byte 3 of each required child
 to one. On return it clears the current term's byte and checks that
@@ -166,12 +183,19 @@ each required child has cleared its own. Setting the byte afresh
 prevents a previous visit or a reused record from satisfying the
 check. This takes no new records. The check covers both operands of
 `+`, `*`, an order, an equality and a type ascription, both components
-of a pair underneath their labels, the head of a call and the operand
-of a numeric projection. A clause body, a whole term checked against
-a signature and an ordinary argument checked against a function
-domain also have to return through synthesis. The
-[mutation rows](../../../tests/compiler/evidence/usages.md#bindings-and-visits)
-include a second visit and a missing operand after a full check.
+of a pair underneath their labels, a labeled final component type,
+the head of a call and the operand of a numeric or named projection.
+A module qualifier has no value to project. A clause body, a whole
+term checked against a signature and the body of a path line also
+have to return through synthesis.
+
+At a call, take the argument from the source before choosing how to
+check it. This includes arguments that determine an implicit input and
+the value under a named argument. An explicit level or dimension has
+its own reader. At an implicit level the label distinguishes a level
+from a type supplied past it, as in `id {u := 0}` and `id {a := nat}`.
+The [mutation rows](../../../tests/compiler/evidence/usages.md#active-scope-and-call-arguments)
+check this distinction, the exact scope and the copied chain.
 
 At a name in `synthesize`, [the kernel](kernel_uses.lyr) checks the
 local result before a miss can fall through to a global or the prelude.
@@ -240,13 +264,14 @@ a unit that should fail.
 - **Reading.** If the parser takes a number or a name for another one, the records state
   something else, and that is checked. The same holds for what the source leaves out:
   levels, implicit arguments and the arm of an overload.
-- **Usage.** The elaborator still passes the scope to each body,
-  selects restricted inputs and supplies their keys and inferred
-  erasure. Both searches rely on positions, lengths and `same_bytes`.
-  The [visit checks](#source-demand) cover selected edges of the
-  syntax tree. They cannot detect a skipped subtree elsewhere, a
-  visit in the wrong scope or a temporary change of multiplier undone
-  before return if computation also hides the use in the
+- **Usage.** The elaborator selects restricted inputs and supplies
+  their keys and inferred erasure. Both searches rely on positions,
+  lengths and `same_bytes`. The [visit checks](#source-demand) cover
+  selected edges. They still trust the choice of a module qualifier,
+  the original chain of inserted levels and the readers of levels and
+  dimensions. A skipped subtree elsewhere or a temporary multiplier
+  change undone before return can escape detection if computation
+  also hides the use in the
   [normal form](../../.x/spec/12-kernel.md#usage-in-a-normal-form).
 - **Completeness.** The kernel checks the declarations and calls that it finds among the
   records. `read_unit`, `check_unit` and [`reduce_call`](calls.lyr) have to hand

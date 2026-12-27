@@ -14,6 +14,7 @@ let env.package.dependent.faces.(true_face)
 let env.package.dependent.higher.(is_higher)
 let env.package.dependent.kernel_paths.(in_one_type, motive_at, motive_type)
 let env.package.dependent.kernel_sums.(head_of, last_codomain)
+let env.package.dependent.kernel_uses.(enter_binding, require_visit, switch_scope)
 let env.package.dependent.numbers
 let env.package.dependent.substitution.(eliminate, ends_of, instance, point)
 let env.package.dependent.sums
@@ -123,14 +124,18 @@ let line_of : bytes -> u32 -> u32 -> u32 :=
     let clause := first b arg;
     let body   := third b clause;
     let inner  := below b clause env clause;
-    match tag_of b clause with
+    let result := match tag_of b clause with
       | 12 when second b clause + second b arg = 0 -> match tag_of b body with
         | 12 -> reject_at b 36 (first b body)
         | _  -> (
+          let _     := require_visit b body true;
           let entry := check.type_at b inner body (uses.scaled b 0);
+          let _     := require_visit b body false;
           typed b (node b 64 0 (key_of b inner) 0 (first b entry)) (second b entry)
         )
-      | _                                          -> reject_at b 37 arg
+      | _                                          -> reject_at b 37 arg;
+    let _ := switch_scope b inner env;
+    result
   )
 
 // The scope below the dimension that a clause names. It is a new name as an input
@@ -146,8 +151,11 @@ let below : bytes -> u32 -> u32 -> u32 -> u32 :=
     let _ := match reserved with
       | 0 -> 0
       | _ -> reject_at b 32 reserved;
-    let _ := terms.remember b id interval;
-    node b 18 0 id (typed b (node b 1 0 0 0 id) interval) env
+    let _     := terms.remember b id interval;
+    let local := typed b (node b 1 0 0 0 id) interval;
+    let inner := node b 18 0 id local env;
+    let _     := enter_binding b env (first b term) local inner;
+    inner
   )
 
 let key_of : bytes -> u32 -> u32 :=
@@ -163,6 +171,7 @@ let {super} by_points : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
     let entry  := match tag_of b tail with
       | 12 -> check.telescope b head inner tail false 0 0 target
       | _  -> check.clause_body b inner tail target;
+    let _    := switch_scope b inner env;
     let path := node b 64 0 (key_of b inner) 0 (fits b tail entry target 38);
     let left := instance b path 0;
     let end  := instance b path (true_face b);
