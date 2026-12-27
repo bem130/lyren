@@ -1,0 +1,128 @@
+// a < b < c compares b with both, chapter 02. b runs once, and c runs only if a < b is
+// true. The pass writes that out, so no later stage reads a chain:
+//
+//   a < b ∧ b < c
+//
+// Where b is no name, no number and no text, it is bound first, and so is an a that runs
+// something, which comes before b:
+//
+//   (let x := a; let y := b; x < y ∧ y < c)
+//
+// The name of a value is the source from the value or from the operator before it to the
+// end of the chain. No name has an operator in it, and two such parts differ.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes, put)
+
+// Write every chain out, inner ones first, and measure the nodes above one again.
+let write_chains : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b node last found -> match node < last with
+    | false -> 0
+    | true  -> (
+      let here := match node_kind b node = tree_chain with
+        | true  -> found + write_chain b node
+        | false -> found;
+      let _ := match here with
+        | 0 -> 0
+        | _ -> measure_node b node;
+      write_chains b (node + 20) last here
+    )
+
+let write_chain : bytes -> u32 -> u32 :=
+  | b chain -> (
+    let left  := first_child b chain;
+    let link  := next_sibling b left;
+    let nodes := node_count b link 0 * 10 + 6;
+    match true with
+      | _ when opposite (orders_all b link)       -> 0
+      | _ when tight b nodes (node_start b chain) -> 0
+      | _ -> (
+        let _ := store_word b (left + 16) 0;
+        let _ := put (b, chain + 1, 0);
+        let _ := join_link b chain left link (node_end b chain);
+        1
+      )
+  )
+
+// Whether the operators are <, >, ≤ and ≥ alone.
+let orders_all : bytes -> u32 -> bool :=
+  | b link -> match link with
+    | 0 -> true
+    | _ -> (
+      let fits := match node_detail b link with
+        | 15 -> true
+        | 16 -> true
+        | 60 -> true
+        | 62 -> true
+        | _  -> false;
+      match fits with
+        | true  -> orders_all b (next_sibling b link)
+        | false -> false
+    )
+
+// node becomes the comparison of left with the operand of the link and with what follows.
+let join_link : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b node left link end -> (
+    let right := first_child b link;
+    let more  := next_sibling b link;
+    match true with
+      | _ when more = 0 -> compare b node left link right
+      | _ when runs_nothing b right ->
+        join_rest b node left link right (copy_place b right) more end
+      | _ -> (
+        let start   := node_start b link;
+        let taken   := new_node b tree_name 1 start end;
+        let shared  := new_node b tree_name 1 start end;
+        let body    := new_node b tree_infix token_and (node_start b node) end;
+        let binding := bind_operand b start end right body;
+        let runs    := opposite (runs_nothing b left);
+        let from    := node_start b left;
+        let first   := match runs with
+          | true  -> new_node b tree_name 1 from end
+          | false -> left;
+        let _        := join_rest b body first link taken shared more end;
+        let elements := match runs with
+          | true  -> bind_operand b from end left binding
+          | false -> binding;
+        let sequence := new_node b tree_sequence 0 (node_start b node) end;
+        let _        := hold b sequence elements;
+        let _        := put (b, node, tree_group);
+        let _        := put (b, node + 1, 40);
+        hold b node sequence
+      )
+  )
+
+let join_rest :
+  bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b node left link right shared more end -> (
+    let first := new_node b tree_infix 0 (node_start b left) (node_end b link);
+    let rest  := new_node b tree_infix 0 (node_start b (first_child b link)) end;
+    let _     := compare b first left link right;
+    let _     := join_link b rest shared more end;
+    let _     := store_word b (first + 16) rest;
+    let _     := put (b, node, tree_infix);
+    let _     := put (b, node + 1, token_and);
+    hold b node first
+  )
+
+let compare : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b node left link right -> (
+    let _ := put (b, node, tree_infix);
+    let _ := put (b, node + 1, node_detail b link);
+    let _ := store_word b (left  + 16) right;
+    let _ := store_word b (right + 16) 0;
+    hold b node left
+  )
+
+// let name := value; before what follows it.
+let bind_operand : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b start end value after -> (
+    let name     := new_node b tree_name     1 start end;
+    let patterns := new_node b tree_patterns 0 start end;
+    let binding  := new_node b tree_binding  0 start end;
+    let _        := hold b patterns name;
+    let _        := store_word b (patterns + 16) value;
+    let _        := store_word b (value    + 16) 0;
+    let _        := store_word b (binding  + 16) after;
+    hold b binding patterns
+  )

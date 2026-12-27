@@ -1,0 +1,26 @@
+// R136: the interval for the cosine of 1/2 is at most 1/1024 wide, and a much narrower
+// one lies in it. So each number in it is within 1/1024 of the cosine.
+let env.std.cmp
+let env.std.num.interval
+let env.std.num.interval.(interval)
+let env.std.num.rational
+let env.std.num.rational.(cause)
+
+let main :=
+  | () -> with attempt (
+    let wide   := cosine 1024;
+    let narrow := cosine 1000000000;
+    let width  := interval.width wide?;
+    let bound  := (rational.of 1 1024)?;
+    let kept   := match rational.order width bound with
+      | cmp.greater -> false
+      | _           -> true;
+    (kept, wide |> interval.has narrow.least, wide |> interval.has narrow.greatest)
+  )
+
+let cosine : i64 -> interval / fail cause :=
+  | parts -> (
+    let tolerance := (rational.of 1 parts)?;
+    let half      := (rational.of 1 2)?;
+    (interval.cos tolerance half)?
+  )

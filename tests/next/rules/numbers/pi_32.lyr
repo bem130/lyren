@@ -1,0 +1,15 @@
+// R113: the 24 digits of pi that an f32 holds make the bits 0x40490fdb. Those of the
+// next lower f32 would be 0x40490fda.
+let env.std.math.pi
+let env.std.num.big
+let env.std.num.f64
+
+let main :=
+  | () -> with attempt (
+    let digits := pi.digits 24;
+    let near   :=
+      big.near digits
+        |> f64.scale (-22)
+        |> f64.to_f32;
+    decide_bool (bits.u32 near = 0x40490fdb)
+  )

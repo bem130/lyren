@@ -1,0 +1,23 @@
+// R138: a table of 2 rows and 3 columns times one of 3 rows and 5 columns has 2 rows
+// and 5 columns. The numbers of rows and columns come from a text.
+let env.std.num.matrix
+let env.std.num.matrix.(matrix)
+let env.std.num.u32
+
+let main :=
+  | () -> with attempt (
+    let a := ones "2" "3";
+    let b := ones "3" "5";
+    match a |> matrix.times b with
+      | ok c  -> matrix.shape c
+      | err _ -> (0, 0)
+  )
+
+let ones : str -> str -> matrix / alloc, fail oom :=
+  | rows columns ->
+    matrix.made (counted rows) (counted columns) (| (_ : u32) (_ : u32) -> f64 1)
+
+let counted : str -> u32 :=
+  | text -> match u32.parse text with
+    | ok n  -> n
+    | err _ -> 0

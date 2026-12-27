@@ -19,6 +19,7 @@ the module header that gives its import path.
 | [map.lyr](map.lyr) and [set.lyr](set.lyr) | `env.std.map` and `env.std.set`, see [maps and sets](map.md) |
 | [hash_map.lyr](hash_map.lyr), [hash_set.lyr](hash_set.lyr) and [table.lyr](table.lyr) | `env.std.hash_map` and `env.std.hash_set`, see [maps and sets that change in place](hash_map.md), and `env.std.table` below them |
 | [sorted_map.lyr](sorted_map.lyr), [sorted_set.lyr](sorted_set.lyr), [btree.lyr](btree.lyr) and [btree_edit.lyr](btree_edit.lyr) | `env.std.sorted_map` and `env.std.sorted_set`, see [maps and sets in order that change in place](sorted_map.md), and `env.std.btree` and `env.std.btree_edit` below them |
+| [memo.lyr](memo.lyr) | `env.std.memo`, see [answers that stay](map.md#answers-that-stay) |
 | [heap.lyr](heap.lyr) | `env.std.heap`, see [the first of many](heap.md) |
 | [deque.lyr](deque.lyr) | `env.std.deque`, see [a row with two ends](deque.md) |
 | [num.lyr](num.lyr) | `env.std.num` |
@@ -26,6 +27,8 @@ the module header that gives its import path.
 | [num/arithmetic.lyr](num/arithmetic.lyr) | `env.std.num.arithmetic`, see [steps that fail](#steps-that-fail) |
 | [text.lyr](text.lyr) and [five below it](text/) | `env.std.text`, and in it `ascii`, `place`, `utf8` and `utf16`, see [texts](text.md), and `builder`, see [texts that grow](builder.md) |
 | [text/scan.lyr](text/scan.lyr) | `env.std.text.scan`, see [lines and words of a file](scan.md) |
+| [text/terminated.lyr](text/terminated.lyr) | `env.std.text.terminated`, see [texts for C](text.md#texts-for-c) |
+| [sql.lyr](sql.lyr) | `env.std.sql`, see [statements](sql.md) |
 | [regex.lyr](regex.lyr) and [six below it](regex/) | `env.std.regex`, see [searches with an expression](regex.md) |
 | [parse.lyr](parse.lyr) | `env.std.parse`, see [numbers from texts](parse.md) |
 | [flags.lyr](flags.lyr) | `env.std.flags`, see [options of a command line](flags.md) |
@@ -40,10 +43,12 @@ the module header that gives its import path.
 | [iter.lyr](iter.lyr) | `env.std.iter`, see [fold consumers](iter.md) |
 | [num/f64.lyr](num/f64.lyr) and [num/shortest.lyr](num/shortest.lyr) | `env.std.num.f64`, see [floating numbers](floats.md), and `env.std.num.shortest` below it |
 | [math.lyr](math.lyr) and [math/angle.lyr](math/angle.lyr) | `env.std.math` and `env.std.math.angle`, see [mathematics](math.md) |
-| [num/rational.lyr](num/rational.lyr) and [num/decimal.lyr](num/decimal.lyr) | `env.std.num.rational` and `env.std.num.decimal`, see [exact numbers](exact.md) |
+| [num/rational.lyr](num/rational.lyr), [num/interval.lyr](num/interval.lyr) and [num/decimal.lyr](num/decimal.lyr) | `env.std.num.rational`, `env.std.num.interval` and `env.std.num.decimal`, see [exact numbers](exact.md) |
 | [num/big.lyr](num/big.lyr), [num/limbs.lyr](num/limbs.lyr), [num/rows.lyr](num/rows.lyr), [num/numerals.lyr](num/numerals.lyr) and [num/u128.lyr](num/u128.lyr) | `env.std.num.big`, see [whole numbers of any length](big.md), and below it its digits, the loops over them, their texts and sizes of 128 bits, which exact numbers take too |
 | [num/complex.lyr](num/complex.lyr) | `env.std.num.complex`, see [complex numbers](math.md#complex-numbers) |
-| [num/vector.lyr](num/vector.lyr) | `env.std.num.vector`, see [vectors](math.md#vectors) |
+| [num/vector.lyr](num/vector.lyr) and [num/matrix.lyr](num/matrix.lyr) | `env.std.num.vector`, see [vectors](math.md#vectors), and `env.std.num.matrix`, see [matrices](math.md#matrices) |
+| [num/dual.lyr](num/dual.lyr) and [math/term.lyr](math/term.lyr) | `env.std.num.dual` and `env.std.math.term`, see [slopes](math.md#slopes) |
+| [math/pi.lyr](math/pi.lyr) | `env.std.math.pi`, see [digits of pi](math.md#digits-of-pi) |
 | [num/wide.lyr](num/wide.lyr) | `env.std.num.wide`, see [pairs](math.md#pairs) |
 | [stats.lyr](stats.lyr) | `env.std.stats`, see [statistics](stats.md) |
 | [hash.lyr](hash.lyr) | `env.std.hash`, see [hashes](hash.md) |

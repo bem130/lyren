@@ -1,0 +1,7 @@
+// R173: one component may replace x, and here two do.
+let main :=
+  | () -> (
+    let a := (x := 1, y := 2);
+    let b := (..a, x := 3, x := 4);
+    (b.x, b.y)
+  )

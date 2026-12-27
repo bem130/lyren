@@ -1,0 +1,22 @@
+// R067: number gives none for "4x", so its arm binds nothing and the next arms go on.
+// The second extractor reads the text that the first one refused.
+let env.std.num.u32
+
+let main :=
+  | () -> (read "42", read "4x", read "yes", read "no")
+
+let read : str -> u32 :=
+  | s -> match s with
+    | number n -> n
+    | "4x"     -> 4
+    | answer n -> n + 100
+    | _        -> 0
+
+let number :=
+  | (s : str) -> match u32.parse s with
+    | ok n  -> some n
+    | err _ -> none
+
+let answer : str -> option u32 :=
+  | "yes" -> some 1
+  | _     -> none

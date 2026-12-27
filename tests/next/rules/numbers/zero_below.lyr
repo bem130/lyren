@@ -1,0 +1,5 @@
+// R128: the denominator is 0, which the checker sees before anything runs.
+let env.std.num.rational
+
+let main :=
+  | () -> rational.exactly 1 0

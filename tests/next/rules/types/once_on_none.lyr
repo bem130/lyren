@@ -1,0 +1,15 @@
+// R006: nothing calls step for an empty vector, and step says that it runs once. It
+// would have to be an input that a function may drop.
+let num : type 0 := (
+  | zero
+  | succ num
+)
+
+let vec :=
+  | (a : type 0) : (num -> type 0) -> (
+    | nil : vec a zero
+    | cons {n : num} (a, vec a n) : vec a (succ n)
+  )
+
+let on_none :=
+  | {a b @ 0 : type 0} (step @ 1 : a -> b) (xs : vec a zero) : vec b zero -> nil

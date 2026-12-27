@@ -142,6 +142,11 @@ let tool_sizes : u32 -> lowering -> u32 :=
 // coda/lift/README.md#on-macos, take 11 KiB of lift, which had 7.
 // The programs in raw texts, see lyren/fmt/texts.lyr, take 19 KiB of lyr, which had 23. A
 // build with Nix keeps longer paths and came 3 bytes above 1,088 KiB.
+// Writing the components of a spread out, see lyren/elaborate/spreads.lyr, takes 17 KiB
+// of lsp_parse, and chains and extractors take 9 more. They bring it to 375420 bytes on
+// x86-64 Linux, which leaves 1412 below 368 KiB.
+// Naming the rule of operators that a unit breaks, see lyren/lsp/notations.lyr, takes 5 KiB
+// of lsp_syntax, which had room for 1.7 below 240.
 let limits : [(bytes, u32)] := [
   ("arms", 128),
   ("bind", 160),
@@ -173,11 +178,11 @@ let limits : [(bytes, u32)] := [
   ("lsp_check", 1216),
   ("lsp_hover", 64),
   ("lsp_names", 192),
-  ("lsp_parse", 352),
+  ("lsp_parse", 384),
   ("lsp_render", 416),
   ("lsp_server", 160),
   ("lsp_settle", 640),
-  ("lsp_syntax", 240),
+  ("lsp_syntax", 264),
   ("lyr", 1152),
   ("lyr-check", 160),
   ("lyr-sys", 32),

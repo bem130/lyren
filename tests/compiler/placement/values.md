@@ -84,7 +84,7 @@ The [value programs](README.md#value-programs), output, checks and evaluation.
 | bool_order_bool | `true < false`, an order that no chapter gives. | unsupported expression at `true` |
 | bool_equal | `==`, which chapter 10 does not give this dialect. | unsupported expression at `u32` |
 | bool_unequal | `!=`, likewise. | unsupported expression at `u32` |
-| bool_chain | `1 < 2 < 3`, a chain. | unsupported expression at `u32` |
+| bool_chain | `1 < 2 < 3`, a chain. | `value true` |
 | bool_option | `some true`. | `value some true` |
 | bool_field | A constructor's field of type `bool`. | `value 3` |
 | typed_word | `let b : u32 := a - 1;`, a bool and a discarded value of written types. | `value 28` |
@@ -533,13 +533,13 @@ runs give the same value and logs, signed_row, whose run gives the same value an
 signed_diverge, whose run reaches limit 7. It rejects
 signed_input and signed_result for type, the first at its input, which the
 generator leaves unsupported at the signature, and the second at the same
-offset. It accepts bool_order, bool_less,
+offset. It accepts bool_order, bool_less, bool_chain,
 bool_demand and bool_spare, whose runs give the same values and logs, and
 bool_option and bool_field, whose runs give `value some true` and `value 3`.
 It rejects bool_cover, bool_foreign, bool_pattern, bool_left, bool_right and
 bool_not at the same offsets, and bool_equal and bool_unequal for their
-operator. It leaves bool_order_bool and bool_chain unsupported at the same
-offsets and bool_mixed at its `true`. It accepts bool_flow, whose run gives
+operator. It leaves bool_order_bool unsupported at the same
+offset and bool_mixed at its `true`. It accepts bool_flow, whose run gives
 the same value. It does not read the recursion of bool_tail, so the `.out`
 file comes from the rules, worked out by hand.
 The checker accepts equal_words, equal_guards, equal_options and

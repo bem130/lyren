@@ -1,0 +1,3 @@
+// R061: an equality of two types moves an ordinary value from one to the other.
+let move :=
+  | {a b @ 0 : type 0} (p : a = b) (x : a) : b -> transport p x

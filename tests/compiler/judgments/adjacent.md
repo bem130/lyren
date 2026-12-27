@@ -93,7 +93,7 @@ The programs beside the scenarios of the [replay](README.md).
 | [division_constant](cases/division_constant.lyr) | division_known | `other` is 3 through `three`, although an input has that name, and `word 3` is `u32 3`: the run gives 3. |
 | [division_value](cases/division_value.lyr) | difference | `div` as a function value is unsupported. |
 | [division_partial](cases/division_partial.lyr) | division_value | So is a division of one operand. |
-| [less_chain](cases/less_chain.lyr) | less | A comparison chain is unsupported, never read as `(1 < 2) < 3`. |
+| [less_chain](cases/less_chain.lyr) | less | A comparison chain compares its middle operand with both others: true. It is never read as `(1 < 2) < 3`, which has no type. |
 | [unequal](cases/unequal.lyr) | less_equal | `!=` is an operator error like `==`. |
 | [unsolved_kept](cases/unsolved_kept.lyr) | unsolved_late | A later call solves the type of a name that was given away, so that use copied, and the name is still there. |
 | [unsolved_late](cases/unsolved_late.lyr) | unsolved_kept | The owner of the loan that the copied name may keep moved before its last use: unsupported, since the type of the clause value's result does not tell. |

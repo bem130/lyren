@@ -64,6 +64,10 @@ unsupported.
 See [next](next/) for the sources that `lyr check`,
 `lyr exec` and `lyr build` take in the CLI harness, with a
 [transcript](next/transcript.txt) of their output and exit statuses.
+[next/rules](next/rules/) holds the ones that show a rule of the specification. Such
+a file starts with `// R101: ` and says what the rule makes of it. List a new
+directory in [groups.txt](next/rules/groups.txt), and the CLI harness replays it and
+the [report](../.x/coverage.md#rules-and-their-evidence) counts it.
 
 See [soundness](soundness/README.md) for programs that try to get something wrong past a
 checker. Add one there for each hole that is found.

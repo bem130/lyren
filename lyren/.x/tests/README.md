@@ -474,14 +474,14 @@ program that C0 rejects shows `compile`, the code and the byte of the
 runtime and program where C0 stopped, as in `compile E17 at byte 15873`,
 so the remaining units still run. A program that fails shows its exit status.
 
-- A native run says `pass` under the same conditions as a run. For a
-  value its line must end in `success`, then ` value ` and the claimed
-  value. For a trace its `log` entries before `heap` must match the claimed
-  events in order, allowing heap slots (`heap+...`, `heap-...`). After `native`,
-  a trace may separately require ordered buffer events, as in RUN.UNIT.352,
-  `buffers := "r+[1] r![2] r-[1]"`. Every buffer event must match. No other
-  event before `heap` is allowed. A refusal, trap, failure or a missing
-  `success` never earns a pass.
+- A native run says `pass` under the same conditions as a run. For a value its line
+  must end in `success`, then ` value ` and the claimed value. For a trace its `log`
+  entries before `heap` must match the claimed events in order, allowing heap slots
+  (`heap+...`, `heap-...`) and no other event. After `native`, `buffers` may require
+  each buffer event of a trace in order, as `buffers := "r+[1] r![2] r-[1]"` of
+  RUN.UNIT.352. There `heap := "0"` may require the number of
+  [requests to the heap](ownership/allocation/requests.lyr), as MEM.ALLOC.401 does. A
+  refusal, trap, failure or a missing `success` never earns a pass.
 - The generator reports a number in decimal, unit as `()`, an option and a
   result as their constructor applies, text between quotes, and a tuple and an
   array of these as they are written, and refuses any other value. It runs a text

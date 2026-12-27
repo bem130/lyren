@@ -15,8 +15,10 @@ The parse filter builds a tree image for the checker. The files in
 [notation and typed macros](notation.md), links [modules](modules.md),
 joins [clauses by pattern](declarations.md) and resolves scopes,
 `comptime`, [operations](host.md) and [handlers](handlers.md).
-It also moves [text patterns](guards.md#text-patterns) into guards and opens the
-scopes of [destructors for locals and inputs](declarations.md#destructors).
+It also moves [text patterns](guards.md#text-patterns) into guards, writes
+[extractors](guards.md#extractors), chains of comparisons and
+[spreads](products.md#spreads) out and opens the scopes of
+[destructors for locals and inputs](declarations.md#destructors).
 
 The checker comes in two units, since one does not fit the wide
 compiler's limits with room for more rules. The first checks scopes,
@@ -174,7 +176,8 @@ start with `lyren/syntax/arena.lyr`, [tree.lyr](tree.lyr) and the first six of t
     [exchanges.lyr](exchanges.lyr) [`mem.replace` and `mem.swap`](updates.md#replacing-and-swapping), and
     [updates.lyr](updates.lyr) the [writes](updates.md) `x := e;` and
     `p.y := e;`, into which the parse filter splits `(x, y) := e;` in
-    [together.lyr](together.lyr). [spans.lyr](spans.lyr) tells the parts of a place
+    [together.lyr](together.lyr). It writes `(..p, y := e)` out too, see
+    [spreads](products.md#spreads). [spans.lyr](spans.lyr) tells the parts of a place
     apart, for these and for loans of a field.
 45. [regions.lyr](regions.lyr), [storage.lyr](storage.lyr),
     [writes.lyr](writes.lyr), [arenas.lyr](arenas.lyr), [owners.lyr](owners.lyr),
@@ -548,8 +551,10 @@ hold a loan or a function, the obligation `sync`, written future types, a kept `
 a scope, a task in any value but a product, the regions of providers,
 randomness, usage annotations, linear values in parts, captures and awaits,
 [destructors](declarations.md#destructors) beyond locals and direct unary calls,
-updates of [products with labels](products.md) that no
-record declares, positional and spread record arguments, leading-dot projections
+[extractors](guards.md#extractors) in the last arm, inside another pattern and from
+another module, updates of [products with labels](products.md) that no
+record declares, positional record arguments, spreads of a value whose
+[labels the source does not show](products.md#spreads), leading-dot projections
 as standalone stages or inferred from ordinary calls, labeled or
 `lazy` payloads, a record with parameters that holds one of its
 own type, a loan or a cell by its declaration, selections inside an import list,

@@ -584,8 +584,8 @@ let rule_suite : u32 -> u32 -> u32 :=
     let _       := out line;
     let sides   := number_behind (buffer line) "rules: " 0;
     let nothing := number_behind (buffer line) "only, "  0;
-    let _       := ensure (54 < sides) "A rule lost a side. See .x/coverage.md.\n";
-    ensure (nothing < 187) "A rule lost its evidence. See .x/coverage.md.\n"
+    let _       := ensure (90 < sides) "A rule lost a side. See .x/coverage.md.\n";
+    ensure (nothing < 45) "A rule lost its evidence. See .x/coverage.md.\n"
   )
 
 let number_behind : bytes -> bytes -> u32 -> u32 :=

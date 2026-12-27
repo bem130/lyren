@@ -1,0 +1,46 @@
+// R256: the first tree comes from two declared operators, and the second one from a
+// parser that a program writes for the same grammar. They are the same text.
+let loose := precedence (above := sum,   below := product, associativity := left)
+
+let tight := precedence (above := loose, below := product, associativity := left)
+
+let (_ ⊕ _) := operator loose plus
+
+let (_ ⊗ _) := operator tight times
+
+let plus : string -> string -> string / alloc, fail oom :=
+  | a b -> "(${a} + ${b})"
+
+let times : string -> string -> string / alloc, fail oom :=
+  | a b -> "(${a} * ${b})"
+
+let main :=
+  | () -> (
+    let declared := leaf 1 ⊕ leaf 2 ⊗ leaf 3 ⊕ leaf 4;
+    let (read, _) := operand "1+2*3+4" 0 0;
+    let same := decide_bool (string.view declared = string.view read);
+    (declared, read, same)
+  )
+
+let leaf : u32 -> string / alloc, fail oom :=
+  | n -> "${n}"
+
+// The operand at a place and every operator behind it that binds above the floor. The
+// second part of the result is the place behind them.
+let operand : str -> u32 -> u32 -> (string, u32) / alloc, fail oom, diverge :=
+  | text at floor -> match str.get at text with
+    | some digit -> operators text (at + 1) floor (leaf (u32 digit - 48))
+    | none       -> ("", at)
+
+let operators :
+  str -> u32 -> u32 -> string -> (string, u32) / alloc, fail oom, diverge :=
+  | text at floor left -> match str.get at text with
+    | some 43 when floor < 1 -> (
+      let (right, next) := operand text (at + 1) 1;
+      operators text next floor (plus left right)
+    )
+    | some 42 when floor < 2 -> (
+      let (right, next) := operand text (at + 1) 2;
+      operators text next floor (times left right)
+    )
+    | _                      -> (left, at)

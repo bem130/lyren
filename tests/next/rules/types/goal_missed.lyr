@@ -1,0 +1,9 @@
+// R036: the goal is the same k < n, and i < k leads to no evidence for it.
+let at :=
+  | {n @ 0 : nat} (xs : ref (array u32 n)) (i : u32) {h @ 0 : i < n} : u32 -> xs[i]
+
+let later :=
+  | {n @ 0 : nat} (xs : ref (array u32 n)) (i j : u32) {h @ 0 : i < n} : u32 ->
+    match j with
+      | k when i < k -> at xs k
+      | _            -> 0

@@ -1,0 +1,14 @@
+// R229: a chain asks for its middle operand once. The first false comparison ends it,
+// so the second chain never asks for 9.
+let main :=
+  | () -> (
+    let inside  := 0 < shown 3 < shown 5;
+    let outside := 4 < shown 2 < shown 9;
+    (inside, outside)
+  )
+
+let shown : u32 -> u32 / log :=
+  | n -> (
+    log "asked for ${n}";
+    n
+  )

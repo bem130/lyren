@@ -1,0 +1,17 @@
+// R234: tight stands above loose and loose above tight, so no order of the two exists.
+let tight := precedence (above := loose, below := product, associativity := left)
+
+let loose := precedence (above := tight, below := product, associativity := left)
+
+let (_ ⊗ _) := operator tight times
+
+let (_ ⊕ _) := operator loose plus
+
+let times : u32 -> u32 -> u32 :=
+  | x y -> x * y
+
+let plus : u32 -> u32 -> u32 :=
+  | x y -> x + y
+
+let main :=
+  | () -> 1 ⊕ 2 ⊗ 3

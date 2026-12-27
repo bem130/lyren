@@ -451,14 +451,14 @@ let check_explicit : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
         | true  -> field_named b e remaining label
         | false -> 0;
       let value := next_sibling b label;
+      let start := node_start b element;
       let base  := loan_count e;
       let _     := match true with
         | _ when node_kind b element = tree_name ->
-          reject_because e reason_unnamed 0 rule_type (node_start b element)
-        | _ when opposite labeled ->
-          unsupported e missing_expression (node_start b element)
+          reject_because e reason_unnamed 0 rule_type start
+        | _ when opposite labeled -> unsupported e missing_expression start
         | _ when field = 0 ->
-          reject_because e reason_misplaced 0 rule_type (node_start b label)
+          refuse_label b e label reason_misplaced reason_spread_field rule_type start
         | _ when 0 < at    -> match field = remaining with
           | true  -> bind_field b e ty value field (field_digit e first field 1)
           | false -> unsupported e missing_pattern at

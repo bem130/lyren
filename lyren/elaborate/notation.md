@@ -80,8 +80,31 @@ U+2200–U+22FF or U+2A00–U+2AFF. Each mixfix symbol can introduce one to
 six continuation words. The target must directly declare a function
 with one input per hole in every clause, including when the operator is
 unused. Built-in signs keep their grammar. Local syntax
-declarations, imported groups and diagnostics for individual graph
-errors remain open work.
+declarations and imported groups remain open work.
+
+## What the errors say
+
+The first rule that a unit breaks is N29, at the token that breaks it. No
+other syntax error shows until it is repaired, since the rest of the tree
+depends on the operators.
+
+| Input | N29 stands at |
+| --- | --- |
+| A group that is above itself through the groups it names | its name |
+| `1 ⊗ 2 ⊙ 3` for two groups without an order | the second operator |
+| `1 ⊗ 2 ⊗ 3` for a group marked `nonassoc` | the second operator |
+| `x ∈ 3` without the `to` of its pattern, also if the next declaration is `let to` | the sign |
+| A second declaration of one sign | its sign |
+| A sign that no declaration makes an operator, beside others that are | the sign |
+| A target that is no function with one input per hole | its name |
+| A group that no declaration gives | its name |
+| `(_∈_to_)`, which reads as the sign and the name `_to_` | its parenthesis |
+
+[break_rule](../syntax/expressions.lyr) keeps the rule and its span while the
+unit is read. The parse filter puts them in front of the declarations of the
+tree as an error node, and [notations.lyr](../lsp/notations.lyr) has the
+messages. A unit that shadows a descriptor or imports another module gets the
+errors of a unit without operators.
 
 The expander accepts one private, nonrecursive `u32 -> u32` macro in a
 unit. Its body can use the parameter, literals, parentheses, addition,

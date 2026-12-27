@@ -1,11 +1,13 @@
 // The evidence for the rules of lyren/.x/spec/rules.files, as coverage.lyr
 // reads it. The report driver and the document runner both collect it.
+let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
-let env.s0.mem.(bytes)
+let env.s0.mem.(bytes, get)
 
 // The input of coverage.lyr up to its second empty line: the rules, the lists
 // that request T of the case reader writes for the shards, six suites with a
-// pinned listing and what the literal adapter passes.
+// pinned listing, the programs that transcripts run and what the literal
+// adapter passes.
 let rule_evidence : u32 -> u32 :=
   | lists -> (
     let rules  := append (rule_texts 0) (lf 0);
@@ -14,7 +16,8 @@ let rule_evidence : u32 -> u32 :=
     let runs   := cat (suite_rows "execution") (suite_rows "guards")      0;
     let types  := cat (suite_rows "inference") (suite_rows "judgments")   0;
     let suites := cat moves runs types;
-    cat (append rules lists) suites (append laws (lf 0))
+    let told   := append (rule_programs 0) laws;
+    cat (append rules lists) suites (append told (lf 0))
   )
 
 // The files of the rules one behind the other, an array of rules for each group.
@@ -47,6 +50,82 @@ let suite_rows : bytes -> u32 :=
     cat (append head scenarios) cases listing
   )
 
+// The programs of the transcripts below tests/next/rules, a line for each command.
+// groups.txt names their directories, and replay_rules replays them all.
+let rule_programs : u32 -> u32 :=
+  | _ -> (
+    let list := file (literal "tests/next/rules/groups.txt");
+    rule_programs_from list (buffer list) 0 (literal "")
+  )
+
+let rule_programs_from : u32 -> bytes -> u32 -> u32 -> u32 :=
+  | list lines at rows -> match length list - at with
+    | 0 -> rows
+    | _ -> (
+      let end   := line_end lines at;
+      let group := cat (literal "rules/") (slice list at end) (literal "/");
+      let dir   := append (literal "tests/next/") group;
+      let text  := file (append dir (literal "transcript.txt"));
+      let more  := command_rows group text (buffer text) 0 rows;
+      rule_programs_from list lines (end + 1) more
+    )
+
+// A row for each command of a transcript, as in
+// $ rules/memory/freed R092 exec [1] error[N37]
+let command_rows : u32 -> u32 -> bytes -> u32 -> u32 -> u32 :=
+  | group text b i rows -> match get (b, i) with
+    | 0 -> rows
+    | _ -> (
+      let end    := line_end b i;
+      let name   := behind_space b i end;
+      let leaf   := slice text name end;
+      let source := file_of group leaf;
+      let titled := cat (literal "$ ") group (slice text name (end - 4));
+      let law    := cat (literal " ") (law_named source) (literal " ");
+      let next   := next_command b (end + 1);
+      let status := slice text (next - 4) (next - 1);
+      let told   := cat status (error_code text b (end + 1)) (lf 0);
+      let ran    := append (slice text (i + 2) name) told;
+      command_rows group text b next (append rows (cat titled law ran))
+    )
+
+// The offset behind the last space from i to end.
+let behind_space : bytes -> u32 -> u32 -> u32 :=
+  | b i end -> match get (b, end - 1) with
+    | 32 -> end
+    | _  -> behind_space b i (end - 1)
+
+let file_of : u32 -> u32 -> u32 :=
+  | group leaf -> file (cat (literal "tests/next/") group leaf)
+
+// The rule in the first line of a program, as in // R101: 6/8 is 3/4.
+let law_named : u32 -> u32 :=
+  | source -> (
+    let named := same (slice source 0 4) (literal "// R");
+    let _     := ensure named "A program of tests/next/rules names no rule.\n";
+    let _     := ensure (same (slice source 7 9) (literal ": ")) "Expected // RNNN: \n";
+    slice source 3 7
+  )
+
+let next_command : bytes -> u32 -> u32 :=
+  | b i -> match get (b, i) with
+    | 0  -> i
+    | 36 -> i
+    | _  -> next_command b (line_end b i + 1)
+
+// The code of an error in the line at i with a space before it, or nothing.
+let error_code : u32 -> bytes -> u32 -> u32 :=
+  | text b i -> match get (b, i) with
+    | 10 -> literal ""
+    | 0  -> literal ""
+    | 32 when error_at b i -> slice text i (i + 11)
+    | _                    -> error_code text b (i + 1)
+
+let error_at : bytes -> u32 -> bool :=
+  | b i -> match get (b, i + 1) = 101 with
+    | true  -> get (b, i + 6) = 91
+    | false -> false
+
 // The files of the reader of case data without its last one, pairs.lyr.
 let reader_files : u32 -> u32 :=
   | _ -> (
@@ -57,7 +136,8 @@ let reader_files : u32 -> u32 :=
     cat (summary_files 0) (literal data) claims
   )
 
-// The lexer with its memory, the checks of the syntax tests and the summary of the corpus.
+// The lexer with its memory, the checks of the syntax tests and the summary of the
+// corpus.
 let summary_files : u32 -> u32 :=
   | _ -> (
     let lexer  := "lyren/syntax/memory.lyr\tlyren/syntax/lexer.files\t";

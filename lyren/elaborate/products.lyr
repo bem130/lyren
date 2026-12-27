@@ -67,9 +67,18 @@ let next_label : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32
       | _ when elaborate_failed e -> 0
       | _ when opposite alike     -> unsupported e missing at
       | _ when name = 0           -> 0
-      | _ when labeled_before e first label -> reject_because e reason_taken 0 rule at
+      | _ when labeled_before e first label ->
+        refuse_label b e name reason_taken reason_spread_twice rule at
       | _                                   -> label
   )
+
+// A component starts with its label. Where another word starts, the parse filter wrote it
+// for a spread, see spreads.lyr, and the label stands where the value of the spread has
+// it. Then the message names the label.
+let refuse_label : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b e name reason spread rule at -> match node_start b name = at with
+    | true  -> reject_because e reason 0    rule at
+    | false -> reject_because e spread name rule at
 
 // Whether a component of the product from the record component on has the label.
 let labeled_before : bytes -> u32 -> u32 -> bool :=

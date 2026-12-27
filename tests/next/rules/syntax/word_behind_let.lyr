@@ -1,0 +1,13 @@
+// R258: the pattern needs the word at, and the next at in the file names another
+// declaration. The operator ends with its own declaration and does not read on.
+let band := precedence (above := sum, below := product, associativity := left)
+
+let (_ ⊛ _ at _) := mixfix band blend
+
+let blend : u32 -> u32 -> u32 -> u32 :=
+  | x y z -> x + 10 * y + 100 * z
+
+let main :=
+  | () -> 1 ⊛ 2
+
+let at := 3

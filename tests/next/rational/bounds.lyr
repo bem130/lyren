@@ -1,0 +1,62 @@
+// Intervals at their ends: each sign of a product, a tolerance, what lies inside and
+// the inputs that have no answer.
+let env.std.num.interval
+let env.std.num.interval.(interval)
+let env.std.num.rational
+let env.std.num.rational.(cause)
+
+let main :=
+  | () -> (
+    log "products";
+    products ();
+    log "sums";
+    told (interval.plus (whole 3 5) (whole (-1) 2));
+    told (interval.less (whole 3 5) (whole (-1) 2));
+    log "around";
+    told (interval.around (rational.whole 3) (rational.whole 1));
+    log "inside ${inside (-2)}${inside (-1)}${inside 0}${inside 2}${inside 3}";
+    log "series";
+    series ();
+    u32 0
+  )
+
+let products : () -> () / log :=
+  | () -> (
+    product 1 2 3 4;
+    product (-2) (-1) 3 4;
+    product (-2) (-1) (-4) (-3);
+    product (-2) 1 3 4;
+    product (-2) 3 (-4) 1;
+    product 0 0 (-4) 1
+  )
+
+let series : () -> () / log :=
+  | () -> (
+    sine 1 100;
+    sine (-1) 1000000;
+    sine 2 100;
+    sine 1 9223372036854775807
+  )
+
+let whole : i64 -> i64 -> interval :=
+  | a b -> interval.between (rational.whole a) (rational.whole b)
+
+let product : i64 -> i64 -> i64 -> i64 -> () / log :=
+  | a b c d -> told (interval.times (whole d c) (whole a b))
+
+// 1 for a number between -1 and 2.
+let inside : i64 -> u32 :=
+  | n -> match interval.has (rational.whole n) (whole 2 (-1)) with
+    | true  -> 1
+    | false -> 0
+
+let sine : i64 -> u64 -> () / log :=
+  | n parts -> (
+    let tolerance := rational.ratio (top := 1, low := parts);
+    told (interval.sin tolerance (rational.whole n))
+  )
+
+let told : result interval cause -> () / log :=
+  | ok x                 -> log (interval.shown x)
+  | err rational.by_zero -> log "by zero"
+  | err rational.out_of_range -> log "out of range"

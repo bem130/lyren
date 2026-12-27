@@ -1,0 +1,6 @@
+// R082: 3 goes into the low 4 bits of 0xa5, and the high 4 bits stay 0xa.
+let with_low : u8 -> u4 -> u8 :=
+  | byte low -> (byte & 0xf0 | u8 low)
+
+let main :=
+  | () -> with_low 0xa5 3

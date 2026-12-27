@@ -1,0 +1,7 @@
+// R173: x comes from the component that the program writes, and y from a.
+let main :=
+  | () -> (
+    let a := (x := 1, y := 2);
+    let b := (..a, x := 3);
+    (b.x, b.y)
+  )

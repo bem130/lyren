@@ -1,0 +1,27 @@
+// R047: a million boxes of which one lives at a time fit into 16 MiB, and a list of a
+// million cells does not. Both ask for storage a million times.
+let list := (
+  | nil
+  | cons (u64, list)
+)
+
+let churn : u32 -> u32 -> u32 / alloc, fail oom, diverge :=
+  | 0 made -> made
+  | n made -> (
+    let held := box (u64 n);
+    churn (n - 1) (made + 1)
+  )
+
+let hoard : u32 -> list -> list / alloc, fail oom, diverge :=
+  | 0 held -> held
+  | n held -> hoard (n - 1) (cons (u64 n, held))
+
+let main :=
+  | () -> (
+    match with attempt (churn 1000000 0) with
+      | ok n  -> log "one at a time: ${n}"
+      | err _ -> log "one at a time: no room";
+    match with attempt (hoard 1000000 nil) with
+      | ok _  -> log "all at once"
+      | err _ -> log "all at once: no room"
+  )

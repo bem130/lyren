@@ -1,0 +1,8 @@
+// R028: the import of a comparison that takes A for a changes nothing about =.
+let env.std.text.ascii.(same)
+
+let equal : str -> str -> bool :=
+  | a b -> decide_bool (a = b)
+
+let main :=
+  | () -> (equal "A" "a", same "A" "a")

@@ -10,7 +10,29 @@ let fixity_parse : bytes -> u32 -> u32 :=
     let _    := match repairs b with
       | 0 when 0 < root -> fx_check_targets b root (first_child b root) 0
       | _               -> 0;
-    root
+    match load_word b fixity_broken with
+      | 0 -> root
+      | _ -> hold_broken b root
+  )
+
+// The rule of operators that the unit breaks is the first child of the root, an error
+// node with the number of the rule as its fact. The rest of the tree then comes from a
+// parse without these operators, or from one that stopped at the rule.
+let hold_broken : bytes -> u32 -> u32 :=
+  | b root -> (
+    let start := load_word b (fixity_broken + 4);
+    let end   := load_word b (fixity_broken + 8);
+    let error := match root with
+      | 0 -> 0
+      | _ -> new_node b tree_error token_broken start end;
+    match error with
+      | 0 -> root
+      | _ -> (
+        let _ := put (b, error + 3, load_word b fixity_broken);
+        let _ := store_word b (error + 16) (first_child b root);
+        let _ := store_word b (root + 12) error;
+        root
+      )
   )
 
 // The numbered headers and their binder nodes are in source order.
@@ -30,7 +52,10 @@ let fx_check_targets : bytes -> u32 -> u32 -> u32 -> u32 :=
           let arity  := load_word b (fx_op i + 12);
           match fx_callable b target arity with
             | true  -> fx_check_targets b root next (i + 1)
-            | false -> count_repair b (node_start b (next_sibling b name))
+            | false -> (
+              let given := next_sibling b name;
+              break_rule b broken_inputs (node_start b given) (node_end b given)
+            )
         )
     )
 

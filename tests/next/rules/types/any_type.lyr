@@ -1,0 +1,8 @@
+// R063: any type stands for t, and none of them is a description of itself.
+let code : type 0 := (
+  | word
+  | pair
+)
+
+let inspect :=
+  | (t : type 0) : code -> t

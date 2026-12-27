@@ -158,8 +158,117 @@ their terms nearly cancel. This holds while the parts are zero or between 2^-400
 2^400. `between` rounds more than once: it was off by up to 2.3 units in the last place
 in 21,000 answers, a quarter of them for nearly parallel vectors.
 
-Vectors of other lengths and matrices are not here. A type of an array has no name yet,
-and a native program has no record that holds one.
+Vectors of other lengths are not here. A type of an array has no name yet, and a native
+program has no record that holds one.
+
+## Matrices
+
+`env.std.num.matrix` holds a table of `f64` whose numbers of rows and columns are known
+only when the program runs. Its items lie row by row in a vector.
+
+```text
+$ cat turn.lyr
+// A quarter turn of two points, which are the columns of a table.
+let env.std.num.matrix
+
+let main :=
+  | () -> with attempt (
+    let points := matrix.made 2 2 (| (i : u32) (j : u32) -> [1, 4, 2, 5][i * 2 + j & 3]);
+    let turn   := matrix.made 2 2 (| (i : u32) (j : u32) -> [0, -1, 1, 0][i * 2 + j & 3]);
+    match turn |> matrix.times points with
+      | ok made -> (matrix.shape made, matrix.at 0 1 made, matrix.at 1 1 made)
+      | err e   -> (e.left, none, none)
+  )
+$ lyr exec turn.lyr
+value ok ((2, 2), some -5, some 4)
+```
+
+| Function | Answer |
+| --- | --- |
+| `made m n f` | The table of `m` rows and `n` columns with `f i j` in row `i` and column `j` |
+| `shape a` | The numbers of rows and columns |
+| `at i j a` | The item in row `i` and column `j`, or `none` |
+| `plus b a`, `times b a` | `a + b` and `a * b`, or the `mismatch` of their shapes |
+| `turned a` | The table with its rows as columns |
+
+- Rows and columns count from 0.
+- `plus` needs two tables of one shape and `times` an `a` with as many columns as `b` has
+  rows. Else the answer is `err`, whose `left` is the shape of `a` and `right` that of `b`.
+- An item of a product adds its terms from the first one and rounds each step.
+
+[tables.lyr](../../../tests/next/math/tables.lyr) has the items of small products, both
+orders of two tables and a table without rows.
+
+## Slopes
+
+Two modules derive a function without a step width that somebody has to choose.
+`env.std.num.dual` holds a number and its slope, `value` and `slope`, and each step
+computes both. `env.std.math.term` holds a formula, which has a text, too.
+
+```text
+$ cat slopes.lyr
+// The slope of x * x + 3 * x + 1 at 2 in both ways.
+let env.std.math.term
+let env.std.math.term.(name, number)
+let env.std.num.dual
+let env.std.num.dual.(dual, still)
+
+let up : dual -> dual :=
+  | x ->
+    x
+      |> dual.times x
+      |> dual.plus (still 3 |> dual.times x)
+      |> dual.plus (still 1)
+
+let main :=
+  | () -> with attempt (
+    let formula :=
+      name "x"
+        |> term.times (name "x")
+        |> term.plus (number 3 |> term.times (name "x"))
+        |> term.plus (number 1);
+    let slope   := term.slope "x" (| (_ : str) -> f64 2) formula;
+    (dual.derived up 2, slope, term.shown formula)
+  )
+$ lyr exec slopes.lyr
+value ok ((11, 7), 7, "x * x + 3 * x + 1")
+```
+
+| Function of `dual` | Answer |
+| --- | --- |
+| `still x`, `moving x` | `x` with the slope 0 or 1 |
+| `plus y x`, `less y x`, `times y x`, `over y x` | `x + y`, `x - y`, `x * y` and `x / y` |
+| `through v s x` | What a function makes of `x` that has the value `v` and the slope `s` there |
+| `derived f x` | The value and the slope of `f` at `x` |
+
+| Function of `term` | Answer |
+| --- | --- |
+| `number x`, `name n` | A number, and a name that has a number later |
+| `plus y x`, `less y x`, `times y x`, `over y x` | The terms `x + y`, `x - y`, `x * y` and `x / y` |
+| `value at t` | The value of `t`, where a name `n` stands for `at n` |
+| `slope n at t` | The slope of `t` by the name `n` there |
+| `shown t` | The text, as `"x * (y + 2)"` |
+
+- A dual owns nothing and serves a function of one number. Another function of `f64` goes
+  in with `x |> through (angle.sin x.value) (angle.cos x.value)`.
+- A step on terms computes nothing and allocates its parts. `slope` computes the values
+  once and then goes from the whole term down to each place of a name.
+- Both round each step as `f64` does.
+
+[formulas.lyr](../../../tests/next/math/formulas.lyr) compares the two on a quotient and
+writes terms that need parentheses.
+
+## Digits of pi
+
+`env.std.math.pi` gives pi with as many binary digits as a program asks for.
+`pi.digits n` is `pi * 2^(n - 2)` as the nearest [whole number](big.md), so
+`pi.digits 24 |> big.near |> f64.scale (-22)` is the `f32` next to pi.
+
+It works each number of digits out from the start and rounds once. To round twice can end
+elsewhere: `pi.digits 23` is 6588397, and the 24 digits of an `f32` round to 6588398. The
+series is that of Machin, with 64 digits more than asked for. If these do not show to which
+side the last digit goes, it takes twice as many. A [program](../../../tests/next/math/formulas.lyr)
+writes 200 digits.
 
 ## Accuracy
 

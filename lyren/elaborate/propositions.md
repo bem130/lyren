@@ -29,6 +29,13 @@ settling filter asks the [prover](../prove/README.md), see [evidence.lyr](eviden
 number is a numeral, the name of an input, of an index or of a declared constant, or a
 sum or product of these. `=` binds more loosely than `∨`, so write `(a = b) ∨ a < 9`.
 
+`x = y` may also name two inputs of one floating type. It says that they are one value
+with the same bits, by [chapter 15](../.x/spec/15-numeric.md#floating-semantics), so
+`refl` shows `x = x` for a NaN too, where the comparison `x ≤ x` is false. No order of
+floating numbers is a proposition here, and a guard on them says nothing to the prover,
+since `x ≤ y ∧ y ≤ x` holds for the two zeros, which differ.
+[same_nan.lyr](../../tests/next/rules/types/same_nan.lyr) shows it.
+
 The numbers are exact, as those of an index are. `i + 1` is one more than `i` also for
 the greatest `u32`, so `{h @ 0 : i < i + 1}` holds at every call. The body computes with
 machine numbers all the same, and its own `i + 1` may wrap.

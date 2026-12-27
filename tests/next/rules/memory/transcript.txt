@@ -1,0 +1,35 @@
+$ exec live.lyr
+value 2
+[0]
+$ exec --native live.lyr
+value 2
+[0]
+$ exec freed.lyr
+freed.lyr:12:18  error[N37] The checker accepted a run that used a pointer after its storage ended
+  |     with unsafe (ptr.write p 1);
+  |                  ^
+[1]
+$ exec reused.lyr
+reused.lyr:14:18  error[N37] The checker accepted a run that used a pointer after its storage ended
+  |     with unsafe (ptr.read old) + x
+  |                  ^
+[1]
+$ exec --native --memory 16 live_and_total.lyr
+one at a time: 1000000
+all at once: no room
+value ()
+[0]
+$ exec --native --memory 16 borrowed_text.lyr
+value 0
+[0]
+$ exec filled_on_both.lyr
+value (2, 1)
+[0]
+$ exec --native filled_on_both.lyr
+value (2, 1)
+[0]
+$ check filled_on_one.lyr
+filled_on_one.lyr:11:20  error[N30] An earlier use moved slot, and a value of type box number does not copy. If a function only reads it, let it take a ref (box number) and leave its call as it is
+  |     let (box n) := slot;
+  |                    ^
+[1]

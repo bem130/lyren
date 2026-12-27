@@ -1,0 +1,4 @@
+// R105: 1413 is more than one away from the root, so it has no proof.
+let near := refine u32 (| r -> r * r < 2000001 ∧ 1999999 < (r + 1) * (r + 1))
+
+let root : near := 1413

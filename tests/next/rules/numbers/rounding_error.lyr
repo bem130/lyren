@@ -1,0 +1,14 @@
+// R112: how far the f64 of a tenth is from a tenth, as a ratio. A difference of two f64
+// would be 0.
+let env.std.num.rational
+
+let main :=
+  | () -> with attempt (
+    let stored := match rational.of_f64 0.1 with
+      | some x -> x
+      | none   -> fail rational.out_of_range;
+    let tenth := (rational.of 1 10)?;
+    let error := (stored |> rational.less tenth)?;
+    let size  := rational.absolute error?;
+    rational.shown size
+  )

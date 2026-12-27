@@ -1,0 +1,11 @@
+// R246: the arithmetic in a hole of the notation keeps its groups: 2 + 3 * 4 is 14
+// there and not 20.
+let blend : u32 -> u32 -> u32 -> u32 :=
+  | x y z -> x + 10 * y + 100 * z
+
+let band := precedence (above := sum, below := product, associativity := left)
+
+let (_ ⊛ _ at _) := mixfix band blend
+
+let main :=
+  | () -> 1 ⊛ 2 + 3 * 4 at 1

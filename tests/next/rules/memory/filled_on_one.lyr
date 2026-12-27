@@ -1,0 +1,13 @@
+// R078: slot stays empty where ready is false, so nothing may read it behind the match.
+let filled : bool -> u32 / alloc, fail oom :=
+  | ready -> (
+    let slot := mut (box 1);
+    let held := slot;
+    match ready with
+      | true  -> (
+        slot := box 2;
+      )
+      | false -> ();
+    let (box n) := slot;
+    n
+  )

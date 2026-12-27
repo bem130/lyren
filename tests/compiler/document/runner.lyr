@@ -561,7 +561,8 @@ let every_shard_listed : u32 -> u32 :=
 
 // rules.txt holds an index of its own with evidence of every kind, and rules.out the
 // page for it, written by hand. An empty line ends both. Without it, without the first
-// rule or with a rule beyond the last one the input prints nothing.
+// rule, with a rule beyond the last one or with a program that lyr has no verdict for
+// the input prints nothing.
 let rule_sample : u32 -> u32 :=
   | table -> (
     let short  := file (literal "tests/compiler/document/rules.txt");
@@ -569,10 +570,12 @@ let rule_sample : u32 -> u32 :=
     let page   := append (file (literal "tests/compiler/document/rules.out")) (lf 0);
     let _      := ensure (same (run_filter table sample) page) "A rule moved.\n";
     let second := shard_line (buffer sample) 0 3;
-    let beyond := literal "CASE.TREE.004 law R016 syntax pass\n\n";
+    let beyond := literal "CASE.TREE.004 law R019 syntax pass\n\n";
+    let waits  := literal "$ rules/cases/waits R017 check [2] error[N31]\n\n";
     let _      := rules_refused table short;
     let _      := rules_refused table (slice sample second (length sample));
-    rules_refused table (append short beyond)
+    let _      := rules_refused table (append short beyond);
+    rules_refused table (append short waits)
   )
 
 // The offset of the line k lines after the one at i.

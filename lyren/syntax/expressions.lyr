@@ -453,15 +453,49 @@ let fixity_order : bytes -> u32 -> u32 -> bool :=
     | _ when here = parent -> match get (b, fixity_cell here here) with
       | 2 -> false
       | 3 -> true
-      | _ -> fixity_conflict b
+      | _ -> fixity_conflict b broken_repeat
     | _ when get (b, fixity_cell here parent) = 1 -> true
     | _ when get (b, fixity_cell parent here) = 1 -> false
-    | _                                           -> fixity_conflict b
+    | _                                           -> fixity_conflict b broken_order
 
-let fixity_conflict : bytes -> bool :=
-  | b -> (
-    let _ := count_repair b (cursor_start b);
+let fixity_conflict : bytes -> u32 -> bool :=
+  | b rule -> (
+    let _ := break_rule b rule (cursor_start b) (token_end b (cursor b));
     false
+  )
+
+// The first rule of operators that the unit breaks and the span that breaks it, in three
+// words. The parse filter puts them into the tree, and the editor writes the message.
+let fixity_broken  := 136108
+
+let broken_cycle   := 1
+
+let broken_order   := 2
+
+let broken_repeat  := 3
+
+let broken_words   := 4
+
+let broken_inputs  := 5
+
+let broken_group   := 6
+
+let broken_again   := 7
+
+let broken_sign    := 8
+
+let broken_pattern := 9
+
+let break_rule : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b rule start end -> (
+    let _ := match load_word b fixity_broken with
+      | 0 -> (
+        let _ := store_word b fixity_broken rule;
+        let _ := store_word b (fixity_broken + 4) start;
+        store_word b (fixity_broken + 8) end
+      )
+      | _ -> 0;
+    count_repair b start
   )
 
 // A continuation token stops the middle hole. Each argument is linked

@@ -1,0 +1,17 @@
+// R139: a decimal with two places keeps both, whether a function or a hole writes it
+// and whatever it is added to.
+let env.std.num.decimal
+let env.std.num.decimal.(cause, decimal)
+
+let main :=
+  | () -> match with attempt (prices ()) with
+    | ok texts -> texts
+    | err _    -> ("none", "none")
+
+let prices : () -> (string, string) / fail cause :=
+  | () -> (
+    let price := (decimal.of 2 150)?;
+    let whole := (decimal.of 0 3)?;
+    let sum   := (price |> decimal.plus whole)?;
+    (decimal.shown price, "for ${decimal.shown sum}")
+  )

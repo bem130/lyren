@@ -1,0 +1,58 @@
+$ exec recalled.lyr
+square 3
+square 4
+value ok (9, 9, 16)
+[0]
+$ exec --native recalled.lyr
+square 3
+square 4
+value ok (9, 9, 16)
+[0]
+$ exec state_inside.lyr
+value 3
+[0]
+$ exec --native state_inside.lyr
+value 3
+[0]
+$ exec number_or.lyr
+value (42, 4, 101, 0)
+[0]
+$ exec --native number_or.lyr
+value (42, 4, 101, 0)
+[0]
+$ exec between.lyr
+asked for 3
+asked for 5
+asked for 2
+value (true, false)
+[0]
+$ exec --native between.lyr
+asked for 3
+asked for 5
+asked for 2
+value (true, false)
+[0]
+$ exec taken_apart.lyr
+value (1, 20, 255)
+[0]
+$ exec --native taken_apart.lyr
+value (1, 20, 255)
+[0]
+$ exec queries_asked.lyr
+first
+second
+first
+value (2, 1)
+[0]
+$ exec --native queries_asked.lyr
+first
+second
+first
+value (2, 1)
+[0]
+$ exec known_target.lyr
+value "not guaranteed"
+[0]
+$ exec --native known_target.lyr
+value "not guaranteed"
+[0]

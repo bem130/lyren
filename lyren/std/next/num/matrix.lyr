@@ -1,0 +1,110 @@
+// env.std.num.matrix: tables of f64 whose numbers of rows and columns are known only
+// when the program runs, see math.md. A step on two tables that do not fit together
+// answers with their shapes and computes nothing.
+let env.core.arith.(checked)
+let env.core.array.(vector)
+let env.core.bool.(decide_bool, false, true)
+let env.core.effect.(fail, state)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, arena, mut, ref)
+let env.core.num.(f64, u32)
+let env.core.option.(none, option, some)
+let env.core.result.(err, ok, result)
+
+// The items lie row by row.
+let {pub} matrix := (
+  rows    : u32,
+  columns : u32,
+  items   : vector f64,
+)
+
+// The numbers of rows and columns of two tables that do not fit together.
+let {pub} mismatch := (
+  left  : (u32, u32),
+  right : (u32, u32),
+)
+
+// How many items all tables may have together while the program runs.
+let desk := arena 4294967295
+
+// The table whose item in row i and column j is item i j. Both count from 0.
+let {pub} made : u32 -> u32 -> (u32 -> u32 -> f64 / e) -> matrix / alloc, fail oom, e :=
+  | rows columns item -> match checked.mul rows columns with
+    | none   -> fail (oom ())
+    | some _ -> (
+      let items := mut (vector.empty_in desk ());
+      fill_rows rows rows columns item items;
+      matrix (rows := rows, columns := columns, items := items)
+    )
+
+// left rows are still to come.
+let fill_rows :
+  u32 -> u32 -> u32 -> (u32 -> u32 -> f64 / e) -> mut {r} (vector f64) ->
+    () / alloc, fail oom, state r, e :=
+  | 0 _ _ _ _ -> ()
+  | left rows columns item items -> (
+    fill_row columns columns (rows - left) item items;
+    fill_rows (left - 1) rows columns item items
+  )
+
+let fill_row :
+  u32 -> u32 -> u32 -> (u32 -> u32 -> f64 / e) -> mut {r} (vector f64) ->
+    () / alloc, fail oom, state r, e :=
+  | 0 _ _ _ _ -> ()
+  | left columns i item items -> (
+    let x := item i (columns - left);
+    match vector.push x items with
+      | ok _  -> fill_row (left - 1) columns i item items
+      | err _ -> fail (oom ())
+  )
+
+// How many rows and columns there are.
+let {pub} shape : ref matrix -> (u32, u32) :=
+  | a -> (a.rows, a.columns)
+
+// The item in row i and column j.
+let {pub} at : u32 -> u32 -> ref matrix -> option f64 :=
+  | i j a when i < a.rows ∧ j < a.columns -> item_at (i * a.columns + j) a
+  | _ _ _ -> none
+
+let item_at : u32 -> ref matrix -> option f64 :=
+  | n a when n < vector.len a.items -> some a.items[n]
+  | _ _ -> none
+
+// a + b, as in a |> plus b, for two tables of one shape.
+let {pub} plus : ref matrix -> ref matrix -> result matrix mismatch / alloc, fail oom :=
+  | b a ->
+    match (decide_bool (a.rows = b.rows), decide_bool (a.columns = b.columns)) with
+      | (true, true) ->
+        ok (made a.rows a.columns (| (i : u32) (j : u32) -> there i j a + there i j b))
+      | _            -> apart b a
+
+// An item that is there, and 0 for one that is not.
+let there : u32 -> u32 -> ref matrix -> f64 :=
+  | i j a -> match at i j a with
+    | some x -> x
+    | none   -> 0
+
+// a * b, as in a |> times b, for an a with as many columns as b has rows.
+let {pub} times :
+  ref matrix -> ref matrix -> result matrix mismatch / alloc, fail oom :=
+  | b a when a.columns = b.rows ->
+    ok (made a.rows b.columns (| (i : u32) (j : u32) -> crossed a.columns i j a b 0))
+  | b a -> apart b a
+
+let apart : ref matrix -> ref matrix -> result matrix mismatch :=
+  | b a -> err (mismatch (left := shape a, right := shape b))
+
+// The products of row i and column j up to the n-th one, added from the first.
+let crossed : u32 -> u32 -> u32 -> ref matrix -> ref matrix -> f64 -> f64 :=
+  | 0 _ _ _ _ sum -> sum
+  | n i j a b sum -> (
+    let k := a.columns - n;
+    crossed (n - 1) i j a b (sum + there i k a * there k j b)
+  )
+
+// The table with its rows as columns.
+let {pub} turned : ref matrix -> matrix / alloc, fail oom :=
+  | a -> made a.columns a.rows (| (i : u32) (j : u32) -> there j i a)
+
+let env.module := env.std.num.matrix

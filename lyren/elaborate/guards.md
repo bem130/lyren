@@ -73,6 +73,57 @@ What follows from that:
 
 [chosen.lyr](../../tests/next/text/chosen.lyr) shows them.
 
+## Extractors
+
+```lyren
+let half : u32 -> option u32 :=
+  | n -> match mod n 2 with
+    | 0 -> some (div n 2)
+    | _ -> none
+
+let halves : u32 -> u32 :=
+  | 0 -> 0
+  | x -> match x with
+    | half n -> n
+    | n      -> n + 100
+```
+
+A function of the unit to an `option` can stand at the head of the pattern of a `match`.
+It reads the subject. The arm takes what `some` holds, and `none` goes on with the next
+arm, by [chapter 2](../.x/spec/02-language.md#grouping-and-evaluation). The parse filter
+writes the `match` out, so no later stage has a rule for it, see
+[extractors.lyr](extractors.lyr):
+
+```lyren
+let halves : u32 -> u32 :=
+  | 0 -> 0
+  | x -> match half x with
+    | some n -> n
+    | _ -> match x with
+      | n -> n + 100
+```
+
+What follows from that:
+
+- The subject runs once, and the extractor once for each arm that asks it. An arm before
+  it that takes the subject keeps it from running.
+- The input of the pattern is a pattern again, so `half 4` and `half n when n < 10` leave
+  the other halves to the arms behind them. Several inputs, as in `parts r g b`, take the
+  parts of a product.
+- An arm with an extractor covers nothing, so some arm has to take the rest. In the last
+  arm it is an unsupported pattern.
+- The arms behind it still read the subject. An extractor that takes a subject without
+  copies by value moves it away, which is an ownership error. Let it take a `ref`.
+- The source has to show the `option`, in the type of the function or where a clause ends
+  with `some` or `none`. So the name of a type, as `pair` in `pair (left := m, right := _)`,
+  still says which record the pattern reads.
+- A constructor or a word of the prelude with the same name goes first. An extractor
+  inside another pattern, in a clause of a function and of another module is an
+  unsupported pattern.
+
+[number_or.lyr](../../tests/next/rules/evaluation/number_or.lyr) and
+[taken_apart.lyr](../../tests/next/rules/evaluation/taken_apart.lyr) show them.
+
 ## Coverage
 
 An unguarded arm covers its pattern and a guarded arm covers nothing. Every
