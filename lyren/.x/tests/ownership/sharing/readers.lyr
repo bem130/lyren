@@ -1,0 +1,448 @@
+// MEM.SHARE - chapters 21 and 29. Readers can only observe. Writers and
+// recovery handles are exclusive, even after a read encountered poison.
+
+let exclusive_update := (
+  id := "MEM.SHARE.230",
+  source := raw """
+    let read : ref (rw_lock u32) -> u32 / state :=
+      | m -> match rw_lock.try_read_lock m with
+        | ok g -> rw_lock.get g
+        | err _ -> 99
+
+    let write : ref (rw_lock u32) -> u32 / async, state :=
+      | m -> match rw_lock.write_lock m with
+        | ok held -> (
+          let g := mut held;
+          rw_lock.write g (rw_lock.get g + 4)
+        )
+        | err _ -> 98
+
+    let main :=
+      | () -> (
+        let m := rw_lock.new (u32 3);
+        (read m, write m, read m)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(3, 3, 7)", native := pass),
+)
+
+let shared_read := (
+  id := "MEM.SHARE.231",
+  source := raw """
+    let read : ref (rw_lock u32) -> u32 / async, state :=
+      | m -> match rw_lock.read_lock m with
+        | ok g -> rw_lock.get g
+        | err _ -> 99
+
+    let write : ref (rw_lock u32) -> u32 / state :=
+      | m -> match rw_lock.try_write_lock m with
+        | ok held -> (
+          let g := mut held;
+          rw_lock.write g (rw_lock.get g + 4)
+        )
+        | err _ -> 98
+
+    let main :=
+      | () -> (
+        let m := rw_lock.new (u32 3);
+        (read m, write m, read m)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(3, 3, 7)", native := pass),
+)
+
+let guard_inputs := (
+  id := "MEM.SHARE.232",
+  source := raw """
+    let inspect : ref (read_guard u32) -> u32 / state :=
+      | r -> rw_lock.get r
+
+    let set : mut (guard u32) -> u32 / state :=
+      | g -> rw_lock.write g 8
+
+    let main :=
+      | () -> (
+        let m := rw_lock.new (u32 3);
+        let old := match rw_lock.try_write_lock m with
+          | ok held -> (let g := mut held; set g)
+          | err _ -> u32 99;
+        match rw_lock.try_read_lock m with
+          | ok r -> (old, inspect r)
+          | err _ -> (old, u32 0)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(3, 8)", native := pass),
+)
+
+let release_first := (
+  id := "MEM.SHARE.233",
+  source := raw """
+    let main :=
+      | () -> (
+        let m := rw_lock.new (u32 4);
+        match rw_lock.read_lock m with
+          | ok r -> (
+            let n := rw_lock.get r;
+            drop r;
+            match rw_lock.write_lock m with
+              | ok held -> (let g := mut held; rw_lock.write g (n + 1))
+              | err _ -> u32 2
+          )
+          | err _ -> u32 1
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "4", native := pass),
+)
+
+let distinct_locks := (
+  id := "MEM.SHARE.234",
+  source := raw """
+    let main :=
+      | () -> (
+        let a := rw_lock.new (u32 2);
+        let b := rw_lock.new (u32 3);
+        match rw_lock.try_read_lock a with
+          | ok r -> (match rw_lock.try_write_lock b with
+            | ok held -> (let g := mut held; rw_lock.write g (rw_lock.get r))
+            | err _ -> u32 8)
+          | err _ -> u32 9
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "3", native := pass),
+)
+
+let indirect_upgrade := (
+  id := "MEM.SHARE.235",
+  source := raw """
+    let try_write : ref (rw_lock u32) -> u32 / state :=
+      | m -> match rw_lock.try_write_lock m with
+        | ok _ -> 0
+        | err busy -> 1
+        | err reentrant -> 2
+        | err (poisoned _) -> 3
+
+    let main :=
+      | () -> (
+        let m := rw_lock.new (u32 4);
+        match rw_lock.try_read_lock m with
+          | ok g -> (try_write m, rw_lock.get g)
+          | err _ -> (u32 9, u32 9)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(2, 4)", native := pass),
+)
+
+let read_failure := (
+  id := "MEM.SHARE.236",
+  source := raw """
+    let leave : ref (rw_lock u32) -> u32 / state, fail u8 :=
+      | m -> match rw_lock.try_read_lock m with
+        | ok _ -> fail (u8 1)
+        | err _ -> 0
+
+    let main :=
+      | () -> (
+        let m := rw_lock.new (u32 7);
+        let _ := with attempt (leave m);
+        match rw_lock.try_write_lock m with
+          | ok g -> rw_lock.get g
+          | err _ -> u32 99
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "7", native := pass),
+)
+
+let recover_on_read := (
+  id := "MEM.SHARE.237",
+  source := raw """
+    let valid : u32 -> bool :=
+      | n -> decide_bool (n = 8)
+
+    let spoil : ref (rw_lock u32) -> u32 / state, fail u8 :=
+      | m -> match rw_lock.try_write_lock m with
+        | ok held -> (
+          let g := mut held;
+          let _ := rw_lock.write g 9;
+          fail (u8 1)
+        )
+        | err _ -> 0
+
+    let fix : ref (rw_lock u32) -> u32 -> bool / state :=
+      | m n -> match rw_lock.try_read_lock m with
+        | ok _ -> false
+        | err busy -> false
+        | err reentrant -> false
+        | err (poisoned held) -> (
+          let h := mut held;
+          let _ := rw_lock.write h n;
+          repair valid h
+        )
+
+    let see : ref (rw_lock u32) -> u32 / state :=
+      | m -> match rw_lock.try_read_lock m with
+        | ok g -> rw_lock.get g
+        | err (poisoned h) -> 100 + rw_lock.get h
+        | err _ -> 0
+
+    let main :=
+      | () -> (
+        let m := rw_lock.new (u32 1);
+        let _ := with attempt (spoil m);
+        (see m, fix m 7, see m, fix m 8, see m)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(109, false, 107, true, 8)", native := pass),
+)
+
+let read_only := (
+  id := "MEM.SHARE.238",
+  source := raw """
+    let write : mut (read_guard u32) -> u32 / state :=
+      | r -> rw_lock.write r 1
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 2, text := "r 1"),
+    message := "A shared guard never grants write access.",
+  ),
+)
+
+let not_exclusive := (
+  id := "MEM.SHARE.239",
+  source := raw """
+    let write : mut (guard u32) -> u32 / state :=
+      | g -> rw_lock.write g 9
+
+    let test : ref (rw_lock u32) -> u32 / state :=
+      | m -> match rw_lock.try_read_lock m with
+        | ok held -> (let reader := mut held; write reader)
+        | err _ -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 6, text := "reader)"),
+    message := "The writer needs an exclusive guard.",
+  ),
+)
+
+let wrong_lock := (
+  id := "MEM.SHARE.240",
+  source := raw """
+    let test : ref (mutex u32) -> u32 / state :=
+      | m -> match rw_lock.try_read_lock m with
+        | ok g -> rw_lock.get g
+        | err _ -> 99
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 2, text := "m with"),
+    message := "A mutex does not admit a reader.",
+  ),
+)
+
+let writer_waits := (
+  id := "MEM.SHARE.241",
+  source := raw """
+    let test : ref (rw_lock u32) -> u32 / state :=
+      | m -> match rw_lock.write_lock m with
+        | ok g -> rw_lock.get g
+        | err _ -> 99
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 1, text := ": ref"),
+    message := "A write lock may wait.",
+  ),
+)
+
+let reader_waits := (
+  id := "MEM.SHARE.242",
+  source := raw """
+    let test : ref (rw_lock u32) -> u32 / state :=
+      | m -> match rw_lock.read_lock m with
+        | ok g -> rw_lock.get g
+        | err _ -> 99
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 1, text := ": ref"),
+    message := "A read lock may wait for a writer.",
+  ),
+)
+
+let shared_cell := (
+  id := "MEM.SHARE.243",
+  source := raw """
+    let main :=
+      | () -> with (scope 2) (
+        let m := rw_lock.new (cell (u32 1));
+        let job := fork (future (
+          match rw_lock.try_read_lock m with
+            | ok _ -> true
+            | err _ -> false
+        ));
+        job.await
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := thread_transfer,
+    at := (line := 4, text := "fork"),
+    message := "A cell cannot be shared by multiple readers.",
+  ),
+)
+
+let upgrade := (
+  id := "MEM.SHARE.244",
+  source := raw """
+    let main :=
+      | () -> (
+        let m := rw_lock.new (u32 1);
+        match rw_lock.try_read_lock m with
+          | ok g -> (match rw_lock.try_write_lock m with
+            | ok _ -> 99
+            | err _ -> rw_lock.get g)
+          | err _ -> 88
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := overlapping_loans,
+    at := (line := 5, text := "rw_lock.try_write_lock"),
+    message := "There is no promotion of a reader to a writer.",
+  ),
+)
+
+let borrowed_upgrade := (
+  id := "MEM.SHARE.245",
+  source := raw """
+    let test : ref (rw_lock u32) -> u32 / state :=
+      | m -> match rw_lock.try_read_lock m with
+        | ok g -> (match rw_lock.try_write_lock m with
+          | ok _ -> 99
+          | err _ -> rw_lock.get g)
+        | err _ -> 88
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := overlapping_loans,
+    at := (line := 3, text := "rw_lock.try_write_lock"),
+    message := "The input names the same lock for both calls.",
+  ),
+)
+
+let second_reader := (
+  id := "MEM.SHARE.246",
+  source := raw """
+    let main :=
+      | () -> (
+        let m := rw_lock.new (u32 1);
+        match rw_lock.try_read_lock m with
+          | ok g -> (match rw_lock.try_read_lock m with
+            | ok _ -> 99
+            | err _ -> rw_lock.get g)
+          | err _ -> 88
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := overlapping_loans,
+    at := (line := 5, text := "rw_lock.try_read_lock"),
+    message := "The same task already holds this lock.",
+  ),
+)
+
+let second_writer := (
+  id := "MEM.SHARE.247",
+  source := raw """
+    let main :=
+      | () -> (
+        let m := rw_lock.new (u32 1);
+        match rw_lock.try_write_lock m with
+          | ok g -> (match rw_lock.try_write_lock m with
+            | ok _ -> 99
+            | err _ -> rw_lock.get g)
+          | err _ -> 88
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := overlapping_loans,
+    at := (line := 5, text := "rw_lock.try_write_lock"),
+    message := "The first writer still holds the lock.",
+  ),
+)
+
+let early_drop := (
+  id := "MEM.SHARE.248",
+  source := raw """
+    let main :=
+      | () -> (
+        let m := rw_lock.new (u32 4);
+        match rw_lock.try_read_lock m with
+          | ok _ -> (drop m; u32 4)
+          | err _ -> u32 1
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := overlapping_loans,
+    at := (line := 5, text := "m;"),
+    message := "Dropping the reader at arm exit still needs the lock.",
+  ),
+)
+
+let held_reader := (
+  id := "MEM.SHARE.249",
+  source := raw """
+    let f : read_guard u32 -> u32 / async, state :=
+      | g -> (
+        let task := future (u32 0);
+        let x := task.await;
+        x + rw_lock.get g
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := guard_suspension,
+    at := (line := 4, text := "task.await"),
+    message := "A reader cannot span suspension.",
+  ),
+)

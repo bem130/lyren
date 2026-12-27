@@ -134,7 +134,7 @@ nearest `attempt`, including guards inside tuples. A [runtime](runtime_counts.ly
 counter marks that cleanup so even a shared drop helper poisons a dirty
 guard. A guard outside the attempt can still unlock normally.
 
-A poisoned acquisition keeps the gate and marks the holder's private
+A poisoned acquisition takes exclusive access and marks the holder's private
 block for recovery. A write keeps that mark. [Repair](../elaborate/mutexes.md#recovery)
 clears it only when the check returns true, then drops the guard. Every
 release with the mark still set restores poison, even on a clean drop.
@@ -151,20 +151,26 @@ value that a task shares.
 
 Before copying the machine, the parent [pins](program_mutexes.lyr) the
 mutex in shared memory. The block header now points to a record holding
-the gate, poison flag, width, pin count and payload. Further captures
+the gate, lock state, width, pin count and payload. Further captures
 reuse that record. The last join or failed spawn restores the words and
 poison flag to the parent's block before recycling the record.
 
-`try_lock` exchanges the gate once and reports [busy](../../tests/compiler/program/mutex_busy.lyr)
-if it finds another holder. The local header detects reentry before that
-exchange. `lock` polls until it acquires the gate.
+Workers use a short gate to change the lock state. Free is 0, a writer
+holds 1, poison is 3 and each reader adds 4. Finding poison reserves a
+writer in the same step, even for a [read request](../../tests/compiler/program/rw_repair.lyr).
+The local header detects reentry before taking the gate. Each `try_`
+operation checks the state once under the gate and reports
+[busy](../../tests/compiler/program/mutex_busy.lyr) on a conflict.
+Waiting operations release the gate between checks.
 The worker spins synchronously. If the holder stops with no fuel, the wait
 must also end. After 16,777,216 unsuccessful iterations the program stops
 with `Not completed: mutex stalled`. There is no fairness guarantee.
 
-The holder copies the words into its own block under the gate. Dropping
-a dirty guard publishes the new words and any poison before opening the
-gate. Run `lyr exec --dialect full --native tests/compiler/program/mutex_tasks.lyr`
+The holder copies the words into its own block after reserving access.
+Dropping a dirty guard publishes the new words before releasing the writer
+or restoring poison. [Readers](../../tests/compiler/program/rw_tasks.lyr)
+only subtract their share. The last reader leaves the lock free.
+Run `lyr exec --dialect full --native tests/compiler/program/mutex_tasks.lyr`
 to check two additions with one and four workers. [Two handles](../../tests/compiler/program/shared_mutex.lyr)
 exercise the same rule on a pair and check the final weak upgrade.
 [Failure in a child](../../tests/compiler/program/mutex_poison.lyr) leaves

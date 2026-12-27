@@ -422,6 +422,11 @@ let linear_word : bytes -> u32 -> bool :=
 let mutex_word : bytes -> u32 -> bool :=
   | b node -> reads_word b node 5 (packed 109 117 116 101) (packed 120 0 0 0)
 
+let lock_family : bytes -> u32 -> bool :=
+  | b node -> match rw_name b node with
+    | true  -> true
+    | false -> mutex_word b node
+
 let guard_word : bytes -> u32 -> bool :=
   | b node -> reads_word b node 5 (packed 103 117 97 114) (packed 100 0 0 0)
 

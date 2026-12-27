@@ -55,6 +55,7 @@ let holds_step_in : bytes -> u32 -> u32 -> bool -> bool :=
     | 16           -> holds_step_field e (type_first e r)
     | 68           -> false
     | 69           -> false
+    | 77           -> false
     | _ when type_kind e r = type_atomic -> false
     | _ when inner = 0 -> false
     | _ when opposite (elaborate_step e 0) -> false

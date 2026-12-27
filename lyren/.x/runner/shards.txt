@@ -417,6 +417,7 @@ ownership/sharing/handles.lyr
 ownership/sharing/joins.lyr
 ownership/sharing/mutexes.lyr
 ownership/sharing/races.lyr
+ownership/sharing/readers.lyr
 ownership/sharing/recovery.lyr
 ownership/sharing/transfers.lyr
 ownership/sharing/views.lyr

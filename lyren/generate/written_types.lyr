@@ -83,6 +83,12 @@ let built_type : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
       | 0 when mutex_name b head -> match lone with
         | true  -> written_lock g b argument type_mutex_base feature at
         | false -> lacking g feature at
+      | 0 when rw_name b head    -> match lone with
+        | true  -> written_lock g b argument type_rw_base feature at
+        | false -> lacking g feature at
+      | 0 when reads_shared_guard b head -> match lone with
+        | true  -> written_lock g b argument type_reader_base feature at
+        | false -> lacking g feature at
       | 0 when guard_name b head -> match lone with
         | true  -> written_lock g b argument type_guard_base feature at
         | false -> lacking g feature at

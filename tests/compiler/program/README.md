@@ -72,6 +72,10 @@ Each of these changes makes the suite fail:
 - [mutex_repair.lyr](mutex_repair.lyr) passes the mutex between workers.
   A failed check leaves the new value poisoned. A successful one gives
   the next worker an ordinary guard.
+- [rw_tasks.lyr](rw_tasks.lyr) lets two readers observe the same word,
+  then checks that two writers see each other's updates in either order.
+- [rw_repair.lyr](rw_repair.lyr) requests a read of a poisoned lock.
+  The worker gets exclusive access to repair it before readers return.
 - [mutex_cell.lyr](mutex_cell.lyr) keeps a borrower local because the
   protected cell belongs to the parent's heap.
 - [count_mutex.lyr](count_mutex.lyr) checks the two releases after a

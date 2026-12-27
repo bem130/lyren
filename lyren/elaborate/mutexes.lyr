@@ -3,6 +3,8 @@
 //   new      : a -> mutex a
 //   lock     : ref {r} (mutex a) -> result (guard a) (lock_error a) / async, state r
 //   try_lock : ref {r} (mutex a) -> result (guard a) (lock_error a) / state r
+// A write_lock on an rw_lock gives the same exclusive guard. A read_lock
+// gives a read_guard instead. Both have try_ forms without async.
 //   repair   : (a -> bool) -> recovery a -> bool / state r
 //   get      : ref {g} (guard a) -> a / state r
 //   write    : mut {g} (guard a) -> a -> a / state r
@@ -32,7 +34,7 @@ let locks : bytes -> bytes -> u32 -> bool :=
     | _ when opposite (node_kind b head = tree_select) -> false
     | _ -> (
       let atom := first_child b head;
-      match mutex_word b atom with
+      match lock_family b atom with
         | false -> false
         | true  -> find_local b e atom + find_declaration b e atom = 0
     )
@@ -123,18 +125,21 @@ let mutex_call : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
     let at       := node_start b head;
     let member   := mutex_operation b head;
     let contents := stepping_meta e at;
-    let target   := local_type b e argument;
-    let recovery := match type_kind e target with
-      | 69 -> type_second e target
-      | _  -> 0;
-    let callee := mutex_type e member contents recovery at;
+    let family   := match rw_name b (first_child b head) with
+      | true  -> type_rw_lock
+      | false -> type_mutex;
+    let place  := local_type b e argument;
+    let target := match type_kind e place - type_ref < 2 with
+      | true  -> resolve e (type_first e place)
+      | false -> place;
+    let callee := mutex_type e member family contents target at;
     let (inputs, blocking_call) := match member with
-      | repairs_mutex           -> (2, false)
-      | writes_guarded          -> (2, false)
-      | makes_mutex             -> (1, false)
-      | acquires_mutex blocking -> (1, blocking)
-      | copies_guarded          -> (1, false)
-      | no_mutex                -> (0, false);
+      | repairs_mutex          -> (2, false)
+      | writes_guarded         -> (2, false)
+      | makes_mutex            -> (1, false)
+      | acquires_mutex request -> (1, request % 2 = 1)
+      | copies_guarded         -> (1, false)
+      | no_mutex               -> (0, false);
     let _ := match inputs with
       | 0 -> unsupported e missing_expression at
       | _ when count_arguments b argument 0 = inputs -> 0
@@ -143,7 +148,8 @@ let mutex_call : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
       | repairs_mutex -> check_repair_name b e argument
       | makes_mutex   -> 0
       | acquires_mutex _ -> match true with
-        | _ when names_place b (unwrapped b argument)   -> 0
+        | _ when reenters b e family argument         -> reject_rule e rule_ownership at
+        | _ when names_place b (unwrapped b argument) -> 0
         | _ when views_owner b e (unwrapped b argument) -> 0
         | _ -> unsupported e missing_region (node_start b argument)
       | copies_guarded   -> 0
@@ -172,7 +178,7 @@ let mutex_call : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
     let _ := match member with
       | repairs_mutex    -> 0
       | makes_mutex      -> 0
-      | acquires_mutex _ -> 0
+      | acquires_mutex _ -> remember_lock b e family argument place
       | copies_guarded   -> ask_step b e head contents at
       | writes_guarded   -> ask_step b e head contents at
       | no_mutex         -> 0;
@@ -205,37 +211,114 @@ let acquire_after_wait : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
     result
   )
 
-let mutex_type : bytes -> mutex_member -> u32 -> u32 -> u32 -> u32 :=
-  | e member contents recovery at -> (
-    let region := fresh_region e;
-    let state  := state_of region;
-    let owner  := new_type e type_mutex contents 0 0 at;
+// A local ref forwards its loans. Adding its own place as well would
+// hide the lifetimes of the owners from locks_within. Only remember
+// the name when the caller has supplied no rows to follow.
+let remember_lock : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b e family argument place -> match true with
+    | _ when elaborate_failed e               -> 0
+    | _ when opposite (family = type_rw_lock) -> 0
+    | _ when opposite (type_kind e place = type_ref) -> 0
+    | _ -> (
+      let name := find_local b e (unwrapped b argument);
+      match name with
+        | 0 -> 0
+        | _ when holds_row e name 0 -> 0
+        | _ -> add_loan e (place_read + name) held_by_value loan_taken
+    )
+
+// A named guard which still owns a loan of this exact rw_lock precludes a
+// second acquisition. Aliases through a different handle meet at run time.
+let reenters : bytes -> bytes -> u32 -> u32 -> bool :=
+  | b e family argument -> match family = type_rw_lock with
+    | false -> false
+    | true  -> (
+      let name := find_local b e (unwrapped b argument);
+      match name with
+        | 0 -> false
+        | _ when held_lock e name (loan_count e) -> true
+        | _ when type_kind e (local_type b e argument) = type_ref ->
+          held_through_ref e name (loan_count e)
+        | _                                                       -> false
+    )
+
+let held_through_ref : bytes -> u32 -> u32 -> bool :=
+  | e name i -> match i with
+    | 0 -> false
+    | _ when loan_holder e (i - 1) = name -> (
+      let owner := lent_name (loan_place e (i - 1));
+      match true with
+        | _ when owner = 0 -> held_through_ref e name (i - 1)
+        | _ when held_lock e owner (loan_count e) -> true
+        | _                                       -> held_through_ref e name (i - 1)
+    )
+    | _                                   -> held_through_ref e name (i - 1)
+
+let held_lock : bytes -> u32 -> u32 -> bool :=
+  | e name i -> match i with
+    | 0 -> false
+    | _ when opposite (elaborate_step e 0) -> false
+    | _ -> (
+      let holder := loan_holder e (i - 1);
+      let live   := match true with
+        | _ when opposite (holder - 1 < binding_count e)            -> false
+        | _ when opposite (lent_name (loan_place e (i - 1)) = name) -> false
+        | _ when name_state e (holder - 1) % 4 = state_moved        -> false
+        | _ -> type_kind e (resolve e (binding_type e (holder - 1))) = type_guard;
+      match live with
+        | true  -> true
+        | false -> held_lock e name (i - 1)
+    )
+
+// Exclusive access has one type for both families. Read access alone
+// uses the rw_lock loan in a read_guard, including under a ref input.
+let mutex_type : bytes -> mutex_member -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | e member family contents target at -> (
+    let region    := fresh_region e;
+    let state     := state_of region;
+    let owner     := new_type e family contents 0 0 at;
+    let exclusive := match family = type_mutex with
+      | true  -> owner
+      | false -> new_type e type_mutex contents 0 0 at;
+    let recovery := match type_kind e target with
+      | 69 -> type_second e target
+      | _  -> 0;
     match member with
       | makes_mutex -> new_type e type_arrow contents owner 0 at
-      | acquires_mutex blocking_call -> (
-        let lent    := new_type e type_ref owner region 0 at;
-        let cause   := error_of_lock e owner region at;
-        let given   := new_type e type_result (guard_of e owner region at) cause 0 at;
-        let effects := match blocking_call with
+      | acquires_mutex request -> (
+        let lent   := new_type e type_ref owner region 0 at;
+        let cause  := error_of_lock e exclusive region at;
+        let access := match request < try_reader with
+          | true  -> exclusive
+          | false -> owner;
+        let given   := new_type e type_result (guard_of e access region at) cause 0 at;
+        let effects := match request % 2 = 1 with
           | true  -> state + effect_async
           | false -> state;
         new_type e type_arrow lent given effects at
       )
       | repairs_mutex  -> (
         let test := new_type e type_arrow contents (prim type_bool) 0 at;
-        let held := recovery_of e owner region at;
+        let held := recovery_of e exclusive region at;
         let rest := new_type e type_arrow held (prim type_bool) state at;
         new_type e type_arrow test rest 0 at
       )
       | copies_guarded -> (
         let around := fresh_region e;
-        let guard  := guard_type e owner region recovery at;
-        let lent   := new_type e type_ref guard around 0 at;
+        let access := match type_kind e target with
+          | 69 -> (
+            let loan := resolve e (type_first e target);
+            let lock := resolve e (type_first e loan);
+            new_type e (type_kind e lock) contents 0 0 at
+          )
+          | _  -> exclusive;
+        let guard := guard_type e access region recovery at;
+        let lent  := new_type e type_ref guard around 0 at;
         new_type e type_arrow lent contents state at
       )
       | writes_guarded -> (
         let around := fresh_region e;
-        let guard  := guard_type e owner region recovery at;
+        let guard  := guard_type e exclusive region recovery at;
         let lent   := new_type e type_mut   guard    around   0     at;
         let gives  := new_type e type_arrow contents contents state at;
         new_type e type_arrow lent gives 0 at

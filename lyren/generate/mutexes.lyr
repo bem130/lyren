@@ -65,6 +65,7 @@ let selects_mutex : bytes -> u32 -> bool -> bool :=
   | b head prelude -> match true with
     | _ when opposite prelude -> false
     | _ when opposite (node_kind b head = tree_select) -> false
+    | _ when rw_name b (first_child b head)            -> true
     | _ -> mutex_name b (first_child b head)
 
 // These heads have meaning only against the error of a lock.
@@ -110,20 +111,20 @@ let lower_mutex : bytes -> bytes -> u32 -> u32 -> u32 -> (u32, u32) :=
     let _ := note_effect g;
     match mutex_member_of b atom with
       | repairs_mutex -> lower_repair g b argument at
-      | makes_mutex   -> make_mutex g b argument at
-      | acquires_mutex blocking_call -> acquire_mutex g b argument at blocking_call
-      | copies_guarded               -> use_guard g b argument 0 at
+      | makes_mutex   -> make_mutex g b (lock_base b atom) argument at
+      | acquires_mutex request -> acquire_mutex g b (lock_base b atom) argument at request
+      | copies_guarded -> use_guard g b argument 0 at
       | writes_guarded -> use_guard g b argument (next_sibling b argument) at
       | no_mutex       -> not_lowered g at
   )
 
-let make_mutex : bytes -> bytes -> u32 -> u32 -> (u32, u32) :=
-  | g b argument at -> (
+let make_mutex : bytes -> bytes -> u32 -> u32 -> u32 -> (u32, u32) :=
+  | g b base argument at -> (
     let (raw, given) := lower g b argument;
     let (ty, operand) := match generation_failed g with
       | true  -> (0, 0)
       | false -> kept_value g b argument raw given;
-    let lock := lock_type g type_mutex_base ty lacking_expression at;
+    let lock := lock_type g base ty lacking_expression at;
     match generation_failed g with
       | true  -> (0, 0)
       | false -> (
@@ -137,25 +138,28 @@ let make_mutex : bytes -> bytes -> u32 -> u32 -> (u32, u32) :=
   )
 
 // The result owns either a guard or the possible recovery handle.
-let acquire_mutex : bytes -> bytes -> u32 -> u32 -> bool -> (u32, u32) :=
-  | g b argument at blocking_call -> (
+let acquire_mutex : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> (u32, u32) :=
+  | g b base argument at request -> (
     let (lent, block) := lend_local g b argument;
     let lock := owner_of lent;
     match true with
-      | _ when generation_failed g      -> (0, 0)
-      | _ when opposite (is_loan lent)  -> not_lowered g at
-      | _ when opposite (is_mutex lock) -> mistyped g b argument
+      | _ when generation_failed g     -> (0, 0)
+      | _ when opposite (is_loan lent) -> not_lowered g at
+      | _ when opposite (lock - base < type_place_limit) -> mistyped g b argument
       | _ -> (
-        let guard := lock + type_place_limit;
-        let cause := lock_error_type g guard at;
+        let place := lock - base;
+        let guard := match request < try_reader with
+          | true  -> type_guard_base  + place
+          | false -> type_reader_base + place;
+        let cause := lock_error_type g (type_guard_base + place) at;
         let ty    := outcome_type g guard cause lacking_expression at;
         let tag   := begin_words g 3 at;
-        let _     := match blocking_call with
-          | true  -> emit_text g "mutex_lock m "
-          | false -> emit_text g "mutex_try m ";
-        let _ := emit_operand g b block;
-        let _ := emit_byte g 59;
-        let _ := reach_words g tag 3 (region_of g block);
+        let _     := emit_text g "mutex_enter m ";
+        let _     := emit_operand g b block;
+        let _     := emit_byte g 32;
+        let _     := emit_byte g (48 + request);
+        let _     := emit_byte g 59;
+        let _     := reach_words g tag 3 (region_of g block);
         (ty, tag)
       )
   )
@@ -228,7 +232,8 @@ let use_guard : bytes -> bytes -> u32 -> u32 -> u32 -> (u32, u32) :=
         match next with
           | 0 when owned ty -> not_lowered g at
           | 0               -> (ty, read_guard g ty block at)
-          | _               -> write_guard g b argument next block ty at
+          | _ when guard - type_reader_base < type_place_limit -> mistyped g b argument
+          | _ -> write_guard g b argument next block ty at
       )
   )
 

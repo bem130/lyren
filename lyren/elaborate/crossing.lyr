@@ -345,7 +345,10 @@ let passage_of : bytes -> u32 -> arrival -> u32 -> u32 -> passage :=
       | 76 -> shared_passage e first inside (depth - 1)
       | 77 -> match how with
         | for_itself  -> passage_of e first for_itself inside (depth - 1)
-        | with_others -> shared_passage e first inside (depth - 1)
+        | with_others -> (
+          let _ := note_shared_lock e how;
+          shared_passage e first inside (depth - 1)
+        )
       | _ when holds_second (type_kind e t) -> worse
         (passage_of e first how inside (depth - 1))
         (passage_of e (type_second e t) how inside (depth - 1))
@@ -367,6 +370,7 @@ let note_shared_lock : bytes -> arrival -> u32 :=
 let pins_lock : bytes -> u32 -> bool :=
   | e ty -> match transfer_kind (type_kind e (resolve e ty)) with
     | 68 -> true
+    | 77 -> true
     | 76 -> true
     | _  -> false
 

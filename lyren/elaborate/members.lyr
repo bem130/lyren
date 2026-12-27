@@ -90,10 +90,39 @@ let names_exchange : bytes -> u32 -> bool :=
     | exchanges_contents -> true
     | no_exchange        -> false
 
-// The operations on a mutex and on its guard, chapter 21.
+// The low bit requests a wait. Shared acquisition is only for rw_lock.
+let try_exclusive  := 0
+
+let wait_exclusive := 1
+
+let try_reader     := 2
+
+let wait_reader    := 3
+
+let rw_name : bytes -> u32 -> bool :=
+  | b atom -> (
+    let name := uncoded_name b atom;
+    match name with
+      | 0 -> false
+      | _ -> text_is b name 7 (packed 114 119 95 108) (packed 111 99 107 0)
+  )
+
+let reads_shared_guard : bytes -> u32 -> bool :=
+  | b node -> (
+    let head := uncoded_name b node;
+    let at   := syntax_source_base + node_start b head;
+    match true with
+      | _ when head = 0 -> false
+      | _ when opposite (node_end b head - node_start b head = 10) -> false
+      | _ when text_at b at 8 (packed 114 101 97 100) (packed 95 103 117 97) ->
+        text_at b (at + 8) 2 (packed 114 100 0 0) 0
+      | _                                                                    -> false
+  )
+
+// The operations on a lock and on its guard, chapter 21.
 let mutex_member := (
   | makes_mutex
-  | acquires_mutex bool
+  | acquires_mutex u32
   | repairs_mutex
   | copies_guarded
   | writes_guarded
@@ -105,11 +134,33 @@ let mutex_member_of : bytes -> u32 -> mutex_member :=
     | _ when label_is b atom 3 (packed 110 101 119 0) 0     -> makes_mutex
     | _ when label_is b atom 3 (packed 103 101 116 0) 0     -> copies_guarded
     | _ when label_is b atom 5 (packed 119 114 105 116) 101 -> writes_guarded
+    | _ when repair_name b (next_sibling b atom)            -> repairs_mutex
+    | _ when rw_name b atom -> rw_acquisition b (next_sibling b atom)
     | _ when label_is b atom 8 (packed 116 114 121 95) (packed 108 111 99 107) ->
-      acquires_mutex false
-    | _ when label_is b atom 4 (packed 108 111 99 107) 0 -> acquires_mutex true
-    | _ when repair_name b (next_sibling b atom)         -> repairs_mutex
-    | _                                                  -> no_mutex
+      acquires_mutex try_exclusive
+    | _ when label_is b atom 4 (packed 108 111 99 107) 0 -> acquires_mutex wait_exclusive
+    | _ -> no_mutex
+
+// Split off an optional try_ and the common _lock suffix.
+let rw_acquisition : bytes -> u32 -> mutex_member :=
+  | b label -> (
+    let start := syntax_source_base + node_start b label;
+    let width := node_end b label - node_start b label;
+    let skip  := match text_at b start 4 (packed 116 114 121 95) 0 with
+      | true  -> 4
+      | false -> 0;
+    let part := width - skip - 5;
+    match part with
+      | _ when opposite (node_kind b label = tree_name) -> no_mutex
+      | _ when opposite (part - 4 < 2) -> no_mutex
+      | _ when opposite (text_at b (start + width - 5) 5 (packed 95 108 111 99) 107) ->
+        no_mutex
+      | 4 when text_at b (start + skip) part (packed 114 101 97 100) 0    ->
+        acquires_mutex (wait_reader - skip / 4)
+      | 5 when text_at b (start + skip) part (packed 119 114 105 116) 101 ->
+        acquires_mutex (wait_exclusive - skip / 4)
+      | _                                                                 -> no_mutex
+  )
 
 // The code of the prelude word before the dot, or zero.
 let family_code : bytes -> u32 -> u32 :=

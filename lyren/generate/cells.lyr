@@ -343,7 +343,7 @@ let waiting_action : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
 // A cell whose drop nothing shows, since it owns no other value.
 let silent : u32 -> bool :=
   | found -> match true with
-    | _ when found - type_mutex_base < 2 * type_place_limit -> false
+    | _ when lock_or_guard found -> false
     | _ when is_cell found -> match cell_inside found = type_string with
       | true  -> true
       | false -> opposite (owned (cell_inside found))

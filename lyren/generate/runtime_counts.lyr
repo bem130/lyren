@@ -95,22 +95,20 @@ let end_unwind : bytes -> u32 :=
 // carries its width instead. A pinned block names a shared record.
 let mutex_plain := 1048576
 
+// Only a shared reader owes the record one reader release.
+let mutex_reader := 536870912
+
 // Set only on this worker, from a poisoned acquisition until repair
 // succeeds or the handle drops. Writes change only the low two bits.
 let mutex_recovery := 1073741824
 
 let mutex_shared   := 2147483648
 
-let mutex_try : bytes -> u32 -> (u32, u32, u32) :=
-  | m block -> mutex_enter m block 0
-
-let mutex_lock : bytes -> u32 -> (u32, u32, u32) :=
-  | m block -> mutex_enter m block 1
-
 // ok guard, err busy, err reentrant, or err (poisoned recovery).
-// The poisoned acquisition keeps the gate just as a clean one does.
+// Requests 0 and 1 are exclusive, 2 and 3 shared. Odd requests wait.
+// With no other worker, any lock already held is a reentry.
 let mutex_enter : bytes -> u32 -> u32 -> (u32, u32, u32) :=
-  | m block wait -> (
+  | m block request -> (
     let header := block_word m block 0;
     match header % 4 with
       | 0 when header < mutex_shared -> (
@@ -118,7 +116,7 @@ let mutex_enter : bytes -> u32 -> u32 -> (u32, u32, u32) :=
         (0, block, 0)
       )
       | 0 -> (
-        let (status, held) := worker_mutex m block wait;
+        let (status, held) := worker_mutex m block request;
         match status with
           | 0 -> (0, held, 0)
           | 3 -> (1, 2, held)
@@ -137,8 +135,9 @@ let mutex_dirty : bytes -> u32 -> u32 :=
 let guard_drop : bytes -> u32 -> u32 :=
   | m block -> (
     let held     := block_word m block 0;
+    let reader   := held / mutex_reader   % 2;
     let recovery := held / mutex_recovery % 2;
-    let header   := held - recovery * mutex_recovery;
+    let header   := held - recovery * mutex_recovery - reader * mutex_reader;
     let state    := match header % 4 with
       | _ when recovery = 1 -> 3
       | 2 when 0 < word_at m machine_unwinding -> 3
@@ -148,8 +147,9 @@ let guard_drop : bytes -> u32 -> u32 :=
       | false -> (
         let _  := block_put m block 0 header;
         let op := match state with
-          | 3 -> 3
-          | _ -> 2;
+          | _ when reader = 1 -> 6
+          | 3                 -> 5
+          | _                 -> 4;
         let (status, _) := worker_mutex m block op;
         status
       )

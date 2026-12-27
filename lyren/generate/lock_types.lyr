@@ -1,15 +1,23 @@
-// A mutex, its guard and a recovery handle take one word each. Three
-// ranges in the cell codes, above the counted payloads, name the same
-// entry of the product table. Neither value is a slot handle.
+// The two locks and their three guard types take one word each.
+// Each range indexes the same payload table above the counted cells.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
 
 let type_mutex_base    := type_cell_base + type_counted_base + 4 * type_place_limit
 
-let type_guard_base    := type_mutex_base + type_place_limit
+let type_rw_base       := type_mutex_base    + type_place_limit
 
-let type_recovery_base := type_guard_base + type_place_limit
+let type_guard_base    := type_rw_base       + type_place_limit
+
+let type_recovery_base := type_guard_base    + type_place_limit
+
+let type_reader_base   := type_recovery_base + type_place_limit
+
+let lock_base : bytes -> u32 -> u32 :=
+  | b node -> match rw_name b node with
+    | true  -> type_rw_base
+    | false -> type_mutex_base
 
 let mutex_name : bytes -> u32 -> bool :=
   | b node -> spelled b node 5 (packed 109 117 116 101) 120
@@ -18,10 +26,13 @@ let guard_name : bytes -> u32 -> bool :=
   | b node -> spelled b node 5 (packed 103 117 97 114) 100
 
 let is_mutex : u32 -> bool :=
-  | ty -> ty - type_mutex_base < type_place_limit
+  | ty -> ty - type_mutex_base < 2 * type_place_limit
 
 let is_guard : u32 -> bool :=
-  | ty -> ty - type_guard_base < 2 * type_place_limit
+  | ty -> ty - type_guard_base < 3 * type_place_limit
+
+let lock_or_guard : u32 -> bool :=
+  | ty -> ty - type_mutex_base < 5 * type_place_limit
 
 let is_recovery : u32 -> bool :=
   | ty -> ty - type_recovery_base < type_place_limit

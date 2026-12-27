@@ -68,6 +68,32 @@ poisons the mutex. Failure while computing the first replacement leaves
 the old value intact and the guard clean. An `attempt` that catches a failure
 inside the guard's scope leaves that guard live.
 
+## Reader-writer locks
+
+`rw_lock.new x` moves `x` into an `rw_lock a`. Several workers can hold
+`read_guard a` at once. A writer needs exclusive access and receives the
+same `guard a` as a mutex writer.
+
+| Operation on `ref {r} (rw_lock a)` | Result | Effects |
+| --- | --- | --- |
+| `rw_lock.try_read_lock` | `result (read_guard a) (lock_error a)` | `state r` |
+| `rw_lock.read_lock` | `result (read_guard a) (lock_error a)` | `async, state r` |
+| `rw_lock.try_write_lock` | `result (guard a) (lock_error a)` | `state r` |
+| `rw_lock.write_lock` | `result (guard a) (lock_error a)` | `async, state r` |
+
+`rw_lock.get` copies through either guard. `rw_lock.write` replaces the
+value through a mutable exclusive guard. A read request that finds poison
+also takes exclusive access, returning `err (poisoned h)` for [repair](#recovery).
+No other reader can observe the payload during recovery.
+
+The [checker](../.x/tests/ownership/sharing/readers.lyr) rejects another
+acquisition through the same name while a named guard holds its loan.
+To switch from reading to writing, drop the reader, acquire the writer
+and read again. Another writer may have intervened. Reentry through an
+alias that the checker cannot resolve gives `err reentrant` at run time.
+Sharing a loan across workers requires [both send and sync](sharing.md)
+of the payload.
+
 ## Recovery
 
 `lock_error a` can hold a recovery handle. Until a match rules that out,
@@ -134,7 +160,7 @@ plain words across workers. The evaluator runs on one thread.
 
 ## Not yet
 
-- Parking a waiting task, operations on `rw_lock` and the import `env.std.mutex`.
+- Parking a waiting task and the import `env.std.mutex`.
 - A loan of the contents, which chapter 21 calls read. `mutex.get` copies them.
 - Other owners, linear duties and contents that hold a loan or a function.
 - Checking a payload that cannot copy, anonymous checks and explicit

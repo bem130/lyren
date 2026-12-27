@@ -101,7 +101,8 @@ let readers := (
     let f := | (m : ref (rw_lock u32)) -> rw_lock.read_lock m
     """,
   check := (
-    status := pending,
+    status := pass,
+    checker := next,
     verdict := accept,
     observation := "A shared guard excludes all writers.",
   ),
@@ -113,7 +114,8 @@ let writers := (
     let f := | (m : ref (rw_lock u32)) -> rw_lock.write_lock m
     """,
   check := (
-    status := pending,
+    status := pass,
+    checker := next,
     verdict := accept,
     observation := "The successful guard is exclusive and local to this task.",
   ),

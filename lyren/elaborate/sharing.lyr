@@ -2,19 +2,6 @@ let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
 
-// read_guard has two more bytes than reads_word compares.
-let reads_shared_guard : bytes -> u32 -> bool :=
-  | b head -> (
-    let name := uncoded_name b head;
-    let at   := syntax_source_base + node_start b name;
-    match true with
-      | _ when name = 0 -> false
-      | _ when opposite (node_end b name - node_start b name = 10) -> false
-      | _ when text_at b at 8 (packed 114 101 97 100) (packed 95 103 117 97) ->
-        text_at b (at + 8) 2 (packed 114 100 0 0) 0
-      | _                                                                    -> false
-  )
-
 // The handle types each hold their payload in the first word.
 // A reader guard keeps the same kind of loan as a mutex guard. Its
 // owner is a reader-writer lock, so mutex.write cannot take it.
@@ -23,9 +10,8 @@ let type_rw_lock := 77
 let written_kind : bytes -> u32 -> u32 :=
   | b head -> match word_code b head with
     | 0 -> match true with
-      | _ when reads_word b head 7 (packed 114 119 95 108) (packed 111 99 107 0) ->
-        type_rw_lock
-      | _ -> counted_family b head
+      | _ when rw_name b head -> type_rw_lock
+      | _                     -> counted_family b head
     | _ -> applied_kind (word_code b head)
 
 // Both ownership and shared access to the payload must be safe for
@@ -255,7 +241,7 @@ let keeps_apart : bytes -> u32 -> bool :=
     | false -> false
 
 // The types whose value owns all that its one part leads to: an option, a cell, a box,
-// a vector, an array, a linear and a refined value and a mutex.
+// a vector, an array, a linear, a refined value and either lock.
 let owns_part : u32 -> bool :=
   | kind -> match kind with
     | 7  -> true
@@ -266,6 +252,7 @@ let owns_part : u32 -> bool :=
     | 58 -> true
     | 66 -> true
     | 68 -> true
+    | 77 -> true
     | _  -> false
 
 // The components of a product, whose second word is zero behind the last one, and the

@@ -1,0 +1,48 @@
+// Readers of a poisoned lock must get exclusive access to repair it.
+// A failed check leaves the new value visible to the next recovery.
+let valid : u32 -> bool :=
+  | n -> decide_bool (n = 8)
+
+let spoil : ref (rw_lock u32) -> u32 / state, fail u8 :=
+  | m -> match rw_lock.try_write_lock m with
+    | ok held -> (
+      let g := mut held;
+      let _ := rw_lock.write g 9;
+      fail (u8 1)
+    )
+    | err _   -> 0
+
+let fix : ref (rw_lock u32) -> u32 -> bool / async, state :=
+  | m n -> match rw_lock.read_lock m with
+    | ok _          -> false
+    | err busy      -> false
+    | err reentrant -> false
+    | err (poisoned held) -> (
+      let h := mut held;
+      let _ := rw_lock.write h n;
+      repair valid h
+    )
+
+let see : ref (rw_lock u32) -> u32 / state :=
+  | m -> match rw_lock.try_read_lock m with
+    | ok g             -> rw_lock.get g
+    | err (poisoned h) -> 100 + rw_lock.get h
+    | err _            -> 0
+
+let run : u32 -> (u32, bool, u32, bool, u32) / async, state :=
+  | workers -> with (scope workers) (
+    let m      := rw_lock.new (u32 1);
+    let _      := with attempt (spoil m);
+    let first  := fork (future (see m));
+    let before := first.await;
+    let bad    := fork (future (fix m 7));
+    let denied := bad.await;
+    let after  := see m;
+    let good   := fork (future (fix m 8));
+    let fixed  := good.await;
+    let last   := fork (future (see m));
+    (before, denied, after, fixed, last.await)
+  )
+
+let main :=
+  | () -> (run 1, run 3)

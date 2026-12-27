@@ -1,0 +1,30 @@
+// Neither reader should see busy. Both writers have to see the update
+// of the previous holder before computing their replacement.
+let get : ref (rw_lock u32) -> u32 / state :=
+  | m -> match rw_lock.try_read_lock m with
+    | ok reader -> rw_lock.get reader
+    | err _     -> 0
+
+let add : ref (rw_lock u32) -> u32 -> u32 / async, state :=
+  | m n -> match rw_lock.write_lock m with
+    | ok held -> (
+      let g := mut held;
+      rw_lock.write g (rw_lock.get g + n)
+    )
+    | err _   -> 99
+
+let run : u32 -> (u32, u32, u32) / async, state :=
+  | workers -> with (scope workers) (
+    let m     := rw_lock.new (u32 1);
+    let a     := fork (future (get m));
+    let b     := fork (future (get m));
+    let reads := (a.await, b.await);
+    let c     := fork (future (add m 10));
+    let d     := fork (future (add m 20));
+    let _     := c.await + d.await;
+    let (first, second) := reads;
+    (first, second, get m)
+  )
+
+let main :=
+  | () -> (run 1, run 4)

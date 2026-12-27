@@ -139,4 +139,5 @@ a release effect from an abstract type parameter remain open.
 [Mutexes](mutexes.md) support `try_lock`, `lock`, whole-value writes and
 [recovery](mutexes.md#recovery) with a declared check on a copy.
 [Native workers](../generate/counts.md#shared-mutexes) can share plain
-payloads. Reader-writer lock acquisition remains open.
+payloads. [Reader-writer locks](mutexes.md#reader-writer-locks) allow
+several workers to read together and one worker at a time to write.
