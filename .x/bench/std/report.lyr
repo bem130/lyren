@@ -22,7 +22,7 @@ let main : u32 -> u32 :=
       | _ -> named_rows (lyr, dir, moon) runs 5
   )
 
-let program_count := 20
+let program_count := 21
 
 let all_rows : (u32, u32, u32) -> u32 -> u32 -> u32 :=
   | tools runs i -> match i with
@@ -53,7 +53,8 @@ let program_name : u32 -> bytes :=
     | 16 -> "groups"
     | 17 -> "roads"
     | 18 -> "reads"
-    | _  -> "spans"
+    | 19 -> "spans"
+    | _  -> "shelf"
 
 let named_rows : (u32, u32, u32) -> u32 -> u32 -> u32 :=
   | tools runs i -> match arg i with

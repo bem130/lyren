@@ -196,3 +196,43 @@ for `nodes[i] := x;`.
 
 What is left is the loop that compares the key with one item after the other. See
 [what is left](../../lyren/std/core.md#speed) of the plan.
+
+## Items that move · 2026-12-27
+
+[`shelf`](std/README.md) keeps 2,000 records of 8 bytes in order while a million go in and a
+million come out, each somewhere in the row. So it moves 16 GB in pieces of 8 KB, up by one
+record or down by one. In milliseconds, the shortest of 9 runs:
+
+| | `shelf` |
+| --- | ---: |
+| `insert` and `remove` that let neighbors trade places, one after another | 3,990 |
+| With `vector.turn` of the prelude, whose runtime moves four bytes a turn | 3,030 |
+| With one `copy` of Coda for each such loop, also for one that goes backward | 2,720 |
+| With lines of 32 bytes in that `copy` | 326 |
+| Go | 307 |
+| Rust | 116 |
+| MoonBit | 2,060 |
+
+1. **A turn.** A library can only let two items trade places, so an item that goes to the
+   front of 1,000 others made 1,000 trades with a check for each. `vector.turn` lets
+   [two parts trade places](../../lyren/.x/spec/43-operations.md#one-interface-explicit-storage)
+   at once. `rotate`, `insert`, `remove` and the merges of `sort` use it.
+2. **Copies that go backward.** The [lifter](../../coda/lift/README.md) knew a loop that
+   copies from the first byte on, and an item that goes in moves the others from the last one
+   on. It knows both now, so a text that takes in another one at its front has the `copy`
+   too.
+3. **Lines.** `copy` left all ranges of more than 128 bytes to `rep movsb`. The processor of
+   the probe does 8 KB with it in 45 ns, but in 2,061 if the target stands less than 64 bytes
+   in front of the source, which is where the others go when an item comes out. Lines
+   [take 155](../../coda/arch/x64/README.md#wide-accesses-and-ranges) wherever it stands.
+
+`split_off` and `extend` first moved one item after another, 1,000 ms for 100,000 times 1,000
+records there and back. `vector.pour` asks for the slots once and copies one block. That takes
+13 ms, and Rust takes 15.
+
+The other programs moved less. `stable` went from 232 ms to 188 and `letters` from 196 to 172,
+and the rest is where it was.
+
+What is left is the width of a line. The memory moves of Go and Rust ask the processor what
+it has and go in lines of 256 bits or more, three times as fast as those of 128. An x86-64
+program of Coda asks for nothing that its first processors did not have.
