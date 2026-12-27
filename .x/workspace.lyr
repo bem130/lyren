@@ -412,13 +412,12 @@ let tool_source : u32 -> bytes -> u32 :=
     cat imports binding body
   )
 
-let install_tool_host : u32 -> u32 -> u32 :=
+let install_system : u32 -> u32 -> u32 :=
   | work dir -> (
     let source := append (backend_path "linux_x64.lyr\t") (tool_module "sys.lyr");
     let sys    := run_generator work dir source 0;
     let _      := ensure (length sys = 771) "Unexpected lyr-sys size.\n";
-    let _      := save_mode (under dir "lyr-sys") sys 448;
-    write_identity (link_process work dir "lyr-tools" (tool_source dir "query.lyr\t"))
+    save_mode (under dir "lyr-sys") sys 448
   )
 
 // Bootstrap the buffered emitter once. Each invocation consumes an entire
@@ -554,14 +553,36 @@ let build_tools : u32 -> driver_log -> (u32, u32) :=
   )
 
 // The programs that call the system. The binder and the linker of this run make
-// them and go into the package. lyr and its helper have digests like a filter, since
-// they decide which filters check a source.
+// them and go into the package.
 let install_processes : u32 -> u32 -> driver_log -> u32 :=
   | work dir tools -> (
-    let _      := install_tool_host work dir;
-    let _      := stage_process work dir "lsp"    (lsp_sources    0);
-    let _      := stage_unit    work dir "editor" (editor_sources 0);
-    let driver := stage_unit    work dir "lyr"    (driver_sources tools);
-    let _      := write_identity driver;
-    driver
+    let _ := install_system work dir;
+    let _ := install_from work dir tools 0;
+    under dir "lyr"
   )
+
+let install_from : u32 -> u32 -> driver_log -> u32 -> u32 :=
+  | work dir tools i -> match process_count - i with
+    | 0 -> 0
+    | _ -> (
+      let (name, unit) := process_unit dir tools i;
+      let _ := link_process work dir name unit |> identify_process i;
+      install_from work dir tools (i + 1)
+    )
+
+let process_count := 4
+
+// The name and the text of a program that calls the system. The largest comes first.
+let process_unit : u32 -> driver_log -> u32 -> (bytes, u32) :=
+  | dir tools i -> match i with
+    | 0 -> ("lyr", unit_text_with dir (driver_sources tools))
+    | 1 -> ("lyr-tools", tool_source dir "query.lyr\t")
+    | 2 -> ("lsp", unit_text_with dir (append (process_sources 0) (lsp_sources 0)))
+    | _ -> ("editor", unit_text_with dir (editor_sources 0))
+
+// lyr and its helper have digests like a filter, since they decide which filters check
+// a source.
+let identify_process : u32 -> u32 -> u32 :=
+  | i path -> match i < 2 with
+    | true  -> write_identity path
+    | false -> 0

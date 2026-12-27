@@ -150,12 +150,15 @@ let stage_unit : u32 -> u32 -> bytes -> u32 -> u32 :=
   | work dir id paths -> link_process work dir id (unit_text_with dir paths)
 
 let link_process : u32 -> u32 -> bytes -> u32 -> u32 :=
-  | work dir id source -> (
-    let table := under work "unit.lrp";
-    let _     := save table (bind_unit work id source);
-    let exe   := must_run (under work "link") table 0;
-    let path  := under dir id;
-    let _     := save_mode path exe 448;
+  | work dir id source -> bind_unit work id source |> link_image work dir id
+
+let link_image : u32 -> u32 -> bytes -> u32 -> u32 :=
+  | work dir id image -> run_filter (under work "link") image |> save_process dir id
+
+let save_process : u32 -> bytes -> u32 -> u32 :=
+  | dir id elf -> (
+    let path := under dir id;
+    let _    := save_mode path elf 448;
     path
   )
 

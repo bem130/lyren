@@ -4,6 +4,46 @@ Measurements of `lyr`, the process that reads configurations, finds sources, com
 keys and starts the tools. [optimize.md](optimize.md) has the time of the largest tool,
 and [latency.md](latency.md) that of whole commands on a Mac.
 
+## lyr through Coda · 2026-12-27
+
+The machine is the one of [the other measurements](optimizer.md), and the tools before are
+those of `bf80b66f4`. The four programs of the package that call the system were made by
+the [process linker](../../lyren/compiler/backends/native/README.md#compact-linux-programs),
+which writes the code of a stack machine. Now the [lifter](../../coda/lift/README.md#processes)
+takes programs that start other ones, so they go through the passes of Coda as the filters
+do.
+
+| Bytes of the program | Before | After |
+| --- | ---: | ---: |
+| `lyr` | 1,120,387 | 751,177 |
+| `editor` | 263,491 | 147,306 |
+| `lyr-tools` | 164,675 | 90,600 |
+| `lsp` | 124,355 | 69,052 |
+
+`valgrind` counts 3.1 million instructions of `lyr` in place of 11.5 for `lyr exec` of
+[few.lyr](../../tests/next/map/few.lyr), and 0.7 in place of 2.5 for that of
+[hello.lyr](../../tests/next/hello.lyr). So a command gains what `lyr` itself took of it.
+That is much of a build without a change, and little where the filters do the work:
+
+| Median of 40 runs | Before | After | Times as fast |
+| --- | ---: | ---: | ---: |
+| `lyr build` of this repository, nothing changed | 65.5 ms | 47.5 ms | 1.38 |
+| `lyr build //bootstrap:compiler` | 4.9 ms | 3.4 ms | 1.43 |
+| `lyr build` of one file | 2.3 ms | 1.6 ms | 1.43 |
+| `lyr test //std/cmp:spec` | 6.2 ms | 4.8 ms | 1.30 |
+| `lyr check` of `few.lyr` | 6.2 ms | 5.7 ms | 1.09 |
+| `lyr exec` of `few.lyr` | 7.6 ms | 7.1 ms | 1.07 |
+| `lyr lint` | 61.0 ms | 57.3 ms | 1.06 |
+| `lyr fmt --check` | 65.2 ms | 63.2 ms | 1.03 |
+
+A build that has to compile takes as long as before. Each tool set had a checkout of its
+own, and the two changed places after half of the runs. A boot from nothing takes 15.2 s
+in place of 14.8.
+
+`lyr exec` and `lyr check` of 812 programs of the full dialect gave the same status and
+output with both. So did 90 runs with a full disk, a closed pipe, no input, an empty or a
+large environment, and signals.
+
 ## A build without a change · 2026-12-27
 
 The machine is the one of [the other measurements](optimizer.md), and the driver before is

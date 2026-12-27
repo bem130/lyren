@@ -97,7 +97,7 @@ rules](graph/owned.md) for both formats, and the other tools refuse its forms.
 
 | Way | What comes through | State |
 | --- | --- | --- |
-| [From an image of C0](lift/README.md) | Every program that C0 compiles, also the tools of Lyren | The way of `./x boot` and of [`lyr build`](../lyren/generate/program.md#through-coda) on Linux. Generated programs became [2.2 to 5.8 times as fast](../.x/bench/performance.md#generated-programs-through-coda--2026-12-25) |
+| [From an image of C0](lift/README.md) | Every program that C0 compiles, also the tools of Lyren and `lyr` itself | The way of `./x boot` and of [`lyr build`](../lyren/generate/program.md#through-coda) on Linux. Generated programs became [2.2 to 5.8 times as fast](../.x/bench/performance.md#generated-programs-through-coda--2026-12-25) |
 | [From checked Lyren](../lyren/coda/README.md), with `next_coda` | A fragment of the full language, without a stop at S0 and C0 | It grows. Its page says which storage, failures and generic functions it lowers and how the rest is designed. What it refuses takes the way above |
 
 A program that a tool of Coda cannot take is built without it.

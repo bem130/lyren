@@ -152,7 +152,9 @@ let tool_sizes : u32 -> lowering -> u32 :=
 // Laying out many sources in one run, see lyren/fmt/next.lyr, brings fmt_next to 230733
 // bytes on x86-64 Linux, 1357 above its 224 KiB limit.
 // The bodies of the imports that start other programs, see coda/lift/starts.lyr, take 44
-// KiB of lift, which had room for 11 below 224.
+// KiB of lift, which had room for 11 below 224. The four programs that call the system go
+// through Coda with them. That takes 361 KiB from lyr, 113 from editor, 72 from lyr-tools
+// and 54 from lsp, whose limits were 1,152, 320, 192 and 160.
 let limits : [(bytes, u32)] := [
   ("arms", 128),
   ("bind", 160),
@@ -167,7 +169,7 @@ let limits : [(bytes, u32)] := [
   ("coverage", 64),
   ("diagnostics", 96),
   ("docs", 32),
-  ("editor", 320),
+  ("editor", 192),
   ("evict", 64),
   ("filter", 96),
   ("fmt", 128),
@@ -180,7 +182,7 @@ let limits : [(bytes, u32)] := [
   ("link", 160),
   ("lint", 32),
   ("lower", 96),
-  ("lsp", 160),
+  ("lsp", 96),
   ("lsp_check", 1216),
   ("lsp_hover", 64),
   ("lsp_names", 192),
@@ -189,10 +191,10 @@ let limits : [(bytes, u32)] := [
   ("lsp_server", 160),
   ("lsp_settle", 640),
   ("lsp_syntax", 264),
-  ("lyr", 1152),
+  ("lyr", 928),
   ("lyr-check", 160),
   ("lyr-sys", 32),
-  ("lyr-tools", 192),
+  ("lyr-tools", 128),
   ("mutation", 72),
   ("next_arms", 160),
   ("next_coda", 1184),
