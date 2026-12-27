@@ -76,6 +76,7 @@ lyren/generate/variants.lyr
 lyren/generate/constructors.lyr
 lyren/generate/cells.lyr
 lyren/generate/atomics.lyr
+lyren/generate/mutexes.lyr
 lyren/generate/elements.lyr
 lyren/generate/arrays.lyr
 lyren/generate/nested.lyr

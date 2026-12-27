@@ -1,0 +1,25 @@
+// Both tasks write the same protected word. A third task can leave.
+let add : ref (mutex u32) -> u32 -> u32 / state :=
+  | m n -> match mutex.try_lock m with
+    | ok held -> (
+      let g   := mut held;
+      let old := mutex.get g;
+      mutex.write g (old + n)
+    )
+    | err _   -> 99
+
+let run :=
+  | (workers : u32) -> (
+    let m     := mutex.new (u32 1);
+    let other := with (scope workers) (
+      let a := fork (future (add m 10));
+      let b := fork (future (add m 20));
+      let c := fork (future (workers - workers + 7));
+      let _ := a.await + b.await;
+      c.await
+    );
+    (add m 0, other)
+  )
+
+let main :=
+  | () -> (run 1, run 4)

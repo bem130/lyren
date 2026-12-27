@@ -5,8 +5,6 @@
 let moved_cell := (
   id := "MEM.SHARE.020",
   source := raw """
-    let env.std.mutex
-
     let main :=
       | () -> with scope (
         let lock := mutex.new (cell (u32 7));
@@ -14,19 +12,13 @@ let moved_cell := (
         job.await
       )
     """,
-  check := (
-    status := pending,
-    verdict := accept,
-  ),
-  execute := (status := pending, value := "1", native := pending),
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "1", native := pass),
 )
 
 let moved_rc := (
   id := "MEM.SHARE.021",
   source := raw """
-    let env.std.mutex
-    let env.std.rc
-
     let main :=
       | () -> with scope (
         let lock := mutex.new (rc.new (u32 7));
@@ -35,10 +27,11 @@ let moved_rc := (
       )
     """,
   check := (
-    status := pending,
+    status := pass,
+    checker := next,
     verdict := reject,
     rule := thread_transfer,
-    at := (line := 7, text := "fork"),
+    at := (line := 4, text := "fork"),
     message := "Moving the mutex to the task would take its rc along.",
   ),
 )
@@ -47,9 +40,6 @@ let moved_rc := (
 let local_rc := (
   id := "MEM.SHARE.022",
   source := raw """
-    let env.std.mutex
-    let env.std.rc
-
     let main :=
       | () -> with scope (
         let lock := mutex.new (rc.new (u32 7));
@@ -57,20 +47,20 @@ let local_rc := (
         job.await
       )
     """,
-  check := (
-    status := pending,
-    verdict := accept,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "1",
+    drops := ("main",),
+    destroys := ("rc",),
+    native := pass,
   ),
-  execute := (status := pending, value := "1", native := pending),
 )
 
 // Compare MEM.SHARE.014. The mutex supplies the sync that the cell lacks.
 let shared_cell := (
   id := "MEM.SHARE.023",
   source := raw """
-    let env.std.arc
-    let env.std.mutex
-
     let main :=
       | () -> with scope (
         let lock := arc.new (mutex.new (cell (u32 7)));
@@ -78,20 +68,19 @@ let shared_cell := (
         job.await
       )
     """,
-  check := (
-    status := pending,
-    verdict := accept,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "1",
+    drops := ("main",),
+    destroys := ("arc",),
+    native := pass,
   ),
-  execute := (status := pending, value := "1", native := pending),
 )
 
 let shared_rc := (
   id := "MEM.SHARE.024",
   source := raw """
-    let env.std.arc
-    let env.std.mutex
-    let env.std.rc
-
     let main :=
       | () -> with scope (
         let lock := arc.new (mutex.new (rc.new (u32 7)));
@@ -100,10 +89,335 @@ let shared_rc := (
       )
     """,
   check := (
-    status := pending,
+    status := pass,
+    checker := next,
     verdict := reject,
     rule := thread_transfer,
-    at := (line := 8, text := "fork"),
+    at := (line := 4, text := "fork"),
     message := "An arc cannot share a mutex whose payload cannot move to a task.",
   ),
+)
+
+let weak_after_release := (
+  id := "MEM.SHARE.181",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let main :=
+      | () -> (
+        let x := rc.new (token 1);
+        let w := rc.downgrade x;
+        let m := mutex.new x;
+        log "before";
+        m;
+        log "after";
+        match rc.upgrade w with | some _ -> log "live" | none -> log "dead"
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("before", "closed 1", "after", "dead"),
+    drops := ("drop", "main"),
+    destroys := ("token", "rc"),
+    native := pass,
+  ),
+)
+
+let two_releases := (
+  id := "MEM.SHARE.182",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log := | (token n) -> log "closed ${n}"
+
+    let main :=
+      | () -> (
+        let m := mutex.new (rc.new (token 1));
+        match mutex.try_lock m with
+          | ok held -> (
+            let g := mut held;
+            let old := mutex.write g (rc.new (token 2));
+            log "changed";
+            old;
+            log "after"
+          )
+          | err _ -> log "unexpected";
+        log "done";
+        u32 3
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("changed", "closed 1", "after", "done", "closed 2"),
+    drops := ("drop", "main", "drop", "main"),
+    destroys := ("token", "rc", "token", "rc"),
+    native := pass,
+  ),
+)
+
+let moved_out := (
+  id := "MEM.SHARE.183",
+  source := raw """
+    let main :=
+      | () -> (
+        let m := mutex.new (cell (u32 7));
+        match mutex.try_lock m with
+          | ok held -> (
+            let g := mut held;
+            let x := mutex.write g (cell (u32 9));
+            cell.get x
+          )
+          | err _ -> u32 0
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "7", native := pass),
+)
+
+let copied_out := (
+  id := "MEM.SHARE.184",
+  source := raw """
+    let main :=
+      | () -> (
+        let m := mutex.new (cell (u32 7));
+        match mutex.try_lock m with
+          | ok held -> (let x := mutex.get held; cell.get x)
+          | err _ -> u32 0
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := missing_copy,
+    at := (line := 5, text := "mutex.get"),
+    message := "The mutex keeps its cell. Only a write can move it out.",
+  ),
+)
+
+let early_release := (
+  id := "MEM.SHARE.185",
+  source := raw """
+    let main :=
+      | () -> (
+        let m := mutex.new (u32 7);
+        match mutex.try_lock m with
+          | ok held -> (
+            let g := mut held;
+            let old := mutex.write g (1 + mutex.get g);
+            drop g;
+            match mutex.try_lock m with
+              | ok g -> (old, mutex.get g)
+              | err _ -> (0, 0)
+          )
+          | err _ -> (0, 0)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(7, 8)", native := pass),
+)
+
+let failed_argument := (
+  id := "MEM.SHARE.186",
+  source := raw """
+    let refuse : u32 -> u32 / fail u32 := | n -> fail n
+
+    let main :=
+      | () -> (
+        let m := mutex.new (u32 3);
+        let answer := with attempt (
+          match mutex.try_lock m with
+            | ok held -> (let g := mut held; mutex.write g (refuse 5))
+            | err _ -> u32 0
+        );
+        let after := match mutex.try_lock m with
+          | ok g -> mutex.get g
+          | err _ -> u32 0;
+        (answer, after)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(err 5, 3)", native := pass),
+)
+
+let caught_inside := (
+  id := "MEM.SHARE.187",
+  source := raw """
+    let refuse : u32 -> u32 / fail u32 := | n -> fail n
+
+    let main :=
+      | () -> (
+        let m := mutex.new (u32 3);
+        let _ := match mutex.try_lock m with
+          | ok held -> (
+            let g := mut held;
+            let _ := mutex.write g 5;
+            let _ := with attempt (refuse 9);
+            let _ := mutex.write g 7;
+            drop g
+          )
+          | err _ -> ();
+        match mutex.try_lock m with
+          | ok g -> mutex.get g
+          | err _ -> u32 0
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "7", native := pass),
+)
+
+let dirty_in_pair := (
+  id := "MEM.SHARE.188",
+  source := raw """
+    let spoil : ref (mutex u32) -> u32 / state, fail u8 :=
+      | m -> match mutex.try_lock m with
+        | ok held -> (
+          let g := mut held;
+          let _ := mutex.write g 9;
+          let pair := (cell (u32 1), g);
+          fail (u8 1)
+        )
+        | err _   -> 0
+
+    let main :=
+      | () -> (
+        let m := mutex.new (u32 7);
+        let _ := with attempt (spoil m);
+        match mutex.try_lock m with
+          | ok _  -> u32 5
+          | err _ -> u32 2
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "2", native := pass),
+)
+
+let clean_on_failure := (
+  id := "MEM.SHARE.189",
+  source := raw """
+    let look : ref (mutex u32) -> u32 / (state, fail u8) :=
+      | m -> match mutex.try_lock m with
+        | ok g  -> (
+          let n := mutex.get g;
+          match n < 100 with
+            | true  -> fail (u8 1)
+            | false -> n
+        )
+        | err _ -> 0
+
+    let main :=
+      | () -> (
+        let m      := mutex.new (u32 7);
+        let failed := match with attempt (look m) with
+          | ok _  -> u32 0
+          | err _ -> 1;
+        let after := match mutex.try_lock m with
+          | ok g  -> mutex.get g
+          | err _ -> 2;
+        failed * 10 + after
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "17", native := pass),
+)
+
+let wide_write := (
+  id := "MEM.SHARE.190",
+  source := raw """
+    let main :=
+      | () -> (
+        let m : mutex u64 := mutex.new 7;
+        match mutex.try_lock m with
+          | ok held -> (
+            let g := mut held;
+            let old := mutex.write g 8589934593;
+            (old, mutex.get g)
+          )
+          | err _ -> (u64 0, u64 0)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(7, 8589934593)", native := pass),
+)
+
+let empty_payload := (
+  id := "MEM.SHARE.191",
+  source := raw """
+    let main :=
+      | () -> (
+        let m := mutex.new ();
+        match mutex.try_lock m with
+          | ok held -> (let g := mut held; mutex.write g (); mutex.get g)
+          | err _ -> ()
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "()", native := pass),
+)
+
+let lent_lock := (
+  id := "MEM.SHARE.192",
+  source := raw """
+    let read : ref (mutex u32) -> u32 / state :=
+      | m -> match mutex.try_lock m with
+        | ok g -> mutex.get g
+        | err _ -> 0
+
+    let main := | () -> read (mutex.new (u32 4))
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "4", native := pass),
+)
+
+let failed_loan := (
+  id := "MEM.SHARE.193",
+  source := raw """
+    let read : ref (mutex (rc u32)) -> u32 / fail u32 :=
+      | m -> fail (u32 4)
+
+    let main := | () -> with attempt (read (mutex.new (rc.new (u32 4))))
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "err (inr 4)",
+    drops := ("read",),
+    destroys := ("rc",),
+    native := pass,
+  ),
+)
+
+let lent_guard := (
+  id := "MEM.SHARE.194",
+  source := raw """
+    let ledger := refine (
+      u32,
+      u32
+    ) (| (free, used) -> (free + used = 8) ∧ (free < 9) ∧ (used < 9))
+
+    let reset : mut (guard ledger) -> () / state :=
+      | g -> (
+        let _ := mutex.write g (0, 8);
+        ()
+      )
+
+    let main :=
+      | () -> (
+        let m : mutex ledger := mutex.new (6, 2);
+        match mutex.try_lock m with
+          | ok held -> (
+            let g := mut held;
+            reset g;
+            let (free, used) := mutex.get g;
+            free * 10 + used
+          )
+          | err _   -> 99
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "8", native := pass),
 )

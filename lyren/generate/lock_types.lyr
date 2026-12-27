@@ -1,0 +1,40 @@
+// A mutex and its guard each occupy a word and lend like a cell. Two
+// ranges in the cell codes, above the counted payloads, name the same
+// entry of the product table. Neither value is a slot handle.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+
+let type_mutex_base := type_cell_base + type_counted_base + 4 * type_place_limit
+
+let type_guard_base := type_mutex_base + type_place_limit
+
+let mutex_name :=
+  | (b : bytes) (node : u32) : bool ->
+    spelled b node 5 (packed 109 117 116 101) 120
+
+let guard_name :=
+  | (b : bytes) (node : u32) : bool ->
+    spelled b node 5 (packed 103 117 97 114) 100
+
+let is_mutex :=
+  | (ty : u32) : bool -> ty - type_mutex_base < type_place_limit
+
+let is_guard :=
+  | (ty : u32) : bool -> ty - type_guard_base < type_place_limit
+
+let lock_contents :=
+  | (g : bytes) (ty : u32) : u32 ->
+    load_word g (product_word ((ty - type_mutex_base) % type_place_limit + 2))
+
+let written_lock :=
+  | (g b : bytes) (argument base feature at : u32) : u32 ->
+    lock_type g base (written_type g b argument feature) feature at
+
+let lock_type :=
+  | (g : bytes) (base ty feature at : u32) : u32 -> match true with
+    | _ when generation_failed g -> 0
+    | _ when printable ty        -> base + pair_place g 1 ty 0 at
+    | _ when is_cell ty          -> base + pair_place g 1 ty 0 at
+    | _ when is_counted ty       -> base + pair_place g 1 ty 0 at
+    | _                          -> lacking g feature at

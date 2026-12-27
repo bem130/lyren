@@ -63,7 +63,8 @@ let lower_application :=
         lower_pointer g b node (pointer_member g b head)
       | _ when calls_vector g b head         -> lower_vector g b node
       | _ when counted_head b head prelude   -> lower_counted g b qualifier argument at
-      | _ when selects_atomic b head prelude -> lower_atomic g b head argument at
+      | _ when selects_mutex b head prelude  -> lower_mutex   g b qualifier argument at
+      | _ when selects_atomic b head prelude -> lower_atomic  g b head      argument at
       | _ when places -> lower_placement g b head argument more at
       | _ when node_kind b head = tree_select          -> apply_value g b node
       | _ when node_kind b head = tree_index           -> apply_value g b node

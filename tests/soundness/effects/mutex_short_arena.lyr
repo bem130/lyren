@@ -1,0 +1,18 @@
+// attack: the guard ends inside the arena but its mutex outlives the new rc
+// source: own
+// expect: unsupported region
+
+let main :=
+  | () -> (
+    let m := mutex.new (rc.new (u32 1));
+    with (alloc (arena 8)) (
+      match mutex.try_lock m with
+        | ok held -> (
+          let g := mut held;
+          drop (mutex.write g (rc.new (u32 9)))
+        )
+        | err _   -> ()
+    );
+    drop m;
+    u32 7
+  )

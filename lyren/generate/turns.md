@@ -258,6 +258,10 @@ restrictions](counts.md#workers) apply too. An update to a shared count can
 be visible to another worker immediately. A task with such a capture can
 fall back to local execution before it starts, but never runs a second time.
 
+A shared loan of a [mutex](counts.md#local-mutexes) permits writes through
+a guard. A task that borrows one stays on the worker of the scope so that
+the parent and other borrowers see those writes.
+
 The checker marks `fork` for a private task, both `fork` and `future` for
 connections, and only `future` for a task that logs. The last form needs
 a direct `arc` capture and cannot pause. A worker has no standard output.

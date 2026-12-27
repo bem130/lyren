@@ -1,0 +1,169 @@
+// A local mutex is a block with a drop row plus the lock state in word
+// zero. Its guard borrows the same block. No worker can update a private
+// copy of the protected words on behalf of the original mutex.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+
+let unwind_mutex      := 18
+
+let unwind_guard      := 19
+
+let unwind_mutex_lent := 20
+
+let unwind_guard_lent := 21
+
+let emit_lock_drop :=
+  | (g : bytes) (action : u32) : u32 -> match action % 2 with
+    | 0 -> emit_text g "mutex_drop m "
+    | _ -> emit_text g "guard_drop m "
+
+// Mark only failure paths that drop a guard. A guard below the floor
+// of an attempt stays live when the attempt catches the error. Drafts
+// must make the same choice before and after lowering other functions.
+let guard_words :=
+  | (g : bytes) (entry : u32) : u32 -> match unwind_floor g < entry with
+    | false -> 0
+    | true  -> (
+      let action := unwind_action g entry % unwind_perhaps;
+      match true with
+        | _ when action = unwind_guard      -> 2
+        | _ when action = unwind_guard_lent -> 2
+        | _ when drops_guard g action       -> 2
+        | _                                 -> guard_words g (entry - 1)
+    )
+
+let drops_guard :=
+  | (g : bytes) (ty : u32) : bool -> match true with
+    | _ when is_guard ty               -> true
+    | _ when shows_product ty          -> drops_guard g (ty - lent_mark)
+    | _ when opposite (holds_owner ty) -> false
+    | _ when is_holder ty              -> guard_part g ty (case_count g ty)
+    | _                                -> guard_part g ty (part_count g ty)
+
+let guard_part :=
+  | (g : bytes) (ty count : u32) : bool -> match count with
+    | 0 -> false
+    | _ -> (
+      let part := match is_holder ty with
+        | true  -> carried_type g ty (count - 1)
+        | false -> part_type g ty (count - 1);
+      match drops_guard g part with
+        | true  -> true
+        | false -> guard_part g ty (count - 1)
+    )
+
+let emit_failed_drops :=
+  | (g : bytes) (extra : u32) : u32 -> match extra with
+    | 0 -> emit_undo g (unwind_count g)
+    | _ -> (
+      let _ := emit_on_line g 4 "let _ := begin_unwind m;";
+      let _ := emit_undo g (unwind_count g);
+      emit_on_line g 4 "let _ := end_unwind m;"
+    )
+
+let selects_mutex :=
+  | (b : bytes) (head : u32) (prelude : bool) : bool -> match true with
+    | _ when opposite prelude -> false
+    | _ when opposite (node_kind b head = tree_select) -> false
+    | _ -> mutex_name b (first_child b head)
+
+let lower_mutex :=
+  | (g b : bytes) (atom argument at : u32) : (u32, u32) -> (
+    let _ := note_effect g;
+    match mutex_member_of b atom with
+      | makes_mutex    -> make_mutex g b argument at
+      | tries_mutex    -> try_mutex g b argument at
+      | copies_guarded -> use_guard g b argument 0 at
+      | writes_guarded -> use_guard g b argument (next_sibling b argument) at
+      | no_mutex       -> not_lowered g at
+  )
+
+let make_mutex :=
+  | (g b : bytes) (argument at : u32) : (u32, u32) -> (
+    let (raw, given) := lower g b argument;
+    let (ty, operand) := match generation_failed g with
+      | true  -> (0, 0)
+      | false -> kept_value g b argument raw given;
+    let lock := lock_type g type_mutex_base ty lacking_expression at;
+    match generation_failed g with
+      | true  -> (0, 0)
+      | false -> (
+        let row := match owned ty with
+          | false -> 0
+          | true  -> kept_row g ty at + 1;
+        let block := stage_cleanup_block g b operand ty (row * 4) at;
+        let _     := set_region g block (value_region g ty operand);
+        (lock, block)
+      )
+  )
+
+// The pair is an ordinary result, never the failure of an effectful
+// step. This stage admits only a wildcard in the lock error arm.
+let try_mutex :=
+  | (g b : bytes) (argument at : u32) : (u32, u32) -> (
+    let (lent, block) := lend_local g b argument;
+    let lock := owner_of lent;
+    match true with
+      | _ when generation_failed g      -> (0, 0)
+      | _ when opposite (is_loan lent)  -> not_lowered g at
+      | _ when opposite (is_mutex lock) -> mistyped g b argument
+      | _ -> (
+        let guard := lock + type_place_limit;
+        let ty    := outcome_type g guard type_unit lacking_expression at;
+        let (tag, handle) := begin_pair g at;
+        let _ := emit_text g "mutex_try m ";
+        let _ := emit_operand g b block;
+        let _ := emit_byte g 59;
+        let _ := set_region g tag    (region_of g block);
+        let _ := set_region g handle (region_of g block);
+        (ty, tag)
+      )
+  )
+
+let read_guard :=
+  | (g : bytes) (ty block at : u32) : u32 -> match words_of ty with
+    | 0 -> 0
+    | _ -> open_crate g ty block (region_of g block) false at
+
+let use_guard :=
+  | (g b : bytes) (argument next at : u32) : (u32, u32) -> (
+    let (lent, block) := lend_local g b argument;
+    let guard := owner_of lent;
+    match true with
+      | _ when generation_failed g       -> (0, 0)
+      | _ when opposite (is_loan lent)   -> not_lowered g at
+      | _ when opposite (is_guard guard) -> mistyped g b argument
+      | _ -> (
+        let ty := lock_contents g guard;
+        match next with
+          | 0 when owned ty -> not_lowered g at
+          | 0               -> (ty, read_guard g ty block at)
+          | _               -> write_guard g b argument next block ty at
+      )
+  )
+
+// Evaluate the incoming value before reading the old words. A failure
+// in the argument leaves both the old value and the dirty bit alone.
+let write_guard :=
+  | (g b : bytes) (target next block ty at : u32) : (u32, u32) -> (
+    let _ := expect g b next ty;
+    let (found, value) := lower g b next;
+    let region := region_of g block;
+    let more   := value_region g found value % region_shared;
+    match true with
+      | _ when generation_failed g                -> (0, 0)
+      | _ when checked_type g b next found ty = 0 -> (0, 0)
+      | _ when opposite (still_lent g b target) ->
+        failed_pair (refuse g violated_ownership (node_start b target))
+      | _ when opposite (union_of region more = region) ->
+        not_lowered g (node_start b next)
+      | _ -> (
+        let old := read_guard g ty block at;
+        let _   := reserve_wildcard g at;
+        let _   := emit_on_line g 0 "let _ := mutex_dirty m ";
+        let _   := emit_variable g block;
+        let _   := put_field g b block (value - 1) 1 (words_of ty + 1);
+        (ty, old)
+      )
+  )

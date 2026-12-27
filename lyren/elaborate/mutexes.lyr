@@ -113,7 +113,7 @@ let mutex_call :=
     let result := match elaborate_failed e with
       | true  -> 0
       | false -> apply_call b e head callee argument (earlier_input b e node);
-    let _ := check_protected e contents at;
+    let _ := check_protected e member contents at;
     let _ := match member with
       | makes_mutex    -> 0
       | tries_mutex    -> 0
@@ -150,15 +150,48 @@ let mutex_type :=
       | no_mutex -> 0
   )
 
-// Contents that copy hold no storage, and nobody has to drop them. A mutex of an owner
-// or of a loan needs the rules of a cell beside its own.
+// Construction and replacement move the whole payload. Only get copies
+// it. The transfer check at fork still walks through the mutex.
 let check_protected :=
-  | (e : bytes) (contents at : u32) : u32 -> match true with
+  | (e : bytes) (member : mutex_member) (contents at : u32) : u32 -> match true with
     | _ when elaborate_failed e               -> 0
-    | _ when opposite (copyable e contents)   -> unsupported e missing_expression at
     | _ when opposite (loan_free e contents)  -> unsupported e missing_region     at
     | _ when holds_kind e contents type_arrow -> unsupported e missing_expression at
-    | _                                       -> 0
+    | _ when copyable e contents              -> 0
+    | _ -> (
+      let kind  := type_kind e (resolve e contents);
+      let moves := match member with
+        | makes_mutex    -> true
+        | tries_mutex    -> true
+        | writes_guarded -> true
+        | copies_guarded -> false
+        | no_mutex       -> false;
+      match true with
+        | _ when opposite moves      -> uncopied e contents at
+        | _ when has_duty e contents -> unsupported e missing_expression at
+        | _ when kind = type_cell    -> 0
+        | _ when transfer_kind kind - type_rc < 2 -> 0
+        | _                                       -> unsupported e missing_expression at
+    )
+
+// The guard can end well before the mutex. A replacement may only
+// bring storage that lasts as long as what the guard already reaches.
+let place_lock :=
+  | (b e : bytes) (head ty given at : u32) : u32 ->
+    match mutex_member_of b (first_child b head) with
+      | copies_guarded -> ty
+      | writes_guarded -> (
+        let target := next_sibling b head;
+        let guard  := local_type b e target;
+        let old    := arena_of e guard;
+        match true with
+          | _ when ending_now e old < ending_now e given ->
+            unsupported e missing_region (stored_at e at given)
+          | _ -> marked b e ty (loosened given) at
+      )
+      | makes_mutex    -> marked b e ty given at
+      | tries_mutex    -> marked b e ty given at
+      | no_mutex -> ty
 
 // No guard lives across a wait, chapter 21. A name tells whether it still has one. What
 // a call gave may be in no name yet. So a declaration that calls for a guard may not

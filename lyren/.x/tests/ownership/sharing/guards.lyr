@@ -21,7 +21,7 @@ let proved := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "(6, 2)"),
+  execute := (status := pass, value := "(6, 2)", native := pass),
 )
 
 let unproved := (
@@ -81,5 +81,5 @@ let twice := (
       )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "(7, 7)"),
+  execute := (status := pass, value := "(7, 7)", native := pass),
 )

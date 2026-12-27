@@ -95,7 +95,7 @@ the only strong handle. The [logging case](../../tests/compiler/program/count_lo
 also returns a new string. The [cancellation case](../../tests/compiler/program/count_cancel.lyr)
 checks that discarding the result keeps the log. Captures inside containers,
 deeper owners and records with owned fields stay local, and so does a task
-that operates on an atomic cell. Native mutex operations remain open.
+that operates on an atomic cell or borrows a mutex.
 
 In a [local race](turns.md#children-that-pause) each future keeps its
 handles until it runs or is cancelled. The [race program](../../tests/compiler/program/count_race.lyr)
@@ -112,3 +112,24 @@ In [count_row.lyr](../../tests/compiler/program/count_row.lyr) the first
 child pauses and the second returns a tuple with handles in its last two
 fields. The first then fails. The join releases handle 2 before handle 1
 and passes both words of the failure to the caller.
+
+## Local mutexes
+
+The [generator](mutexes.lyr) keeps the protected words in a block. Its
+header names the drop row of an owned payload. The low two bits record
+whether the mutex is open, held, dirty or poisoned. A successful
+`mutex.try_lock` returns a guard pointing to that block. Reentry and
+poison both give `err _`. A write evaluates the replacement first, marks
+the guard dirty and returns the previous words. The [release program](../../tests/compiler/program/count_mutex.lyr)
+checks which handle the caller drops and which the mutex drops.
+
+On a failure the generator checks the active cleanup entries down to the
+nearest `attempt`, including guards inside tuples. A [runtime](runtime_counts.lyr)
+counter marks that cleanup so even a shared drop helper poisons a dirty
+guard. A guard outside the attempt can still unlock normally.
+
+A worker starts with a copy of local blocks. A task that borrows a mutex
+can write through that shared loan, so the [checker](../elaborate/crossing.lyr)
+marks the task as changing the captured place. In [mutex_tasks.lyr](../../tests/compiler/program/mutex_tasks.lyr)
+the two additions stay on the worker of the scope. The independent task
+can leave. Sharing one lock between workers remains open.

@@ -19,7 +19,7 @@ its program stop the replay, and it prints how many runs passed.
 On Linux on x86-64 each program is built a second time [through
 Coda](../../../lyren/generate/program.md#through-coda) and has to do the same. The lifter
 has to refuse those that start programs or use workers. The suite fails if fewer than
-80 runs go through Coda. Raise the number in replay.lyr when new programs do.
+81 runs go through Coda. Raise the number in replay.lyr when new programs do.
 
 The generator writes each program twice, with request `P` and with `p`, which takes no
 [draft](../../../lyren/generate/drafts.lyr) of an earlier pass. The two have to be the
@@ -58,6 +58,12 @@ Each of these changes makes the suite fail:
 - [atomic_tasks.lyr](atomic_tasks.lyr) checks that tasks which operate on an
   atomic cell stay on its worker, where no update is lost. The replay counts
   the one task beside them that may leave.
+- [mutex_tasks.lyr](mutex_tasks.lyr) makes two children add to the same
+  protected word. Only the independent third child may leave. With one
+  or four workers the parent must see both additions.
+- [count_mutex.lyr](count_mutex.lyr) checks the two releases after a
+  `mutex.write`. The old handle ends in the caller and the new one ends
+  with the mutex. Each calls its destructor once.
 - [counted.lyr](counted.lyr) checks immediate release under a box, slot reuse
   after the final weak release and local execution for two layers of boxes.
 - [count_cleanup.lyr](count_cleanup.lyr) retires a nested handle before

@@ -5,6 +5,7 @@ lyren/elaborate/tree.lyr
 lyren/elaborate/members.lyr
 lyren/elaborate/counted_words.lyr
 lyren/generate/counted_types.lyr
+lyren/generate/lock_types.lyr
 lyren/generate/arena.lyr
 lyren/generate/names.lyr
 lyren/generate/declarations.lyr

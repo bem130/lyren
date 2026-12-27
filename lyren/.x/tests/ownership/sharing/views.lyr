@@ -119,7 +119,7 @@ let guard_ends := (
     value := "3",
     drops := ("main",),
     destroys := ("arc",),
-    native := pending,
+    native := pass,
   ),
 )
 
@@ -217,7 +217,7 @@ let protected_pair := (
     value := "(true, 53)",
     drops := ("main",),
     destroys := ("arc",),
-    native := pending,
+    native := pass,
   ),
 )
 

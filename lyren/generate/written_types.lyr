@@ -80,6 +80,12 @@ let built_type :=
       | 0 -> false
       | _ -> next_sibling b argument = 0;
     let known := match prelude_code b head with
+      | 0 when mutex_name b head -> match lone with
+        | true  -> written_lock g b argument type_mutex_base feature at
+        | false -> lacking g feature at
+      | 0 when guard_name b head -> match lone with
+        | true  -> written_lock g b argument type_guard_base feature at
+        | false -> lacking g feature at
       | 0 when 0 < counted_family b head -> match lone with
         | true  -> written_counted g b head argument feature at
         | false -> lacking g feature at
@@ -173,9 +179,13 @@ let declared_type :=
       | _ when 0 < argument        -> lacking g feature at
       | _ when kind = kind_record  -> record_type g b index
       | _ when kind = kind_nominal -> record_type g b index
-      | _ when kind = kind_alias -> match arrow_of b (declared_value g index) with
-        | 0 -> known_width g (written_width g b (declared_value g index)) feature at
-        | _ -> type_arrow_base + arrow_of b (declared_value g index)
+      | _ when kind = kind_alias -> (
+        let value := declared_value g index;
+        match arrow_of b value with
+          | 0 when 0 < first_part b value -> product_type g b value feature
+          | 0 -> known_width g (written_width g b value) feature at
+          | _ -> type_arrow_base + arrow_of b value
+      )
       | _                        -> lacking g feature at
   )
 

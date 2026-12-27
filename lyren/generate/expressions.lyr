@@ -61,17 +61,18 @@ let emit_undoing :=
         | 5   -> emit_text g "slot_free m "
         | 6   -> emit_cell_drop g
         | 7   -> emit_cell_drop g
-        | 8   -> emit_text g "block_drop m "
-        | 9   -> emit_text g "block_drop m "
-        | 112 -> emit_text g "block_drop m "
-        | 11  -> emit_text g "vector_drop m "
-        | 12  -> emit_text g "vector_drop m "
-        | 13  -> emit_text g "link_close m "
-        | 14  -> emit_text g "settle_drop m "
-        | 15  -> emit_text g "tasks_drop m "
-        | 16  -> emit_text g "text_drop m "
-        | 17  -> emit_text g "text_drop m "
-        | _   -> emit_text g "slot_drop m ";
+        | 8   -> emit_text      g "block_drop m "
+        | 9   -> emit_text      g "block_drop m "
+        | 112 -> emit_text      g "block_drop m "
+        | 11  -> emit_text      g "vector_drop m "
+        | 12  -> emit_text      g "vector_drop m "
+        | 13  -> emit_text      g "link_close m "
+        | 14  -> emit_text      g "settle_drop m "
+        | 15  -> emit_text      g "tasks_drop m "
+        | 16  -> emit_text      g "text_drop m "
+        | 17  -> emit_text      g "text_drop m "
+        | _ when action - unwind_mutex < 4 -> emit_lock_drop g action
+        | _                                -> emit_text      g "slot_drop m ";
       emit_variable g operand
     )
 
@@ -164,19 +165,20 @@ let emit_failed_step :=
 
 let emit_failure_arm :=
   | (g : bytes) (at : u32) : u32 -> (
-    let live := live_entries g (unwind_count g) 0;
-    let _    := emit_on_line g 2 "| 1 -> ";
-    let _    := match live with
+    let live  := live_entries g (unwind_count g) 0;
+    let extra := guard_words g (unwind_count g);
+    let _     := emit_on_line g 2 "| 1 -> ";
+    let _     := match live with
       | 0 -> emit_failed_step g
       | _ -> (
-        let _ := emit_byte g 40;
-        let _ := emit_undo g (unwind_count g);
-        let _ := emit_line g 4;
+        let _ := emit_byte         g 40;
+        let _ := emit_failed_drops g extra;
+        let _ := emit_line         g 4;
         let _ := emit_failed_step g;
         let _ := emit_line g 2;
         emit_byte g 41
       );
-    let undo  := undo_words live;
+    let undo  := undo_words live + extra;
     let words := load_word g 36 + undo;
     match true with
       | _ when generate_variable_limit < words + 1 -> exceeded g exceeded_variables at

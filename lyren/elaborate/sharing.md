@@ -130,13 +130,12 @@ no execution claim.
 
 Handles inside captured containers and deeper payload ownership still keep
 native tasks local. [Local joins and races](../generate/turns.md#children-that-pause)
-can take futures that own handles. A join cannot yet hold a child
-result that contains handles inside a container.
+can take futures that own handles, including [some nested results](../.x/tests/ownership/sharing/contents.lyr).
 Views require a local place, including an input or a projection.
 A view of a temporary such as `rc.view (rc.clone x)` is unsupported.
 Transferring a deferred destructor from a local into a block,
 effects beyond `log` and inferring
 a release effect from an abstract type parameter remain open.
-[Mutexes](mutexes.md) support try_lock and whole-value
-writes in the evaluator. Reader-writer lock acquisition and recovery
-remain open.
+[Mutexes](mutexes.md) support `try_lock` and whole-value writes in
+the evaluator and on [one native worker](../generate/counts.md#local-mutexes).
+Blocking acquisition, reader-writer lock acquisition and recovery remain open.

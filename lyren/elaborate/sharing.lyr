@@ -41,10 +41,12 @@ let shared_passage :=
 // at that operation. Keep the original capture site for loan conflicts.
 let record_stay :=
   | (e : bytes) (index at : u32) : u32 -> (
-    let ty := resolve e (binding_type e index);
-    match type_kind e ty - type_rc < 5 with
-      | true  -> add_crossing e index captures_stay 0
-      | false -> add_crossing e index captures_stay at
+    let ty   := resolve e (binding_type e index);
+    let kind := type_kind e ty;
+    match true with
+      | _ when kind = type_mutex  -> add_crossing e index captures_stay 0
+      | _ when kind - type_rc < 5 -> add_crossing e index captures_stay 0
+      | _                         -> add_crossing e index captures_stay at
   )
 
 // Whether a type has a function or a future that waits, in any of its parts, or one

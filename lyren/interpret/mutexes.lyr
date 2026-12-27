@@ -87,8 +87,16 @@ let new_mutex :=
   | (v : bytes) (contents at : u32) : u32 -> match true with
     | _ when run_halted v -> 0
     | _ when value_kind v contents = value_loan -> lacking v lacking_loan at
-    | _ when bears_resource v contents          -> lacking v lacking_expression at
     | _                                         -> plain_value v value_mutex contents at
+
+let drop_mutex :=
+  | (b v : bytes) (mutex at : u32) : u32 -> match value_first v mutex with
+    | 0 -> broken v broken_dropped at
+    | _ -> (
+      let held := value_first v mutex;
+      let _    := store_word v (mutex + 4) 0;
+      drop_value b v held at
+    )
 
 // The mutex or the guard that an operand lends.
 let locked_place :=

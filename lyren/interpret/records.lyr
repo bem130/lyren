@@ -593,7 +593,7 @@ let drop_value :=
     | 35 -> drop_vector b v value at
     | 37 -> drop_task   b v value at
     | 40 -> store_word v (value + 4) 0
-    | 59 -> store_word v (value + 4) 0
+    | 59 -> drop_mutex b v value at
     | 60 -> release_mutex v value at
     | 62 -> release_counted b v value at
     | 63 -> release_counted b v value at

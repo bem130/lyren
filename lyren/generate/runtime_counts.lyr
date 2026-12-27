@@ -79,6 +79,55 @@ let drop_child_result :=
       drop_row m child
     )
 
+// The last word after the 28 free lists of texts. A guard can be
+// inside a product, so its ordinary drop helper needs to know whether
+// the current exit is a failure. The error at 52 may have been caught.
+let machine_unwinding := text_rooms + text_sizes * 4
+
+let begin_unwind :=
+  | (m : bytes) : u32 -> set_word m machine_unwinding (word_at m machine_unwinding + 1)
+
+let end_unwind :=
+  | (m : bytes) : u32 -> set_word m machine_unwinding (word_at m machine_unwinding - 1)
+
+// The low bits of the mutex header are open, held, dirty or poisoned.
+// The remaining bits are zero or one plus the drop row for the payload.
+let mutex_try :=
+  | (m : bytes) (block : u32) : (u32, u32) -> (
+    let header := block_word m block 0;
+    match header % 4 with
+      | 0 -> (
+        let _ := block_put m block 0 (header + 1);
+        (0, block)
+      )
+      | _ -> (1, 0)
+  )
+
+let mutex_dirty :=
+  | (m : bytes) (block : u32) : u32 ->
+    block_put m block 0 (block_word m block 0 / 4 * 4 + 2)
+
+let guard_drop :=
+  | (m : bytes) (block : u32) : u32 -> (
+    let header := block_word m block 0;
+    let state  := match header % 4 with
+      | 2 when 0 < word_at m machine_unwinding -> 3
+      | _                                      -> 0;
+    block_put m block 0 (header / 4 * 4 + state)
+  )
+
+let mutex_drop :=
+  | (m : bytes) (block : u32) : u32 -> (
+    let row := block_word m block 0 / 4;
+    let _   := match row with
+      | 0 -> 0
+      | _ -> (
+        let _ := block_put m block 0 (row - 1);
+        drop_row m block
+      );
+    block_drop m block
+  )
+
 let count_clone :=
   | (m : bytes) (handle : u32) : (u32, u32) -> count_retain m handle 0
 

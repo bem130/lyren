@@ -36,8 +36,22 @@ condition when the program runs.
 | `mutex.get` | `ref (guard a) -> a / state r` |
 | `mutex.write` | `mut (guard a) -> a -> a / state r` |
 
-`write` gives the previous contents. `drop g` ends a guard early, and the end of its
-scope does otherwise, also after a failure.
+`new` moves its argument into the mutex. `write` takes the next value and
+returns the old one. The checker admits a cell or a strong or weak counted
+handle as well as values that copy. Only `get` needs a copy. The mutex
+drops the value it still holds when it ends. The [ownership cases](../.x/tests/ownership/sharing/mutexes.lyr)
+check the order of both destructors and a weak upgrade after the last release.
+
+Storage reachable through a replacement must live as long as the storage
+the guard already reaches. The guard may end before the mutex. See the
+[short arena](../../tests/soundness/effects/mutex_short_arena.lyr) and its
+[twin](../../tests/soundness/effects/mutex_same_arena.lyr).
+
+`drop g` ends a guard early. Otherwise the guard ends with its scope,
+including on failure. A guard dropped by failure after a successful write
+poisons the mutex. Failure while computing the first replacement leaves
+the old value intact and the guard clean. An `attempt` that catches a failure
+inside the guard's scope leaves that guard live.
 
 ## Conditions
 
@@ -67,15 +81,16 @@ whoever has one could write any two numbers.
   the lock, and wait in its caller.
 
 A shared loan of a mutex goes to another task if its contents may.
+The [native generator](../generate/counts.md#local-mutexes) keeps tasks
+that borrow a mutex on its worker. The evaluator runs on one thread.
 
 ## Not yet
 
 - `mutex.lock`, which waits, operations on `rw_lock`, and the import `env.std.mutex`.
 - A loan of the contents, which chapter 21 calls read. `mutex.get` copies them.
-- Contents that do not copy, or that hold a loan or a function.
+- Other owners, linear duties and contents that hold a loan or a function.
 - The alternatives of `lock_error`. A program can match `err _` alone.
 - Recovery by `repair`. A failure after a write poisons the mutex, and every later
   `try_lock` gives an error.
 - Reentry that the types show. The run gives an error for it.
-- Compiled programs. The [evaluator](../interpret/README.md) runs one thread, so no run
-  shows two threads that compete.
+- Contention between workers on the same mutex.

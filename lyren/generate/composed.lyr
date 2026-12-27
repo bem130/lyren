@@ -275,9 +275,11 @@ let in_cell :=
 let cell_held :=
   | (g : bytes) (cell : u32) : u32 -> (
     let code := cell_inside cell;
-    match code - type_crate_base < type_place_limit with
-      | true  -> load_word g (product_word (code - type_crate_base + 2))
-      | false -> code
+    match true with
+      | _ when cell - type_mutex_base < 2 * type_place_limit -> lock_contents g cell
+      | _ when code - type_crate_base < type_place_limit     ->
+        load_word g (product_word (code - type_crate_base + 2))
+      | _                                                    -> code
   )
 
 let cell_in_block :=

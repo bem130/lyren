@@ -113,6 +113,7 @@ output and a verdict. These files follow.
 | | [overflow.lyr](overflow.lyr) lowers `checked.add`, `overflowing.add` and `saturating.add` of integers and the same forms of `sub` and `mul`. |
 | | [cells.lyr](cells.lyr) lowers `cell e`, `cell.get`, `cell.set`, `cell.replace` and the loans of a cell, and writes the helpers they call. |
 | | [atomics.lyr](atomics.lyr) lowers `atomic.new`, the operations on an atomic cell and `atomic.fence` for one thread. |
+| [lock_types.lyr](lock_types.lyr) pairs mutex and guard types with their payload. | [mutexes.lyr](mutexes.lyr) lowers [local mutexes](counts.md#local-mutexes), guard release and poisoning. |
 | | [host.lyr](host.lyr) calls the [operations of the host](../elaborate/host.md), which [host_words.lyr](../elaborate/host_words.lyr) lists, and finds the `exit` of a `main`. [requests.lyr](requests.lyr) does so for [those of the program](../elaborate/handlers.md#in-native-code) and finds their handlers, [leaving.lyr](leaving.lyr) for one that never comes back, and [settled.lyr](settled.lyr) for what a clause does after the rest. |
 | | [elements.lyr](elements.lyr) says how many bytes an element takes in a block and writes its [load and its store](arrays.md#loads-and-stores), also behind the check of an index of a vector. |
 | | [places.lyr](places.lyr) has the types of places, and [pointers.lyr](pointers.lyr) lowers the members of `ptr` and keeps the locals that they or `x := e;` write. [last_calls.lyr](last_calls.lyr) ends what a function owns before its last call. |
@@ -341,7 +342,7 @@ describes for options.
 | `let header := (magic : u32, flags : u8 := 0)` | A record, whose fields hold what a part of a tuple may. |
 | `let pair := \| a b -> (left : a, right : b)` | A record with any number of type parameters, at [any types](sums.md#records-with-type-parameters). |
 | `let word := u32`, `let start := next` | Another name for a type, a function or a value. |
-| `let positive := refine u32 (\| x -> x > 0)` | A [refinement](../elaborate/refinements.md), another name for its carrier, a number or a sum. The predicate leaves no code, and neither does a [second one](../elaborate/transitions.md). |
+| `let positive := refine u32 (\| x -> x > 0)` | A [refinement](../elaborate/refinements.md), another name for its carrier, a number, a sum or a tuple. The predicate leaves no code, and neither does a [second one](../elaborate/transitions.md). |
 | `let limit : u32 := next 5` | A value without effects, which a use computes where it stands. |
 | `let port := new u16` | A type of its own around what a part of a tuple may be. |
 | `let wire := layout packed header` | A type that a layout query may name. No value of it is lowered yet. |
@@ -352,7 +353,8 @@ own and write its binding scope, as `let {pub} f := ...` does.
 
 An input's type is `u8`, `u16`, `u32`, `u64`, `u128`, `i8`, `i16`, `i32`, `i64`, `i128`,
 `f32`, `f64`, `float 32`, `float 64`, `bool`, `str`, `string`, `option t`, `provider`, a
-cell `cell t` or `atomic t`, a box `box t` of anything but unit, `rc t`, `arc t` or a declared sum,
+cell `cell t` or `atomic t`, a box `box t` of anything but unit,
+`rc t`, `arc t`, `mutex t`, `guard t` or a declared sum,
 applied or not, or the input is `()`, which matches unit. A loan is `ref t` or `ref {r}
 t`, or `mut t` of anything but a cell. The prelude's other types take no argument, so
 `str u32` is unsupported, as the checker reads it. A `u64`, an `i64` and an `f64` take
@@ -466,6 +468,7 @@ by a numeral below the width,
 `false`, `a && b`, `a || b` and `!a` of bools, `decide_bool (a = b)` of two
 integers of one type or two bools, `cell e`, `cell.set c e`, `cell.replace c e`,
 the [operations on an atomic cell](../elaborate/atomics.md#operations),
+the [operations on a mutex](../elaborate/mutexes.md#operations),
 `mem.replace x e` and `mem.swap x y` of words, also where a call gives the place, of
 arrays, of options and results with owners and of elements of a vector with owners,
 `cell.get c` of a word, a record of numbers or an [array](arrays.md#values)

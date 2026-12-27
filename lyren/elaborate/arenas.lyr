@@ -149,6 +149,8 @@ let shown_parts :=
     | 44 -> (type_first e t, type_second e t)
     | 46 -> (type_first e t, 0)
     | 48 -> (type_first e t, 0)
+    | 68 -> (type_first e t, 0)
+    | 69 -> (type_first e t, 0)
     | _  -> (0, 0)
 
 // What a value may keep: storage that an arena serves, an arena, which a loan
@@ -205,6 +207,8 @@ let may_keep :=
       | 35 -> first
       | 46 -> first
       | 66 -> first
+      | 68 -> first
+      | 69 -> first
       | _  -> 0;
     match true with
       | _ when elaborate_failed e    -> false
@@ -261,6 +265,7 @@ let keeps_itself :=
       | 9  -> can_keep e (type_first e t)
       | 15 -> can_keep e (type_first e t)
       | 30 -> can_keep e (type_first e t)
+      | 68 -> can_keep e (type_first e t)
       | _  -> false
     | part_code    -> false
 

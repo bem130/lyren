@@ -19,6 +19,8 @@ let drop_action :=
   | (ty : u32) : u32 -> match true with
     | _ when holds_owner ty   -> ty
     | _ when is_spread ty     -> ty
+    | _ when is_mutex ty      -> unwind_mutex
+    | _ when is_guard ty      -> unwind_guard
     | _ when is_cell ty       -> unwind_cell
     | _ when is_place ty      -> unwind_cell
     | _ when is_array ty      -> unwind_block
@@ -330,6 +332,8 @@ let waiting_action :=
       | _ when silent found           -> unwind_lent
       | _ when found = type_string    -> unwind_text_lent
       | _ when owned_waiting g (top - count) top -> lacking g lacking_expression at
+      | _ when is_mutex found  -> unwind_mutex_lent
+      | _ when is_guard found  -> unwind_guard_lent
       | _ when is_cell found   -> unwind_lent
       | _ when is_vector found -> unwind_vector_lent
       | _ when in_line found   -> found + lent_mark
@@ -338,11 +342,12 @@ let waiting_action :=
 
 // A cell whose drop nothing shows, since it owns no other value.
 let silent :=
-  | (found : u32) : bool -> match is_cell found with
-    | true  -> match cell_inside found = type_string with
+  | (found : u32) : bool -> match true with
+    | _ when found - type_mutex_base < 2 * type_place_limit -> false
+    | _ when is_cell found -> match cell_inside found = type_string with
       | true  -> true
       | false -> opposite (owned (cell_inside found))
-    | false -> false
+    | _                    -> false
 
 let owned_waiting :=
   | (g : bytes) (floor entry : u32) : bool -> match floor < entry with
@@ -356,6 +361,8 @@ let owned_waiting :=
       | 113 -> owned_waiting g floor (entry - 1)
       | 10  -> owned_waiting g floor (entry - 1)
       | 12  -> owned_waiting g floor (entry - 1)
+      | 20  -> owned_waiting g floor (entry - 1)
+      | 21  -> owned_waiting g floor (entry - 1)
       | _   -> match lent_action (unwind_action g entry) with
         | true  -> owned_waiting g floor (entry - 1)
         | false -> true
@@ -372,6 +379,8 @@ let lends_made :=
       | 10  -> true
       | 12  -> true
       | 17  -> true
+      | 20  -> true
+      | 21  -> true
       | _ when shows_product (unwind_action g entry) -> true
       | _ when waits_element (unwind_action g entry) -> true
       | _ when copies_part (unwind_action g entry)   -> true
@@ -445,6 +454,8 @@ let keep_lent :=
         | 10  -> unwind_drop
         | 12  -> unwind_vector
         | 17  -> unwind_text
+        | 20  -> unwind_mutex
+        | 21  -> unwind_guard
         | _ when shows_product action -> action - lent_mark
         | _ when waits_element action -> action - 3
         | _ when shows_part action    -> action

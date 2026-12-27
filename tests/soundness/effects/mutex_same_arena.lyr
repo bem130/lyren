@@ -1,0 +1,16 @@
+// attack: the twin of mutex_short_arena, where the arena outlives both owners
+// source: own
+// expect: value 7
+
+let main :=
+  | () -> with (alloc (arena 8)) (
+    let m := mutex.new (rc.new (u32 1));
+    match mutex.try_lock m with
+      | ok held -> (
+        let g := mut held;
+        drop (mutex.write g (rc.new (u32 9)))
+      )
+      | err _   -> ();
+    drop m;
+    u32 7
+  )

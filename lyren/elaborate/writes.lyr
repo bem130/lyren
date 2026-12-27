@@ -563,7 +563,7 @@ let place_call :=
       )
       | _ when reads_cell b e head -> place_contents  b e head ty at
       | _ when exchanges b e head  -> place_exchanged b e head ty at
-      | _ when locks b e head -> ty
+      | _ when locks b e head -> place_lock b e head ty given at
       | _ when counts_owners b e head ->
         match borrows_handle (counted_member_of b (first_child b head)) with
           | true  -> marked b e ty given at

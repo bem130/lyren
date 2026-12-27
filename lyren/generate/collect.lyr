@@ -134,13 +134,16 @@ let declare_refinement :=
     let carrier   := next_sibling b (first_child b value);
     let predicate := sibling_of b carrier;
     let at        := node_start b value;
+    let supported := match names_scalar g b carrier with
+      | true  -> true
+      | false -> 0 < first_part b carrier;
     match true with
       | _ when predicate = 0 -> lacking g lacking_declaration at
-      | _ when names_scalar g b carrier -> (
+      | _ when supported     -> (
         let _ := store_word g (declaration_record index + 4) carrier;
         declare_meaning g index kind_alias 1
       )
-      | _                               -> lacking g lacking_declaration at
+      | _                    -> lacking g lacking_declaration at
   )
 
 // Whether a declaration's value is a record, whose first field has a label.
