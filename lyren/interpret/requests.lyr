@@ -20,9 +20,9 @@ let env.s0.mem.(bytes)
 let value_answers := 50
 
 // A request that never comes back leaves as a failure does, past every attempt, up to
-// its handler: the product of the inputs that the handler held and those of the
-// request, the first record of the handler and the number of the operation among those
-// of the handler that never come back.
+// its handler. It carries the inputs of the request, the frame and the number of
+// the operation among those that never come back. A cleanup can still request
+// another operation of that frame and replace the inputs of the handler.
 let value_left := 51
 
 // The word of such a call, or zero.
@@ -68,7 +68,7 @@ let answer_requests : bytes -> bytes -> u32 -> u32 -> u32 :=
         let _     := store_word v run_handlers outer;
         let left  := value_first v (frame + 16);
         match true with
-          | _ when left_to v frame -> taken_request b v (first_child b word) at
+          | _ when left_to v frame -> taken_request b v (first_child b word) left at
           | _ when run_halted v    -> drop_inputs b v left at
           | _ -> (
             let whole := match left with
@@ -103,12 +103,13 @@ let left_to : bytes -> u32 -> bool :=
 
 // What the handler gives for such a request. err holds it. With several operations
 // that never come back, ok in it stands for the first one, see handlers.lyr.
-let taken_request : bytes -> bytes -> u32 -> u32 -> u32 :=
-  | b v names at -> (
+let taken_request : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b v names held at -> (
     let left   := raised v;
     let number := value_third v left;
-    let whole  := value_first v left;
+    let given  := value_first v left;
     let _      := resume v;
+    let whole  := product_of v (inputs_before v held given) at;
     let inner  := match number + 1 = lost_among b names 0 with
       | true  -> whole
       | false -> made_result b v word_ok whole at;
@@ -253,12 +254,7 @@ let leave_request : bytes -> bytes -> u32 -> u32 -> u32 :=
     match true with
       | _ when run_halted v -> 0
       | _ when frame = 0    -> lacking v lacking_call at
-      | _ -> (
-        let held  := value_first v (frame + 16);
-        let _     := store_word v (frame + 20) 0;
-        let whole := product_of v (inputs_before v held given) at;
-        raise v (new_value v value_left whole frame number at) at
-      )
+      | _                   -> raise v (new_value v value_left given frame number at) at
   )
 
 let product_of : bytes -> u32 -> u32 -> u32 :=
