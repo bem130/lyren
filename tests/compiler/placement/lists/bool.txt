@@ -1,4 +1,4 @@
-bool_chain unsupported expression at u32
+bool_chain passed
 bool_cover rejected coverage at match
 bool_demand passed
 bool_equal unsupported expression at u32

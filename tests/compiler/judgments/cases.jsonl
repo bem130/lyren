@@ -78,7 +78,7 @@
 {"id": "division_constant", "neighbor": "division_known", "expect": {"status": "accepted"}}
 {"id": "division_value", "neighbor": "difference", "expect": {"status": "unsupported", "feature": "expression"}}
 {"id": "division_partial", "neighbor": "division_value", "expect": {"status": "unsupported", "feature": "expression"}}
-{"id": "less_chain", "neighbor": "less", "expect": {"status": "unsupported", "feature": "expression"}}
+{"id": "less_chain", "neighbor": "less", "expect": {"status": "accepted"}}
 {"id": "unequal", "neighbor": "less_equal", "expect": {"status": "rejected", "rule": "operator"}}
 {"id": "less_truths", "neighbor": "less", "expect": {"status": "unsupported", "feature": "expression"}}
 {"id": "both_unknown", "neighbor": "both", "expect": {"status": "unsupported", "feature": "expression"}}
