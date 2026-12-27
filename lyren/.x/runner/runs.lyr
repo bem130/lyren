@@ -18,9 +18,9 @@ let runs_required :=
       | no_run -> ("", "")
       | run_alone (status, expected, _) ->
         (run_required id status expected b s run_end, "")
-      | run_and_native (status, expected, native, _) -> (
+      | run_and_native (status, expected, native, _, buffers) -> (
         let run := run_required id status expected b s run_end;
-        (run, native_required id native expected b (run_end + 1) native_end)
+        (run, native_required id native expected buffers b (run_end + 1) native_end)
       )
 
 // The source of a unit that asks the host goes to the runner with a zero octet and
@@ -114,47 +114,57 @@ let drops_part :=
   )
 
 let native_required :=
-  | (id : bytes) (status : phase_status) (expected b : bytes) (s e : u32) : bytes ->
+  | (id : bytes) (status : phase_status) (expected buffers b : bytes) (s e : u32)
+    : bytes ->
     match status with
     | pending -> ""
-    | passes  -> native_shows id expected b s e
+    | passes  -> native_shows id expected buffers b s e
 
 // What a native run that passes claims of its line from s to e: after its
 // events and heap requests, the generated program reported success and
 // then main's value, as in heap 0 success value 3, or its log entries
 // before heap are the events of its trace.
 let native_shows :=
-  | (id expected b : bytes) (s e : u32) : bytes -> (
+  | (id expected buffers b : bytes) (s e : u32) : bytes -> (
     let succeeded := match shown_part expected with
       | main_value shown   -> framed b "" (check_join " success " shown) s e
-      | log_entries events -> native_logged b events s e;
+      | log_entries events -> native_logged b events buffers s e;
     let why := "the native run does not show what its claim states";
     let _   := case_require id succeeded why;
     ", native pass"
   )
 
-// Whether the native line from s to e carries the log entries of a trace
-// in order, with only heap slot events beside them, then heap and success,
-// as in log start log note heap 0 success value 5 or heap+N log a heap 1
-// success value (). Any other event before heap breaks the order.
+// Logs and claimed buffer events are separate ordered streams. Heap
+// slots may occur beside either. Both streams must end before success.
 let native_logged :=
-  | (b events : bytes) (s e : u32) : bool ->
-    native_logs_match (slice_text b s e) events 0 0
+  | (b events buffers : bytes) (s e : u32) : bool ->
+    native_logs_match (slice_text b s e) events buffers 0 0 0
 
 let native_logs_match :=
-  | (line events : bytes) (i j : u32) : bool -> (
+  | (line events buffers : bytes) (i j k : u32) : bool -> (
     let at := skip_heap_events line j;
-    match i < size events with
-      | true  -> (
-        let comma := find_text events "," i;
-        let entry := check_join (check_join "log " (slice_text events i comma)) " ";
-        match occurs_at line entry at 0 with
-          | true  -> native_logs_match line events (comma + 1) (at + size entry)
-          | false -> false
-      )
-      | false -> match occurs_at line "heap " at 0 with
-        | true  -> find_text line " success" (at + 5) < size line
+    match true with
+      | _ when occurs_at line "log " at 0 -> match i < size events with
         | false -> false
+        | true  -> (
+          let comma := find_text events "," i;
+          let entry := check_join (check_join "log " (slice_text events i comma)) " ";
+          match occurs_at line entry at 0 with
+            | false -> false
+            | true  ->
+              native_logs_match line events buffers (comma + 1) (at + size entry) k
+        )
+      | _ when k < size buffers -> (
+        let end   := find_text buffers " " k;
+        let entry := check_join (slice_text buffers k end) " ";
+        match occurs_at line entry at 0 with
+          | false -> false
+          | true  -> native_logs_match line events buffers i (at + size entry) (end + 1)
+      )
+      | _ when i < size events  -> false
+      | _ when occurs_at line "heap " at 0 ->
+        find_text line " success" (at + 5) < size line
+      | _                                  -> false
   )
 
 let skip_heap_events :=

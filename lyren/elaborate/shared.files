@@ -4,6 +4,7 @@ lyren/syntax/proofs.lyr
 lyren/elaborate/tree.lyr
 lyren/elaborate/arena.lyr
 lyren/elaborate/refusals.lyr
+lyren/syntax/vector_members.lyr
 lyren/elaborate/words.lyr
 lyren/elaborate/members.lyr
 lyren/elaborate/print.lyr

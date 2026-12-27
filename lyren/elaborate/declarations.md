@@ -500,7 +500,7 @@ let drop : ref file -> () :=
   the call even when it skips an explicit `drop f`. A row that omits the effect of
   an implicit call fails at the end of the scope.
 - **Other paths.** [Linear patterns, returns, branches, field moves and
-  arrays](owned_paths.md) require a checked path to cleanup. Owners hidden in
+  collections](owned_paths.md) require a checked path to cleanup. Owners hidden in
   other aggregates, constructors passed as functions, aliases, sums and generic
   destructors still give unsupported `destructor`. The restrictions of `defer`
   also apply.

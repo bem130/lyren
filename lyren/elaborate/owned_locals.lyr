@@ -218,6 +218,8 @@ let plan_elements :=
         | _ -> (
           let value := construction b (local_source b element) owner;
           match value with
+            | 0 when node_kind b (local_source b element) = tree_apply ->
+              plan_vector b element local name owner
             | 0 -> plan_array b element local name owner
             | _ when lone_hole b local ->
               discard_owner b (local_source b element) name owner
@@ -338,12 +340,31 @@ let schedule_local :=
     match tight b 6 start with
       | true  -> 0
       | false -> (
-        let work := new_node b tree_apply 0 start end;
-        let head := copy_node b name;
-        let _    := store_word b (head + 16) (copy_node b owner);
-        let _    := put (b, work + 3, cleanup_call);
-        schedule_work b binding link (hold b work head)
+        let work := drop_call b name (copy_node b owner) start end;
+        schedule_work b binding link work
       )
+  )
+
+let drop_call :=
+  | (b : bytes) (name argument start end : u32) : u32 -> (
+    let head := copy_node b name;
+    let _    := store_word b (head + 16) argument;
+    let work := new_node b tree_apply 0 start end;
+    let _    := put (b, work + 3, cleanup_call);
+    hold b work head
+  )
+
+// Locate cleanup effects at the initializer, even though its elements
+// are visited in reverse source order.
+let schedule_elements :=
+  | (b : bytes) (binding calls : u32) : u32 -> (
+    let value := input_place b (local_source b binding);
+    let at    := node_start b value;
+    let end   := node_end   b value;
+    let steps := new_node b tree_sequence 1  at end;
+    let group := new_node b tree_group    40 at end;
+    let work  := hold b group (hold b steps calls);
+    schedule_work b binding (binding + 16) work
   )
 
 let schedule_work :=

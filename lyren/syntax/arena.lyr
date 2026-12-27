@@ -192,6 +192,10 @@ let cleanup_exit := 12
 // Its fact is the zero-based index. See elaborate/owned_arrays.lyr.
 let cleanup_slot := 0
 
+// A vector operation checked by the cleanup planner. A generated
+// pop has a zero-width label with this fact, never a source name.
+let cleanup_vector := 13
+
 // Two places of (x, y) := e; share storage, see lyren/elaborate/together.lyr.
 let places_overlap := 1
 

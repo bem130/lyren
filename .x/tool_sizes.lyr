@@ -86,6 +86,8 @@ let tool_sizes :=
 // below 192.
 // The texts of the functions on floating numbers, see coda/lift/reals.lyr, take 13 KiB of
 // lift, which had none left.
+// Planning cleanup for array and vector elements brings lsp_parse to
+// 323 KiB on x64 Linux. Each push needs both a refusal and an exit path.
 let limits : [(bytes, u32)] := [
   ("arms", 128),
   ("bind", 160),
@@ -118,7 +120,7 @@ let limits : [(bytes, u32)] := [
   ("lsp_check", 1216),
   ("lsp_hover", 64),
   ("lsp_names", 192),
-  ("lsp_parse", 320),
+  ("lsp_parse", 336),
   ("lsp_render", 368),
   ("lsp_server", 160),
   ("lsp_settle", 608),

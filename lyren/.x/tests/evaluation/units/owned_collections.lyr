@@ -208,3 +208,296 @@ let charge_log := (
     message := "Closing a file requires log.",
   ),
 )
+
+// The buffer grows twice. Moving the elements does not close them.
+let vector_growth := (
+  id := "RUN.UNIT.350",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let r := arena 7
+
+    let main :=
+      | () ->
+        let xs : vector file := mut (vector.empty_in r ())
+        vector.push (file 1) xs
+        vector.push (file 2) xs
+        vector.push (file 3) xs
+        log "body"
+        vector.len xs
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("body", "closed 3", "closed 2", "closed 1"),
+    drops := ("drop", "drop", "drop", "main"),
+    destroys := ("file", "file", "file", "vector"),
+    native := pass,
+    buffers := "r+[1] r+[2] r-[1] r+[4] r-[2] r-[4]",
+  ),
+)
+
+// Neither push succeeds. Both returned files end immediately.
+let no_storage := (
+  id := "RUN.UNIT.351",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let r := arena 0
+
+    let main :=
+      | () ->
+        let xs : vector file := mut (vector.empty_in r ())
+        vector.push (file 1) xs
+        vector.push (file 2) xs
+        log "body"
+        vector.len xs
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("closed 1", "closed 2", "body"),
+    drops := ("drop", "drop", "main"),
+    destroys := ("file", "file", "vector"),
+    native := pass,
+    buffers := "r![1] r![1]",
+  ),
+)
+
+// Only the first push succeeds. That file outlives the second.
+let no_growth := (
+  id := "RUN.UNIT.352",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let r := arena 1
+
+    let main :=
+      | () ->
+        let xs : vector file := mut (vector.empty_in r ())
+        vector.push (file 1) xs
+        vector.push (file 2) xs
+        log "body"
+        vector.len xs
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("closed 2", "body", "closed 1"),
+    drops := ("drop", "drop", "main"),
+    destroys := ("file", "file", "vector"),
+    native := pass,
+    buffers := "r+[1] r![2] r-[1]",
+  ),
+)
+
+// The slot freed by pop holds a different file at exit.
+let fill_again := (
+  id := "RUN.UNIT.353",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let r := arena 3
+
+    let main :=
+      | () ->
+        let xs : vector file := mut (vector.empty_in r ())
+        vector.push (file 1) xs
+        vector.push (file 2) xs
+        vector.pop xs
+        vector.push (file 3) xs
+        log "body"
+        vector.len xs
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("closed 2", "body", "closed 3", "closed 1"),
+    drops := ("drop", "drop", "drop", "main"),
+    destroys := ("file", "file", "file", "vector"),
+    native := pass,
+    buffers := "r+[1] r+[2] r-[1] r-[2]",
+  ),
+)
+
+// The last pop finds no element. Scope exit finds none either.
+let pop_empty := (
+  id := "RUN.UNIT.354",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let r := arena 3
+
+    let main :=
+      | () ->
+        let xs : vector file := mut (vector.empty_in r ())
+        vector.push (file 1) xs
+        vector.push (file 2) xs
+        vector.pop xs
+        vector.pop xs
+        vector.pop xs
+        log "body"
+        vector.len xs
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("closed 2", "closed 1", "body"),
+    drops := ("drop", "drop", "main"),
+    destroys := ("file", "file", "vector"),
+    native := pass,
+    buffers := "r+[1] r+[2] r-[1] r-[2]",
+  ),
+)
+
+// The second argument fails before the push, leaving one file.
+let failed_input := (
+  id := "RUN.UNIT.355",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let r := arena 3
+
+    let risky :=
+      | () ->
+        let xs : vector file := mut (vector.empty_in r ())
+        vector.push (file 1) xs
+        vector.push (file (fail true; u32 2)) xs
+        log "body"
+        vector.len xs
+
+    let main :=
+      | () ->
+        let r := with attempt (risky ())
+        match r with
+          | err _ -> log "caught"
+          | ok _ -> log "wrong"
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("closed 1", "caught"),
+    drops := ("drop", "risky"),
+    destroys := ("file", "vector"),
+    native := pass,
+    buffers := "r+[1] r-[1]",
+  ),
+)
+
+// Failure after both pushes closes both before reaching the caller.
+let after_pushes := (
+  id := "RUN.UNIT.356",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let r := arena 3
+
+    let risky :=
+      | () ->
+        let xs : vector file := mut (vector.empty_in r ())
+        vector.push (file 1) xs
+        vector.push (file 2) xs
+        log "body"
+        fail true
+        vector.len xs
+
+    let main :=
+      | () ->
+        let r := with attempt (risky ())
+        match r with
+          | err _ -> log "caught"
+          | ok _ -> log "wrong"
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("body", "closed 2", "closed 1", "caught"),
+    drops := ("drop", "drop", "risky"),
+    destroys := ("file", "file", "vector"),
+    native := pass,
+    buffers := "r+[1] r+[2] r-[1] r-[2]",
+  ),
+)
+
+// Run the argument once, before insertion.
+let push_input := (
+  id := "RUN.UNIT.357",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let r := arena 3
+
+    let main :=
+      | () ->
+        let xs : vector file := mut (vector.empty_in r ())
+        vector.push (file 1) xs
+        vector.push (file (log "second"; u32 2)) xs
+        log "body"
+        vector.len xs
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("second", "body", "closed 2", "closed 1"),
+    drops := ("drop", "drop", "main"),
+    destroys := ("file", "file", "vector"),
+    native := pass,
+    buffers := "r+[1] r+[2] r-[1] r-[2]",
+  ),
+)

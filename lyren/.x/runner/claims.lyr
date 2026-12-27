@@ -278,14 +278,14 @@ let read_check :=
 let run_claim := (
   | no_run
   | run_alone      (phase_status, bytes, bytes)
-  | run_and_native (phase_status, bytes, phase_status, bytes)
+  | run_and_native (phase_status, bytes, phase_status, bytes, bytes)
 )
 
 let record_of :=
   | (ran : run_claim) : bytes -> match ran with
     | no_run -> ""
-    | run_alone (_, _, record)         -> record
-    | run_and_native (_, _, _, record) -> record
+    | run_alone (_, _, record)            -> record
+    | run_and_native (_, _, _, record, _) -> record
 
 let read_expected :=
   | (r : case_reader) : bytes -> match ahead r "trace" with
@@ -340,11 +340,49 @@ let read_execute :=
           run_alone (status, expected, record)
         )
         | follows -> (
-          let native := status_named r (name_field r "native");
-          let _      := product_close r;
-          run_and_native (status, expected, native, record)
+          let native  := status_named r (name_field r "native");
+          let buffers := optional_text r "buffers";
+          let _       := match size buffers with
+            | 0 -> 0
+            | _ -> (
+              let _ := reader_require r (occurs_at shown "trace " 0 0) "expected trace";
+              reader_require r (buffer_list buffers 0) "expected buffer events"
+            );
+          let _ := product_close r;
+          run_and_native (status, expected, native, record, buffers)
         )
     )
+
+// A trace may claim the native buffer events in their own order.
+// Accept only provider names followed by +[n], ![n] or -[n]. Nothing
+// in this list can stand for a log, a fault or a result.
+let buffer_list :=
+  | (text : bytes) (start : u32) : bool -> (
+    let op     := provider_end text start;
+    let amount := op + 2;
+    let end    := digits_end text amount;
+    let open   := occurs_at text "[" (op + 1) 0;
+    match both open (occurs_at text "]" end 0) with
+      | false -> false
+      | true  -> match true with
+        | _ when op = start               -> false
+        | _ when byte_is text start 48 57 -> false
+        | _ when end = amount             -> false
+        | _ when end + 1 = size text      -> true
+        | _ when byte_is text (end + 1) 32 32 -> buffer_list text (end + 2)
+        | _                                   -> false
+  )
+
+let provider_end :=
+  | (text : bytes) (i : u32) : u32 -> match true with
+    | _ when byte_is text i 97 122 -> provider_end text (i + 1)
+    | _ when byte_is text i 65 90  -> provider_end text (i + 1)
+    | _ when byte_is text i 48 57  -> provider_end text (i + 1)
+    | _ when byte_is text i 95 95  -> provider_end text (i + 1)
+    | _ when byte_is text i 43 43  -> i
+    | _ when byte_is text i 33 33  -> i
+    | _ when byte_is text i 45 45  -> i
+    | _                            -> size text
 
 // editor := (status, at, preview, message): what an editor shows at a
 // location and the edit it proposes. No adapter compares the preview or

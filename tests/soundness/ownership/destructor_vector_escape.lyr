@@ -1,0 +1,19 @@
+// attack: a pop bound to a local would leave the vector without a cleanup
+// source: own
+// expect: unsupported destructor
+
+let file := new u32
+
+let drop : file -> () / log :=
+  | (file n) -> log "closed ${n}"
+
+let r := arena 3
+
+let main :=
+  | () ->
+    let xs : vector file := mut (vector.empty_in r ())
+    vector.push (file 1) xs
+    vector.push (file 2) xs
+    let extra := vector.pop xs
+    log "body"
+    vector.len xs

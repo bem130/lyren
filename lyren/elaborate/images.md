@@ -60,3 +60,9 @@ Both filters move the image one byte per call: the 54,776-byte unit
 below has a 391,370-byte image, which took 0.21 s of user time to write
 and 0.13 s to read and check. The [code generator](../generate/) loads
 the same images.
+
+For [vector cleanup](owned_paths.md#vector-elements), `cleanup_vector`
+on an application requires the prelude operation. On a zero-width
+selection label it means the generated `pop`. The two arms of every
+generated match have strictly increasing starts, as checked by
+[guards.lyr](guards.lyr).

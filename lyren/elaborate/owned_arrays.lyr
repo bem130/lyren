@@ -20,11 +20,8 @@ let plan_array :=
           | _ when count = 0 -> 0
           | _ when tight b (5 + count * 4) at -> 0
           | _ -> (
-            let steps := new_node b tree_sequence 1  at (node_end b array);
-            let group := new_node b tree_group    40 at (node_end b array);
             let calls := closing_slots b first local name 0 0;
-            let work  := hold b group (hold b steps calls);
-            schedule_work b binding (binding + 16) work
+            schedule_elements b binding calls
           )
       )
   )
@@ -37,9 +34,9 @@ let scalar_owner :=
     let arg  := next_sibling b head;
     match true with
       | _ when opposite (node_kind b body = tree_apply) -> false
-      | _ when opposite (node_fact b head = 11)         -> false
+      | _ when opposite (denoted_word b head = 11)      -> false
       | _ when opposite (node_kind b arg = tree_name)   -> false
-      | _                                               -> node_fact b arg = 6
+      | _                                               -> denoted_word b arg = 6
   )
 
 let fresh_slots :=
@@ -66,15 +63,11 @@ let closing_slots :=
     | _ -> (
       let at   := node_start b item;
       let end  := node_end   b item;
-      let call := new_node b tree_apply 0 at end;
       let slot := new_node b tree_prefix cleanup_slot (at + 1) end;
-      let head := copy_node b name;
       let _    := put (b, input_place b item + 3, cleanup_value);
-      let _    := put (b, call + 3, cleanup_call);
       let _    := put (b, slot + 3, index);
       let _    := hold b slot (copy_node b local);
-      let _    := store_word b (head + 16) slot;
+      let call := drop_call b name slot at end;
       let _    := store_word b (call + 16) later;
-      let _    := hold b call head;
       closing_slots b (next_sibling b item) local name (index + 1) call
     )

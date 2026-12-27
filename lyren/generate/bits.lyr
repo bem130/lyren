@@ -255,10 +255,10 @@ let counts_bits :=
 
 let emit_moved :=
   | (g b : bytes) (ty operand count : u32) (leftward : bool) : u32 -> (
-    let cuts := match leftward with
+    let clip := match leftward with
       | true  -> 0 < type_span ty
       | false -> false;
-    let _ := match cuts with
+    let _ := match clip with
       | true  -> emit_byte g 40
       | false -> 0;
     let _ := emit_operand g b operand;
@@ -268,7 +268,7 @@ let emit_moved :=
     let _ := emit_text g "word_power";
     let _ := emit_byte g 32;
     let _ := emit_operand g b count;
-    match cuts with
+    match clip with
       | true  -> emit_cut g ty
       | false -> 0
   )
@@ -320,12 +320,12 @@ let emit_moved_words :=
       let _    := emit_comma g words i;
       let up   := kind = helper_up;
       let last := i + 1 = words;
-      let cuts := match last with
+      let clip := match last with
         | false -> false
         | true  -> match up with
           | true  -> 0 < type_span ty
           | false -> false;
-      let _ := match cuts with
+      let _ := match clip with
         | true  -> emit_byte g 40
         | false -> 0;
       let _ := emit_letter g 97 i;
@@ -338,7 +338,7 @@ let emit_moved_words :=
           | _ -> emit_beside g (i - 1) " / q / 2"
         | _ when last -> 0
         | _           -> emit_beside g (i + 1) " * q * 2";
-      let _ := match cuts with
+      let _ := match clip with
         | true  -> emit_cut g ty
         | false -> 0;
       emit_moved_words g ty kind words (i + 1)
@@ -359,11 +359,11 @@ let shift_up :=
     | true  -> end_list g words
     | false -> (
       let whole := count / 32;
-      let cuts  := match i + 1 = words with
+      let clip  := match i + 1 = words with
         | true  -> 0 < type_span ty
         | false -> false;
       let _ := emit_comma g words i;
-      let _ := match cuts with
+      let _ := match clip with
         | true  -> emit_byte g 40
         | false -> 0;
       let _ := match i < whole with
@@ -376,7 +376,7 @@ let shift_up :=
           let _ := emit_text g " + ";
           emit_scaled g b (operand + i - whole - 1) 47 (two_to (32 - count % 32))
         );
-      let _ := match cuts with
+      let _ := match clip with
         | true  -> emit_cut g ty
         | false -> 0;
       shift_up g b ty operand count words (i + 1)

@@ -88,6 +88,7 @@ lyren/generate/value_copies.lyr
 lyren/generate/tables.lyr
 lyren/generate/choices.lyr
 lyren/elaborate/members.lyr
+lyren/syntax/vector_members.lyr
 lyren/generate/vectors.lyr
 lyren/generate/vector_sizes.lyr
 lyren/generate/pops.lyr

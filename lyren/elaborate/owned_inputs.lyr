@@ -248,11 +248,8 @@ let transfer_arm :=
 let failed_transfer :=
   | (b : bytes) (name owner cause prior end : u32) : u32 -> (
     let at    := node_start b prior;
-    let head  := copy_node b name;
-    let _     := store_word b (head + 16) (copy_node b owner);
-    let work  := new_node b tree_apply 0 at end;
+    let work  := drop_call b name (copy_node b owner) at end;
     let _     := put (b, work + 3, cleanup_failure);
-    let _     := hold b work head;
     let raise := new_node b tree_try 63 at end;
     let _     := put (b, raise + 3, cleanup_failure);
     let _     := store_word b (work + 16) (hold b raise (copy_node b cause));

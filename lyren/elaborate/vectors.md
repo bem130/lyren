@@ -35,7 +35,8 @@ let main :=
   `result () (t, alloc_error)`. A push that the provider refuses hands `e` back
   with the cause and raises nothing. The type of `xs` decides the type of `e`,
   so 250 is an octet above, and the first element decides it for a vector
-  without a written type.
+  without a written type. For a [local vector of owners](owned_paths.md#vector-elements)
+  a discarded result closes the refused element before the next statement.
 - **Appending.** `vector.append part xs` takes a `slice t`, as `ys[0..3]`,
   `vector.view ys` or `str.bytes text`, and then lends `xs` exclusively. It puts a copy of
   each element behind those of `xs`, with one request for all slots, and gives a
