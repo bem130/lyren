@@ -138,8 +138,9 @@ let mutex_member_of : bytes -> u32 -> mutex_member :=
     | _ when rw_name b atom -> rw_acquisition b (next_sibling b atom)
     | _ when label_is b atom 8 (packed 116 114 121 95) (packed 108 111 99 107) ->
       acquires_mutex try_exclusive
-    | _ when label_is b atom 4 (packed 108 111 99 107) 0 -> acquires_mutex wait_exclusive
-    | _ -> no_mutex
+    | _ when label_is b atom 4 (packed 108 111 99 107) 0 ->
+      acquires_mutex wait_exclusive
+    | _                                                  -> no_mutex
 
 // Split off an optional try_ and the common _lock suffix.
 let rw_acquisition : bytes -> u32 -> mutex_member :=

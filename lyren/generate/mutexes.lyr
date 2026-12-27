@@ -112,7 +112,8 @@ let lower_mutex : bytes -> bytes -> u32 -> u32 -> u32 -> (u32, u32) :=
     match mutex_member_of b atom with
       | repairs_mutex -> lower_repair g b argument at
       | makes_mutex   -> make_mutex g b (lock_base b atom) argument at
-      | acquires_mutex request -> acquire_mutex g b (lock_base b atom) argument at request
+      | acquires_mutex request ->
+        acquire_mutex g b (lock_base b atom) argument at request
       | copies_guarded -> use_guard g b argument 0 at
       | writes_guarded -> use_guard g b argument (next_sibling b argument) at
       | no_mutex       -> not_lowered g at
