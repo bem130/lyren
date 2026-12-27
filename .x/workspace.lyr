@@ -452,11 +452,11 @@ let install_texts :=
     let _       := save (under dir "test_runtime") runtime;
     let open    := unit_text (literal "lyren/generate/program.files");
     let trim    := under dir "trim";
-    let _       := save (under dir "next_runtime") (run_filter trim open);
+    let _       := save (under dir "next_runtime") (marked_text (run_filter trim open));
     let floats  := unit_text (literal "lyren/generate/floats.files");
-    let _       := save (under dir "next_floats") (run_filter trim floats);
-    let away    := unit_text (literal "lyren/generate/workers.files");
-    let _       := save (under dir "next_workers") (run_filter trim away);
+    let _    := save (under dir "next_floats") (marked_text (run_filter trim floats));
+    let away := unit_text (literal "lyren/generate/workers.files");
+    let _    := save (under dir "next_workers") (marked_text (run_filter trim away));
     // A program outside of this repository imports these as env.std. A command that
     // ran in there left its cache, which is no part of the library.
     let std     := under dir "std";
@@ -469,6 +469,63 @@ let install_texts :=
     let _       := save prelude (unit_text (append library hosts));
     prelude
   )
+
+// The binder keeps only those declarations of a runtime that the program uses, see
+// drop_unused in process_entry.lyr. So each one stands behind the byte 1, the number of
+// its bytes and a line break here, and the empty lines between them go.
+let marked_text :=
+  | (text : u32) : u32 -> (
+    let b     := buffer text;
+    let first := match starts_let b 0 with
+      | true  -> 0
+      | false -> next_declaration b 0 0;
+    mark_declarations text b first (literal "") (literal "")
+  )
+
+// The last few KiB stay apart, so only every sixtieth or so copies all that is done.
+let mark_declarations :=
+  | (text : u32) (b : bytes) (at done_text recent : u32) : u32 -> match get (b, at) with
+    | 0 -> append done_text recent
+    | _ when 8192 < length recent ->
+      mark_declarations text b at (append done_text recent) (literal "")
+    | _ -> (
+      let next_start := next_declaration b (at + 1) 0;
+      let own        := slice text at (trimmed_end b next_start);
+      let size_line  := cat (literal "\x01") (digits (length own)) (lf 0);
+      mark_declarations text b next_start done_text (cat recent size_line own)
+    )
+
+// Where the next let from i on starts a line outside of all brackets, or the NUL at the
+// end. open_groups counts those before i that are open.
+let next_declaration :=
+  | (b : bytes) (i open_groups : u32) : u32 -> match get (b, i) with
+    | 0  -> i
+    | 34 -> next_declaration b (string_behind b (i + 1)) open_groups
+    | 40 -> next_declaration b (i + 1) (open_groups + 1)
+    | 91 -> next_declaration b (i + 1) (open_groups + 1)
+    | 41 -> next_declaration b (i + 1) (open_groups - 1)
+    | 93 -> next_declaration b (i + 1) (open_groups - 1)
+    | 10 when open_groups = 0 -> match starts_let b (i + 1) with
+      | true  -> i + 1
+      | false -> next_declaration b (i + 1) open_groups
+    | _                       -> next_declaration b (i + 1) open_groups
+
+let string_behind :=
+  | (b : bytes) (i : u32) : u32 -> match get (b, i) with
+    | 34 -> i + 1
+    | 92 -> string_behind b (i + 2)
+    | _  -> string_behind b (i + 1)
+
+let starts_let :=
+  | (b : bytes) (i : u32) : bool -> match get (b, i) with
+    | 108 when get (b, i + 1) = 101 -> get (b, i + 2) = 116
+    | _                             -> false
+
+// Behind the line break of the last line that is not empty before i.
+let trimmed_end :=
+  | (b : bytes) (i : u32) : u32 -> match get (b, i - 2) with
+    | 10 -> trimmed_end b (i - 1)
+    | _  -> i
 
 // lyr build FILE binds and links programs with the tools of this run.
 let install_linker :=

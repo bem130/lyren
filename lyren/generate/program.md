@@ -150,6 +150,11 @@ to `lyr`, in `workspace-tools`:
 | `next_workers` | what a program needs for [other workers](turns.md#tasks-on-other-workers), behind that one if the program asks for it |
 | `bind`, `link` | the [binder](../compiler/backends/native/process_entry.lyr) with the [wide limits](../bootstrap/c0/core/README.md#units-with-more-tokens) and the process linker |
 
+The three runtime texts have no comments and a mark in front of each declaration, so the
+binder reads on only in [those that the program
+uses](../build/native/README.md#a-library-in-front-of-a-unit). Nothing may stand in front
+of them or between them.
+
 The [conformance shards](../../tests/compiler/document/shards.lyr) build both
 filters from the same lists. The
 [tests of these programs](../../tests/compiler/program/) run the packaged files

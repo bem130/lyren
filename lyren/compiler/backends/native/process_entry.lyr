@@ -196,11 +196,180 @@ let declared :=
     0 < word b (id + 8)
   )
 
+// A unit can begin with a library of which its program uses a part, as a generated
+// program does with its runtime. Then the first byte is 1, which no source has, and each
+// declaration of the library stands behind this byte, the number of its bytes and a line
+// break. Those that the program does not use go before the lexer starts, and what is
+// left keeps its order. So the image is that of the whole library, whose other functions
+// shake would drop, and whoever writes the marks vouches for the types of these.
+//
+// A declaration stays if its name is a word anywhere in the program or in another one that
+// stays, even if that is a local name there. Two kinds stay in any case: the first one,
+// which can ask for memory, and one with a scope, since the imports of the host have
+// one, and main tells by them which table it writes.
+//
+// The table t starts with the number of the declarations and with the row of the last one
+// that stays and is not read yet, or 0. A row has the start and the end of a declaration,
+// one if it stays and the next row that is not read yet. Behind the rows a slot has the
+// hash of a name and its row. Two names with one hash both stay.
+let last_library_row := 32752
+
+let library_slots    := 32768
+
+let library_size     := 65536
+
+let drop_unused :=
+  | (b : bytes) (n : u32) : u32 -> match get (b, 0) with
+    | 1 -> (
+      let t    := alloc library_size;
+      let rest := read_marks b t 0    16;
+      let _    := read_words b t rest n;
+      let _    := read_kept b t;
+      let to   := move_kept b t 16 0;
+      let end  := move_down b rest to (n - rest);
+      put (b, end, 0)
+    )
+    | _ -> 0
+
+let read_marks :=
+  | (b t : bytes) (at row : u32) : u32 -> match get (b, at) with
+    | 1 when row < last_library_row -> (
+      let length := decimal b (at + 1) 0;
+      let start  := word b at_stop + 1;
+      let end    := start + length;
+      let _      := save t row start;
+      let _      := save t (row + 4) end;
+      let _      := save t 0 (row + 16);
+      let hash   := match word b start with
+        | 544499052 -> name_hash b (start + 4) 0 // let and a space
+        | _         -> 0;
+      let _ := match hash with
+        | 0               -> keep_row t row
+        | _ when row = 16 -> keep_row t row
+        | _               -> add_name t hash row (library_slot hash);
+      read_marks b t end (row + 16)
+    )
+    | 1 -> reject 3 at
+    | _ -> at
+
+let name_hash :=
+  | (b : bytes) (i hash : u32) : u32 -> (
+    let x := get (b, i);
+    match in_name x with
+      | true  -> name_hash b (i + 1) (hash * 37 + x)
+      | false -> hash
+  )
+
+let in_name :=
+  | (x : u32) : bool -> match x with
+    | _ when x - 97 < 26 -> true
+    | _ when x - 48 < 10 -> true
+    | _                  -> x = 95
+
+let library_slot :=
+  | (hash : u32) : u32 -> library_slots + hash % 4096 * 8
+
+let next_slot :=
+  | (slot : u32) : u32 -> match slot + 8 = library_size with
+    | true  -> library_slots
+    | false -> slot + 8
+
+let add_name :=
+  | (t : bytes) (hash row slot : u32) : u32 -> match word t (slot + 4) with
+    | 0 -> (
+      let _ := save t slot hash;
+      save t (slot + 4) row
+    )
+    | _ -> add_name t hash row (next_slot slot)
+
+let keep_row :=
+  | (t : bytes) (row : u32) : u32 -> match word t (row + 8) with
+    | 0 -> (
+      let _ := save t (row + 8) 1;
+      let _ := save t (row + 12) (word t 4);
+      save t 4 row
+    )
+    | _ -> 0
+
+let read_words :=
+  | (b t : bytes) (i end : u32) : u32 -> match i < end with
+    | false -> 0
+    | true  -> (
+      let x := get (b, i);
+      match in_name x with
+        | true  -> read_word b t (i + 1) end x
+        | false -> read_words b t (i + 1) end
+    )
+
+// The last word ends at the end of its declaration or at the zero behind the source.
+let read_word :=
+  | (b t : bytes) (i end hash : u32) : u32 -> (
+    let x := get (b, i);
+    match in_name x with
+      | true  -> read_word b t (i + 1) end (hash * 37 + x)
+      | false -> (
+        let _ := keep_name t hash (library_slot hash);
+        read_words b t (i + 1) end
+      )
+  )
+
+let keep_name :=
+  | (t : bytes) (hash slot : u32) : u32 -> (
+    let row := word t (slot + 4);
+    match row with
+      | 0 -> 0
+      | _ -> (
+        let _ := match word t slot = hash with
+          | true  -> keep_row t row
+          | false -> 0;
+        keep_name t hash (next_slot slot)
+      )
+  )
+
+let read_kept :=
+  | (b t : bytes) : u32 -> (
+    let row := word t 4;
+    match row with
+      | 0 -> 0
+      | _ -> (
+        let _ := save t 4 (word t (row + 12));
+        let _ := read_words b t (word t row) (word t (row + 4));
+        read_kept b t
+      )
+  )
+
+let move_kept :=
+  | (b t : bytes) (row to : u32) : u32 -> match row = word t 0 with
+    | true  -> to
+    | false -> match word t (row + 8) with
+      | 0 -> move_kept b t (row + 16) to
+      | _ -> (
+        let from := word t row;
+        let end  := move_down b from to (word t (row + 4) - from);
+        move_kept b t (row + 16) end
+      )
+
+// The text moves to a lower place, so its first bytes can go first. The result is the
+// end of it there.
+let move_down :=
+  | (b : bytes) (from to n : u32) : u32 -> match n with
+    | 0 -> to
+    | _ when 3 < n -> (
+      let _ := save b to (word b from);
+      move_down b (from + 4) (to + 4) (n - 4)
+    )
+    | _ -> (
+      let _ := put (b, to, get (b, from));
+      move_down b (from + 1) (to + 1) (n - 1)
+    )
+
 // Prefix a normal executable image with the relocated import indices.
 // Root zero is main and already has a call in the C0 runtime.
 let main : u32 -> u32 :=
   | _ -> (
-    let b       := alloc arena_size;
+    let b := alloc arena_size;
+    // The source is all read then, so analyze finds nothing more to read.
+    let _       := drop_unused b (ingest b 0);
     let count   := analyze b true;
     let host    := declared b 1  "host_arg";
     let timing  := declared b 2  "host_monotonic";

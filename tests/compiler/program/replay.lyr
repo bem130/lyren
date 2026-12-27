@@ -11,7 +11,7 @@ let main :=
   | (_ : u32) -> (
     let _       := initialize_driver 0;
     let tools   := arg 1;
-    let runtime := append (file (under tools "next_runtime")) (lf 0);
+    let runtime := file (under tools "next_runtime");
     let sources := folder_names (arg 2) "*.lyr";
     let wants   := folder_names (arg 2) "*.out";
     let _       := all_expected (buffer sources) sources wants 0;
@@ -337,18 +337,28 @@ let all_code :=
         |> all_code tools module
     | false -> answer
 
-// The generated program of a source with its runtime, bound.
+// The generated program of a source with its runtime, bound. Without the marks in front
+// of its declarations the binder reads all of the runtime, and it has to make the same.
 let bound_unit :=
   | (tools runtime source : u32) (memory : bytes) : u32 -> (
     let text   := generated tools source memory;
     let titled := "// Generated from a full-dialect unit with floats";
     let floats := match is (slice text 0 49) titled with
-      | true  -> append (file (under tools "next_floats")) (lf 0)
+      | true  -> file (under tools "next_floats")
       | false -> literal "";
     let workers := match asks_workers text with
-      | true  -> append (file (under tools "next_workers")) (lf 0)
+      | true  -> file (under tools "next_workers")
       | false -> literal "";
-    cat runtime (append floats workers) text |> run_filter (under tools "bind")
+    let binder := under tools "bind";
+    let unit   := cat runtime (append floats workers) text;
+    let bound  := run_filter binder unit;
+    let marks  := literal "/usr/bin/env\tLC_ALL=C\tsed\t/^\\x01/d";
+    match run_filter marks unit |> run_filter binder |> same bound with
+      | true  -> bound
+      | false -> (
+        let _ := log source;
+        fail "The image differs from the one with all of the runtime.\n"
+      )
   )
 
 let asks_workers :=

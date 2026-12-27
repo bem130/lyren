@@ -24,6 +24,11 @@ The generator writes each program twice, with request `P` and with `p`, which ta
 same. The [conformance shards](../../../lyren/.x/tests/) compare `V` and `v` in the same
 way.
 
+The binder gets each program twice, too: with the marks in front of the declarations of
+its runtime, where it keeps [what the program
+uses](../../../lyren/build/native/README.md#a-library-in-front-of-a-unit), and without
+them. The two images have to be the same.
+
 The checker accepts all of them. The
 [placement replay](../placement/README.md#value-programs) and the
 [conformance shards](../../../lyren/.x/tests/) run programs of a test, whose

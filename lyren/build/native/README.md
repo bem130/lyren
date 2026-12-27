@@ -144,6 +144,21 @@ two files, then executable B0. The linker validates records and import
 indices before output. Types live in the binder only. LRP1 keeps its
 original five indices and native routines.
 
+### A library in front of a unit
+
+The binder checks and compiles each declaration and drops the functions that nothing
+calls at the end. A unit can say that its first part is a library of which it needs only
+what it uses. Each declaration of the library then stands behind the byte 1, the number
+of its bytes and a line break, and the first byte of the unit is a 1. No source has this
+byte, so no other unit is one by accident.
+
+A declaration stays if its name is a word anywhere in the unit or in another one that
+stays. The first declaration stays in any case, and so does each one with a scope, as the
+imports of the host. The others go before the lexer starts, so an error in one of
+them stays unseen. The image is the one that the whole library gives. The runtime of a
+[generated program](../../generate/program.md#packaged-tools) comes in this form.
+A library can have 2,046 declarations. One more is E3 at its mark.
+
 ### More than 15 MiB
 
 A process may ask for 16, 32, 64, 128, 256, 512 or 1,024 MiB with a constant beside its

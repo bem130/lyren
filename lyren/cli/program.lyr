@@ -287,16 +287,18 @@ let workers_runtime :=
   | (_ : u32) : u32 -> file (sibling_path (literal "next_workers"))
 
 // The runtime of the program that the generator wrote, whose first line says
-// whether it computes with floating numbers and whether it has other workers.
+// whether it computes with floating numbers and whether it has other workers. The binder
+// takes what the program uses of it, see drop_unused in process_entry.lyr, so nothing
+// may stand between the texts.
 let joined_runtime :=
   | (text : u32) : u32 -> (
-    let shared   := append (program_runtime 0) (lf 0);
+    let shared   := program_runtime 0;
     let computes := starts text "// Generated from a full-dialect unit with floats";
     let floats   := match computes with
-      | true  -> cat shared (floats_runtime 0) (lf 0)
+      | true  -> append shared (floats_runtime 0)
       | false -> shared;
     match asks_workers text with
-      | true  -> cat floats (workers_runtime 0) (lf 0)
+      | true  -> append floats (workers_runtime 0)
       | false -> floats
   )
 

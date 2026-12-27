@@ -299,6 +299,31 @@ A unit that ends with a [limit](../../lyren/generate/limits.md) is lowered once 
 without drafts, since the text can meet one that the types do not. So it takes up to
 twice as long until its verdict. Any other refusal takes the time that it took.
 
+### The runtime that a program uses
+
+A generated program joins a runtime of 650 declarations and 119 KB, and the binder checked
+and compiled all of them. A program with a map uses 112 and one that splits a text 117,
+which have 12 and 13 KB. Now the binder [drops the
+others](../../lyren/build/native/README.md#a-library-in-front-of-a-unit) before its lexer
+starts.
+
+| `bind` on | `a8c94e18` | The next one | Instructions, millions | Page faults |
+| --- | ---: | ---: | ---: | ---: |
+| a program with a map | 5.58 ms | 2.78 ms | 26.7 → 13.0 | 494 → 356 |
+| one that splits a text | 3.93 ms | 1.49 ms | 20.2 → 5.7 | 429 → 295 |
+| one with a queue | 4.00 ms | 1.40 ms | 19.9 → 5.1 | 425 → 275 |
+
+These are medians of 150 runs in turn. The median of a whole `lyr build`, 41 in turn, went
+from 62.3 to 58.6 ms, from 32.2 to 29.2 and from 31.9 to 29.2. The images of all 4,943
+programs that the generator writes for the units of the conformance suites are the same as
+before.
+
+To read the text is now a quarter of the instructions for the map and two fifths for the
+split. The driver could leave the declarations out before it writes the unit, and a first
+version did. But [link](../../lyren/compiler/backends/native/linux_process.lyr) makes the
+driver, without the passes of Coda, so the same search took 5 to 11 million instructions
+there and takes 0.8 to 2.1 in the binder.
+
 ## Linux measurements · 2026-12-21
 
 Blacksmith Linux x86-64, four vCPUs. Each column links to a separate
