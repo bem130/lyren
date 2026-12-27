@@ -371,7 +371,7 @@ let emit_link_words :=
   | (g b : bytes) (before count i : u32) : u32 -> match i = count with
     | true  -> 0
     | false -> (
-      let _ := emit_text g " + link_put m ";
+      let _ := emit_text g " |> link_put m ";
       let _ := emit_decimal g (link_inputs + i);
       let _ := emit_byte g 32;
       let _ := emit_operand g b (unwind_operand g (before + i + 1));
@@ -478,9 +478,9 @@ let emit_links :=
       let _ := emit_text g "\n    let _ := block_put m link 1 call;";
       let _ := emit_text g "\n    let _ := block_put m link 2 (word_at m 0);";
       let _ := emit_text g "\n    let _ := set_word m 36 link;\n    link\n  )\n";
-      let _ := emit_text g "\nlet link_put :=\n  | (m : bytes) (index word : u32)";
-      let _ := emit_text g " : u32 -> (\n    let _ := block_put m (word_at m 36)";
-      let _ := emit_text g " index word;\n    0\n  )\n";
+      let _ := emit_text g "\nlet link_put :=\n  | (m : bytes) (index word link";
+      let _ := emit_text g " : u32) : u32 -> (\n    let _ := block_put m link";
+      let _ := emit_text g " index word;\n    link\n  )\n";
       let _ := emit_text g "\nlet link_call :=\n  | (m : bytes) (link : u32) : u32";
       let _ := emit_text g " -> match link with\n    | 0 -> machine_fault m ";
       let _ := emit_text g "\"request without a handler\"";
