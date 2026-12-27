@@ -215,7 +215,97 @@ GOAL
   done
 }
 
-if [[ $# == 0 ]]; then set -- {4071..4075}; fi
+# The documented boundary predates changes to normalization and sharing.
+historical() {
+  local rev=17dec0c9f8cdab6e510b95613935fe622d1ebdf8b7a3b407d5603c1b5661c720
+  if ! git cat-file -e "$rev^{commit}" 2>/dev/null; then
+    echo "SKIP historical comparison, missing $rev"
+    return
+  fi
+  mkdir -p "$d/history"
+  git archive "$rev" .x/join.sh .config.lyr lyren/compiler/dependent \
+    lyren/compiler/steps.lyr lyren/std | tar -xf - -C "$d/history"
+  # Translate the old spelling of the visibility marker for today's C0.
+  (cd "$d/history" && bash .x/join.sh lyren/compiler/dependent/solver/main.lyr) |
+    sed 's/{public}/{pub}/g' > "$d/legacy.source"
+  compile legacy
+}
+
+boundary() {
+  build facts
+  build pair lyren/audit/tests/pair.lyr
+  build adapter lyren/compiler/dependent/solver/main.lyr
+  historical
+  local mode f verdict
+  for mode in 13DT 14DT 16DT 16ST 16SF; do
+    f="$d/$mode"
+    printf %s "$mode" | "$d/facts" > "$f.bin"
+    { printf '\0\0\0\0'; cat "$f.bin"; } > "$f.input"
+    "$d/pair" < "$f.bin" > "$f.pair"
+    "$d/adapter" < "$f.input" > "$f.kernel"
+    if [[ $mode == 16SF ]]; then
+      grep -Fxq '51' "$f.pair"
+      grep -Eq '^0 E37@[0-9]+$' "$f.kernel"
+    else
+      grep -Fxq '00' "$f.pair"
+      grep -Fxq '0 K' "$f.kernel"
+    fi
+    echo "$mode $(cat "$f.pair") $(cat "$f.kernel")"
+    if [[ -x $d/legacy ]]; then
+      "$d/legacy" < "$f.input" > "$f.old"
+      case $mode in
+        13DT|16ST) verdict=K ;;
+        16SF) verdict='E37@[0-9]+' ;;
+        *) verdict='E39@[0-9]+' ;;
+      esac
+      grep -Eq "^0 $verdict$" "$f.old"
+      echo "old $mode $(cat "$f.old")"
+    fi
+  done
+}
+
+costs() {
+  boundary
+  build terms
+  : > "$d/E"
+  cat > "$d/S" <<'SHARED'
+let double := opaque
+  | (x n : nat) (h : n * x ≤ n) : (2 * n) * x ≤ 2 * n -> h + h
+
+SHARED
+  sed '/^\/\/ An order holds/,$d; s/ := opaque/ :=/' \
+    lyren/std/proof/numbers.lyr > "$d/R"
+  cat "$x/reflect.lyr" >> "$d/R"
+  local n k mode f why
+  for mode in E S R; do
+    for n in 8 16 32; do
+      for k in "$n" "$((n-1))"; do
+        f="$d/$mode-$n-$k"
+        printf '%02d%02d%s' "$n" "$k" "$mode" | "$d/terms" > "$f.body"
+        {
+          cat "$d/$mode"
+          echo
+          echo "let proof := | (x : nat) (h : x ≤ 1) : $n * x ≤ $k ->"
+          printf '  %s\n' "$(cat "$f.body")"
+        } > "$f.lyr"
+        why=K
+        if [[ $mode == R && $n -gt 8 ]]; then
+          why=E39
+        elif [[ $k != "$n" ]]; then
+          if [[ $mode == R ]]; then why=E37; else why=E38; fi
+        fi
+        if [[ $why == K ]]; then
+          "$lyr" check --dependent "$f.lyr"
+        else
+          reject_proof "$f.lyr" "$why"
+        fi
+        echo "$mode $n $k $why $(wc -c < "$f.body") $(wc -c < "$f.lyr")"
+      done
+    done
+  done
+}
+
+if [[ $# == 0 ]]; then set -- {4071..4076}; fi
 for issue in "$@"; do
   echo "Running #$issue"
   case "$issue" in
@@ -224,6 +314,7 @@ for issue in "$@"; do
     4073) mutate ;;
     4074) phases ;;
     4075) rotation ;;
+    4076) costs ;;
     *) echo "Unknown experiment $issue" >&2; exit 2 ;;
   esac
   echo "PASS #$issue"

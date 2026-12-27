@@ -216,7 +216,14 @@ Tono accepts these certificates in a replay, but the kernel does not check them:
 | --- | --- | --- |
 | Eight-bit cases | U6 | A finite type with an eliminator, or a computation the kernel can run. One case split has up to 65,536 assignments. |
 | Another connective than `or` | U6 | Terms for falsity, `not`, `and` and `->`. |
-| Many facts in one sum | E39 | Room for the records of the [checker](../lyren/compiler/dependent/README.md). Each partial sum has a normal form of its own. Fifteen facts about 16 variables pass in a chain. If the goal is the sum of their variables, thirteen facts pass and fourteen do not. |
+| A sum that exhausts the arena | E39 | Each partial sum needs room for its normal form in the [checker](../lyren/compiler/dependent/README.md). |
+
+The cost depends on the shape of the goal and the checker revision. A chain of
+15 facts about 16 variables fits. For the sum of distinct variables each bounded
+by 1, the adapter at `17dec0c9f` checked 13 facts and ran out of space at 14.
+The adapter at `de25aab52` checks 13, 14 and 16 on the same inputs. Both check
+16 uses of one fact. Follow the [experiment setup](../tests/experiments/README.md)
+and run `bash tests/experiments/run.sh 4076` to compare them.
 
 A premise that several nodes share is written once per use, so a proof can become longer
 than its certificate. Each run checks one selected frame, so one obligation never uses

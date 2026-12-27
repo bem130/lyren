@@ -2,8 +2,11 @@
 
 From the root on Apple silicon or Linux x86-64 run `./x boot`, then
 `bash tests/experiments/run.sh`. Pass issue numbers to select experiments.
-The runner leaves evidence in a new directory under `.work`. It changes
-no compiler policy or library implementation.
+Expect a `PASS` line per issue and exit status zero. The runner prints
+the evidence directory under `.work` before starting. On failure inspect
+the inputs and logs there, then rerun with the failing issue number.
+The historical comparison in 4076 needs the commit indicated below.
+The experiments change no compiler policy or library implementation.
 
 ## [4071](https://github.com/ubugeeei-prod/lyren/issues/4071) · Search contracts
 
@@ -84,3 +87,36 @@ On the eight bit triples and (2, 5, 7), the first program misses seven,
 the second misses none. The evaluator and native run agree. The proof
 covers the pure triple model, with execution tests for the correspondence
 between the two dialects and the library.
+
+## [4076](https://github.com/ubugeeei-prod/lyren/issues/4076) · Costs of a sum of facts
+
+[facts.lyr](facts.lyr) encodes a rule 2 sum of n assumptions `xᵢ ≤ 1`
+with unit weights. Both replays accept 13, 14 and 16 distinct inputs.
+For the [documented boundary](../../tono/kernel.md#what-the-kernel-lacks)
+the runner builds the adapter from 17dec0c9f with today's C0, translating
+only the visibility keyword. That adapter checks 13 and exhausts capacity
+(E39) at 14 and 16. The current adapter checks all three. A shallow
+checkout without that commit skips only the historical comparison.
+With one node cited 16 times both adapters check the sum. Lowering the
+bound to 15 fails both replays (51) and reconstruction (E37).
+
+[terms.lyr](terms.lyr) compares three dependent proofs of
+`n * x ≤ k` given `x ≤ 1`. The first adds h repeatedly. The second
+passes each partial proof once to a checked doubling lemma. The third
+uses [reflection](reflect.lyr) for just the scalar test `n ≤ k`.
+Make the library's comparison transparent, compute the evidence type,
+then eliminate the comparison to prove soundness and add the scaled
+premise. Every lemma and the final application go through the kernel.
+No native evaluation or replay verdict supplies evidence.
+
+| Method | n = 8 | n = 16 | n = 32 | k = n / k = n − 1 |
+| --- | --- | --- | --- | --- |
+| Explicit | 29 / 89 | 61 / 123 | 125 / 187 | K / E38 |
+| Double | 40 / 189 | 53 / 204 | 67 / 218 | K / E38 |
+| Reflect | 20 / 1946 | 22 / 1950 | 22 / 1950 | K / E37 at 8, E39 / E39 above |
+
+Sizes are UTF-8 bytes of the proof body / complete source, including
+helpers and comments in the second number. The [wide checker](../../lyren/compiler/dependent/README.md)
+has room for up to 191,557 records and 200 nested levels. E39 leaves
+the claim undecided. A shorter body need not save space during conversion.
+These are source sizes, not measurements of peak arena usage.
