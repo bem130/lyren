@@ -2,6 +2,7 @@
 // again, one behind a new comment and one behind a changed body. Each runs with room
 // for everything and with none. Which files a build may write is fixed here. Their
 // bytes and the time are printed, and so are the bytes that were the same before.
+// A separate table follows three consumers through edits of two libraries.
 let main :=
   | (_ : u32) : u32 -> (
     let _      := initialize_driver 0;
@@ -17,7 +18,8 @@ let main :=
 
     // Without room the rows go again, and only the list of what was used stays.
     let whole := append used (product 0);
-    build_rows driver work ("0KiB", whole, used, whole)
+    let _     := build_rows driver work ("0KiB", whole, used, whole);
+    library_edits driver work
   )
 
 let product :=
@@ -105,4 +107,116 @@ let milliseconds :=
   | (_ : u32) : u32 -> (
     let (seconds, nanoseconds) := host_monotonic 0;
     seconds * 1000 + nanoseconds / 1000000
+  )
+
+// The key includes every source in the plan. Measure which edits give
+// the same product again without requiring that extra work (#3326).
+let expectation := (
+  | warm
+  | changed
+  | unaffected
+)
+
+let library_edits :=
+  | (driver work : u32) : u32 -> (
+    let dir := consumers work "edits";
+    let _   := prints driver dir "\tbuild\t--jobs\t1" "";
+    let _   := out (literal "edit\tdirect\tthrough\tother\n");
+    let _   := observe driver dir "again" (warm, warm, warm) ("*", "A");
+
+    // Both paths to answer reach increment. Only the third program calls identity.
+    let lib := "shared/constant.lyr";
+    let _   := edit dir lib "n + 1" "n + 2";
+    let _   := observe driver dir "increment" (changed, changed, unaffected) ("+", "A");
+    let _   := edit dir "shared/facade.lyr" "| n -> n" "| n -> n + 1";
+    let _   := observe driver dir "identity" (warm, unaffected, changed) ("+", "B");
+    let _   := edit dir lib "3735928559" "3735928558";
+    let unused := (unaffected, unaffected, unaffected);
+    let _      := observe driver dir "unused" unused ("+", "B");
+    let _      := invalid_body driver dir;
+    let _      := observe driver dir "restored" (warm, warm, warm) ("+", "B");
+    compare_clean driver dir (consumers work "clean")
+  )
+
+let consumers :=
+  | (work : u32) (name : bytes) : u32 -> (
+    let dir  := copy_fixture work "packages" name;
+    let copy := "/bin/cp\t-R\tlyren/build/tests/writes/.\t";
+    let _    := system_call copy (under dir "app");
+    dir
+  )
+
+// The first two programs write answer 0, the third writes identity 65.
+let observe :=
+  | (driver dir : u32) (name : bytes)
+    ((a, b, c) : (expectation, expectation, expectation))
+    ((answer, identity) : (bytes, bytes)) : u32 -> (
+    let direct := consumer driver dir ("direct.b0",  "\ttest\t//app:direct",  answer) a;
+    let via    := consumer driver dir ("through.b0", "\ttest\t//app:through", answer) b;
+    let other  := consumer driver dir ("other.b0", "\ttest\t//app:other", identity) c;
+    out (cat (literal name) (cat direct via other) (lf 0))
+  )
+
+// Compare the whole key and the actual bytes independently. A build can
+// change the key without changing the image. A hit must keep both.
+let consumer :=
+  | (driver dir : u32) ((name, command, expected) : (bytes, bytes, bytes))
+    (want : expectation) : u32 -> (
+    let path := under (under dir ".work/dev/app") name;
+    let key  := append path (literal ".key");
+    let old  := file path;
+    let kept := file key;
+    let (printed, err) := answered driver dir command 0;
+    let _     := ensure (is printed expected) "A consumer wrote the wrong byte.\n";
+    let equal := same old  (file path);
+    let hit   := same kept (file key);
+    let _     := match hit with
+      | true  -> reports err "Reused  "
+      | false -> reports err "Built  ";
+    let _ := match want with
+      | warm       -> ensure hit   "Rebuilt a consumer with unchanged inputs.\n"
+      | unaffected -> ensure equal "An unused body changed the image.\n"
+      | changed -> match equal with
+        | true  -> fail "A call still has the old body.\n"
+        | false -> 0;
+    match hit with
+      | true  -> (
+        let _ := ensure equal "A reused product changed.\n";
+        literal "\treused"
+      )
+      | false -> match equal with
+        | true  -> literal "\trebuilt same"
+        | false -> literal "\tchanged"
+  )
+
+// Even an unused private body must pass the checker before reuse.
+let invalid_body :=
+  | (driver dir : u32) : u32 -> (
+    let path := under dir ".work/dev/app/other.b0";
+    let key  := append path (literal ".key");
+    let old  := file path;
+    let kept := file key;
+    let lib  := "shared/constant.lyr";
+    let _    := edit dir lib "3735928558" "missing";
+    let _    := refuses driver dir "\tbuild\t//app:other" "error[E19]";
+    let _    := ensure (same old  (file path)) "A failed build changed the image.\n";
+    let _    := ensure (same kept (file key))  "A failed build changed the key.\n";
+    edit dir lib "missing" "3735928558"
+  )
+
+let compare_clean :=
+  | (driver dir clean : u32) : u32 -> (
+    let copy := "/bin/cp\t-R\t";
+    let src  := under dir "shared/.";
+    let _    := system_call copy (cat src (literal "\t") (under clean "shared"));
+    let _    := prints driver clean "\tbuild\t--jobs\t1" "";
+    let _    := same_image dir clean ".work/dev/app/direct.b0";
+    let _    := same_image dir clean ".work/dev/app/through.b0";
+    same_image dir clean ".work/dev/app/other.b0"
+  )
+
+let same_image :=
+  | (dir clean : u32) (path : bytes) : u32 -> (
+    let image := file (under dir path);
+    ensure (same image (file (under clean path))) "A clean build gave another image.\n"
   )
