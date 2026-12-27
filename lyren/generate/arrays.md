@@ -289,9 +289,13 @@ let main :=
   write of a field without words, a part that is an array or a loan, a call that may pause
   and a partial application that keeps the loan. `mem.swap xs[i].x xs[i].y` and `mem.replace xs[i].x e`
   change the words where they lie.
-- **What the checker proves.** Two exclusive loans never share an element, an exclusive
-  loan moves where it is bound again, and only a `ref` input reads through one. The
-  generator relies on this and does not look for it again.
+- **Named loans.** `let q := mut xs[i];` and `let q := mut xs[i].y;` name the
+  words in the block itself. [name_element](lent_elements.lyr) gives the same
+  place as for a call that can return the loan. A write through `q` updates the
+  block immediately. See [MEM.PLACE.050, 055 and 123](../.x/tests/ownership/places/reborrows.lyr).
+- **What the checker proves.** Exclusive loans of one element may coexist only
+  for disjoint parts. An exclusive loan moves where it is bound again, and only
+  a `ref` input reads through one. The generator relies on these checks.
 - `(a; b;)` gives `()`. One whose last value owns storage is unsupported, since that
   would have to drop before the locals do.
 
@@ -515,7 +519,7 @@ limit 14.
   a `mut` loan, see [inner arrays](#inner-arrays). So is a function value that keeps a
   row, as `let h := f g[i];`, a row before `|>`, and one for a call that may pause.
 - `stack.array` of anything but integers, a move of one, and one that no `let` binds.
-- `mut xs[0]` that lends the element, and a write through a slice that a clause captures or any in a future.
+- A write through a slice that a clause captures or any in a future.
 - A range of an array that no local holds and that is no constant table, as the
   result of a call, whose array would have to last as long as the slice.
 - A slice in an option, a tuple, a record or a cell, and one for a type parameter `a`.

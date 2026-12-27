@@ -214,8 +214,8 @@ let lend_shared : bytes -> bytes -> u32 -> (u32, u32) :=
   )
 
 // The loan that mut p is. It has the records of p where p has some, and else the word that
-// names the block of an array or a vector. An element has its records only for one call,
-// see lent_elements.lyr, so a loan with a name of its own waits.
+// names the block of an array or a vector. An element or a field of it needs
+// the place in its block, as for a call that returns a loan, see name_element.
 let lend_named_place : bytes -> bytes -> u32 -> (u32, u32) :=
   | g b argument -> (
     let place := unwrapped b argument;
@@ -227,7 +227,8 @@ let lend_named_place : bytes -> bytes -> u32 -> (u32, u32) :=
       | _ when is_cell held        -> lower_argument g b argument (loan_of held)
       | _ when changes_in_place held ->
         lower_argument g b argument (exclusive_type held)
-      | _ when is_slice held     -> lower g b argument
+      | _ when is_slice held -> lower g b argument
+      | _ when selects_element b (rooted b place) -> name_element g b place
       | _ when names_writers g b -> not_lowered g (node_start b place)
       | _                        -> lend_unwritten g b argument (loan_of held)
   )

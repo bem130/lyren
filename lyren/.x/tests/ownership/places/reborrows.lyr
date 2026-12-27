@@ -57,7 +57,29 @@ let element := (
     checker := next,
     verdict := accept,
   ),
-  execute := (status := pass, value := "(1, 5)", native := pending),
+  execute := (status := pass, value := "(1, 5)", native := pass),
+)
+
+// Two loans into one element give each field its own address. Reading
+// through both loans must see the writes before the array is read again.
+let element_fields := (
+  id := "MEM.PLACE.123",
+  source := raw """
+    let point := (x : u32, y : u32)
+
+    let main :=
+      | () -> (
+        let ps := mut [point (x := 1, y := 2), point (x := 3, y := 4)];
+        let a := mut ps[1].x;
+        let b := mut ps[1].y;
+        a := a + 10;
+        b := b + 20;
+        let n := a * 100 + b;
+        (n, ps[0].x, ps[1].x, ps[1].y)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(1324, 1, 13, 24)", native := pass),
 )
 
 // What lies behind an exclusive loan is writable, so mut lends it on.
@@ -174,7 +196,7 @@ let argument_element := (
     checker := next,
     verdict := accept,
   ),
-  execute := (status := pass, value := "(1, 5)", native := pending),
+  execute := (status := pass, value := "(1, 5)", native := pass),
 )
 
 // The result of a call lends what mut m reborrows in its body.
