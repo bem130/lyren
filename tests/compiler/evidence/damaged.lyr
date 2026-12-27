@@ -257,10 +257,10 @@ let replay_uses : bytes -> u32 -> u32 :=
       replay_uses dir (id + 1)
     )
 
-// Current scope, copied levels, source arguments and inferred erasure.
+// Current scope, copied levels, source arguments and binder usages.
 let replay_scopes : bytes -> u32 -> u32 :=
   | dir id -> match id with
-    | 62 -> 0
+    | 90 -> 0
     | _  -> (
       let (status, answer) := match id with
         | 0  -> (0, "K")

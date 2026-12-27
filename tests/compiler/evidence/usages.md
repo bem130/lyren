@@ -277,6 +277,54 @@ For a partial application, change the byte written by `fresh_key` to
 as the body. The healthy checker reports E49 at x and the faulty one
 must give E38@0. With `0` as the inner body both should pass.
 
+## Written quantities
+
+In the [scopes probe](../../../lyren/compiler/dependent/tests/cases.scopes.lyr),
+the group `(x @ (0) y @ 1 z : nat)` shares a type. Only y occurs in
+`y * 0`. A later input f has type `forall (v @ q : nat) -> nat`.
+The probe reads the original binders again and calls
+[`verify_written`](../../../lyren/compiler/dependent/trusted.md#written-quantities)
+with a key and the preceding scope. From byte 80 it copies the keys
+with `arena.fresh_key`. Each even byte gives K. The next byte changes
+one part and must give E38@0.
+
+| Bytes | Change in the second run |
+| --- | --- |
+| 62–63 | Drop the parenthesized zero on x |
+| 64–65 | Drop the one on y |
+| 66–67 | Give x the one from y |
+| 68–69 | Give z the zero from x |
+| 70–71 | Use the other usage parameter r for v |
+| 72–73 | With r named q in the nearer cell, keep the outer q |
+| 74–75 | Give the nearer q type nat and keep its value |
+| 76–77 | Drop the usage on v |
+| 78–79 | Keep the key of q but remove it from scope |
+| 80–81 | Replace one by zero when copying y |
+| 82–83 | Replace zero by one when copying x |
+| 84–85 | Add zero when copying z |
+| 86–87 | Drop zero when copying x |
+| 88–89 | Drop q instead of replacing it with a fresh parameter |
+
+In a test build, make the numeral arm of `terms.usage_of` return 0.
+Check `let main := | (x @ 0 : nat) : nat -> x * 0`, then use `@ 1`
+with bodies `0` and `x * 0 + x * 0`. The healthy checker gives E49@15
+on all three. The faulty build must give E38@0, even for the valid
+bodies `0` at zero and `x * 0` at one. Omitting `@ 0` in the first
+program must pass both builds.
+
+For a separate test build, return `first b (second b env)` instead of
+`first b entry` in the arm for type 35. In
+`let main := | (q r : usage) (f : forall (v @ q : nat) -> nat) -> 0`,
+this chooses r. Expect E38@0. The healthy build accepts it, and both
+builds accept the program with `@ r`.
+
+In a third build, make `fresh_key` store a new numeral zero whenever
+the incoming usage is a numeral. Check
+`let main := | (x @ 0 : nat) -> (| (n : nat) (v @ 1 : nat) : nat -> v * 0) 3 x`.
+Applying the inner function to 3 renews the key of v. Expect E49@15
+in the healthy build and E38@0 in the faulty one. Remove `(n : nat)`
+and the argument 3 and both must give E49@15.
+
 ## Normal form sharing
 
 The kernel keeps the count of each part in a cell, since records are shared. Without

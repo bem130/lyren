@@ -115,6 +115,7 @@ kernel_glue.lyr and glue.lyr, so a unit without `ua` rests on neither.
 | `verify_scope`, `switch_scope` | Is this the scope that the enclosing binder set up? |
 | `enter_levels` | Does the copy keep all locals in order before the inserted levels? |
 | `verify_binding` | Does the cell extend the previous scope with the written name and the intended local? |
+| `verify_written` | Does the key carry the quantity on this binder, resolved before the binder enters scope? |
 | `visit_children`, `visit_argument`, `require_visit` | Did synthesis reach the required children of this expression? |
 | `verify_lookup` | Did a written name find the nearest spelling and an inserted variable its own key? |
 | `verify_context` | Is the active multiplier still the one requested on entry? |
@@ -257,6 +258,25 @@ lookup mark still rejects `let main := | (x @ 0 : nat) -> x * 0`.
 With the second, `verify_scale` rejects the same clause with body
 `(| (v @ 1 : nat) -> v * 0) x`. Both give E38 at byte zero.
 
+## Written quantities
+
+In `| (x @ 0 : nat) -> x * 0`, losing the annotation would let the
+elaborator count x as unrestricted. The count would then agree with
+the key and the normal form would be zero.
+
+Before extending the scope in `bound`, the kernel reads the input of
+each typed clause and function type again. Only an annotation (33)
+permits a usage on the key. The numeral after `@` must be the same
+record. Even `@ 0` has a record, since a null field means unrestricted.
+For a name, the nearest matching local must have type `usage` and its
+value must be the key in the annotation's place. The lookup compares
+source bytes, so it also works after resolution overwrote the hash.
+This [check](../../../tests/compiler/evidence/usages.md#written-quantities)
+needs no new records. A pair type keeps a label in that field instead.
+An untyped input inherits its usage from the signature. For a declared
+function, `verify_value` compares the resulting type with that signature
+by conversion, which includes the input usages.
+
 ## Inferred erasure
 
 In `| (v : nat) -> v * 0`, the body computes to zero. A call still
@@ -277,9 +297,10 @@ keys must agree. Check this at the call, even if selection consumes
 the overload, and again when replaying a declaration.
 
 Partial application can replace a checked key with a fresh one.
-Substitution and induction both use `arena.fresh_key`. The usage
-can change under substitution, but the flags for braces and inferred
-erasure must match the original byte before the new key is returned.
+Substitution and induction both use `arena.fresh_key`. Only a name can
+change under substitution. The copy must preserve a numeral or an
+absent usage, and cannot lose a name without a replacement. The flags
+for braces and inferred erasure must match the original byte too.
 See the [controls and mutations](../../../tests/compiler/evidence/usages.md#inferred-erasure).
 
 ## What the kernel cannot see
@@ -290,10 +311,12 @@ a unit that should fail.
 - **Reading.** If the parser takes a number or a name for another one, the records state
   something else, and that is checked. The same holds for what the source leaves out:
   levels, implicit arguments and the arm of an overload.
-- **Usage.** The elaborator classifies clause inputs and supplies
-  their keys. The kernel checks when a source key may carry an
-  inferred zero. It does not require every eligible input to have
-  one. Both searches rely on positions, lengths and `same_bytes`.
+- **Usage.** The kernel checks [written quantities](#written-quantities)
+  at binding time. It still trusts the parser's grouping and the
+  choice of replacement for a symbolic usage during substitution.
+  It checks when a source key may carry an inferred zero.
+  It does not require every eligible input to have one. Both name
+  searches rely on positions, lengths and `same_bytes`.
   The [visit checks](#source-demand) cover
   selected edges. They still trust the choice of a module qualifier,
   the original chain of inserted levels and the readers of levels and
