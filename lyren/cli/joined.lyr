@@ -36,7 +36,7 @@ let joined_parts : bytes -> bytes :=
       let _     := copy_sources files b 0 texts;
       let named := word_set (flags, 1);
       let _     := note_sources files b named 0;
-      let _     := name_library files b named 0 0;
+      let _     := name_library files b named 0 0 0;
       written_parts files b (alloc flags) named 0
     )
 
@@ -50,14 +50,6 @@ let files_end : bytes -> u32 -> u32 :=
 // A second copy of a long unit would take too much memory. In front of the texts b has the
 // words of the unit and those of one file, and in front of these a row for each file:
 // where its text starts and ends, and whether declarations may be left out of it.
-//
-// A set of words is a table of bytes. Each half of the hash of a word names a byte, and
-// both hold the mark of the set if the word is in it. Another word may look like one of
-// them, which leaves more in the unit than it needs.
-let word_flags := 65536
-
-let word_set   := new (u32, u32)
-
 let copy_sources : bytes -> bytes -> u32 -> u32 -> u32 :=
   | files b row at -> match load_word files row with
     | 0 -> 0
@@ -167,162 +159,6 @@ let has_library_header : bytes -> u32 -> u32 -> bool :=
         | false -> false
   )
 
-// Flag each word of the unit's own files.
-let note_sources : bytes -> bytes -> word_set -> u32 -> u32 :=
-  | files b named row -> match load_word files row with
-    | 0 -> 0
-    | _ -> (
-      let _ := match load_word b (row + 8) with
-        | 0 -> note_words b named (load_word b row) (load_word b (row + 4)) 0
-        | _ -> 0;
-      note_sources files b named (row + 12)
-    )
-
-// Then those of each declaration that they lead to, until a round finds no more.
-let name_library : bytes -> bytes -> word_set -> u32 -> u32 -> u32 :=
-  | files b named row found -> match load_word files row with
-    | 0 when found = 0 -> 0
-    | 0                -> name_library files b named 0 0
-    | _ -> (
-      let more := match load_word b (row + 8) with
-        | 0 -> 0
-        | _ -> name_declarations b named (load_word b row) (load_word b (row + 4)) 0;
-      name_library files b named (row + 12) (found + more)
-    )
-
-// Mark each declaration from i on that a word names now, note its words and count it. An
-// import uses none of the names that it lists.
-let name_declarations : bytes -> word_set -> u32 -> u32 -> u32 -> u32 :=
-  | b named i end found -> match i < end with
-    | false -> found
-    | true  -> (
-      let next := declaration_end b i end;
-      match is_named b named i end with
-        | false -> name_declarations b named next end found
-        | true  -> (
-          let _ := put (b, i, get (b, i) + named_mark);
-          let _ := note_uses b named i next;
-          name_declarations b named next end (found + 1)
-        )
-    )
-
-// The first byte of a declaration has it added once the declaration is named.
-let named_mark := 128
-
-let note_uses : bytes -> word_set -> u32 -> u32 -> u32 :=
-  | b words i end -> match import_path b i end with
-    | 0 -> note_words b words (i + 1) end 0
-    | _ -> 0
-
-let is_named : bytes -> word_set -> u32 -> u32 -> bool :=
-  | b named i end -> (
-    let spot := typed_name b i end;
-    match true with
-      | _ when named_mark < get (b, i) + 1 -> false
-      | _ when spot = 0 -> true
-      | _               -> was_noted b named spot end 0
-  )
-
-// The declaration at i ends in front of the next line that starts with let. What stands
-// in front of the first one counts as one, too. The byte at i and the first one of the
-// line may have the mark.
-let declaration_end : bytes -> u32 -> u32 -> u32 :=
-  | b i end -> (
-    let next := match get (b, i) % named_mark with
-      | 10 -> i + 1
-      | _  -> break_from b i end;
-    match next + 4 < end with
-      | false -> end
-      | true  -> match load_word b next - let_letters with
-        | 0   -> next
-        | 128 -> next
-        | _   -> declaration_end b next end
-  )
-
-// Where the name stands in a declaration that has a type before its :=, or zero.
-let typed_name : bytes -> u32 -> u32 -> u32 :=
-  | b i end -> match i + 12 < end with
-    | false -> 0
-    | true  -> match load_word b i = let_letters with
-      | false -> 0
-      | true  -> match is_public b i with
-        | true  -> typed_from b (i + 10) end
-        | false -> typed_from b (i + 4)  end
-
-let is_public : bytes -> u32 -> bool :=
-  | b i -> match has_scope b i with
-    | true  -> equal_chunk b (i + 5) "pub} " 0 5
-    | false -> false
-
-// The start of a word if a type follows it, or zero.
-let typed_from : bytes -> u32 -> u32 -> u32 :=
-  | b i end -> (
-    let sign := solid_from b (name_stop b i end) end;
-    match true with
-      | _ when end < sign + 2         -> 0
-      | _ when get (b, sign + 1) = 61 -> 0
-      | _ when get (b, sign) = 58     -> i
-      | _                             -> 0
-  )
-
-let name_stop : bytes -> u32 -> u32 -> u32 :=
-  | b i end -> match i < end with
-    | false -> end
-    | true  -> match in_word (get (b, i)) with
-      | true  -> name_stop b (i + 1) end
-      | false -> i
-
-let in_word : u32 -> bool :=
-  | c -> match true with
-    | _ when c < 48  -> false
-    | _ when c < 58  -> true
-    | _ when c < 65  -> false
-    | _ when c < 91  -> true
-    | _ when c = 95  -> true
-    | _ when c < 97  -> false
-    | _ when c < 123 -> true
-    | _              -> 127 < c
-
-// The hash of a word whose first bytes have the hash given, which is zero for none.
-let word_hash : u32 -> u32 -> u32 :=
-  | hash c -> match (hash + c) * 2654435769 with
-    | 0 -> 1
-    | _ -> (hash + c) * 2654435769
-
-let note_words : bytes -> word_set -> u32 -> u32 -> u32 -> u32 :=
-  | b words i end hash -> match i < end with
-    | false -> note_word b words hash
-    | true  -> match in_word (get (b, i)) with
-      | true  -> note_words b words (i + 1) end (word_hash hash (get (b, i)))
-      | false -> (
-        let _ := note_word b words hash;
-        note_words b words (i + 1) end 0
-      )
-
-let note_word : bytes -> word_set -> u32 -> u32 :=
-  | b (word_set (at, mark)) hash -> match hash with
-    | 0 -> 0
-    | _ -> (
-      let _ := put (b, at + hash % word_flags, mark);
-      put (b, at + hash / word_flags, mark)
-    )
-
-// Whether the set has the word from i on, whose bytes before i have the hash.
-let was_noted : bytes -> word_set -> u32 -> u32 -> u32 -> bool :=
-  | b words i end hash -> (
-    let inside := match i < end with
-      | true  -> in_word (get (b, i))
-      | false -> false;
-    match inside with
-      | true  -> was_noted b words (i + 1) end (word_hash hash (get (b, i)))
-      | false -> (
-        let word_set (at, mark) := words;
-        match get (b, at + hash % word_flags) = mark with
-          | true  -> get (b, at + hash / word_flags) = mark
-          | false -> false
-      )
-  )
-
 // The table as the unit has it. What nothing names is left out.
 let written_parts : bytes -> bytes -> bytes -> word_set -> u32 -> bytes :=
   | files b parts named row -> match load_word files row with
@@ -333,9 +169,8 @@ let written_parts : bytes -> bytes -> bytes -> word_set -> u32 -> bytes :=
       let after := match load_word b (row + 8) with
         | 0 -> end
         | _ -> (
-          let word_set (flags, _) := named;
-          let own := word_set (flags + word_flags, row / 12 % 255 + 1);
-          let _   := note_own b own start end;
+          let own := words_of_file named (row / 12);
+          let _   := note_named b own own start end;
           write_named b named own start end start
         );
       let _ := store_word parts row (load_word files row);
@@ -344,16 +179,16 @@ let written_parts : bytes -> bytes -> bytes -> word_set -> u32 -> bytes :=
       written_parts files b parts named (row + 12)
     )
 
-// Note the words of each named declaration in a file. The mark is that of the file.
-let note_own : bytes -> word_set -> u32 -> u32 -> u32 :=
-  | b own i end -> match i < end with
+// Note the words of each named declaration in a file.
+let note_named : bytes -> word_set -> word_set -> u32 -> u32 -> u32 :=
+  | b named own i end -> match i < end with
     | false -> 0
     | true  -> (
       let next := declaration_end b i end;
       let _    := match get (b, i) < named_mark with
         | true  -> 0
-        | false -> note_uses b own i next;
-      note_own b own next end
+        | false -> note_uses b named own i next;
+      note_named b named own next end
     )
 
 let write_named : bytes -> word_set -> word_set -> u32 -> u32 -> u32 -> u32 :=
