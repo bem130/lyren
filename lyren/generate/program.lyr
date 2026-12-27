@@ -101,6 +101,29 @@ let grant_room :=
 let give_room :=
   | (_ : bytes) (_ _ : u32) : u32 -> 0
 
+// The words of a vector take a block of eight, see block_size. The last three of them are
+// its first buffer, so a vector with up to 12 bytes needs no other block. The next buffer
+// has room for 32 bytes. So the first elements move once at most while the capacity goes
+// from 1 to 2, 4 and 8. The provider counts only what the vector asked for.
+let buffer_new :=
+  | (m : bytes) (vector extent : u32) : u32 -> match true with
+    | _ when extent < 13 -> vector + 5
+    | _ when extent < 33 -> bytes_sized m extent 3
+    | _                  -> bytes_new m extent
+
+// Whether so many bytes fit the buffer that a vector has, or zero before its first one.
+// A larger block has no more room than for its elements, whose number doubles.
+let buffer_fits :=
+  | (vector block extent : u32) : bool -> match true with
+    | _ when block = 0          -> false
+    | _ when block = vector + 5 -> extent < 13
+    | _                         -> extent < 33
+
+let buffer_drop :=
+  | (m : bytes) (vector block : u32) : u32 -> match block = vector + 5 with
+    | true  -> 0
+    | false -> block_drop m block
+
 // The keys of built texts lie above those of all literals and of what a place without a
 // value has.
 let built_key :=
@@ -309,16 +332,6 @@ let wide_put :=
     let _ := put4 (m, place, low);
     put4 (m, place + 4, high)
   )
-
-// The first words of a vector, see runtime_vectors.lyr.
-let vector_buffer :=
-  | (m : bytes) (vector : u32) : u32 -> get4 (m, vector * 4)
-
-let vector_length :=
-  | (m : bytes) (vector : u32) : u32 -> get4 (m, vector * 4 + 4)
-
-let vector_capacity :=
-  | (m : bytes) (vector : u32) : u32 -> get4 (m, vector * 4 + 8)
 
 // Where the words of a block start, and where the byte at an offset lies.
 let block_start :=

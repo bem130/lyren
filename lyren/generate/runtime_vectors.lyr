@@ -42,6 +42,17 @@ let vector_room :=
       | _                   -> 1
   )
 
+// The first words of a vector. Their offsets are sums of bytes, which Coda joins with the
+// place of the block. It would keep the sum of a block and an index before it multiplies.
+let vector_buffer :=
+  | (m : bytes) (vector : u32) : u32 -> word_at m (block_start m vector)
+
+let vector_length :=
+  | (m : bytes) (vector : u32) : u32 -> word_at m (block_start m vector + 4)
+
+let vector_capacity :=
+  | (m : bytes) (vector : u32) : u32 -> word_at m (block_start m vector + 8)
+
 // Make room for count more elements with one request. The answer is as for one.
 let vector_reserve :=
   | (m : bytes) (vector extent count : u32) : u32 -> (
@@ -97,29 +108,37 @@ let part_start :=
     | _ -> block_start m block + offset
 
 // The provider grants the new buffer before the old one goes, so a refusal changes
-// nothing. The elements move in order and none of them is dropped. All blocks together
-// have 1 GiB at most, and so have the elements that a slice lends, so the bytes of twice
-// a buffer fit a word.
+// nothing. All blocks together have 1 GiB at most, and so have the elements that a slice
+// lends, so the bytes of twice a buffer fit a word. The elements stay where they are if
+// their block has room for all that the provider granted, see buffer_fits.
 let grow_vector :=
   | (m : bytes) (vector extent count : u32) : u32 -> (
     let provider := block_word m vector 3;
     match grant_room m provider count with
       | false -> 1
       | true  -> (
-        let old    := block_word m vector 0;
-        let length := vector_length m vector;
-        let new    := bytes_new m (count * extent);
-        let _      := match length with
-          | 0 -> 0
-          | _ -> (
-            let from := block_start m old;
-            copy_words m from (block_start m new) ((length * extent + 3) / 4)
-          );
-        let _ := end_buffer m vector;
-        let _ := block_put m vector 0 new;
+        let _ := match buffer_fits vector (block_word m vector 0) (count * extent) with
+          | true  -> 0
+          | false -> move_buffer m vector extent count;
         let _ := block_put m vector 2 count;
         0
       )
+  )
+
+// The elements move in order and none of them is dropped.
+let move_buffer :=
+  | (m : bytes) (vector extent count : u32) : u32 -> (
+    let old    := block_word m vector 0;
+    let length := vector_length m vector;
+    let new    := buffer_new m vector (count * extent);
+    let _      := match length with
+      | 0 -> 0
+      | _ -> (
+        let from := block_start m old;
+        copy_words m from (block_start m new) ((length * extent + 3) / 4)
+      );
+    let _ := end_buffer m vector;
+    block_put m vector 0 new
   )
 
 let end_buffer :=
@@ -129,7 +148,7 @@ let end_buffer :=
       | 0 -> 0
       | _ -> (
         let _ := give_room m (block_word m vector 3) (vector_capacity m vector);
-        block_drop m old
+        buffer_drop m vector old
       )
   )
 

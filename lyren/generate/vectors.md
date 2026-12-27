@@ -153,13 +153,23 @@ A vector is a block of five words beside the [arrays](arrays.md#runtime): the bl
 its buffer or 0, its length, its capacity, its provider, and what an element owns, which
 is 256 times its words and the bits of its texts for a row of texts. The
 elements lie one after another in the buffer, [as in an
-array](arrays.md#elements-of-less-than-a-word). A machine of a test has
-64 KiB for all blocks, that of a user [158 MB](program.md) for the blocks and the built texts. Without
-room a test ends with `fault: array space full` and a program with
-`Not completed: the array space is full`. A block takes a power of two of words and its
-header, and the old and the new buffer live together for a moment. So a vector of words
-grows to 4,096 elements in a test and to 16,777,216 for a user, who has room for two of
-these. Three words for each element let it grow to 4,194,304, and one byte to 67,108,864.
+array](arrays.md#elements-of-less-than-a-word).
+
+A block takes a power of two of words, so three of the eight words of a vector would stay
+unused. A program for a user keeps the first buffer there, if it has 12 bytes at most: up
+to three words, or twelve octets. Then a short vector needs one block instead of two, and
+its elements lie beside its length. The next buffer has room for 32 bytes and serves each
+capacity up to that, so a vector of words that grows to eight elements copies them once.
+`buffer_new`, `buffer_fits` and `buffer_drop` in [program.lyr](program.lyr) decide it. The
+capacity and the slots of the arena stay the same, and a test has a block for each buffer.
+
+A machine of a test has 64 KiB for all blocks, that of a user [158 MB](program.md) for
+the blocks and the built texts. Without room a test ends with `fault: array space full`
+and a program with `Not completed: the array space is full`. A block takes a power of
+two of words and its header, and the old and the new buffer live together for a moment.
+So a vector of words grows to 4,096 elements in a test and to 16,777,216 for a user, who
+has room for two of these. Three words for each element let it grow to 4,194,304, and
+one byte to 67,108,864.
 
 A test prints an event for each buffer: `r+[4]` for four slots that `r` granted,
 `r![8]` for eight that it refused and `r-[4]` for a buffer that went. The end of a
