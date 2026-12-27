@@ -1,3 +1,14 @@
+$ exec --host cleanup.run cleanup.lyr
+opened
+value (err 9, 2, ok 3)
+[0]
+$ exec --host rejected.run cleanup.lyr
+value (ok (err failed), 0, err failed)
+[0]
+$ exec --native cleanup.lyr
+opened
+value (err 9, 2, ok 3)
+[0]
 $ exec --native owner.lyr
 value ok (some ("a is kept, aa is kept", "b is kept, bb is kept", 6))
 [0]

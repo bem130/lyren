@@ -1,0 +1,27 @@
+let env.std.channel
+
+let give_turn : () -> () / async
+
+let stop : channel.line -> channel.line -> u32 / fail u8 :=
+  | _ _ -> fail (u8 9)
+
+let wait : channel.line -> channel.line -> u32 / async, log :=
+  | _ _ -> (
+    log "opened";
+    give_turn ();
+    u32 1
+  )
+
+let compete :=
+  | () -> match channel.open wait with
+    | ok n  -> n
+    | err _ -> u32 0
+
+let main :=
+  | () -> (
+    let failed := with attempt (channel.open stop);
+    let left   := future (compete ());
+    let right  := future (u32 2);
+    let won    := (race (left, right)).await;
+    (failed, won, channel.open (| _ _ -> u32 3))
+  )

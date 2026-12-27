@@ -27,15 +27,15 @@ let {pub} line := (
   | held u32
 )
 
-// Make a line, give both ends to a function, and close them once it comes back. No task
+// Lend both ends to a function and close them on every exit. No task
 // that has an end may outlive the function.
 let {pub} open : (line -> line -> a / e) -> result a io_error / (net, e) :=
   | body -> match pair () with
     | err cause -> err cause
-    | ok (first, second) -> (
-      let answer := body first second;
-      close first;
-      close second;
+    | ok (held first, held second) -> (
+      let _      := with defer (drop_peer second);
+      let _      := with defer (drop_peer first);
+      let answer := body (held first) (held second);
       ok answer
     )
 
