@@ -1,0 +1,51 @@
+// attack: a function takes the loans of two fields and moves the known one on
+// source: own
+// expect: unsupported expression
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (| s -> true) (
+  | old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done))
+)
+
+let pair := (
+  left  : run,
+  right : run
+)
+
+let code : run -> u32 :=
+  | idle    -> 0
+  | running -> 1
+  | done    -> 2
+
+let turn : mut run -> () / state :=
+  | q -> match q with
+    | idle -> (
+      q := running;
+    )
+    | _    -> ()
+
+let both : mut run -> mut run -> () / state :=
+  | a b -> (
+    turn a;
+    turn b;
+  )
+
+let go : mut pair -> () / state :=
+  | m -> match m.left with
+    | idle -> (
+      both m.right m.left;
+      m.left := running;
+    )
+    | _    -> ()
+
+let main :=
+  | () -> (
+    let m := mut (pair (left := idle, right := idle));
+    go m;
+    (code m.left, code m.right)
+  )

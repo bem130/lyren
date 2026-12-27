@@ -147,8 +147,8 @@ let read_term : bytes -> bytes -> bytes -> u32 -> u32 :=
       | 25 -> read_write      b e p node
       | 27 -> read_prefix     b e p node
       | 30 -> read_element_of b e p node
-      | 26 when plain_field b e node -> (
-        let _ := forget_current e;
+      | 26 when gives_field b e node -> (
+        let _ := use_field b e node;
         some_value b e p node
       )
       | 26 -> read_children b e p node
@@ -449,9 +449,10 @@ let read_generic : bytes -> bytes -> bytes -> u32 -> u32 :=
     let head := unwrapped b (first_child b node);
     match node_kind b head with
       | 1 when marked_meaning e head = prelude_meaning ->
-        match begins_later b head with
-          | true  -> read_later b e p node
-          | false -> read_apart b e p node
+        match true with
+          | _ when begins_later b head -> read_later    b e p node
+          | _ when wraps_value b head  -> read_children b e p node
+          | _                          -> read_apart    b e p node
       | _                                              -> read_children b e p node
   )
 

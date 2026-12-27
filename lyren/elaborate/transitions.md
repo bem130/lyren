@@ -167,6 +167,7 @@ A write leaves what is known of the other fields of the same local. It ends what
 every other local, since two names may stand for one place. What is known also ends
 
 - where another function gets the place or a loan of what holds it,
+  while `turn m.right` leaves what is known of `m.left`,
 - where a function value is used, since it may have captured the place,
 - behind arms of which one wrote the place,
 - at the start and the end of a function, and around parts that may run later or in an
