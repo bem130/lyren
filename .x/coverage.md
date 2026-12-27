@@ -77,10 +77,11 @@ written by hand. [laws.lyr](laws.lyr) makes them from what the cases say.
 | [Programs](../tests/next/rules/groups.txt) of the transcripts below tests/next/rules | `// R101: ...` in the first line of the file | Those of the command: `exec`, `exec --native`, `check`, `check --dependent` or `fmt`. A refusal shows the stage of its first error code |
 | [laws.txt](../tests/corpus/laws.txt) | The rule itself | The literal adapter, whose log must pass exactly these rules |
 
-A pending claim shows nothing. Neither does a verdict such as `limit`,
-`pending` or `unsupported`. In a transcript such a verdict is an error, since a
-program that lyr cannot judge has no place there. If several cases show the same side, the table
-names the one that the later stages ran.
+`exec --native` counts as the generator, also for a unit that `lyr` compiles straight
+[through Coda](../lyren/build/next.md#native-programs). A pending claim shows nothing.
+Neither does a verdict such as `limit`, `pending` or `unsupported`. In a transcript such
+a verdict is an error, since a program that lyr cannot judge has no place there. If
+several cases show the same side, the table names the one that the later stages ran.
 
 The group filter runs before the next checker in every replay, but only the
 listing of the inference suite prints its verdict, so only a row of that
