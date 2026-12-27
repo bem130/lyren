@@ -3,6 +3,7 @@
 // wrong. This variant needs none of the other files.
 let env.core.bool.(false, true)
 let env.core.num.(u32)
+let env.s0.io.(write)
 let env.s0.mem.(bytes, get, size)
 let env.package.dependent.arena
 let env.package.dependent.arena.(at_pos, first, load32, node, second, store32, third)
@@ -10,6 +11,11 @@ let env.package.dependent.terms.(globals)
 let env.package.dependent.tests.mutations.(copy_specimen)
 
 let {super} copy_case : bytes -> u32 -> u32 :=
+  | b id -> match id < 168 with
+    | false -> copy_specimen b (source_case id) 0 0
+    | true  -> normal_case b id
+
+let normal_case : bytes -> u32 -> u32 :=
   | b id -> (
     let (program, _, _) := case_of id;
     let (inputs, body)  := program_of program;
@@ -18,6 +24,22 @@ let {super} copy_case : bytes -> u32 -> u32 :=
     let start := copy_specimen b beginning own 0;
     copy_specimen b body (copy_specimen b inputs start 0) 0
   )
+
+// The first four rows keep their source counts. Multiplication by
+// zero loses a use and distribution copies one. A signature can
+// supply the usage, and a symbolic count must keep its exact key.
+let source_case : u32 -> bytes :=
+  | 169 -> "let main := | (x @ 1 y : nat) -> x * (y + 1)"
+  | 170 -> "let main : forall (x @ 1 : nat) -> nat := | x -> x * 0"
+  | 171 ->
+    "let main := | (q : usage) (f : forall (v @ q : nat) -> nat) (x @ q : nat) -> f x"
+  | 174 -> source_case 170
+  | 175 -> "let main := | (x @ 0 : nat) -> 0"
+  | 176 -> source_case 171
+  | 182 -> "let main := | (x @ 1 : 0 <= 1) -> 0"
+  | 183 -> "let main : forall {x @ 1 : nat} -> nat -> nat := | y -> x * 0"
+  | 184 -> source_case 183
+  | _   -> "let main := | (x @ 1 : nat) -> x * 0"
 
 // Two sums, one of them with a path in two programs. Such a path leads to a record that is
 // older than one of its parts. Then the kernel reads each term, and else only those that
@@ -35,7 +57,8 @@ let sums : bytes :=
 let joining : bytes :=
   "let move := | (a b : type 0) (p : type 0 -> type 0) (h : a = b) (x : p a) : p b -> elim (| (t : type 0) (r : a = t) -> p t) x h let join := | (a : type 0) (x y w : a) (h : x = y) (k : y = w) : x = w -> elim (| (t : a) (r : y = t) -> x = t) h k "
 
-let beginning : bytes := "let main := | (q : usage) (z @ 0 : nat) "
+let beginning : bytes :=
+  "let main := | (q : usage) (z : forall (v @ 0 : nat) -> nat) "
 
 let program_of : u32 -> (bytes, bytes) :=
   | program -> match program with
@@ -219,6 +242,11 @@ let case_at : bytes -> u32 -> (u32, u32, u32) :=
   )
 
 let {super} tamper : bytes -> u32 -> u32 -> u32 :=
+  | b id entry -> match id < 168 with
+    | false -> damage_source b id (first b entry)
+    | true  -> damage_normal b id entry
+
+let damage_normal : bytes -> u32 -> u32 -> u32 :=
   | b id entry -> (
     let (_, place, usage) := case_of id;
     let value := first b entry;
@@ -239,8 +267,8 @@ let {super} tamper : bytes -> u32 -> u32 -> u32 :=
       | 71 -> (
         let _ := widen b (input_at b value 2) usage;
         let _ := widen b (input_at b claim 2) usage;
-        let _ := limit b (input_at b value 3) (first b z |> second b);
-        limit b (input_at b claim 3) (first b z |> second b)
+        let _ := limit b (input_at b value 3) given;
+        limit b (input_at b claim 3) given
       )
       // The place s, the parameter of the sum in the type of the first component.
       | 67 -> (
@@ -254,10 +282,44 @@ let {super} tamper : bytes -> u32 -> u32 -> u32 :=
       )
   )
 
-// The usage of z is a numeral, which is older than any input behind it.
+// Keep the value and its type. Change the count in the original
+// local entry or the usage on its key after the first check.
+let damage_source : bytes -> u32 -> u32 -> u32 :=
+  | b id value -> (
+    let input := match id with
+      | 171 -> input_at b value 2
+      | 176 -> input_at b value 2
+      | _   -> value;
+    let key   := first b input;
+    let local := source_local b key (key + 20) (load32 b 20);
+    match id with
+      | _ when local = 0 -> write 256
+      | _ when id < 172  -> 0
+      | 173              -> store32 b (local + 16) 2
+      | 175              -> store32 b (local + 16) 1
+      | 176              -> store32 b (local + 16) 1
+      | 177              -> store32 b (second b key + 8) 0
+      | 178              -> store32 b (key   + 12) 0
+      | 179              -> store32 b (local + 16) 4294967295
+      | 180              -> store32 b (local + 8)  4294967295
+      | 181              -> store32 b (key   + 12) 4294967295
+      | 182              -> 0
+      | 183              -> 0
+      | _                -> store32 b (local + 16) 0
+  )
+
+let source_local : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b key at end -> match at < end with
+    | false -> 0
+    | true  -> match arena.tag_of b at with
+      | 19 when first b at = key -> at
+      | _                        -> source_local b key (at + 20) end
+
+// Borrow an older numeral from the domain of z. Changing the usage
+// of a clause input itself would also change a source obligation.
 let usage_of : bytes -> u32 -> u32 -> u32 :=
   | b z usage -> (
-    let numeral := first b z |> second b;
+    let numeral := second b z |> first b |> second b;
     let _       := store32 b (numeral + 8) usage;
     numeral
   )

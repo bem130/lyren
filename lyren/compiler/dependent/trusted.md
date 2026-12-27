@@ -110,6 +110,7 @@ kernel_glue.lyr and glue.lyr, so a unit without `ua` rests on neither.
 | `derive_bound`, `derive_joint`, `derive_scaled` | Does an order follow from the proof that it names, and are the parts of a proof proofs? |
 | `derive_refuted` | Can no number satisfy the order, and is the motive about its proof? |
 | `derive_recursion` | Has an induction over nat a motive, two methods and a number of the right types? |
+| `verify_demand` | Does each marked local record exactly the demand required by its binder, except for proofs of orders? |
 | `verify_usage` and the rules below it | Does a body use an erased input nowhere, and one with `@ 1` or `@ q` at most once and at that usage, as far as the [normal form](../../.x/spec/12-kernel.md#usage-in-a-normal-form) shows it? |
 | `verify_sum`, `derive_induction` | Is the sum well formed without a usage at a parameter, and has an induction one motive for each sum and one method for each constructor? |
 
@@ -137,6 +138,22 @@ checks the final reduction by conversion, including a call whose
 result the caller discards. [Suite 20](../../../tests/compiler/evidence/mutations.md)
 changes individual arguments, the saved head and the result.
 
+## Source demand
+
+[uses.lyr](uses.lyr) marks byte two of the local entry (19) when the
+clause input has a usage. Its fields already hold the key, domain
+and accumulated demand. [Preparation](kernel.lyr) visits the entry
+even when the normal body no longer mentions the input. It checks
+the references on both the entry and its key before reading the usage.
+[The kernel](kernel_uses.lyr) then checks the count independently of
+`terms.honoured`. This costs no extra records or kernel rounds.
+
+With just the call to `terms.honoured` replaced by `true`, the kernel
+still refuses an input `x @ 1` in `0`, `x + x` or `x * 0 + x * 0`, and
+an input `x @ 0` in `x * 0`. The
+[mutation rows](../../../tests/compiler/evidence/usages.md#source-counts)
+also check a signature and a symbolic multiplier.
+
 ## What the kernel cannot see
 
 A fault in one of these points checks another statement than the written one, or accepts
@@ -145,11 +162,11 @@ a unit that should fail.
 - **Reading.** If the parser takes a number or a name for another one, the records state
   something else, and that is checked. The same holds for what the source leaves out:
   levels, implicit arguments and the arm of an overload.
-- **Usage.** The kernel finds a use in a body where the
-  [normal form](../../.x/spec/12-kernel.md#usage-in-a-normal-form) still has it. That an
-  `@ 1` input is used at all, or not twice in a sum, a projection or a value that moves
-  along a path, is the word of the elaborator, with the count in [uses.lyr](uses.lyr).
-  The same holds for each use that computing drops, as in `x * 0`.
+- **Usage.** The [count](#source-demand) and the set of marked locals
+  come from the elaborator. The kernel cannot reconstruct an omitted
+  use or a wrong multiplier from the source. Its separate
+  [normal form check](../../.x/spec/12-kernel.md#usage-in-a-normal-form)
+  can miss a use lost in `x * 0` or combined with another in `x + x`.
 - **Completeness.** The kernel checks the declarations and calls that it finds among the
   records. `read_unit`, `check_unit` and [`reduce_call`](calls.lyr) have to hand
   over all of them. A delayed call records the prefix arguments and one final

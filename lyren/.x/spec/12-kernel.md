@@ -560,11 +560,14 @@ induction over both numbers and no rule.
 
 ## Usage in a normal form
 
-The checker counts the uses of an input in the
-[source](04-typed-clauses.md#usage-annotations). The kernel has the normal form alone,
-where a use can be gone: `(3, x).0` is `3` and `x * 0` is `0`. So it asks for less. This
-is the stage contract of the [dependent checker](../../compiler/dependent/README.md) for
-the body t of each clause, also of one that a call has used up:
+For each [restricted clause input](04-typed-clauses.md#usage-annotations),
+including those supplied by a signature, the kernel checks the recorded
+source count. It requires zero for `@ 0`, one for `@ 1` and the same parameter
+for `@ q`. Proofs of orders have no value to consume. The
+[elaborator](../../compiler/dependent/trusted.md#source-demand) records inputs and counts uses.
+
+The kernel also checks the normal body t of each clause, even one used up by
+a call. Since `(3, x).0` is `3` and `x * 0` is `0`, these bounds allow lost uses.
 
 ```text
 x @ 0    t has no use of x
@@ -589,8 +592,9 @@ x @ q    t has at most one use of x, at multiplier q
   sum. For `@ 1` and `@ q` a projection and all that a path moves are therefore no use,
   except for the ends and types that say how something moves. A sum has the uses of the
   part that has most.
-- **What stays open.** `x + x` is `2 * x` with a single x. So `| (x @ 1 : nat) -> x + x`
-  and `| (x @ 1 : nat) -> 3` are wrong by the count of the checker alone (E49).
+- **Source counts.** `x + x` is `2 * x` with a single x. For `x @ 1`, the checker
+  rejects `x + x` and `3` with E49. Counts of two and zero also fail the kernel's
+  demand check. The normal body alone cannot establish either error.
 
 ## Opaque definitions
 

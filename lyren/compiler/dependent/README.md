@@ -544,8 +544,9 @@ let shared :=
   diagnostics show only written usages.
 
 Other unannotated inputs stay unrestricted. [Specialization](specialize.md)
-omits written zero inputs of `main`. The kernel repeats the check
-[as far as a normal form shows it](../../.x/spec/12-kernel.md#usage-in-a-normal-form).
+omits written zero inputs of `main`. The kernel checks
+[recorded demand](../../../tests/compiler/evidence/usages.md#source-counts)
+separately from [normal bodies](../../.x/spec/12-kernel.md#usage-in-a-normal-form).
 The checker does not infer linear or shared usage or check runtime resources. See the
 [acceptance replay](../../../tests/compiler/evidence/README.md#usage-annotations).
 

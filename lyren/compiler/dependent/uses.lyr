@@ -1,10 +1,9 @@
-// How often a clause uses its inputs. The checker compares the count with the usage
-// that an input states, and an input without uses gets an inferred zero. The kernel has
-// a rule of its own for normal forms in kernel_uses.lyr, which finds a part of the
-// faults here.
+// How often a clause uses its inputs. An unused unannotated input gets
+// an inferred zero. The kernel checks restricted counts against
+// their keys and has its own rule for normal forms in kernel_uses.lyr.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
-let env.s0.mem.(bytes)
+let env.s0.mem.(bytes, put)
 let env.package.dependent.arena
 let env.package.dependent.arena.(first, load32, second, store32, tag_of, third)
 let env.package.dependent.higher.(is_higher)
@@ -120,6 +119,12 @@ let {super} met : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
       | _ when kernel_uses.chooses b env (first b local) body ->
         store32 b (local + 16) 2
       | _                                                     -> 0;
+    // Keep the restricted source local (19) for a separate kernel check.
+    // Its third field holds the count before computation discarded uses.
+    let _ := match usage with
+      | 0                -> 0
+      | _ when local = 0 -> 0
+      | _                -> put (b, local + 2, 1);
     terms.honoured b usage local
   )
 
