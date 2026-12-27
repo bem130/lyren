@@ -1,0 +1,71 @@
+$ exec primes.lyr
+F4 = 65537 may be a prime
+F5 = 4294967297 is none
+F5 = 641 * 6700417 + 0
+value ()
+[0]
+$ exec --native primes.lyr
+F4 = 65537 may be a prime
+F5 = 4294967297 is none
+F5 = 641 * 6700417 + 0
+value ()
+[0]
+$ exec cases.lyr
+ok adds and subtracts with either sign
+ok multiplies
+ok rounds a quotient down or toward zero
+ok corrects a digit of a quotient that is too large at first
+ok reads and writes each base
+ok names the first byte that is no digit
+ok moves the bits and rounds down
+ok orders by sign and size
+8 passed
+[0]
+$ exec --native cases.lyr
+ok adds and subtracts with either sign
+ok multiplies
+ok rounds a quotient down or toward zero
+ok corrects a digit of a quotient that is too large at first
+ok reads and writes each base
+ok names the first byte that is no digit
+ok moves the bits and rounds down
+ok orders by sign and size
+8 passed
+[0]
+$ exec numbers.lyr
+ok raises to a power
+ok raises to a power and divides
+ok finds the greatest common divisor
+ok finds the whole part of a square root
+ok gives the number of 64 bits that is there
+ok rounds to the nearest f64 and a tie to the even one
+ok keeps 0 without a sign
+7 passed
+[0]
+$ exec --native numbers.lyr
+ok raises to a power
+ok raises to a power and divides
+ok finds the greatest common divisor
+ok finds the whole part of a square root
+ok gives the number of 64 bits that is there
+ok rounds to the nearest f64 and a tie to the even one
+ok keeps 0 without a sign
+7 passed
+[0]
+$ exec --native many.lyr
+plus 2324729273
+less 3379548744
+times 412080459
+over 2159287388
+cut 754095001
+gcd 418306729
+root 3491276081
+decimal 2670395039
+power_in 160613902
+value ()
+[0]
+$ check bare.lyr
+bare.lyr:5:32  error[N30] Expected ref big, found a number
+  |   | () -> big.of 1 |> big.plus 2 |> big.shown
+  |                                ^
+[1]

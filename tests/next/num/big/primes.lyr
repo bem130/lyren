@@ -1,0 +1,40 @@
+// The number of Fermat after 65537 is no prime, although nobody saw it for 90 years. A
+// prime p gives 1 for 3 to the power p - 1, divided by p.
+let env.std.num.big
+let env.std.num.big.(big)
+
+let main :=
+  | () -> (
+    log "F4 = ${told (above_power 16)}";
+    log "F5 = ${told (above_power 32)}";
+    let factor := big.of 641;
+    let split  := above_power 32 |> big.over factor;
+    log "F5 = 641 * ${big.shown split.whole} + ${big.shown split.rest}"
+  )
+
+// 2^n + 1.
+let above_power : u32 -> big / alloc, fail oom :=
+  | n -> (
+    let one := big.of 1;
+    one
+      |> big.doubled n
+      |> big.plus one
+  )
+
+let told : ref big -> string / alloc, fail oom, fail zero_divisor :=
+  | p -> match passes p with
+    | true  -> "${big.shown p} may be a prime"
+    | false -> "${big.shown p} is none"
+
+let passes : ref big -> bool / alloc, fail oom, fail zero_divisor :=
+  | p -> (
+    let one   := big.of 1;
+    let three := big.of 3;
+    match three |> big.power_in p (p |> big.less one) with
+      | some rest -> is_one (big.to_i64 rest)
+      | none      -> false
+  )
+
+let is_one : option i64 -> bool :=
+  | (some 1) -> true
+  | _        -> false

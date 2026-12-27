@@ -45,6 +45,7 @@ value "4/9"
 - The cause is `by_zero` or `out_of_range`. A step is out of range only if its
   answer does not fit. What lies between has 128 bits, so
   `9223372036854775807/2` plus itself is `9223372036854775807`.
+- Whole numbers of more than 64 bits are a [`big`](big.md), and no ratio has one yet.
 - Denominators grow quickly. The sum of `1/n` for the `n` up to 46 fits, and the one
   up to 47 does not. A long sum of measured numbers wants an `f64`.
 - The functions take loans, so a ratio serves for several steps.

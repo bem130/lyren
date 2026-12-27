@@ -1,0 +1,127 @@
+// Each operation on pairs of numbers that a linear congruential generator gives, with
+// up to 127 digits of 64 bits. A line holds the CRC-32 of a text with all answers, one
+// on each line and most in hexadecimal digits. Python gave the same numbers.
+let env.std.checksum.crc32
+let env.std.num
+let env.std.num.big
+let env.std.num.big.(big)
+let env.std.text.builder
+let env.std.text.builder.(builder)
+
+let room := arena 40000000
+
+let main :=
+  | () -> (
+    log "plus ${tally 1 500 plus}";
+    log "less ${tally 2 500 less}";
+    log "times ${tally 3 500 times}";
+    log "over ${tally 4 500 over}";
+    log "cut ${tally 5 500 cut}";
+    log "gcd ${tally 6 100 common}";
+    log "root ${tally 7 100 root}";
+    log "decimal ${tally 8 100 decimal}";
+    log "power_in ${tally 9 20 power_in}"
+  )
+
+let tally :
+  u64 -> u32 -> (ref big -> ref big -> string / (alloc, fail oom)) ->
+    u32 / alloc, fail oom :=
+  | seed n f -> (
+    let page := mut (builder.empty_in room);
+    answers n (seed * 0x9e3779b97f4a7c15) f page;
+    crc32.of (str.bytes (builder.view page))
+  )
+
+let answers :
+  u32 -> u64 -> (ref big -> ref big -> string / (alloc, fail oom)) -> mut {r} builder ->
+    () / alloc, fail oom, state r :=
+  | 0 _ _ _ -> ()
+  | n seed f page -> (
+    let (x, seed) := drawn seed;
+    let (y, seed) := drawn seed;
+    let text := f x y;
+    builder.add (string.view text) page;
+    builder.add "\n" page;
+    answers (n - 1) seed f page
+  )
+
+let next : u64 -> u64 :=
+  | x -> x * 6364136223846793005 + 1442695040888963407
+
+// The low bits of a state repeat soon, so its high half counts.
+let high : u64 -> u64 :=
+  | x -> x >> 32
+
+// One number in four is short. Of the digits one in four is all zeros or ones.
+let drawn : u64 -> (big, u64) / alloc, fail oom :=
+  | seed -> (
+    let kind := high seed;
+    let size := match kind & 3 with
+      | 0 -> u32 (kind >> 2 & 3)
+      | _ -> u32 (kind >> 2 & 127);
+    let (made, after) := digits size (next seed) (big.of 0);
+    match kind >> 16 & 1 with
+      | 0 -> (made, after)
+      | _ -> (big.negated made, after)
+  )
+
+let digits : u32 -> u64 -> big -> (big, u64) / alloc, fail oom :=
+  | 0 seed made -> (made, seed)
+  | n seed made -> (
+    let up   := made |> big.doubled 64;
+    let more := up |> big.plus (big.of_u64 (digit seed));
+    digits (n - 1) (next (next seed)) more
+  )
+
+let digit : u64 -> u64 :=
+  | x -> match high x & 7 with
+    | 0 -> 0
+    | 1 -> 0xffffffffffffffff
+    | _ -> (x & 0xffffffff00000000) + high (next x)
+
+let hex : ref big -> string / alloc, fail oom :=
+  | x -> big.shown_in num.hexadecimal x
+
+let plus : ref big -> ref big -> string / alloc, fail oom :=
+  | x y -> hex (x |> big.plus y)
+
+let less : ref big -> ref big -> string / alloc, fail oom :=
+  | x y -> hex (x |> big.less y)
+
+let times : ref big -> ref big -> string / alloc, fail oom :=
+  | x y -> hex (x |> big.times y)
+
+let over : ref big -> ref big -> string / alloc, fail oom :=
+  | x y -> both (with (attempt zero_divisor) (x |> big.over y))
+
+let cut : ref big -> ref big -> string / alloc, fail oom :=
+  | x y -> both (with (attempt zero_divisor) (x |> big.cut y))
+
+let both : result big.division zero_divisor -> string / alloc, fail oom :=
+  | (ok made) -> "${hex made.whole} ${hex made.rest}"
+  | (err _)   -> "none"
+
+let common : ref big -> ref big -> string / alloc, fail oom :=
+  | x y -> hex (x |> big.gcd y)
+
+let root : ref big -> ref big -> string / alloc, fail oom :=
+  | x _ -> match big.root x with
+    | some r -> hex r
+    | none   -> "none"
+
+// The text and the number that it gives again.
+let decimal : ref big -> ref big -> string / alloc, fail oom :=
+  | x _ -> (
+    let text := big.shown x;
+    match big.parse (string.view text) with
+      | ok back -> "${text} ${hex back}"
+      | err _   -> text
+  )
+
+let power_in : ref big -> ref big -> string / alloc, fail oom :=
+  | x y -> (
+    let count := big.of_u64 (big.width x + 65537 |> u64);
+    match with (attempt zero_divisor) (x |> big.power_in y count) with
+      | ok (some rest) -> hex rest
+      | _              -> "none"
+  )

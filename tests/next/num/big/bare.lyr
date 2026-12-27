@@ -1,0 +1,5 @@
+// A number of 64 bits does not become a big one by itself.
+let env.std.num.big
+
+let main :=
+  | () -> big.of 1 |> big.plus 2 |> big.shown

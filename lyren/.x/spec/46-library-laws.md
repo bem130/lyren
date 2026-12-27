@@ -360,6 +360,26 @@ Two programs compare it with what Node writes, for
 [chosen numbers](../../../tests/next/floats/shown.lyr) and for
 [150,000 others](../../../tests/next/floats/shown_many.lyr).
 
+## Whole numbers of any length
+
+In `env.std.num.big` x, y, z and m are numbers, n is a `u32` and b a base. The operators
+are those of the whole numbers, and `=` means the same sign and the same digits.
+
+```text
+x |> plus y = x + y            x |> less y = x - y            x |> times y = x * y
+x = whole * y + rest, for both x |> over y and x |> cut y with y <> 0
+over: rest = 0, or rest has the sign of y and |rest| < |y|
+cut:  rest = 0, or rest has the sign of x and |rest| < |y|
+x |> power_in m k = some ((x |> power n |> over m).rest), for the k that is n
+r = root x means r * r <= x < (r + 1) * (r + 1), for x >= 0
+x |> gcd y divides both, and each number that divides both divides it
+x |> halved n = (x |> over (of 1 |> doubled n)).whole
+parse_in b (shown_in b x) = ok x
+```
+
+[many.lyr](../../../tests/next/num/big/many.lyr) compares 2,820 answers with those of
+Python. None of the laws has a proof yet.
+
 ## Sums and texts of data
 
 `env.std.checksum.crc32` and `env.std.checksum.adler32` have the same names. x and y are
