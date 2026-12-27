@@ -48,7 +48,7 @@ let elaborate_binding_limit     := 512
 
 let elaborate_snapshot_limit    := 4096
 
-let elaborate_type_limit        := 16384
+let elaborate_type_limit        := 32768
 
 let elaborate_step_limit        := 400000
 
@@ -234,11 +234,11 @@ let elaborate_scope_floor := 46328
 // last: the latest walk that saw it, and whether it names no vector, see vectors.lyr.
 let elaborate_type_base  := 153984
 
-let elaborate_walk_base  := 416128
+let elaborate_walk_base  := 678272
 
-let elaborate_plain_base := 432512
+let elaborate_plain_base := 711040
 
-let elaborate_arena_size := 448900
+let elaborate_arena_size := 743812
 
 // The greatest word, which no element of an array has as its index.
 let most_word := 4294967295

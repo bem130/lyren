@@ -1,0 +1,98 @@
+// A map, a deque and a heap own what a vector has in it: a map under each key, vectors
+// with two ends, and pairs of a number and a vector with the least number first.
+let env.std.cmp.(by, words)
+let env.std.deque
+let env.std.deque.(deque)
+let env.std.hash
+let env.std.hash_map
+let env.std.hash_map.(hash_map)
+let env.std.heap
+let env.std.heap.(heap)
+let env.std.vector
+
+let r := arena 10000
+
+let main :=
+  | () -> (
+    maps ();
+    deques ();
+    heaps ()
+  )
+
+// Count which number follows which.
+let maps : () -> () / log, alloc, fail oom, state, diverge :=
+  | () -> (
+    let pairs : hash_map u32 (hash_map u32 u32) := mut (hash_map.empty_in r);
+    follows 1 2 pairs;
+    follows 1 3 pairs;
+    follows 4 2 pairs;
+    follows 1 2 pairs;
+    let after := match hash_map.get number_of same 1 pairs with
+      | some seconds -> hash_map.look told "" seconds
+      | none         -> " nothing";
+    log "${hash_map.size pairs} before, behind 1${after}"
+  )
+
+let follows :
+  u32 -> u32 -> mut (hash_map u32 (hash_map u32 u32)) ->
+    () / alloc, fail oom, state, diverge :=
+  | before after pairs ->
+    hash_map.update number_of same (seen after) (hash_map.empty_in r) before pairs
+
+let seen : u32 -> mut (hash_map u32 u32) -> () / alloc, fail oom, state, diverge :=
+  | number counts -> hash_map.update number_of same one_more 0 number counts
+
+let one_more : mut u32 -> () / state :=
+  | n -> (
+    n := n + 1;
+  )
+
+let told : string -> ref u32 -> ref u32 -> string :=
+  | line number count -> "${line} ${number}:${count}"
+
+let number_of : ref u32 -> u64 :=
+  | n -> hash.mix (u64 n)
+
+let same : ref u32 -> ref u32 -> bool :=
+  | x y -> decide_bool (u32 x = u32 y)
+
+let deques : () -> () / log, alloc, fail oom, state, diverge :=
+  | () -> (
+    let turns : deque (vector u32) := mut (deque.empty_in r);
+    deque.push_back  (from 1 2) turns;
+    deque.push_back  (from 5 3) turns;
+    deque.push_front (from 9 1) turns;
+    let front := size (deque.pop_front turns);
+    let back  := size (deque.pop_back  turns);
+    log "front ${front}, back ${back}, left ${deque.size turns}"
+  )
+
+let heaps : () -> () / log, alloc, fail oom, state, diverge :=
+  | () -> (
+    let jobs : heap (u32, vector u32) := mut (heap.empty_in r);
+    heap.push first (3, from 1 4) jobs;
+    heap.push first (1, from 1 2) jobs;
+    heap.push first (2, from 1 6) jobs;
+    log (drained "jobs" jobs)
+  )
+
+let drained : string -> mut (heap (u32, vector u32)) -> string / state, diverge :=
+  | line jobs -> match heap.pop first jobs with
+    | some (n, steps) -> drained "${line} ${n}:${vector.len steps}" jobs
+    | none            -> line
+
+let first := words |> by number
+
+let number : ref (u32, vector u32) -> u32 :=
+  | (n, _) -> n
+
+let from : u32 -> u32 -> vector u32 / alloc, fail oom, state, diverge :=
+  | n count -> (
+    let xs := mut (vector.empty_in r ());
+    vector.grow count (| (i : u32) -> n + i) xs;
+    xs
+  )
+
+let size : option (vector u32) -> u32 :=
+  | some xs -> vector.len xs
+  | none    -> 0

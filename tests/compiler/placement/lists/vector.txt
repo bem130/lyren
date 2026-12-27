@@ -17,6 +17,10 @@ vector_given passed
 vector_guessed unsupported instance at xs
 vector_index passed
 vector_index_once passed in parts
+vector_inner passed in parts
+vector_inner_failure passed
+vector_inner_letters passed in parts
+vector_inner_parts passed in parts
 vector_kept passed
 vector_letters passed
 vector_loop passed

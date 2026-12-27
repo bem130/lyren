@@ -1,0 +1,31 @@
+r+[1]
+r+[1]
+r+[1]
+r+[2]
+r-[1]
+r+[4]
+r-[2]
+r+[2]
+r-[1]
+log changed
+r+[2]
+r-[1]
+r+[4]
+r-[2]
+log written
+r+[1]
+r+[2]
+r-[1]
+r-[4]
+log swapped
+log replaced
+r+[1]
+log popped
+r-[1]
+log ends
+r-[2]
+r-[4]
+r-[2]
+heap 0
+success
+value ((10, 27, 8, 9), 20, 2, 1, 1, 4)

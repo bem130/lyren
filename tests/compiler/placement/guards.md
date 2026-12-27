@@ -15,6 +15,7 @@ the list of all value programs.
 | guard_groups | Guards that call functions which call each other, from outside and from within. | `value ((10, 11, 12, 11), (true, false, true, false), (3, 5))` |
 | guard_group_logs | A guard reaches a log through such functions. | unsupported expression at the guard |
 | guard_own_logs | A guard calls the function that it stands in, which logs. | unsupported expression at the guard |
+| arena_guarded | Guards tell the arms apart where the first two inputs are providers, and each arm takes a box from another one. | `r+4`, `q+6`, `value (4, 6)` |
 
 The checker rejects the last two for `effect` and accepts the others. The evaluator
 gives the same values, but for guard_order it reaches its limit on events in the 100,000

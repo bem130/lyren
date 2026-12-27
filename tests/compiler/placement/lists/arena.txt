@@ -1,4 +1,5 @@
 arena_computed unsupported expression at arena
+arena_guarded passed
 arena_handler passed
 arena_hex passed
 arena_hex_local passed

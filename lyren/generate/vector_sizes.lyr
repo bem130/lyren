@@ -237,6 +237,7 @@ let emit_kind :=
       emit_byte g 32
     )
     | _ when element = type_string -> emit_text g " 4 "
+    | _ when is_vector element     -> emit_text g " 5 "
     | _                            -> emit_text g " 1 "
 
 // The call that ends an element of one word.
@@ -246,4 +247,5 @@ let emit_end_of :=
     | _ when has_block g element   -> emit_text g "end_row m "
     | _ when in_block element      -> emit_text g "text_drop m "
     | _ when element = type_string -> emit_text g "text_drop m "
+    | _ when is_vector element     -> emit_text g "vector_drop m "
     | _                            -> emit_text g "slot_drop m "

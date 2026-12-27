@@ -107,6 +107,7 @@ let load_part :=
       | 13 -> parts = 1
       | 14 -> parts = 0
       | 15 -> 1 < parts
+      | 16 -> parts = 1
       | _  -> kind < 11;
     let means := match kind with
       | 7  -> 0
@@ -264,6 +265,13 @@ let told_type :=
           | _ when generation_failed g -> (0, after)
           | _ when box_contents held   -> (box_type g held at, after)
           | _                          -> (lacking g lacking_instance at, after)
+      )
+      | 16 -> (
+        let (element, after) := told_type g b next at;
+        match true with
+          | _ when generation_failed g     -> (0, after)
+          | _ when vector_contents element -> (vector_type g element at, after)
+          | _                              -> (lacking g lacking_instance at, after)
       )
       | 6  -> (
         let (value, middle) := told_type g b next at;
@@ -497,3 +505,40 @@ let letters_told :=
     | _ -> match letters_told g b (first_child b node) with
       | true  -> letters_told g b (next_sibling b node)
       | false -> false
+
+// Whether a type is the exclusive loan of an owner against mut a, whose letter it tells
+// as a place does.
+let lends_letter :=
+  | (g b : bytes) (written ty : u32) : bool -> (
+    let inner := match is_loan ty with
+      | true  -> changed_inner g b written
+      | false -> 0;
+    match true with
+      | _ when inner = 0 -> false
+      | _ when opposite (is_exclusive ty) -> false
+      | _                                 -> free_letter g b inner
+  )
+
+// What mut lends in a written type, or zero for any other one.
+let changed_inner :=
+  | (g b : bytes) (written : u32) : u32 -> match node_kind b written = tree_apply with
+    | false -> 0
+    | true  -> (
+      let head := first_child b written;
+      match prelude_code b head = word_mut with
+        | true  -> unwrapped b (lent_node b head (next_sibling b head))
+        | false -> 0
+    )
+
+// A place against mut a, which tells what a stands for before any argument names a place,
+// as where a function from mut u32 comes first.
+let match_place :=
+  | (g b : bytes) (row written ty at : u32) : bool -> (
+    let inner := changed_inner g b written;
+    let owner := match is_storage ty with
+      | true  -> owned_in ty
+      | false -> lent_inside ty;
+    match inner with
+      | 0 -> false
+      | _ -> match_known g b row inner owner at
+  )

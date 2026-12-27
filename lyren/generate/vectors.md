@@ -91,7 +91,9 @@ value (2, 2, 7, 11)
   be a field here, and in a write and an exchange.
   [lent_elements.lyr](lent_elements.lyr) does it.
   A box or a sum in a slot goes to an input that no write fills anew as the word of its
-  slot, which stays with the element, see `names_slot_inside`.
+  slot, which stays with the element, see `names_slot_inside`. A vector goes there as
+  its word in the same way, so `vector.push e xs[i]` changes the block that the buffer of
+  `xs` leads to and writes nothing into that buffer.
 - **Arrays of an element.** `v[i].ys` for an array `ys` names a word in the block of the
   element, which has the block of that array. So `f v[i].ys` lends that block, and
   `v[i].ys := e;`, `mem.swap` and `mem.replace` change the word, all as for the field of
@@ -114,11 +116,12 @@ value (2, 2, 7, 11)
   Nothing drops.
 - **Elements.** A number, a bool, a text, an option, a result, a tuple, a record or a
   sum that copies takes the words that it has as a value, 14 at most. An owned sum and a
-  box take the word of their slot and a cell that of its record. A tuple, a record, an
-  option or a result with [owners](holders.md) takes the word of a block that has its
-  words behind the number of its type, as in a [sum](sums.md). A pop and a refused push
-  read the words again and end the block. The vector drops its elements, the last one
-  first, then its buffer.
+  box take the word of their slot, a cell that of its record and a vector that of its
+  block. A tuple, a record, an option or a result with [owners](holders.md) takes the
+  word of a block that has its words behind the number of its type, as in a
+  [sum](sums.md). A pop and a refused push read the words again and end the block. The
+  vector drops its elements, the last one first, then its buffer. One whose elements are
+  vectors ends each of them like this, which goes as deep as the type does.
 - **Rows of texts.** One with 8 words at most whose only owners are texts needs no block.
   It lies in the buffer with its own words, so a read saves the way to a block. A write
   ends the texts of the words that it replaces. An option counts, but not a result, whose
@@ -139,7 +142,10 @@ value (2, 2, 7, 11)
   changes, or whether an element outlives its arena.
 - **Generic functions.** The argument for `vector a`, `ref (vector a)` or
   `mut (vector a)` tells what `a` is, as one for `box a` does, and each `a` has its own
-  [instance](lowering.md).
+  [instance](lowering.md). A vector may stand for an `a`, and so may the loan of one, as
+  in `option (ref a)`. If its elements are not told yet, as in
+  `add (vector.empty_in r ()) rows`, another argument, the result or the inputs of a
+  function beside it tell them, see `bind_letter` in [instances.lyr](instances.lyr).
 
 ## Runtime
 
@@ -147,13 +153,23 @@ A vector is a block of five words beside the [arrays](arrays.md#runtime): the bl
 its buffer or 0, its length, its capacity, its provider, and what an element owns, which
 is 256 times its words and the bits of its texts for a row of texts. The
 elements lie one after another in the buffer, [as in an
-array](arrays.md#elements-of-less-than-a-word). A machine of a test has
-64 KiB for all blocks, that of a user [158 MB](program.md) for the blocks and the built texts. Without
-room a test ends with `fault: array space full` and a program with
-`Not completed: the array space is full`. A block takes a power of two of words and its
-header, and the old and the new buffer live together for a moment. So a vector of words
-grows to 4,096 elements in a test and to 16,777,216 for a user, who has room for two of
-these. Three words for each element let it grow to 4,194,304, and one byte to 67,108,864.
+array](arrays.md#elements-of-less-than-a-word).
+
+A block takes a power of two of words, so three of the eight words of a vector would stay
+unused. A program for a user keeps the first buffer there, if it has 12 bytes at most: up
+to three words, or twelve octets. Then a short vector needs one block instead of two, and
+its elements lie beside its length. The next buffer has room for 32 bytes and serves each
+capacity up to that, so a vector of words that grows to eight elements copies them once.
+`buffer_new`, `buffer_fits` and `buffer_drop` in [program.lyr](program.lyr) decide it. The
+capacity and the slots of the arena stay the same, and a test has a block for each buffer.
+
+A machine of a test has 64 KiB for all blocks, that of a user [158 MB](program.md) for
+the blocks and the built texts. Without room a test ends with `fault: array space full`
+and a program with `Not completed: the array space is full`. A block takes a power of
+two of words and its header, and the old and the new buffer live together for a moment.
+So a vector of words grows to 4,096 elements in a test and to 16,777,216 for a user, who
+has room for two of these. Three words for each element let it grow to 4,194,304, and
+one byte to 67,108,864.
 
 A test prints an event for each buffer: `r+[4]` for four slots that `r` granted,
 `r![8]` for eight that it refused and `r-[4]` for a buffer that went. The end of a
@@ -165,14 +181,15 @@ local provider is a fault while a vector that it serves lives, see
 - A view or a range of elements that own something, since no slice reads them. One of
   `string` and one of rows of texts work.
 - A range in the [pipeline of Coda](../coda/README.md) that starts from the solved unit.
-- An element that is a vector, an array, a loan or a function, and a vector in a
-  cell.
+- An element that is an array, a loan or a function, and a vector in a cell.
+- A write in an element of an element of an element, as `xs[i][j][k] := e;`, and a range
+  of an inner vector, as `xs[i][1..2]`. The checker reads neither.
 - What a pattern names behind `xs[i]` cannot move, since the vector keeps the element.
 - `mem.swap` and `mem.replace` of `xs[i]` where the element takes no storage though its
   value has words, as `fin 1`, and a function that gives a loan of `xs[i]` back.
 - `main` cannot give a vector.
-- A generic function takes no vector whose elements neither what comes before the call
-  nor an earlier argument told, as `count (vector.empty_in r ())`.
+- A generic function takes no vector whose elements nothing tells, as
+  `count (vector.empty_in r ())`.
 - What the checker does not read: `reserve`, `try_push`, `fixed`,
   `spare`, `write`, `put`, `finish` and `collect_in`.
 

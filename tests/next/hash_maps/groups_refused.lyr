@@ -1,0 +1,52 @@
+// A push that finds no storage leaves the map as it was, whether the group is new or
+// not. The rows of the map and its groups come from two arenas here.
+let env.std.hash
+let env.std.hash_map
+let env.std.hash_map.(hash_map)
+let env.std.vector
+
+let r := arena 1000
+
+let q := arena 60
+
+let main :=
+  | () -> (
+    let m : hash_map u32 (vector u32) := mut (hash_map.empty_in r);
+    log "refused at one key: ${pushed 0 false 0 m}";
+    log "keys ${hash_map.size m}, items ${items m}";
+    log "refused at many keys: ${pushed 0 true 0 m}";
+    log "keys ${hash_map.size m}, items ${items m}, sum ${sum m}"
+  )
+
+let pushed :
+  u32 -> bool -> u32 -> mut (hash_map u32 (vector u32)) ->
+    u32 / alloc, state, diverge :=
+  | n many lost m when n < 80 -> (
+    let done := with (attempt oom) (hash_map.push number same q (key_of many n) n m);
+    match done with
+      | ok _  -> pushed (n + 1) many lost m
+      | err _ -> pushed (n + 1) many (lost + 1) m
+  )
+  | _ _ lost _ -> lost
+
+let key_of : bool -> u32 -> u32 :=
+  | true n  -> rem n 40
+  | false n -> 7
+
+let items : ref (hash_map u32 (vector u32)) -> u32 / diverge :=
+  | m ->
+    hash_map.look (
+      | (n : u32) (_ : ref u32) (xs : ref (vector u32)) -> n + vector.len xs
+    ) 0 m
+
+let sum : ref (hash_map u32 (vector u32)) -> u32 / diverge :=
+  | m -> hash_map.look added 0 m
+
+let added : u32 -> ref u32 -> ref (vector u32) -> u32 / diverge :=
+  | n _ xs -> vector.look (| (n : u32) (x : ref u32) -> n + u32 x) n xs
+
+let number : ref u32 -> u64 :=
+  | n -> hash.mix (u64 n)
+
+let same : ref u32 -> ref u32 -> bool :=
+  | x y -> decide_bool (u32 x = u32 y)

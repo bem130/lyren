@@ -1,0 +1,37 @@
+r+[1]
+heap+5
+r+[1]
+r+[1]
+heap+6
+r+[2]
+r-[1]
+r+[2]
+r-[1]
+r+[1]
+r-[1]
+log a1 b2
+heap-6
+r-[1]
+log options
+r+[1]
+r+[1]
+r+[2]
+r-[1]
+r+[1]
+r-[1]
+log sums
+r+[1]
+r+[1]
+r+[2]
+r-[1]
+log ends
+r-[1]
+r-[2]
+r-[1]
+r-[2]
+heap-5
+r-[2]
+r-[2]
+heap 2
+success
+value ((2, 1), (7, 1), (1, 12))

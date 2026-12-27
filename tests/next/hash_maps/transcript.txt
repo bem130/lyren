@@ -142,3 +142,62 @@ literal_kept.lyr:13:42  error[N30] A loan of this place is still in use. Use it 
   |     hash_map.insert hash_of same "tea" 3 m;
   |                                          ^
 [1]
+$ exec groups.lyr
+came: Oslo = Mio Leo Kim; Rome = Ada; Bern = Eve;
+turned: Oslo = Kim Leo Mio; Rome = Ada; Bern = Eve;
+Rome had 1
+nobody lives in Lima
+after Rome: Oslo = Kim Leo Mio; Bern = Eve;
+crowds: Oslo = Kim Leo Mio;
+before: 3, now: Oslo =;
+again: Oslo = Leo;
+2290521222
+value ()
+[0]
+$ exec --native groups.lyr
+came: Oslo = Mio Leo Kim; Rome = Ada; Bern = Eve;
+turned: Oslo = Kim Leo Mio; Rome = Ada; Bern = Eve;
+Rome had 1
+nobody lives in Lima
+after Rome: Oslo = Kim Leo Mio; Bern = Eve;
+crowds: Oslo = Kim Leo Mio;
+before: 3, now: Oslo =;
+again: Oslo = Leo;
+2290521222
+value ()
+[0]
+$ exec groups_refused.lyr
+refused at one key: 64
+keys 1, items 16
+refused at many keys: 51
+keys 30, items 45, sum 548
+value ()
+[0]
+$ exec --native groups_refused.lyr
+refused at one key: 64
+keys 1, items 16
+refused at many keys: 51
+keys 30, items 45, sum 548
+value ()
+[0]
+$ exec --native group_laws.lyr
+0 of 248 laws are broken
+value ()
+[0]
+$ exec nested.lyr
+2 before, behind 1 2:2 3:1
+front 1, back 3, left 1
+jobs 1:2 2:6 3:4
+value ()
+[0]
+$ exec --native nested.lyr
+2 before, behind 1 2:2 3:1
+front 1, back 3, left 1
+jobs 1:2 2:6 3:4
+value ()
+[0]
+$ check groups_short.lyr
+groups_short.lyr:13:7  warning[N31] Not checked yet: unsupported region
+  |       hash_map.push number same q 1 2 m
+  |       ^
+[2]

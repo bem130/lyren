@@ -1,0 +1,18 @@
+// Guards tell the arms apart where the first input is a provider, which has no patterns.
+let r := arena 9
+
+let q := arena 9
+
+let made : provider -> provider -> u32 -> box u32 / alloc, fail oom :=
+  | p _ n when n < 5 -> with (alloc p) (box n)
+  | _ s n            -> with (alloc s) (box (n + 1))
+
+let one : box u32 -> u32 :=
+  | (box n) -> n
+
+let main :=
+  | () -> (
+    let low  := made r q 4;
+    let high := made r q 5;
+    (one low, one high)
+  )

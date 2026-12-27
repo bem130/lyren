@@ -125,12 +125,18 @@ let named_element :=
 let names_vector :=
   | (g b : bytes) (node : u32) : bool -> 0 < vector_named g b node
 
-// The type of the vector that a name or a path of fields stands for, or zero.
+// The type of the vector that a name or a path of fields stands for, or zero. One in an
+// element of another vector, as xs[i] or xs[i].ys, counts too.
 let vector_named :=
   | (g b : bytes) (node : u32) : u32 -> (
-    let ty := unplaced (path_type g b node);
-    match is_vector ty with
+    let ty   := unplaced (path_type g b node);
+    let held := match is_vector ty with
       | true  -> ty
+      | false -> match selects_element b (rooted b node) with
+        | true  -> element_named g b node
+        | false -> 0;
+    match is_vector held with
+      | true  -> held
       | false -> 0
   )
 
@@ -292,6 +298,7 @@ let lend_changing :=
       | _ when lies_in_place g b target -> true
       | _ when 0 < local                -> local_mutable g (local - 1)
       | _ when node_kind b (unwrapped b target) = tree_select -> true
+      | _ when node_kind b (unwrapped b target) = tree_index  -> true
       | _ when is_vector found -> true
       | _                      -> is_exclusive found;
     match true with

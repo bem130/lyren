@@ -98,18 +98,24 @@ let names_held_array :=
           | false -> false
     )
 
-// Whether an argument names a box or a sum in a slot that an element of a vector holds, as
-// v[i] or v[i].s, where the program may change the vector. The slot stays where it is, so
-// its word alone is an exclusive loan. An input that a write may fill anew has a place.
+// Whether an argument names a box, a sum in a slot or a vector that an element of a vector
+// holds, as v[i] or v[i].s, where the program may change the vector around it. The slot
+// stays where it is and so does the block of a vector, so its word alone is an exclusive
+// loan. An input that a write may fill anew has a place.
 let names_slot_inside :=
   | (g b : bytes) (argument : u32) : bool -> (
     let element := rooted b argument;
     match selects_element b element with
       | false -> false
       | true  -> match vector_changes g b (first_child b element) with
-        | true  -> in_slot (element_named g b argument)
+        | true  -> stays_one_word (element_named g b argument)
         | false -> false
   )
+
+let stays_one_word :=
+  | (ty : u32) : bool -> match is_vector ty with
+    | true  -> true
+    | false -> in_slot ty
 
 // Whether a path names a vector that the program may change. One behind a shared loan has
 // no places, and its elements are only read.

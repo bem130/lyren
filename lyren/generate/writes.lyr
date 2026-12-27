@@ -334,7 +334,9 @@ let lower_element_write :=
     let fixed := match owner with
       | 0 -> false
       | _ -> opposite (local_mutable g (owner - 1));
-    let named := node_kind b (unwrapped b root) = tree_name;
+    let named := match node_kind b (unwrapped b root) = tree_name with
+      | true  -> true
+      | false -> names_slot_inside g b root;
     let field := node_kind b (unwrapped b root) = tree_select;
     let plain := match true with
       | _ when index = 0                -> false
@@ -346,7 +348,8 @@ let lower_element_write :=
     let access := match true with
       | _ when opposite plain -> unstated_place
       | _ when field          -> writable_place
-      | _                     -> access_of g b root;
+      | _ when names_slot_inside g b root -> writable_place
+      | _                                 -> access_of g b root;
     match access with
       | unstated_place -> not_lowered g at
       | shared_loan    -> failed_pair (refuse g violated_type start)

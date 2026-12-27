@@ -158,10 +158,10 @@ let finish_member :=
     | gives_view     -> 0
     | no_member      -> 0
 
-// An element stays in the vector past the call that put it there. One that may
-// hold a loan would need the region of the vector, and a vector in a vector that
-// of its provider, so both are unsupported. What a type parameter stands for is a
-// question for whoever uses the function.
+// An element stays in the vector past the call that put it there. One that may hold a
+// loan would need the region of the vector, so it is unsupported. A box or a vector has
+// its region in its own type, and check_move compares it with that of the vector. What a
+// type parameter stands for is a question for whoever uses the function.
 let keeps_element :=
   | (e : bytes) (element at : u32) : u32 -> match true with
     | _ when elaborate_failed e            -> 0
@@ -358,8 +358,8 @@ let answer_elements :=
       | _ -> may_cross
 
 // What is left of the budget after a type whose vectors all keep their elements, or
-// zero. Elements that nothing told are none. A sum with a vector in it takes no loan and
-// no vector as its argument, since the vector may be one of that.
+// zero. Elements that nothing told are none. A sum with a vector in it takes no loan as
+// its argument, since the vector may be one of that.
 let elements_known :=
   | (e : bytes) (ty depth budget : u32) : u32 -> (
     let t    := resolve e ty;
