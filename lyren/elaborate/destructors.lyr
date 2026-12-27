@@ -227,10 +227,27 @@ let wrong_field_action : bytes -> bytes -> u32 -> u32 -> bool :=
       | _ when opposite (node_kind b body = tree_apply) -> true
       | _ when opposite (target - declared_mark - 1 < declaration_count e) -> true
       | _ when wrong_head e (first_child b body) (target - declared_mark)  -> true
-      | _ when ty = 0 -> true
-      | _ when opposite (type_kind e ty = type_arrow) -> true
-      | _ -> opposite (type_kind e (resolve e (type_first e ty)) = type_box)
+      | _ -> wrong_field_inputs b e (next_sibling b head) ty
   )
+
+// Check every input, including fields borrowed or copied by the helper.
+let wrong_field_inputs : bytes -> bytes -> u32 -> u32 -> bool :=
+  | b e path ty -> match path with
+    | 0             -> false
+    | _ when ty = 0 -> true
+    | _ when opposite (type_kind e ty = type_arrow) -> true
+    | _ -> (
+      let kind    := type_kind e (resolve e (type_first e ty));
+      let allowed := match true with
+        | _ when kind = type_box  -> true
+        | _ when kind = type_ref  -> true
+        | _ when kind = type_bool -> true
+        | _                       -> kind = type_u32;
+      match allowed with
+        | false -> true
+        | true  ->
+          wrong_field_inputs b e (next_sibling b path) (resolve e (type_second e ty))
+    )
 
 // The failure arm has no checked call when the prefix cannot fail.
 let wrong_drop : bytes -> bytes -> u32 -> u32 -> bool :=

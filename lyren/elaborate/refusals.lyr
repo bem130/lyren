@@ -300,9 +300,12 @@ let reason_root      := 57
 let reason_unlisted  := 58
 
 // A type names an input that stands behind it.
-let reason_late  := 59
+let reason_late := 59
 
-let reason_limit := 60
+// The first label of a path that the destructor still needs.
+let reason_required := 60
+
+let reason_limit    := 61
 
 // Note what the next verdict is about.
 let note_reason : bytes -> u32 -> u32 -> u32 -> u32 :=

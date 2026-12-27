@@ -43,6 +43,33 @@ let mark_cleanup_head : bytes -> bytes -> u32 -> u32 -> u32 :=
       | _                                         -> 0
   )
 
+// One list of projections per binding after parted_marks. The duty belongs
+// to this binding, even when the body shadows its name. Keep it
+// through the generated call so that its other fields outlive it.
+let required_fields : u32 -> u32 :=
+  | index -> parted_marks + elaborate_binding_limit + index * 4
+
+let protect_fields : bytes -> bytes -> u32 -> u32 :=
+  | b e work -> (
+    let scope := next_sibling b (first_child b work);
+    let group := next_sibling b (first_child b scope);
+    let call  := first_child b (first_child b group);
+    match true with
+      | _ when opposite (node_kind b call = tree_apply)    -> 0
+      | _ when opposite (node_fact b call = cleanup_field) -> 0
+      | _ -> (
+        let path := next_sibling b (first_child b call);
+        let slot := find_local b e (first_child b path);
+        match slot with
+          | 0 -> unsupported e missing_destructor (node_start b path)
+          | _ -> (
+            let row := required_fields (slot - 1);
+            let _   := store_word e row path;
+            row
+          )
+      )
+  )
+
 // The elements of the sequence. Return the type of the last one.
 let run_kept : bytes -> bytes -> u32 -> u32 -> u32 :=
   | b e binding expected -> (
@@ -51,6 +78,7 @@ let run_kept : bytes -> bytes -> u32 -> u32 -> u32 :=
     let prior  := load_word e cancel_reading;
     let frame  := open_cancel e (node_start b binding);
     let _      := store_word e cancel_pending frame;
+    let field  := protect_fields b e work;
     let rest   := bind_kept b e binding expected;
     let _      := store_word e cancel_pending outer;
     let paused := row_has rest effect_async;
@@ -60,6 +88,9 @@ let run_kept : bytes -> bytes -> u32 -> u32 -> u32 :=
     let after := match elaborate_failed e with
       | true  -> 0
       | false -> bind_kept b e work (prim type_unit);
+    let _ := match field with
+      | 0 -> 0
+      | _ -> store_word e field 0;
     let _ := store_word e cancel_reading prior;
     let _ := match true with
       | _ when elaborate_failed e -> 0

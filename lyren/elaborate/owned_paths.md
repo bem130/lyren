@@ -2,7 +2,7 @@
 
 The [declaration check](declarations.md#destructors) requires a destination
 for every construction. The following cases extend ordinary locals and
-owned inputs. See [RUN.PROG.404–415](../.x/tests/evaluation/programs/owned_paths.lyr)
+owned inputs. See [RUN.PROG.404–423](../.x/tests/evaluation/programs/owned_paths.lyr)
 for the calls, drops and order observed by the two runtimes.
 
 ## Linear patterns
@@ -33,17 +33,30 @@ subject must be unable to fail.
 ## Moving a field
 
 [Chapter 26](../.x/spec/26-destruction.md#the-checked-interface) requires
-the fields read by the destructor to remain available. For a two-box
-record and a destructor `| s -> close s.file`, [owned_fields.lyr](owned_fields.lyr)
-can reserve `file` when the next binding moves `buffer`. It gives that
-field to the same declared helper at cleanup. The ordinary move check
-rejects a move of `file` itself. The generated code never passes an
-incomplete record as a whole receiver.
+the fields used by the destructor to remain available. For a destructor
+`| s -> close s.file s.key`, [owned_fields.lyr](owned_fields.lyr) schedules
+`close f.file f.key` at the end of the local or input's scope. The
+[declaration check](destructors.lyr) verifies the helper's identity and
+inputs. A local of the same name cannot take its place.
 
-In RUN.PROG.413 the body releases the buffer, the helper logs `closed`,
-then it releases the file. RUN.PROG.415 checks that order on failure.
-More complex destructor bodies, later partial moves and permissions
-across module boundaries still need a general analysis of required fields.
+[kept_work.lyr](kept_work.lyr) records the list of projections against the
+binding while checking the scope and its cleanup. A loan of `file` may end
+before cleanup. [Moving it](field_moves.lyr) gives an ownership error at
+the move, with the label after `required` in the [reason](README.md#reasons).
+A move of `buffer` leaves the other fields in place, even at the last
+written use. The second move row tells the [generator](../generate/field_moves.lyr)
+to keep them until scope exit, as it does for a loan of a sibling.
+
+RUN.PROG.416 moves two boxes before closing the file and releasing the
+remaining tail. RUN.PROG.418 returns a box from an owned input. RUN.PROG.419
+checks both helper arguments on failure. RUN.PROG.420–423 cover a borrowed
+key across branches, a copied tag and the whole receiver required by an
+explicit drop.
+
+This plan covers records of boxes, `bool` and `u32` in the defining module.
+The destructor must have one unguarded clause calling a declared helper
+on direct fields. Other bodies and imported permissions still need a
+more general analysis. The fallback requires the complete receiver.
 
 ## Array elements
 

@@ -102,6 +102,7 @@ let value_lead : bytes -> (u32, u32) -> bytes :=
     | _ when part_is text word "applied"     -> "One input too many. A value of type "
     | _ when part_is text word "elements"    -> "[ ] reads an element, and "
     | _ when part_is text word "omitted"     -> "This value lacks the field "
+    | _ when part_is text word "required"    -> "The destructor needs the field "
     | _ when part_is text word "untaken"     -> "No clause of the function takes "
     | _ when part_is text word "operand"     -> "This operator takes numbers, and not "
     | _ when part_is text word "foreign"     -> "No value has this form in the type "
@@ -114,6 +115,7 @@ let value_lead : bytes -> (u32, u32) -> bytes :=
 let value_trail : bytes -> (u32, u32) -> bytes :=
   | text word -> match true with
     | _ when part_is text word "square"   -> " to be a perfect square"
+    | _ when part_is text word "required" -> ". Borrow it or move a different field"
     | _ when part_is text word "applied"  -> " takes none"
     | _ when part_is text word "elements" -> " has none"
     | _ when part_is text word "exposed"  -> ", which fewer modules can see"

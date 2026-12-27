@@ -229,18 +229,40 @@ let local_behind : bytes -> bytes -> u32 -> u32 :=
       | _ -> local_behind b e (first_child b place)
   )
 
+// Only the planned call may consume its required fields. Compare
+// the first label, so that taking a descendant also conflicts.
+let required_label : bytes -> u32 -> u32 -> u32 :=
+  | b node path -> match true with
+    | _ when path = 0    -> 0
+    | _ when node = path -> 0
+    | _ -> (
+      let root := first_child b node;
+      let base := unwrapped b root;
+      match node_kind b base = tree_select with
+        | true  -> required_label b base path
+        | false -> (
+          let label := next_sibling b (first_child b path);
+          match same_name b (next_sibling b root) label with
+            | true  -> label
+            | false -> required_label b node (next_sibling b path)
+        )
+    )
+
 // The field moves, whose rows start at base. No loan of it may be used any more. One of
-// another field stays, as that field does, and a second row tells the generator that the
-// owner may not end here. In a path that is too deep to tell its fields apart, no loan
-// of the owner may be used any more.
+// another field stays, as that field does. A loan or a destructor still to run
+// needs a second row so the generator keeps the other fields in place. In a
+// path too deep to tell its fields apart, no loan of the owner may be used.
 let move_field : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
   | b e node base ty -> (
     let at    := node_start b node;
     let index := local_behind b e node - 1;
+    let path  := load_word e (required_fields index);
+    let label := required_label b (unwrapped b node) path;
     let _     := drop_temporaries e base place_unused;
     let _     := end_value e base held_by_value false;
     match true with
-      | _ when elaborate_failed e             -> 0
+      | _ when elaborate_failed e -> 0
+      | _ when 0 < label -> reject_because e reason_required label rule_ownership at
       | _ when holds_kind e ty type_meta      -> unsupported e missing_expression at
       | _ when holds_kind e ty type_parameter -> unsupported e missing_expression at
       | _ when holds_kind e ty type_applied   -> unsupported e missing_expression at
@@ -254,11 +276,14 @@ let move_field : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
         let _    := match told with
           | true  -> use_elements e index part parting at
           | false -> use_place e index perhaps_taking at;
-        let _ := note_move e index;
-        let _ := mark_taken e index;
-        let _ := note_parted e index before part told;
-        let _ := defer b e (takes_field (unwrapped b node)) 0;
-        let _ := match lends_beside e index part (loan_count e) with
+        let _    := note_move e index;
+        let _    := mark_taken e index;
+        let _    := note_parted e index before part told;
+        let _    := defer b e (takes_field (unwrapped b node)) 0;
+        let keep := match path with
+          | 0 -> lends_beside e index part (loan_count e)
+          | _ -> true;
+        let _ := match keep with
           | true  -> defer b e (takes_field (unwrapped b node)) 0
           | false -> 0;
         ty

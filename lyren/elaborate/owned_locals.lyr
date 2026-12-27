@@ -333,14 +333,13 @@ let follow_owner : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
       | _ when local = 0 -> (
         let prior := before_transfer b unit name owner next;
         match prior with
-          | 0 -> schedule_local b name span owner link
+          | 0 -> schedule_local b unit name span owner link
           | _ -> transfer_after b unit link prior name owner
       )
-      | _ when lone_hole b local -> schedule_local b name span owner link
+      | _ when lone_hole b local -> schedule_local b unit name span owner link
       | _ when same_owner b (local_source b next) owner ->
         follow_owner b unit name local next (next + 16)
-      | _ when split_owner b unit name owner span next  -> 0
-      | _ -> schedule_local b name span owner link
+      | _ -> schedule_local b unit name span owner link
   )
 
 // A temporary binding between the owning let and the rest of its sequence.
@@ -353,13 +352,15 @@ let planned_cleanup : bytes -> u32 -> bool :=
     | 22 -> node_fact b node = implicit_cleanup
     | _  -> false
 
-let schedule_local : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b name binding owner link -> (
+let schedule_local : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b unit name binding owner link -> (
     let start := node_start b binding;
     let end   := node_end   b binding;
-    match tight b 6 start with
-      | true  -> 0
-      | false -> (
+    let call  := field_cleanup b unit name owner (load_word b link);
+    match true with
+      | _ when 0 < call        -> schedule_field b call owner binding link
+      | _ when tight b 5 start -> 0
+      | _ -> (
         let work := drop_call b name (copy_node b owner) start end;
         schedule_work b binding link work
       )

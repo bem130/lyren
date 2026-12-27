@@ -40,7 +40,7 @@ let latest_reason_words : u32 -> bytes :=
     "stated untold free lends shape twice unproved joined stepped "
 
 let other_reason_words : u32 -> bytes :=
-  | _ -> "multiple square factors dimension root unlisted late "
+  | _ -> "multiple square factors dimension root unlisted late required "
 
 let print_reason : bytes -> bytes -> u32 :=
   | b e -> (
@@ -70,6 +70,7 @@ let print_reason : bytes -> bytes -> u32 :=
           | 46 -> print_awaited b e first
           | 48 -> print_within b e first shown_clause_limit
           | 58 -> print_unlisted b e first (load_word e told_second)
+          | 60 -> print_name b (node_start b first) (node_end b first)
           | 53 -> (
             let _ := write 9;
             let _ := print_decimal first;

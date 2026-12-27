@@ -227,7 +227,7 @@ let lend_literal : bytes -> bytes -> u32 -> bool :=
 let index_proved : bytes -> u32 -> bool :=
   | b node -> 127 < node_height b (next_sibling b (first_child b node))
 
-// Whether something may still have a loan of the other fields where this one moves.
+// A loan or a pending destructor keeps the other fields in place.
 let lent_beside : bytes -> u32 -> bool :=
   | b node -> node_height b (next_sibling b (first_child b node)) = 129
 
