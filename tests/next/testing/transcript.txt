@@ -68,8 +68,80 @@ $ exec --native samples.lyr
 ok base64 gives the octets back
 ok a heap gives its items in order
 ok a deque has the items of a vector
+ok all deque runs of up to four steps
+4 passed
+[0]
+$ exec exhaustive.lyr
+ok a body that draws nothing runs once
+ok every branch runs in order at the exact limit
+ok weights do not remove answers
 3 passed
 [0]
+$ exec --native exhaustive.lyr
+ok a body that draws nothing runs once
+ok every branch runs in order at the exact limit
+ok weights do not remove answers
+3 passed
+[0]
+$ exec incomplete.lyr
+FAIL zero leaves even the empty row
+  expected every sample, found more after 0
+draw 0
+draw 1
+draw 2
+FAIL the bound can be the largest word
+  expected every sample, found more after 3
+FAIL the last row misses
+  sample 4 drew 1, 1
+  the switches are true and true
+  expected one off, found both on
+second switch false
+second switch true
+second switch true
+FAIL a longer row misses before a shorter one
+  sample 2 drew 0, 1
+  expected both off, found one on
+FAIL the prefix needs the same bounds
+  expected every sample, found a different bound on the same prefix
+FAIL a prefix cannot end early
+  expected every sample, found fewer draws on the same prefix
+0 passed, 6 failed
+[1]
+$ exec --native incomplete.lyr
+FAIL zero leaves even the empty row
+  expected every sample, found more after 0
+draw 0
+draw 1
+draw 2
+FAIL the bound can be the largest word
+  expected every sample, found more after 3
+FAIL the last row misses
+  sample 4 drew 1, 1
+  the switches are true and true
+  expected one off, found both on
+second switch false
+second switch true
+second switch true
+FAIL a longer row misses before a shorter one
+  sample 2 drew 0, 1
+  expected both off, found one on
+FAIL the prefix needs the same bounds
+  expected every sample, found a different bound on the same prefix
+FAIL a prefix cannot end early
+  expected every sample, found fewer draws on the same prefix
+0 passed, 6 failed
+[1]
+$ exec --native long_rows.lyr
+FAIL the last draw fits the report
+  sample 1 drew 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+  expected a positive number, found only zeros
+FAIL the report leaves one draw out
+  sample 1 drew 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...
+  expected a positive number, found only zeros
+FAIL the row outgrows the arena
+  expected every sample, found no room for another draw
+0 passed, 3 failed
+[1]
 $ exec smaller.lyr
 FAIL a number stays below 1000
   sample 1 of 1000 drew 1000

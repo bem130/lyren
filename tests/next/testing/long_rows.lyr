@@ -1,0 +1,22 @@
+let env.std.testing.(it, missed, suite)
+let env.std.testing.sample.(draw, exhaustive, up_to)
+
+let main :=
+  | () -> with suite (
+    with (it "the last draw fits the report") (exhaustive 1 (| () -> wrong 24));
+    with (it "the report leaves one draw out") (exhaustive 1 (| () -> wrong 25));
+    with (it "the row outgrows the arena") (exhaustive 1 (| () -> zeros 262145))
+  )
+
+let wrong : u32 -> () / draw, missed, diverge :=
+  | n -> (
+    zeros n;
+    missed ("only zeros", "a positive number")
+  )
+
+let zeros : u32 -> () / draw, diverge :=
+  | 0 -> ()
+  | n -> (
+    let _ := up_to 0;
+    zeros (n - 1)
+  )
