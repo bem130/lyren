@@ -110,8 +110,8 @@ let view_counted : bytes -> bytes -> u32 -> u32 -> u32 -> (u32, u32) :=
     (loan_of part, value)
   )
 
-// A worker gets an immutable snapshot and shares only the counts.
-// It cannot replay an operation on those counts. Refuse tasks that may
+// A worker shares counts and the words behind eligible mutexes.
+// It cannot replay an operation on either. Refuse tasks that may
 // suspend or use an enclosing arena, as well as host connections.
 let may_share_counts : bytes -> bytes -> u32 -> u32 -> bool :=
   | g b known at -> (
@@ -119,9 +119,9 @@ let may_share_counts : bytes -> bytes -> u32 -> u32 -> bool :=
     match true with
       | _ when may_pause g index -> false
       | _ when mask_has (pause_flags g index) names_arena -> false
-      | _ when 31 < words_of known            -> false
-      | _ when arc_captures g known 0 0 0 = 0 -> false
-      | _                                     -> may_come_back g b known at
+      | _ when 31 < words_of known               -> false
+      | _ when shared_captures g known 0 0 0 = 0 -> false
+      | _                                        -> may_come_back g b known at
   )
 
 // A single nested arc can have another observer, so its release must
@@ -132,6 +132,7 @@ let shareable_arc : bytes -> u32 -> bool :=
     let part := counted_payload g ty;
     match true with
       | _ when (ty - type_counted_base) / type_place_limit % 2 = 0 -> false
+      | _ when is_mutex part   -> shared_mutex_type g part
       | _ when is_box part     -> printable (box_held g part)
       | _ when is_counted part ->
         match (part - type_counted_base) / type_place_limit % 2 with
@@ -140,8 +141,25 @@ let shareable_arc : bytes -> u32 -> bool :=
       | _                      -> printable part
   )
 
+// A guard cannot carry storage from the private heap of another worker.
+let shared_mutex_type : bytes -> u32 -> bool :=
+  | g ty -> (
+    let payload := lock_contents g ty;
+    match true with
+      | _ when owned payload                -> false
+      | _ when row_words < words_of payload -> false
+      | _                                   -> plain_words g payload
+  )
+
+let borrows_mutex : bytes -> u32 -> u32 -> bool :=
+  | g known i -> match true with
+    | _ when i = part_count g known -> false
+    | _ when is_mutex (owner_of (part_type g known i)) -> true
+    | _                                                -> borrows_mutex g known (i + 1)
+
 // One bit per captured word from the first, or zero to keep the task here.
-let arc_captures : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+// A direct mutex can leave by loan only. The parent owns its block.
+let shared_captures : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | g known i word mask -> match i = part_count g known with
       | true  -> mask
       | false -> (
@@ -149,9 +167,16 @@ let arc_captures : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
         let ty   := owner_of part;
         let next := word + words_of part;
         match true with
-          | _ when is_counted ty -> match shareable_arc g ty with
-            | false -> 0
-            | true  -> arc_captures g known (i + 1) next (mask + bits_above 1 word)
-          | _ when printable ty  -> arc_captures g known (i + 1) next mask
-          | _                    -> 0
+          | _ when printable ty -> shared_captures g known (i + 1) next mask
+          | _ -> (
+            let shared := match true with
+              | _ when is_counted ty -> shareable_arc g ty
+              | _ when is_mutex ty   -> match is_loan part with
+                | true  -> shared_mutex_type g ty
+                | false -> false
+              | _                    -> false;
+            match shared with
+              | false -> 0
+              | true  -> shared_captures g known (i + 1) next (mask + bits_above 1 word)
+          )
       )

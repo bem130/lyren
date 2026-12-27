@@ -1,11 +1,11 @@
 // Tasks that leave their worker, chapter 29. with (scope n) (e) lets n - 1 tasks of e run
 // on other workers at the same time. Such a worker is a thread with a copy of the whole
 // memory, so the task finds all that it captures where it was, and what it writes stays
-// there. Its result comes back. Direct arc captures can also share their counts,
+// there. Its result comes back. Direct captures can share counts and mutexes,
 // see counts.lyr. A task may leave if
 //
 //   - the checker found no effect that would be lost, see stays_inside of the checker,
-//   - it changes no place that it captures and does not own, which the checker tells too,
+//   - it changes a borrowed place only through a shared mutex,
 //   - its result is one of plain words, which name nothing in the memory, or of texts,
 //     whose octets come back in a file, see program_away.lyr,
 //   - it never pauses, or it has connections. A task that only sleeps needs no thread. One
@@ -22,7 +22,7 @@
 //   2   its scope, whose word 5 says how many workers it may still ask for
 //   3   how many further words the result has
 //   4   which words of the result are texts, a bit for each from the lowest on
-//   5   1 for connections, 0 for a private task, or twice the mask of arc words
+//   5   1 for connections, 0 for a private task, or twice the mask of shared words
 //
 // At its first turn the task goes to a worker of its own if there is one to have, and
 // else it starts at home. Here it then waits for a request as for any other, see
@@ -60,7 +60,7 @@ let may_leave : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
       | true  -> match pause_register g home_register with
         | 2 -> may_share_counts g b known at
         | _ -> false
-    | _ when pause_register g home_register = 2 ->
+    | _ when shared_frame g known     ->
       match talks b argument with
         | true  -> false
         | false -> may_share_counts g b known at
@@ -69,6 +69,11 @@ let may_leave : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
       | false -> false
     | _ when may_pause g (shape_code g known - 1) -> false
     | _                                           -> may_come_back g b known at
+
+let shared_frame : bytes -> u32 -> bool :=
+  | g known -> match pause_register g home_register with
+    | 2 -> true
+    | _ -> borrows_mutex g known 0
 
 let may_come_back : bytes -> bytes -> u32 -> u32 -> bool :=
   | g b known at -> match all_cross g known 0 with
@@ -113,8 +118,8 @@ let all_cross : bytes -> u32 -> u32 -> bool :=
     | _ when crosses (part_type g ty i) -> all_cross g ty (i + 1)
     | _                                 -> false
 
-// What a task may capture. A place that it borrows has its loan here, and the checker saw
-// that the task only reads it. Of a function value nothing tells what it holds.
+// A loan is read-only except for the shared mutexes checked in counts.lyr.
+// Of a function value nothing tells what it holds.
 let crosses : u32 -> bool :=
   | ty -> match true with
     | _ when is_loan ty       -> true
@@ -253,9 +258,9 @@ let wrap_frame : bytes -> u32 -> u32 -> u32 -> bool -> u32 :=
     let _    := emit_decimal g (further_words given);
     let _    := emit_byte g 32;
     let _    := emit_decimal g (text_words g given);
-    let mode := match pause_register g home_register with
-      | 2 -> 2 * arc_captures g known 0 0 0
-      | _ -> match once with
+    let mode := match shared_frame g known with
+      | true  -> 2 * shared_captures g known 0 0 0
+      | false -> match once with
         | true  -> 1
         | false -> 0;
     let _ := emit_byte    g 32;
@@ -277,7 +282,10 @@ let emit_workers_end : bytes -> u32 :=
       | false -> (
         let _ := emit_text g "_ : bytes) : u32 -> 0\n\nlet worker_count :=\n";
         let _ := emit_text g "  | (m : bytes) (_ _ : u32) : (u32, u32) ->\n";
-        emit_text g "    (machine_fault m \"shared count in a local run\", 0)\n"
+        let _ := emit_text g "    (machine_fault m \"shared count locally\", 0)\n";
+        let _ := emit_text g "\nlet worker_mutex : bytes -> u32 -> u32 -> ";
+        let _ := emit_text g "(u32, u32) :=\n  | m _ _ ->\n";
+        emit_text g "    (machine_fault m \"shared mutex in a local run\", 0)\n"
       )
       | true  ->
         emit_text g "m : bytes) : u32 -> stop_workers m (word_at m machine_loop_base)\n"

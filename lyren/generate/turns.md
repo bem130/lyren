@@ -238,7 +238,7 @@ let main :=
 Each such task gets a [thread](../compiler/backends/native/workers.md) with a copy of the
 whole memory, so it finds all that it captures where it was. Writes to the copy
 stay there. The task returns its result and can update [shared counts](counts.md#workers)
-for direct `arc` captures. [away.lyr](away.lyr) writes the code, and
+and [mutexes](counts.md#shared-mutexes). [away.lyr](away.lyr) writes the code, and
 [program_away.lyr](program_away.lyr) has what depends on the system.
 
 A task starts on its own worker at its first turn, so once the body awaits something. It
@@ -248,19 +248,16 @@ does so if
 - the source writes the future at the fork, as in `fork (future (e))`,
 - its effects are at most `async`, `diverge`, `state`, `alloc` and `net`.
   A task sharing counts can log but cannot use `net`,
-- it changes no place that it captures and does not own. It may read them,
+- it changes a borrowed place only through a shared mutex,
 - its result is a number, a `fin`, a `bool`, `()`, an enumeration, a `string` or a product of
   these with at most 32 words,
 - it never pauses, or it has [connections](#tasks-with-connections).
 
-In a unit that uses counted handles, the [capture and payload
-restrictions](counts.md#workers) apply too. An update to a shared count can
-be visible to another worker immediately. A task with such a capture can
+For a task that borrows a mutex or a unit that uses counted handles,
+the [capture and payload restrictions](counts.md#workers) apply too.
+Other workers can see a shared count change or a mutex update before
+the parent joins the task. A task with such a capture can
 fall back to local execution before it starts, but never runs a second time.
-
-A shared loan of a [mutex](counts.md#local-mutexes) permits writes through
-a guard. A task that borrows one stays on the worker of the scope so that
-the parent and other borrowers see those writes.
 
 The checker marks `fork` for a private task, both `fork` and `future` for
 connections, and only `future` for a task that logs. The last form needs

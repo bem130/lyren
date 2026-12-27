@@ -91,15 +91,27 @@ let end_unwind : bytes -> u32 :=
   | m -> set_word m machine_unwinding (word_at m machine_unwinding - 1)
 
 // The low bits of the mutex header are open, held, dirty or poisoned.
-// The remaining bits are zero or one plus the drop row for the payload.
+// An owner has one plus its drop row above the low bits. A plain value
+// carries its width instead. A pinned block names a shared record.
+let mutex_plain  := 1048576
+
+let mutex_shared := 2147483648
+
 let mutex_try : bytes -> u32 -> (u32, u32) :=
-  | m block -> (
+  | m block -> mutex_enter m block 0
+
+let mutex_lock : bytes -> u32 -> (u32, u32) :=
+  | m block -> mutex_enter m block 1
+
+let mutex_enter : bytes -> u32 -> u32 -> (u32, u32) :=
+  | m block wait -> (
     let header := block_word m block 0;
     match header % 4 with
-      | 0 -> (
+      | 0 when header < mutex_shared -> (
         let _ := block_put m block 0 (header + 1);
         (0, block)
       )
+      | 0 -> worker_mutex m block wait
       | _ -> (1, 0)
   )
 
@@ -112,16 +124,24 @@ let guard_drop : bytes -> u32 -> u32 :=
     let state  := match header % 4 with
       | 2 when 0 < word_at m machine_unwinding -> 3
       | _                                      -> 0;
-    block_put m block 0 (header / 4 * 4 + state)
+    match header < mutex_shared with
+      | true  -> block_put m block 0 (header / 4 * 4 + state)
+      | false -> (
+        let op := match state with
+          | 3 -> 3
+          | _ -> 2;
+        let (status, _) := worker_mutex m block op;
+        status
+      )
   )
 
 let mutex_drop : bytes -> u32 -> u32 :=
   | m block -> (
-    let row := block_word m block 0 / 4;
-    let _   := match row with
-      | 0 -> 0
-      | _ -> (
-        let _ := block_put m block 0 (row - 1);
+    let header := block_word m block 0;
+    let _      := match header < mutex_plain with
+      | false -> 0
+      | true  -> (
+        let _ := block_put m block 0 (header / 4 - 1);
         drop_row m block
       );
     block_drop m block

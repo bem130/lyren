@@ -93,7 +93,7 @@ let names_exchange : bytes -> u32 -> bool :=
 // The operations on a mutex and on its guard, chapter 21.
 let mutex_member := (
   | makes_mutex
-  | tries_mutex
+  | acquires_mutex bool
   | copies_guarded
   | writes_guarded
   | no_mutex
@@ -105,8 +105,9 @@ let mutex_member_of : bytes -> u32 -> mutex_member :=
     | _ when label_is b atom 3 (packed 103 101 116 0) 0     -> copies_guarded
     | _ when label_is b atom 5 (packed 119 114 105 116) 101 -> writes_guarded
     | _ when label_is b atom 8 (packed 116 114 121 95) (packed 108 111 99 107) ->
-      tries_mutex
-    | _ -> no_mutex
+      acquires_mutex false
+    | _ when label_is b atom 4 (packed 108 111 99 107) 0 -> acquires_mutex true
+    | _                                                  -> no_mutex
 
 // The code of the prelude word before the dot, or zero.
 let family_code : bytes -> u32 -> u32 :=

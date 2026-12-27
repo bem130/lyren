@@ -3,7 +3,7 @@
 // worker to another without the system. It has a part in that only if a worker sleeps:
 // whoever has something for it then wakes it.
 //
-// The shared memory has four parts.
+// The shared memory has five parts.
 //
 //   0      32 workers of 64 octets: 1 if it is taken, then 0 while the worker is awake, 1
 //          once it was told something and 2 while it sleeps, and one more than both ends of
@@ -15,6 +15,7 @@
 //          many octets ever went in, 64 behind it how many came out, and 128 behind it one
 //          more than the worker that waits for octets and then the one that waits for room.
 //   65536  a ring of 32,768 octets for each way
+//   7929856  pinned mutexes, see program_mutexes.lyr
 //   8355840  shared arc counts, see program_counts.lyr
 //
 // On a line no two threads write the same word except the marks, which are put and

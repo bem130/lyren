@@ -1,0 +1,118 @@
+// A mutex shared by workers, chapter 29. From the end of the line rings
+// to counts_start there is room for over 2,000 records. At most 17
+// frames can pin 31 words each. Only the parent allocates and unpins.
+//
+//   0  gate, acquired by exchange
+//   4  poison, 0 or 3
+//   8  width of the payload
+//  12  pins, zero for a free record
+//  16  up to 40 plain words, never addresses into the worker's heap
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+
+let mutex_start := 7929856
+
+let free_mutex : bytes -> u32 -> u32 :=
+  | m at -> match true with
+    | _ when counts_start < at + 176   -> machine_full m "shared mutexes"
+    | _ when shared_word (at + 12) = 0 -> at
+    | _                                -> free_mutex m (at + 176)
+
+// Between acquisition and release the guard sees an ordinary private
+// block. Only the holder reads or publishes the protected words.
+let copy_mutex : bytes -> u32 -> u32 -> u32 -> bool -> u32 :=
+  | m block record words publish ->
+    match words with
+      | 0 -> 0
+      | _ -> (
+        let at := record + 12 + words * 4;
+        let _  := match publish with
+          | true  -> shared_put at (block_word m block words)
+          | false -> block_put m block words (shared_word at);
+        copy_mutex m block record (words - 1) publish
+      )
+
+let pin_mutex : bytes -> u32 -> u32 :=
+  | m block -> (
+    let header := block_word m block 0;
+    match true with
+      | _ when header < mutex_plain  -> machine_fault m "a mutex owns private storage"
+      | _ when header % 4 - 1 < 2    -> machine_fault m "a guard crossed a fork"
+      | _ when header < mutex_shared -> (
+        let record := free_mutex m mutex_start;
+        let words  := (header - mutex_plain) / 4;
+        let _      := shared_put (record + 4) (header % 4);
+        let _      := shared_put (record + 8)  words;
+        let _      := shared_put (record + 12) 1;
+        let _      := copy_mutex m block record words true;
+        let _      := shared_put record 0;
+        block_put m block 0 (mutex_shared + record)
+      )
+      | _ -> (
+        let pins := header - mutex_shared + 12;
+        shared_put pins (shared_word pins + 1)
+      )
+  )
+
+let unpin_mutex : bytes -> u32 -> u32 :=
+  | m block -> (
+    let record := block_word m block 0 - mutex_shared;
+    let pins   := shared_word (record + 12);
+    match pins with
+      | 0 -> machine_fault m "a shared mutex has no worker"
+      | 1 -> (
+        let words := shared_word (record + 8);
+        let state := shared_word (record + 4);
+        let _     := copy_mutex m block record words false;
+        let _     := block_put m block 0 (mutex_plain + words * 4 + state);
+        shared_put (record + 12) 0
+      )
+      | _ -> shared_put (record + 12) (pins - 1)
+  )
+
+// A holder cannot suspend. Reentry on this worker has already failed
+// in mutex_enter. Another thread may have stopped with no fuel, so a
+// stalled wait ends the program instead of reporting a spurious busy.
+let wait_mutex : bytes -> u32 -> u32 -> u32 :=
+  | m record left -> match true with
+    | _ when left = 0 -> machine_stop m "Not completed: mutex stalled" "" "" 3
+    | _ when shared_word record = 0 -> match shared_put record 1 with
+      | 0 -> 0
+      | _ -> wait_mutex m record (left - 1)
+    | _                             -> wait_mutex m record (left - 1)
+
+// 0 tries once, 1 waits, 2 unlocks, 3 poisons and unlocks.
+let worker_mutex : bytes -> u32 -> u32 -> (u32, u32) :=
+  | m block op -> (
+    let header := block_word m block 0;
+    let record := header / 4 * 4 - mutex_shared;
+    match op < 2 with
+      | true  -> (
+        let busy := match op with
+          | 0 -> shared_put record 1
+          | _ -> wait_mutex m record 16777216;
+        match true with
+          | _ when 0 < busy -> (1, 0)
+          | _ when 0 < shared_word (record + 4) -> (
+            let _ := shared_put record 0;
+            (1, 0)
+          )
+          | _ -> (
+            let _ := copy_mutex m block record (shared_word (record + 8)) false;
+            let _ := block_put m block 0 (header + 1);
+            (0, block)
+          )
+      )
+      | false -> (
+        let _ := match header % 4 with
+          | 2 -> copy_mutex m block record (shared_word (record + 8)) true
+          | _ -> 0;
+        let _ := match op with
+          | 3 -> shared_put (record + 4) 3
+          | _ -> 0;
+        let _ := block_put m block 0 (header / 4 * 4);
+        let _ := shared_put record 0;
+        (0, 0)
+      )
+  )

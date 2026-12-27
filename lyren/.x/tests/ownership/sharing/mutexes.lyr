@@ -421,3 +421,188 @@ let lent_guard := (
   check := (status := pass, checker := next, verdict := accept),
   execute := (status := pass, value := "8", native := pass),
 )
+
+// A waiting acquisition requires async. The wait ends before the
+// successful result owns a guard. See chapter 21 and #3111.
+
+let wait_then_read := (
+  id := "MEM.SHARE.195",
+  source := raw """
+    let read : ref (mutex u32) -> u32 / async, state :=
+      | m -> match mutex.lock m with
+        | ok g -> mutex.get g
+        | err _ -> 0
+
+    let main := | () -> read (mutex.new (u32 4))
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "4", native := pass),
+)
+
+let missing_async := (
+  id := "MEM.SHARE.196",
+  source := raw """
+    let read : ref (mutex u32) -> u32 / state :=
+      | m -> match mutex.lock m with
+        | ok g -> mutex.get g
+        | err _ -> 0
+
+    let main := | () -> read (mutex.new (u32 4))
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 1, text := ": ref"),
+    message := "A waiting acquisition has the async effect.",
+  ),
+)
+
+let wait_after_release := (
+  id := "MEM.SHARE.197",
+  source := raw """
+    let main :=
+      | () -> (
+        let m := mutex.new (u32 7);
+        match mutex.lock m with
+          | ok held -> (
+            let g := mut held;
+            let old := mutex.write g (1 + mutex.get g);
+            drop g;
+            match mutex.lock m with
+              | ok g -> (old, mutex.get g)
+              | err _ -> (0, 0)
+          )
+          | err _ -> (0, 0)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(7, 8)", native := pass),
+)
+
+let wait_while_held := (
+  id := "MEM.SHARE.198",
+  source := raw """
+    let main :=
+      | () -> (
+        let m := mutex.new (u32 7);
+        match mutex.lock m with
+          | ok g -> (
+            match mutex.lock m with
+              | ok h -> (mutex.get g, mutex.get h)
+              | err _ -> (0, 0)
+          )
+          | err _ -> (0, 0)
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := guard_suspension,
+    at := (line := 6, text := "mutex.lock"),
+    message := "A live guard cannot cross another acquisition that may wait.",
+  ),
+)
+
+let wait_in_pair := (
+  id := "MEM.SHARE.199",
+  source := raw """
+    let main :=
+      | () -> (
+        let x := mutex.new (u32 4);
+        let y := mutex.new (u32 5);
+        let pair := (mutex.lock x, mutex.lock y);
+        drop pair
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := guard_suspension,
+    at := (line := 5, text := "mutex.lock y"),
+    message := "The first result may already hold a guard when the second waits.",
+  ),
+)
+
+let wait_in_call := (
+  id := "MEM.SHARE.200",
+  source := raw """
+    let both : guard u32 -> u32 -> () :=
+      | first second -> drop first
+
+    let read : ref (mutex u32) -> u32 / async, state :=
+      | m -> match mutex.lock m with
+        | ok g -> mutex.get g
+        | err _ -> 0
+
+    let main :=
+      | () -> (
+        let x := mutex.new (u32 4);
+        let y := mutex.new (u32 5);
+        match mutex.lock x with
+          | ok g -> both g (read y)
+          | err _ -> ()
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := guard_suspension,
+    at := (line := 14, text := "read y"),
+    message := "The first argument still holds the guard.",
+  ),
+)
+
+let private_cell := (
+  id := "MEM.SHARE.201",
+  source := raw """
+    let swap : ref (mutex (cell u32)) -> u32 / async, state :=
+      | m -> match mutex.lock m with
+        | ok held -> (
+          let g := mut held;
+          let x := mutex.write g (cell (u32 9));
+          cell.get x
+        )
+        | err _ -> 0
+
+    let main :=
+      | () -> with (scope 3) (
+        let m := mutex.new (cell (u32 7));
+        let work := fork (future (swap m));
+        let old := work.await;
+        (old, swap m)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(7, 9)", native := pass),
+)
+
+let wait_on_poison := (
+  id := "MEM.SHARE.202",
+  source := raw """
+    let spoil : ref (mutex u32) -> u32 / state, async, fail u8 :=
+      | m -> match mutex.lock m with
+        | ok held -> (
+          let g := mut held;
+          let _ := mutex.write g 9;
+          let pair := (u32 1, g);
+          fail (u8 1)
+        )
+        | err _   -> 0
+
+    let main :=
+      | () -> (
+        let m := mutex.new (u32 7);
+        let _ := with attempt (spoil m);
+        match mutex.lock m with
+          | ok _  -> u32 5
+          | err _ -> u32 2
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "2", native := pass),
+)

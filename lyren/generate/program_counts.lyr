@@ -33,7 +33,6 @@ let pin_count : bytes -> u32 -> u32 :=
     let kind  := slot_tag m slot;
     let place := slot_record slot;
     match kind with
-      | 3 -> machine_fault m "a structural row cannot cross workers"
       | _ when kind < 6 -> (
         let record := free_counts m counts_start;
         let _      := shared_put (record + 4) (slot_second m slot);
@@ -41,9 +40,11 @@ let pin_count : bytes -> u32 -> u32 :=
         let _      := shared_put (record + 12) 1;
         let _      := set_word m (place + 8) record;
         let _      := put (m, place + 2, shared_layout + kind);
+        // The generator admits layout 3 only for one plain mutex.
         match nested_count m slot kind with
-          | 0 -> 0
-          | _ -> pin_count m (slot_first m slot % strong_bit)
+          | 0 when kind = 3 -> pin_mutex m (block_word m (slot_first m slot) 1)
+          | 0               -> 0
+          | _               -> pin_count m (slot_first m slot % strong_bit)
       )
       | _ when shared_count m slot -> (
         let pins := slot_second m slot + 12;
@@ -84,8 +85,9 @@ let restore_payload : bytes -> u32 -> u32 -> u32 -> u32 :=
   | m slot kind strong -> (
     let inner := nested_count m slot kind;
     let _     := match inner with
-      | 0 -> 0
-      | _ -> unpin_count m (inner % strong_bit);
+      | 0 when kind = 3 -> unpin_mutex m (block_word m (slot_first m slot) 1)
+      | 0               -> 0
+      | _               -> unpin_count m (inner % strong_bit);
     match true with
       | _ when 0 < strong -> 0
       | _ when 0 < inner  -> clear_payload m slot
@@ -102,13 +104,20 @@ let clear_payload : bytes -> u32 -> u32 :=
     put (m, slot_record slot + 2, 0)
   )
 
+// A direct mutex loan is a block number below 2^28, even in the
+// largest machine. A counted capture always carries a strength bit.
 let pin_captures : bytes -> u32 -> u32 -> u32 -> u32 :=
   | m frame mask i -> match mask with
     | 0 -> 0
     | _ -> (
       let _ := match mask % 2 with
         | 0 -> 0
-        | _ -> pin_count m (block_word m frame i % strong_bit);
+        | _ -> (
+          let handle := block_word m frame i;
+          match counted_handle handle with
+            | true  -> pin_count m (handle % strong_bit)
+            | false -> pin_mutex m handle
+        );
       pin_captures m frame (mask / 2) (i + 1)
     )
 
@@ -120,6 +129,8 @@ let unpin_captures : bytes -> u32 -> u32 -> u32 -> bool -> u32 :=
     | _ -> (
       let _ := match mask % 2 with
         | 0 -> 0
+        | _ when block_word m frame i < strong_bit ->
+          unpin_mutex m (block_word m frame i)
         | _ -> (
           let _ := unpin_count m (block_word m frame i % strong_bit);
           match joined with

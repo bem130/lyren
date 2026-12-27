@@ -32,19 +32,19 @@ let lends_mutex : bytes -> u32 -> bool :=
       match mutex_word b family with
         | false -> false
         | true  -> match mutex_member_of b family with
-          | makes_mutex    -> false
-          | tries_mutex    -> true
-          | copies_guarded -> true
-          | writes_guarded -> true
-          | no_mutex       -> false
+          | makes_mutex      -> false
+          | acquires_mutex _ -> true
+          | copies_guarded   -> true
+          | writes_guarded   -> true
+          | no_mutex         -> false
     )
 
 let evaluate_mutex : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
   | b v head argument at -> (
     let _ := take_steps v 1;
     match mutex_member_of b (first_child b head) with
-      | makes_mutex    -> new_mutex v (evaluate b v argument take_consume) at
-      | tries_mutex    -> (
+      | makes_mutex -> new_mutex v (evaluate b v argument take_consume) at
+      | acquires_mutex _ -> (
         let mutex := locked_place v value_mutex (evaluate b v argument take_loan) at;
         match true with
           | _ when run_halted v             -> 0
@@ -55,13 +55,13 @@ let evaluate_mutex : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
             made_result b v word_ok (plain_value v value_guard mutex at) at
           )
       )
-      | copies_guarded -> (
+      | copies_guarded   -> (
         let guard := locked_place v value_guard (evaluate b v argument take_loan) at;
         match run_halted v with
           | true  -> 0
           | false -> own_arrays v (value_first v (value_first v guard)) at
       )
-      | writes_guarded -> (
+      | writes_guarded   -> (
         let guard := locked_place v value_guard (evaluate b v argument take_loan) at;
         let given := match run_halted v with
           | true  -> 0

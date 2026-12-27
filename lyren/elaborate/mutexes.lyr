@@ -1,6 +1,7 @@
 // Mutexes, chapter 21. A mutex owns its contents, and only a guard reaches them:
 //
 //   new      : a -> mutex a
+//   lock     : ref {r} (mutex a) -> result (guard a) lock_error / async, state r
 //   try_lock : ref {r} (mutex a) -> result (guard a) lock_error / state r
 //   get      : ref {g} (guard a) -> a / state r
 //   write    : mut {g} (guard a) -> a -> a / state r
@@ -81,45 +82,62 @@ let mutex_call : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
     let member   := mutex_member_of b (first_child b head);
     let contents := stepping_meta e at;
     let callee   := mutex_type e member contents at;
-    let inputs   := match member with
-      | writes_guarded -> 2
-      | makes_mutex    -> 1
-      | tries_mutex    -> 1
-      | copies_guarded -> 1
-      | no_mutex       -> 0;
+    let (inputs, blocking_call) := match member with
+      | writes_guarded          -> (2, false)
+      | makes_mutex             -> (1, false)
+      | acquires_mutex blocking -> (1, blocking)
+      | copies_guarded          -> (1, false)
+      | no_mutex                -> (0, false);
     let _ := match inputs with
       | 0 -> unsupported e missing_expression at
       | _ when count_arguments b argument 0 = inputs -> 0
       | _ -> unsupported e missing_expression at;
     let _ := match member with
-      | makes_mutex    -> 0
-      | tries_mutex    -> match true with
+      | makes_mutex -> 0
+      | acquires_mutex _ -> match true with
         | _ when names_place b (unwrapped b argument)   -> 0
         | _ when views_owner b e (unwrapped b argument) -> 0
         | _ -> unsupported e missing_region (node_start b argument)
-      | copies_guarded -> 0
-      | writes_guarded -> 0
+      | copies_guarded   -> 0
+      | writes_guarded   -> 0
       | no_mutex -> 0;
     let early := match member with
-      | makes_mutex    -> expected
-      | tries_mutex    -> expected
-      | copies_guarded -> 0
-      | writes_guarded -> 0
-      | no_mutex       -> 0;
+      | makes_mutex      -> expected
+      | acquires_mutex _ -> expected
+      | copies_guarded   -> 0
+      | writes_guarded   -> 0
+      | no_mutex         -> 0;
     let _ := match early with
       | 0 -> false
       | _ when elaborate_failed e -> false
       | _                         -> meet_result b e callee argument early 64;
     let result := match elaborate_failed e with
       | true  -> 0
-      | false -> apply_call b e head callee argument (earlier_input b e node);
+      | false -> (
+        let input := earlier_input b e node;
+        match blocking_call with
+          | true  -> acquire_after_wait b e head callee argument input
+          | false -> apply_call b e head callee argument input
+      );
     let _ := check_protected e member contents at;
     let _ := match member with
-      | makes_mutex    -> 0
-      | tries_mutex    -> 0
-      | copies_guarded -> ask_step b e head contents at
-      | writes_guarded -> ask_step b e head contents at
-      | no_mutex       -> 0;
+      | makes_mutex      -> 0
+      | acquires_mutex _ -> 0
+      | copies_guarded   -> ask_step b e head contents at
+      | writes_guarded   -> ask_step b e head contents at
+      | no_mutex         -> 0;
+    result
+  )
+
+// The acquisition itself may wait, but the result holds a guard only
+// afterwards. Check named and pending guards at this wait as usual.
+// Keep the declaration's conservative check for unrelated suspensions.
+let acquire_after_wait : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b e head callee argument input -> (
+    let before := own_lock e;
+    let result := apply_call b e head callee argument input;
+    // Every earlier wait precedes the guard that leave_call will record.
+    let _ := restore_lock e (before % lock_waits);
     result
   )
 
@@ -129,12 +147,15 @@ let mutex_type : bytes -> mutex_member -> u32 -> u32 -> u32 :=
     let state  := state_of region;
     let owner  := new_type e type_mutex contents 0 0 at;
     match member with
-      | makes_mutex    -> new_type e type_arrow contents owner 0 at
-      | tries_mutex    -> (
-        let lent  := new_type e type_ref owner region 0 at;
-        let cause := new_type e type_lock_error 0 0 0 at;
-        let given := new_type e type_result (guard_of e owner region at) cause 0 at;
-        new_type e type_arrow lent given state at
+      | makes_mutex -> new_type e type_arrow contents owner 0 at
+      | acquires_mutex blocking_call -> (
+        let lent    := new_type e type_ref owner region 0 at;
+        let cause   := new_type e type_lock_error 0 0 0 at;
+        let given   := new_type e type_result (guard_of e owner region at) cause 0 at;
+        let effects := match blocking_call with
+          | true  -> state + effect_async
+          | false -> state;
+        new_type e type_arrow lent given effects at
       )
       | copies_guarded -> (
         let around := fresh_region e;
@@ -161,11 +182,11 @@ let check_protected : bytes -> mutex_member -> u32 -> u32 -> u32 :=
     | _ -> (
       let kind  := type_kind e (resolve e contents);
       let moves := match member with
-        | makes_mutex    -> true
-        | tries_mutex    -> true
-        | writes_guarded -> true
-        | copies_guarded -> false
-        | no_mutex       -> false;
+        | makes_mutex      -> true
+        | acquires_mutex _ -> true
+        | writes_guarded   -> true
+        | copies_guarded   -> false
+        | no_mutex         -> false;
       match true with
         | _ when opposite moves      -> uncopied e contents at
         | _ when has_duty e contents -> unsupported e missing_expression at
@@ -189,12 +210,12 @@ let place_lock : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
           | _ -> marked b e ty (loosened given) at
       )
       | makes_mutex    -> marked b e ty given at
-      | tries_mutex    -> marked b e ty given at
-      | no_mutex -> ty
+      | acquires_mutex _ -> marked b e ty given at
+      | no_mutex         -> ty
 
-// No guard lives across a wait, chapter 21. A name tells whether it still has one. What
-// a call gave may be in no name yet. So a declaration that calls for a guard may not
-// wait anywhere, nor run what may wait, which is more than the chapter asks.
+// No guard lives across a wait, chapter 21. An unnamed result may
+// still hold one. Except at acquisition, conservatively keep a call
+// that gives a guard and a suspension in separate declarations.
 let hold_lock : bytes -> u32 -> u32 -> u32 :=
   | e ty at -> (
     let state := load_word e lock_state;

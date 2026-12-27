@@ -1,4 +1,5 @@
 // What a program whose tasks run on several workers follows as well.
 lyren/compiler/backends/native/thread_process.lyr
+lyren/generate/program_mutexes.lyr
 lyren/generate/program_counts.lyr
 lyren/generate/program_away.lyr

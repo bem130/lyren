@@ -49,22 +49,24 @@ value. A remaining count leaves an unclaimed live slot and fails the test.
 
 [Other workers](turns.md#tasks-on-other-workers) receive a private copy of
 the machine. Each worker can read its own copy of immutable data. An `arc`
-can hold plain words, a box of plain words or one strong or weak `arc` of
-plain words. A destructor on plain data can run on either worker, even
+can hold plain words, a box or [mutex](#shared-mutexes) of plain words
+or one strong or weak `arc` of plain words.
+A destructor on plain data can run on either worker, even
 if it logs. The parent [collects the log](turns.md#tasks-on-other-workers)
 when it joins the worker.
 All workers must agree on the strong and weak counts.
 
 The [generator](counts.lyr) scans the whole unit for selections on `rc`
 or `arc` before lowering any fork. In such a unit a task can leave only
-if it captures at least one eligible strong or weak `arc` directly. The
-other captures must be plain values. A mask records the handles among
+if it directly captures an eligible strong or weak `arc` or a shared loan
+of an eligible mutex. The other captures must be plain values.
+A mask records the handles and loans among
 at most 31 capture words. Tasks that can pause, use connections or name
 an arena stay local. The scope must also have a spare worker and use the
 default heap. A local that hides the prelude can still restrict parallelism.
 
 Before starting a thread the [parent](program_away.lyr) pins a
-[shared record](program_counts.lyr) for each marked capture. A tag from
+[shared record](program_counts.lyr) for each marked capture. For a handle a tag from
 249 through 254 encodes the original layout plus 249. Offset 8 holds the
 address of this record. A nested handle is pinned once per outer record.
 Handles for the same
@@ -80,7 +82,7 @@ other workers report a stalled lock and exit.
 
 If the system refuses the thread, the parent undoes the pins and runs
 the original frame locally. Once started, a task that can change shared
-counts must never run again. On a successful join the parent clears the
+counts or a mutex must never run again. On a successful join the parent clears the
 transferred handles from its copy of the frame. The last join restores the
 local counts and returns the slot if both are zero.
 
@@ -95,7 +97,7 @@ the only strong handle. The [logging case](../../tests/compiler/program/count_lo
 also returns a new string. The [cancellation case](../../tests/compiler/program/count_cancel.lyr)
 checks that discarding the result keeps the log. Captures inside containers,
 deeper owners and records with owned fields stay local, and so does a task
-that operates on an atomic cell or borrows a mutex.
+that operates on an atomic cell.
 
 In a [local race](turns.md#children-that-pause) each future keeps its
 handles until it runs or is cancelled. The [race program](../../tests/compiler/program/count_race.lyr)
@@ -116,9 +118,10 @@ and passes both words of the failure to the caller.
 ## Local mutexes
 
 The [generator](mutexes.lyr) keeps the protected words in a block. Its
-header names the drop row of an owned payload. The low two bits record
+header names the drop row of an owned payload or the width of plain data.
+The low two bits record
 whether the mutex is open, held, dirty or poisoned. A successful
-`mutex.try_lock` returns a guard pointing to that block. Reentry and
+`mutex.lock` or `mutex.try_lock` returns a guard pointing to that block. Reentry and
 poison both give `err _`. A write evaluates the replacement first, marks
 the guard dirty and returns the previous words. The [release program](../../tests/compiler/program/count_mutex.lyr)
 checks which handle the caller drops and which the mutex drops.
@@ -128,8 +131,29 @@ nearest `attempt`, including guards inside tuples. A [runtime](runtime_counts.ly
 counter marks that cleanup so even a shared drop helper poisons a dirty
 guard. A guard outside the attempt can still unlock normally.
 
-A worker starts with a copy of local blocks. A task that borrows a mutex
-can write through that shared loan, so the [checker](../elaborate/crossing.lyr)
-marks the task as changing the captured place. In [mutex_tasks.lyr](../../tests/compiler/program/mutex_tasks.lyr)
-the two additions stay on the worker of the scope. The independent task
-can leave. Sharing one lock between workers remains open.
+## Shared mutexes
+
+A worker can borrow a mutex directly or reach it through a captured `arc`.
+The [generator](counts.lyr) requires at most 40 plain words. A private
+address would point into a different heap on the next worker, so a
+[mutex holding a cell](../../tests/compiler/program/mutex_cell.lyr) or a
+counted handle keeps its borrowers local.
+
+Before copying the machine, the parent [pins](program_mutexes.lyr) the
+mutex in shared memory. The block header now points to a record holding
+the gate, poison flag, width, pin count and payload. Further captures
+reuse that record. The last join or failed spawn restores the words and
+poison flag to the parent's block before recycling the record.
+
+`try_lock` exchanges the gate once. `lock` polls until it acquires the gate.
+The worker spins synchronously. If the holder stops with no fuel, the wait
+must also end. After 16,777,216 unsuccessful iterations the program stops
+with `Not completed: mutex stalled`. There is no fairness guarantee.
+
+The holder copies the words into its own block under the gate. Dropping
+a dirty guard publishes the new words and any poison before opening the
+gate. Run `lyr exec --dialect full --native tests/compiler/program/mutex_tasks.lyr`
+to check two additions with one and four workers. [Two handles](../../tests/compiler/program/shared_mutex.lyr)
+exercise the same rule on a pair and check the final weak upgrade.
+[Failure in a child](../../tests/compiler/program/mutex_poison.lyr) leaves
+the next worker and the parent unable to acquire the mutex.

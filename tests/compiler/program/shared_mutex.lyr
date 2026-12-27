@@ -1,0 +1,67 @@
+// Two child handles update the same pair. A weak handle outlives it.
+let add : ref (mutex (u32, u32)) -> u32 -> u32 / async, state :=
+  | m n -> match mutex.lock m with
+    | ok held -> (
+      let g := mut held;
+      let (a, b) := mutex.get g;
+      let _ := mutex.write g (a + n, b + 1);
+      a
+    )
+    | err _   -> 0
+
+let read : ref (mutex (u32, u32)) -> (u32, u32) / state :=
+  | m -> match mutex.try_lock m with
+    | ok g  -> mutex.get g
+    | err _ -> (0, 0)
+
+let run :
+  u32 -> ((u32, u32), bool) / async, state, alloc, fail oom, fail out_of_range :=
+  | workers -> with (scope workers) (
+    let x := arc.new (mutex.new (u32 1, u32 3));
+    let w := arc.downgrade x;
+    let y := arc.clone     x;
+    let z := arc.clone     x;
+    let a := fork (
+      future (
+        let n := add (arc.view y) 10;
+        drop y;
+        n
+      )
+    );
+    let b := fork (
+      future (
+        let n := add (arc.view z) 20;
+        drop z;
+        n
+      )
+    );
+    let _     := a.await + b.await;
+    let after := read (arc.view x);
+    drop x;
+    let dead := match arc.upgrade w with
+      | some _ -> false
+      | none   -> true;
+    (after, dead)
+  )
+
+// The last strong release happens on the worker before the parent joins.
+let last : u32 -> (u32, bool) / async, state, alloc, fail oom, fail out_of_range :=
+  | workers -> with (scope workers) (
+    let x := arc.new (mutex.new (u32 1, u32 3));
+    let w := arc.downgrade x;
+    let a := fork (
+      future (
+        let n := add (arc.view x) 10;
+        drop x;
+        n
+      )
+    );
+    let value := a.await;
+    let dead  := match arc.upgrade w with
+      | some _ -> false
+      | none   -> true;
+    (value, dead)
+  )
+
+let main :=
+  | () -> (run 1, run 3, last 3)

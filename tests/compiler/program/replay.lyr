@@ -32,7 +32,10 @@ let main :=
     let _       := expect_leaving tools "spread.lyr"        10;
     let _       := expect_leaving tools "at_home.lyr"       3;
     let _       := expect_leaving tools "atomic_tasks.lyr"  1;
-    let _       := expect_leaving tools "mutex_tasks.lyr"   1;
+    let _       := expect_leaving tools "mutex_tasks.lyr"   3;
+    let _       := expect_leaving tools "shared_mutex.lyr"  3;
+    let _       := expect_leaving tools "mutex_poison.lyr"  2;
+    let _       := expect_leaving tools "mutex_cell.lyr"    0;
     let _       := expect_leaving tools "count_mutex.lyr"   0;
     let _       := expect_leaving tools "counted.lyr"       0;
     let _       := expect_leaving tools "count_cleanup.lyr" 2;
@@ -54,7 +57,7 @@ let main :=
     match failed with
       | 0 -> (
         let _ := match has_lowerer tools with
-          | true  -> ensure (80 < twice) "Fewer programs go through Coda.\n"
+          | true  -> ensure (81 < twice) "Fewer programs go through Coda.\n"
           | false -> 0;
         out (cat (literal "programs of a user: ") count (literal " passed\n"))
       )

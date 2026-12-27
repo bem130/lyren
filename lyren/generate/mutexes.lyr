@@ -1,6 +1,5 @@
-// A local mutex is a block with a drop row plus the lock state in word
-// zero. Its guard borrows the same block. No worker can update a private
-// copy of the protected words on behalf of the original mutex.
+// A guard borrows the block of its mutex. Word zero has the state
+// and a drop row, a plain width or a shared record. See runtime_counts.lyr.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
@@ -72,9 +71,9 @@ let lower_mutex : bytes -> bytes -> u32 -> u32 -> u32 -> (u32, u32) :=
   | g b atom argument at -> (
     let _ := note_effect g;
     match mutex_member_of b atom with
-      | makes_mutex    -> make_mutex g b argument at
-      | tries_mutex    -> try_mutex g b argument at
-      | copies_guarded -> use_guard g b argument 0 at
+      | makes_mutex -> make_mutex g b argument at
+      | acquires_mutex blocking_call -> acquire_mutex g b argument at blocking_call
+      | copies_guarded               -> use_guard g b argument 0 at
       | writes_guarded -> use_guard g b argument (next_sibling b argument) at
       | no_mutex       -> not_lowered g at
   )
@@ -89,10 +88,10 @@ let make_mutex : bytes -> bytes -> u32 -> u32 -> (u32, u32) :=
     match generation_failed g with
       | true  -> (0, 0)
       | false -> (
-        let row := match owned ty with
-          | false -> 0
-          | true  -> kept_row g ty at + 1;
-        let block := stage_cleanup_block g b operand ty (row * 4) at;
+        let header := match owned ty with
+          | false -> 1048576 + words_of ty * 4
+          | true  -> (kept_row g ty at + 1) * 4;
+        let block := stage_cleanup_block g b operand ty header at;
         let _     := set_region g block (value_region g ty operand);
         (lock, block)
       )
@@ -100,8 +99,8 @@ let make_mutex : bytes -> bytes -> u32 -> u32 -> (u32, u32) :=
 
 // The pair is an ordinary result, never the failure of an effectful
 // step. This stage admits only a wildcard in the lock error arm.
-let try_mutex : bytes -> bytes -> u32 -> u32 -> (u32, u32) :=
-  | g b argument at -> (
+let acquire_mutex : bytes -> bytes -> u32 -> u32 -> bool -> (u32, u32) :=
+  | g b argument at blocking_call -> (
     let (lent, block) := lend_local g b argument;
     let lock := owner_of lent;
     match true with
@@ -112,7 +111,9 @@ let try_mutex : bytes -> bytes -> u32 -> u32 -> (u32, u32) :=
         let guard := lock + type_place_limit;
         let ty    := outcome_type g guard type_unit lacking_expression at;
         let (tag, handle) := begin_pair g at;
-        let _ := emit_text g "mutex_try m ";
+        let _ := match blocking_call with
+          | true  -> emit_text g "mutex_lock m "
+          | false -> emit_text g "mutex_try m ";
         let _ := emit_operand g b block;
         let _ := emit_byte g 59;
         let _ := set_region g tag    (region_of g block);

@@ -32,6 +32,7 @@ condition when the program runs.
 | Operation | Type |
 | --- | --- |
 | `mutex.new` | `a -> mutex a` |
+| `mutex.lock` | `ref {r} (mutex a) -> result (guard a) lock_error / async, state r` |
 | `mutex.try_lock` | `ref {r} (mutex a) -> result (guard a) lock_error / state r` |
 | `mutex.get` | `ref (guard a) -> a / state r` |
 | `mutex.write` | `mut (guard a) -> a -> a / state r` |
@@ -41,6 +42,11 @@ returns the old one. The checker admits a cell or a strong or weak counted
 handle as well as values that copy. Only `get` needs a copy. The mutex
 drops the value it still holds when it ends. The [ownership cases](../.x/tests/ownership/sharing/mutexes.lyr)
 check the order of both destructors and a weak upgrade after the last release.
+
+`try_lock` gives `err _` immediately if the mutex is busy. `lock` can
+wait for another worker to release it, so the caller needs `async` even
+when the mutex is free. Both return `err _` on poison. The wait ends
+before a successful result owns its guard.
 
 Storage reachable through a replacement must live as long as the storage
 the guard already reaches. The guard may end before the mutex. See the
@@ -76,21 +82,20 @@ whoever has one could write any two numbers.
   no declared record or sum holds one. Their types would not show it.
 - No name has a guard or a loan of one where its function waits. A guard
   that [an earlier argument](sharing.md#suspension) holds also prevents
-  a wait, by `await` or by a call that may wait. A
-  declaration that calls for a guard may not wait at all. Let a function of its own hold
-  the lock, and wait in its caller.
+  a wait, including a call to `mutex.lock`. A new acquisition after
+  `drop g` is allowed. For other suspensions the checker is conservative
+  about unnamed results. Keep the guard in a helper and await in its caller.
 
 A shared loan of a mutex goes to another task if its contents may.
-The [native generator](../generate/counts.md#local-mutexes) keeps tasks
-that borrow a mutex on its worker. The evaluator runs on one thread.
+The [native generator](../generate/counts.md#shared-mutexes) can share
+plain words across workers. The evaluator runs on one thread.
 
 ## Not yet
 
-- `mutex.lock`, which waits, operations on `rw_lock`, and the import `env.std.mutex`.
+- Parking a waiting task, operations on `rw_lock` and the import `env.std.mutex`.
 - A loan of the contents, which chapter 21 calls read. `mutex.get` copies them.
 - Other owners, linear duties and contents that hold a loan or a function.
 - The alternatives of `lock_error`. A program can match `err _` alone.
 - Recovery by `repair`. A failure after a write poisons the mutex, and every later
-  `try_lock` gives an error.
-- Reentry that the types show. The run gives an error for it.
-- Contention between workers on the same mutex.
+  acquisition gives an error.
+- Static rejection of `try_lock` reentry. The run gives an error for it.

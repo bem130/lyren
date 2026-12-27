@@ -259,8 +259,8 @@ let mark_crossed : bytes -> u32 -> arrival -> u32 -> u32 :=
 
 // A body changes a place that it lends exclusively. So it may through a loan or a
 // function that it captures, unless the value copies. A shared loan
-// of a mutex can also write through a guard. A worker with a private
-// copy would lose that update even though the loan may cross a fork.
+// of a mutex can also write through a guard. Only direct captures
+// can be pinned by the generator. Keep hidden locks on this worker.
 let note_change : bytes -> u32 -> u32 -> u32 :=
   | e index how -> (
     let ty      := binding_type e index;
@@ -268,8 +268,11 @@ let note_change : bytes -> u32 -> u32 -> u32 :=
       | _ when how = use_exclusive       -> true
       | _ when copyable e ty             -> false
       | _ when opposite (loan_free e ty) -> true
-      | _ when how = use_shared          -> holds_kind e ty type_mutex
-      | _                                -> false;
+      | _ when how = use_shared -> match type_kind e (resolve e ty) with
+        | 68 -> false
+        | 76 -> false
+        | _  -> holds_kind e ty type_mutex
+      | _                       -> false;
     let first := load_word e crossing_changed - 1;
     match changes with
       | false -> 0

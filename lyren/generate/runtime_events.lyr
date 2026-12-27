@@ -496,6 +496,10 @@ let slot_drop : bytes -> u32 -> u32 :=
 let worker_count : bytes -> u32 -> u32 -> (u32, u32) :=
   | m _ _ -> (machine_fault m "shared count in a local run", 0)
 
+let worker_mutex : bytes -> u32 -> u32 -> (u32, u32) :=
+  | m _ _ ->
+    (machine_fault m "shared mutex in a local run", 0)
+
 // A slot with two owned fields links the waiting slots through its last
 // word. The walk visits the last field first. A zero ends the list.
 let drop_from : bytes -> u32 -> u32 -> u32 :=

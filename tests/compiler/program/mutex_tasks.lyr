@@ -1,6 +1,6 @@
-// Both tasks write the same protected word. A third task can leave.
-let add : ref (mutex u32) -> u32 -> u32 / state :=
-  | m n -> match mutex.try_lock m with
+// Both writers can leave. The second to acquire must see the first update.
+let add : ref (mutex u32) -> u32 -> u32 / async, state :=
+  | m n -> match mutex.lock m with
     | ok held -> (
       let g   := mut held;
       let old := mutex.get g;
@@ -8,8 +8,8 @@ let add : ref (mutex u32) -> u32 -> u32 / state :=
     )
     | err _   -> 99
 
-let run :=
-  | (workers : u32) -> (
+let run : u32 -> (u32, u32) / async, state :=
+  | workers -> (
     let m     := mutex.new (u32 1);
     let other := with (scope workers) (
       let a := fork (future (add m 10));

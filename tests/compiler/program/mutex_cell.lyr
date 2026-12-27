@@ -1,0 +1,17 @@
+// A cell belongs to the original machine. Its borrower must stay there.
+let swap : ref (mutex (cell u32)) -> u32 / async, state :=
+  | m -> match mutex.lock m with
+    | ok held -> (
+      let g := mut held;
+      let x := mutex.write g (cell (u32 9));
+      cell.get x
+    )
+    | err _   -> 0
+
+let main :=
+  | () -> with (scope 3) (
+    let m    := mutex.new (cell (u32 7));
+    let work := fork (future (swap m));
+    let old  := work.await;
+    (old, swap m)
+  )

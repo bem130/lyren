@@ -8,8 +8,8 @@
 // without a result, and the caller runs the task again itself. Nothing of the first run
 // is left, and until then the frame with the captures waits.
 //
-// A task that shares counts cannot run again either. The parent pins the counts
-// before the copy and unpins them at the join, see program_counts.lyr.
+// A task that shares counts or mutexes cannot run again either. The parent pins
+// them before the copy and unpins them at the join, see program_counts.lyr.
 //
 // The octets of a new text come back in a file without a name, which the caller makes
 // and both have, since threads share their descriptors. A text that was there before the
@@ -23,7 +23,7 @@
 // the number of the thread, then zero once there is a result, or away_again. Word 9 is a
 // block: how many further words the result has, the frame, which words are texts, the
 // file for these or zero, one more than the writing end of the second pipe or zero, and
-// room for all the words. The first result word holds the arc mask up to the join.
+// room for all the words. The first result word holds the capture mask up to the join.
 // In the worker word 8 is the request for the second pipe or zero.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
