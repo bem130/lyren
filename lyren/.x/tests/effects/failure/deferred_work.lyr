@@ -171,3 +171,35 @@ let two_work_failures := (
     native := pass,
   ),
 )
+
+// The value of the rest is built in its last line, where the compiler
+// needs the result type of the function to lay out ok and err.
+let work_before_constructor := (
+  id := "EFF.FAIL.397",
+  source := raw """
+    let kept : u32 -> result u32 u8 / log :=
+      | n -> (
+        let _ := with defer (log "kept ${n}");
+        ok (n + 1)
+      )
+
+    let refused : u32 -> result u32 u8 / log :=
+      | n -> (
+        let _ := with defer (log "refused ${n}");
+        err (u8 5)
+      )
+
+    let main :=
+      | () -> (kept 3, refused 4)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(ok 4, err 5)",
+    native := pass,
+  ),
+)
