@@ -120,3 +120,23 @@ helpers and comments in the second number. The [wide checker](../../lyren/compil
 has room for up to 191,557 records and 200 nested levels. E39 leaves
 the claim undecided. A shorter body need not save space during conversion.
 These are source sizes, not measurements of peak arena usage.
+
+## [4077](https://github.com/ubugeeei-prod/lyren/issues/4077) · Reuse under changes of contract
+
+[reuse.lyr](reuse.lyr) compares six guarantees for total functions from
+{0, 1, 2} to itself. In matrix order they are identity, identity after
+adding one to both sides, output at most input, output at least input,
+identity on {0, 1} only and no restriction. A plus means the old row
+implies the new column. The first two are equivalent. The two bounds
+are incomparable. Restricting the domain preserves identity, while
+extending it requires a fresh check.
+
+Check inclusion of allowed observations against a search for a refuting
+function among all 27. For each ordered pair try all 32 withdrawals from
+the [two proof routes](../../lyren/.x/runner/artifacts/withdrawals.lyr).
+Compare incremental invalidation with rebuilding both dependency lists.
+Losing translation or operand evidence invalidates both. Twenty of 36
+implications hold and five masks per implication keep a route, for 100
+reuses in 1,152 decisions. Subject and observation mismatches miss even
+for the weakest target. An unknown trace stays unresolved. This model
+makes no claim about an unbounded domain or the production cache.

@@ -305,7 +305,25 @@ SHARED
   done
 }
 
-if [[ $# == 0 ]]; then set -- {4071..4076}; fi
+reuse() {
+  build reuse
+  "$d/reuse" > "$d/matrix"
+  diff -u - "$d/matrix" <<'EXPECTED'
+unknown
+subject miss
+observation miss
+++++++
+++++++
+..+..+
+...+.+
+..+.++
+.....+
+reuse 100 / 1152
+EXPECTED
+  cat "$d/matrix"
+}
+
+if [[ $# == 0 ]]; then set -- {4071..4077}; fi
 for issue in "$@"; do
   echo "Running #$issue"
   case "$issue" in
@@ -315,6 +333,7 @@ for issue in "$@"; do
     4074) phases ;;
     4075) rotation ;;
     4076) costs ;;
+    4077) reuse ;;
     *) echo "Unknown experiment $issue" >&2; exit 2 ;;
   esac
   echo "PASS #$issue"
