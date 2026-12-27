@@ -247,7 +247,10 @@ Where an index is no numeral or a value enters a refinement, both requests write
 them, also beside a verdict.
 The settling filter reads either checked image, then the tree image. Its request `C` prints
 `accepted` or the verdict and its source offset. Its request `W` prints the same line
-and, after a verdict, the [reason](#reasons) for it. Its request `T` prints the
+and, after a verdict, the [reason](#reasons) for it. Its request `I` prints
+the line of `C` and, after `accepted`, the
+[values of index parameters](indices.md#reading-the-index-of-a-use).
+Its request `T` prints the
 line of `C` and, after `accepted`, the type of the declaration `target`, as
 in `accepted : u8 -> u8 / fail u16`. A type that holds a region, a type
 parameter that no binder in it makes, two effects without an order or
@@ -308,6 +311,7 @@ printf I | cat - lyren/.x/tests/guards/fallback.lyr | "$t/lsp_parse" > image
 printf G | cat - image | "$t/next_groups"
 printf C | cat - image | "$t/lsp_check" > checked
 printf C | cat - checked image | "$t/lsp_settle"
+printf I | cat - checked image | "$t/lsp_settle"
 printf E | cat - checked image | "$t/lsp_settle" > solved
 printf L | cat - image solved | "$t/next_run" | "$t/next_observe"
 ```

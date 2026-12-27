@@ -9,7 +9,7 @@
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.io.(write)
-let env.s0.mem.(bytes, get, size)
+let env.s0.mem.(alloc, bytes, get, size)
 
 let write_answers : bytes -> bytes -> bytes -> u32 -> u32 -> u32 :=
   | b e table calls checks -> (
@@ -266,6 +266,75 @@ let write_terms : bytes -> u32 -> u32 -> u32 -> u32 :=
         let _ := write_word count;
         write_terms e start name rest
       )
+  )
+
+// Request I reads the same answers as E, only after the whole unit passes.
+// The row has a use offset, or a name node for a handler. The binder belongs
+// to the signature, so two uses can show different values for the same name.
+let print_indices : bytes -> bytes -> u32 -> u32 :=
+  | b e count -> (
+    let _ := print_verdict e;
+    index_lines b e (alloc spelling_size) 0 count
+  )
+
+let index_lines : bytes -> bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b e out i count -> match i with
+    | _ when i = count -> 0
+    | _ -> (
+      let row   := unsettled_row i;
+      let about := load_word b (row + 8);
+      let _     := match row_code b row with
+        | 14 when opposite (gives_type e about) ->
+          print_index_use b e out (load_word b (row + 4)) about
+        | _                                     -> 0;
+      index_lines b e out (i + 1) count
+    )
+
+let print_index_use : bytes -> bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b e out place about -> (
+    let start := match place < syntax_node_base with
+      | true  -> place
+      | false -> node_start b place;
+    let name  := type_second e about;
+    let index := use_index e about;
+    let end   := match elaborate_failed e with
+      | true  -> 0
+      | false -> spell_witness b e out 1 index;
+    let _ := print_text "use@" 0;
+    let _ := print_decimal start;
+    let _ := write 32;
+    let _ := print_source b (node_start b name) (node_end b name);
+    let _ := write 64;
+    let _ := print_decimal (node_start b name);
+    let _ := print_text " = " 0;
+    let _ := match end with
+      | 0 -> write 63
+      | _ -> print_spelling out 1 end;
+    write 10
+  )
+
+// A factor can itself be a sum. Keep both sides grouped.
+let spell_witness : bytes -> bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b e out i index -> match true with
+    | _ when i = 0 -> 0
+    | _ when is_factor e index   -> (
+      let start := spell_byte out i 40;
+      let left  := spell_witness b e out start (factor_left e index);
+      let next  := spell_text out left ") * (" 0;
+      let right := spell_witness b e out next (factor_right e index);
+      spell_byte out right 41
+    )
+    | _ when named_terms e index -> spell_index b e out i index
+    | _                          -> 0
+
+// A computed nat can give a rigid index with no source name.
+let named_terms : bytes -> u32 -> bool :=
+  | e index -> (
+    let (record, _, rest) := index_term e index;
+    match record with
+      | 0 -> true
+      | _ when type_first e record = 0 -> false
+      | _                              -> named_terms e rest
   )
 
 // The index that a use gave a parameter, see ask_parameters.

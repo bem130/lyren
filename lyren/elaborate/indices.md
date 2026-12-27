@@ -89,6 +89,36 @@ let first : {n : nat} -> ref (array u32 (n + 1)) -> u32 :=
 - A difference with an input is `unsupported type`, and so is a sum whose numbers
   no word holds.
 
+### Reading the index of a use
+
+Ask the [settling filter](README.md#run-the-filters-by-hand) for `I` on
+the same checked image and tree as for `C`. Given this source, including
+the line break between the two declarations,
+
+```lyren
+let shape := {n @ 0 : nat} -> array u8 (n * n) -> array u8 n
+let target := | (f : shape) (x : array u8 16) -> f x
+```
+
+the reply is
+
+```text
+accepted
+use@110 n@14 = 4
+```
+
+The `f` at byte 110 uses the `n` bound at byte 14. Its input has length
+16, so `n * n = 16` fixes `n` at 4. Both offsets count bytes from zero.
+The same binder can have a different value at another use.
+
+After acceptance, the filter reads the index rows used by request `E`
+in check order, one line per parameter and use. These include values
+written in braces. A value may still name an outer parameter, as in
+`k + 2`. A value without a complete spelling in 511 bytes appears as `?`.
+The rows give the result of inference. They do not record the steps
+that led to it. On any other verdict the reply is exactly that of `C`,
+even if the checker already knows the indexes of earlier uses.
+
 ### Why a length fails
 
 The checker reports the constraint that remains after cancellation.

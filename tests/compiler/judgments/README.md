@@ -75,6 +75,15 @@ parameter, an unknown type, an overload set, a layout, the length of a slice, a
 floating format, a type as a value, a prelude word that the unit declares itself, or
 no `target`. The last five are refused and give the line of request `C`.
 
+## Index values
+
+The same [replay](spelled.lyr) checks the
+[index rows of request `I`](../../../lyren/elaborate/indices.md#reading-the-index-of-a-use).
+A length of 16 gives the side 4 and 15 gives only a refusal. Two calls
+fix the same binder at 0 and 2. A later refusal suppresses both rows.
+A second argument fixes one factor of 12 and a product given in braces
+keeps the sums on either side grouped.
+
 ## Marks
 
 [marked.lyr](marked.lyr) reads what request `M` of the checker adds to its
