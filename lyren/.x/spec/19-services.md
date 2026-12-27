@@ -71,12 +71,13 @@ Use caller ownership unless a shared or exclusive borrow is indicated.
 A program reaches its arguments, its three streams and everything else outside of
 itself by [operations](28-computation.md#operations), whose effects its type names.
 `main` gets no value for them, and no module holds a stream. `env.std.host` has a
-function for each request:
+function for each request, and `env.std.fs` the ones for an open file:
 
 | Function of `env.std.host` | Type |
 | --- | --- |
 | `argument` | `u32 -> option string / io`, counted from zero |
 | `read_input_into` | `u32 -> mut (vector u8) -> result u32 io_error / io` and the effects of `vector.append`, `0` at the end |
+| `open`, `read_from` of `env.std.fs` | A file that a function has on loan while it is open, and `ref handle -> u32 -> mut (vector u8) -> result u32 io_error / fs.read` for its next bytes, as `read_input_into` |
 | `write_output`, `write_error` | `bytes -> result () io_error / io` |
 | `print`, `print_error` | `string -> result () io_error / io` |
 

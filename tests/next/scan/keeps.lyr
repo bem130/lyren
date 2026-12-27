@@ -1,0 +1,16 @@
+// A line is a loan of the scanner, so a program has to be done with it before the next.
+let env.std.host.(io_error, read_input_into)
+let env.std.text.scan
+
+let r := arena 200000
+
+let main : () -> () / alloc, fail oom, io, log, state, diverge :=
+  | () -> (
+    let s := mut (scan.empty_in r ());
+    match scan.line read_input_into s with
+      | ok (some first) -> (
+        let _ := scan.line read_input_into s;
+        log "${first}"
+      )
+      | _               -> log "no line"
+  )

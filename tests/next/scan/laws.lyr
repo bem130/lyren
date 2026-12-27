@@ -1,0 +1,124 @@
+// The laws of chapter 46 on env.std.text.scan. Each text of up to five letters comes in
+// pieces of one, two and three bytes, so every line and every word is cut everywhere.
+let env.std.host.(io_error)
+let env.std.text
+let env.std.text.scan
+let env.std.text.scan.(scanner)
+
+let r := arena 100000
+
+let main :=
+  | () -> log "${texts 0 0} of 12285 laws are broken"
+
+// The texts are the numbers with five digits, the letters 1 to 4 of a text and none.
+let texts : u32 -> u32 -> u32 / log, alloc, fail oom, state, diverge :=
+  | n broken when n < 1365 -> (
+    let whole := text_of n;
+    let next  := sizes 1 n (string.view whole) broken;
+    texts (n + 1) next
+  )
+  | _ broken -> broken
+
+let text_of : u32 -> string / diverge :=
+  | n when 0 < n -> "${text_of (div (n - 1) 4)}${letter (rem (n - 1) 4)}"
+  | _            -> ""
+
+let letter : u32 -> string :=
+  | 0 -> "a"
+  | 1 -> " "
+  | 2 -> "\r"
+  | _ -> "\n"
+
+let sizes : u32 -> u32 -> str -> u32 -> u32 / log, alloc, fail oom, state, diverge :=
+  | size n whole broken when size < 4 -> (
+    let lines := text.lines joined "" whole;
+    let one   := law "lines" size n (string.view lines) (lines_of size whole) broken;
+    let words := text.words joined "" whole;
+    let two   := law "words" size n (string.view words) (words_of size whole) one;
+    let ended := with_end whole;
+    let three := law "until" size n (string.view ended) (parts_of size whole) two;
+    sizes (size + 1) n whole three
+  )
+  | _ _ _ broken -> broken
+
+let joined : string -> str -> string :=
+  | made part -> "${made}[${part}]"
+
+// A text whose last line has its line feed.
+let with_end : str -> string :=
+  | whole when str.len whole = 0    -> ""
+  | whole when text.ends "\n" whole -> "${whole}"
+  | whole -> "${whole}\n"
+
+let lines_of : u32 -> str -> string / alloc, fail oom, state, diverge :=
+  | size whole -> (
+    let s  := mut (scan.empty_in r ());
+    let at := mut 0;
+    match scan.lines joined "" (given size (str.bytes whole) at) s with
+      | ok made -> made
+      | err _   -> "no"
+  )
+
+let words_of : u32 -> str -> string / alloc, fail oom, state, diverge :=
+  | size whole -> (
+    let s  := mut (scan.empty_in r ());
+    let at := mut 0;
+    each_word (given size (str.bytes whole) at) s ""
+  )
+
+let each_word :
+  (u32 -> mut (vector u8) -> result u32 io_error / (alloc, fail oom, state)) ->
+    mut scanner -> string -> string / alloc, fail oom, state, diverge :=
+  | more s made -> match scan.word more s with
+    | err _   -> "no"
+    | ok none -> made
+    | ok (some part) -> (
+      let next := joined made part;
+      each_word more s next
+    )
+
+// The parts between line feeds, each with the one that ended it.
+let parts_of : u32 -> str -> string / alloc, fail oom, state, diverge :=
+  | size whole -> (
+    let s  := mut (scan.empty_in r ());
+    let at := mut 0;
+    each_part (given size (str.bytes whole) at) s ""
+  )
+
+let each_part :
+  (u32 -> mut (vector u8) -> result u32 io_error / (alloc, fail oom, state)) ->
+    mut scanner -> string -> string / alloc, fail oom, state, diverge :=
+  | more s made -> match scan.until 10 more s with
+    | err _   -> "no"
+    | ok none -> made
+    | ok (some octets) -> (
+      let next := match str.from_utf8 octets with
+        | ok part -> "${made}${part}\n"
+        | err _   -> "no";
+      each_part more s next
+    )
+
+// The next bytes of a text, as many as size, from the place on that at holds.
+let given :
+  u32 -> bytes -> mut u32 -> u32 -> mut (vector u8) ->
+    result u32 io_error / alloc, fail oom, state :=
+  | size whole at _ data -> (
+    let from := u32 at;
+    let part := piece from (from + size) whole;
+    vector.append part data;
+    at := from + slice.len part;
+    ok (slice.len part)
+  )
+
+let piece : u32 -> u32 -> bytes -> bytes :=
+  | from to whole when from ≤ to ∧ to ≤ slice.len whole -> whole[from..to]
+  | from _ whole when from ≤ slice.len whole            -> whole[from..slice.len whole]
+  | _ _ whole -> whole
+
+let law : string -> u32 -> u32 -> str -> string -> u32 -> u32 / log :=
+  | name size n want have broken -> match decide_bool (want = string.view have) with
+    | true  -> broken
+    | false -> (
+      log "${name} of text ${n} by ${size}: ${have}";
+      broken + 1
+    )

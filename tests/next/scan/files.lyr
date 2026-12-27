@@ -1,0 +1,132 @@
+// The lines and the words of files, which the program writes itself and removes again.
+let env.std.fs
+let env.std.host.(io_error, no_text, print, reason)
+let env.std.text.scan
+
+let r     := arena 4000000
+
+let small := arena 200000
+
+let main : () -> () / alloc, fail oom, fs.read, fs.write, io, state, diverge :=
+  | () -> (
+    holding "one\r\ntwo\n\n\tlast";
+    shown (fs.open "scan.tmp" (numbered scan.line));
+    shown (fs.open "scan.tmp" (numbered scan.word));
+    holding "no line feed at the end\n";
+    shown (fs.open "scan.tmp" (numbered scan.line));
+    holding "";
+    shown (fs.open "scan.tmp" (numbered scan.line));
+    shown (fs.open "scan.tmp" (numbered scan.word));
+    broken ();
+    wide ();
+    sparse ();
+    shown (fs.open "." (numbered scan.line));
+    shown (fs.open "absent.tmp" (numbered scan.line));
+    told "remove_file" (fs.remove_file "scan.tmp")
+  )
+
+// The bytes of the second line and of the third word are no text. What follows is.
+let broken : () -> () / alloc, fail oom, fs.read, fs.write, io, state, diverge :=
+  | () -> (
+    let data : vector u8 := mut (vector.empty_in r ());
+    vector.push 97  data;
+    vector.push 10  data;
+    vector.push 98  data;
+    vector.push 32  data;
+    vector.push 255 data;
+    vector.push 10  data;
+    vector.push 99  data;
+    told "write" (fs.write "scan.tmp" (vector.view data));
+    shown (fs.open "scan.tmp" (numbered scan.line));
+    shown (fs.open "scan.tmp" (numbered scan.word))
+  )
+
+// Two lines that need more than one read, and one that begins in the middle of a read.
+let wide : () -> () / alloc, fail oom, fs.read, fs.write, io, state, diverge :=
+  | () -> (
+    let long := repeated 13 "0123456789";
+    holding "${long}\nshort\r\n${long}${long}\r\nend";
+    shown (fs.open "scan.tmp" measured)
+  )
+
+// The blanks between two words are more than the arena has room for.
+let sparse : () -> () / alloc, fail oom, fs.read, fs.write, io, state, diverge :=
+  | () -> (
+    holding "a${repeated 19 " "}b";
+    shown (fs.open "scan.tmp" spread)
+  )
+
+let spread :
+  ref fs.handle -> result u32 io_error / alloc, fail oom, fs.read, io, state, diverge :=
+  | h -> (
+    let s := mut (scan.empty_in small ());
+    counted scan.word 1 h s
+  )
+
+let repeated : u32 -> string -> string :=
+  | 0 text -> text
+  | n text -> repeated (n - 1) "${text}${text}"
+
+let holding : string -> () / fs.write, io :=
+  | text -> told "write" (fs.write_text "scan.tmp" text)
+
+// Each part with its number. A part that is no text does not end the walk.
+let numbered :
+  (
+    (
+      u32 -> mut (vector u8) -> result u32 io_error / (alloc, fail oom, fs.read, state)
+    ) -> mut scan.scanner -> result (option str) io_error
+      / (alloc, fail oom, fs.read, state, diverge)
+  ) ->
+    ref fs.handle ->
+    result u32 io_error / alloc, fail oom, fs.read, io, state, diverge :=
+  | next h -> (
+    let s := mut (scan.empty_in r ());
+    counted next 1 h s
+  )
+
+let counted :
+  (
+    (
+      u32 -> mut (vector u8) -> result u32 io_error / (alloc, fail oom, fs.read, state)
+    ) -> mut scan.scanner -> result (option str) io_error
+      / (alloc, fail oom, fs.read, state, diverge)
+  ) ->
+    u32 -> ref fs.handle -> mut scan.scanner ->
+    result u32 io_error / alloc, fail oom, fs.read, io, state, diverge :=
+  | next n h s -> match next (fs.read_from h) s with
+    | ok none -> ok (n - 1)
+    | ok (some text) -> (
+      said "${n} [${text}]\n";
+      counted next (n + 1) h s
+    )
+    | err no_text    -> (
+      said "${n} is no text\n";
+      counted next (n + 1) h s
+    )
+    | err cause -> err cause
+
+// How long each line is.
+let measured :
+  ref fs.handle -> result u32 io_error / alloc, fail oom, fs.read, io, state, diverge :=
+  | h -> (
+    let s    := mut (scan.empty_in r ());
+    let step :=
+      | (n : u32) (text : str) -> (
+        said "${slice.len (str.bytes text)}\n";
+        n + 1
+      );
+    scan.lines step 0 (fs.read_from h) s
+  )
+
+let shown : result u32 io_error -> () / io :=
+  | ok n      -> said "${n} in all\n"
+  | err cause -> said "${reason cause}\n"
+
+let told : string -> result () io_error -> () / io :=
+  | _ (ok _)         -> ()
+  | what (err cause) -> said "${what}: ${reason cause}\n"
+
+let said : string -> () / io :=
+  | text -> match print text with
+    | _ -> ()

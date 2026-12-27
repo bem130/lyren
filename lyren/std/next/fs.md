@@ -39,6 +39,8 @@ backup: absent.txt: there is no such file
 | --- | --- | --- |
 | `read_into path data` | `fs.read` and those of `vector.append` | Puts all bytes of a file behind those of `data`, a `mut (vector u8)`, and gives their number. If its provider has no room for all of them, it fails with `oom` |
 | `read_to_string path` | `fs.read` | The text of a file, or `no_text` if it is no UTF-8 |
+| `open path body` | `fs.read` and those of `body` | Opens a file, lends it to `body` and closes it again, see [below](#a-file-piece-by-piece) |
+| `read_from file most data` | `fs.read` and those of `vector.append` | Puts the next bytes of an open file, at most `most` or 65,536, behind those of `data`, and gives their number. 0 is the end |
 | `write path data`, `write_text path text` | `fs.write` | The bytes or the text become the whole file |
 | `append path data`, `append_text path text` | `fs.write` | They go to the end of the file, which is new if there is none |
 | `create_new path data`, `create_new_text path text` | `fs.write` | They become a new file, or `taken` if something stands there |
@@ -81,11 +83,59 @@ let counted : u32 -> fs.file_type -> str -> u32 :=
 [quiet.lyr](../../../tests/next/fs/quiet.lyr) makes a directory in a function that says
 it only reads, which is an effect error.
 
+## A file piece by piece
+
+`open` lends the file to a function and gives what that gives. With
+[`env.std.text.scan`](scan.md) the function reads lines and words, and with `read_from`
+bytes:
+
+```lyren
+// The checksum of a file of any size.
+let sum_of :
+  ref string -> result u32 io_error / alloc, fail oom, fs.read, state, diverge :=
+  | path -> fs.open path summed
+
+let summed :
+  ref fs.handle -> result u32 io_error / alloc, fail oom, fs.read, state, diverge :=
+  | file -> (
+    let desk := arena 65536;
+    let data := mut (vector.empty_in desk ());
+    each_part crc32.start file data
+  )
+
+let each_part :
+  u32 -> ref fs.handle -> mut (vector u8) ->
+    result u32 io_error / alloc, fail oom, fs.read, state, diverge :=
+  | sum file data -> match fs.read_from file 65536 data with
+    | err cause -> err cause
+    | ok 0      -> ok sum
+    | ok _ -> (
+      let next := crc32.add (vector.view data) sum;
+      vector.truncate 0 data;
+      each_part next file data
+    )
+```
+
+The file is closed when the function comes back, also with an `err`, and when it has no
+room, since `open` catches `oom` and fails with it again. What closing it answers is not
+told: all that was read is there. The function has the file on loan, so the checker lets
+nothing use it later, see [outlives.lyr](../../../tests/next/scan/outlives.lyr).
+[closed.lyr](../../../tests/next/scan/closed.lyr) opens more files than a process may have
+at once.
+
+- **Another failure closes nothing.** If the function fails with one of its own, as in
+  `/ fail missing_name`, or if a `race` drops the task inside of it, the file stays open
+  until the program ends. Give such a cause as the answer.
+- **A number is no proof.** `opened 5` stands for whatever file has that number, as with
+  a [connection](tcp.md#what-this-version-does-not-do).
+- **A program that starts meanwhile** has the open file too, as one that C starts.
+
 ## What differs from Rust
 
-- There is no open `File`. A value that has to be closed needs a destructor with an effect,
-  which the [generator](../../generate/README.md) does not have yet. So a file is read
-  and written as a whole, and `create_new` takes what the file shall hold.
+- There is no owned `File`. A value that has to be closed needs a destructor with an effect,
+  which the [generator](../../generate/README.md) does not have yet. So `open` takes the
+  function that reads, a file is written as a whole, and `create_new` takes what the file
+  shall hold.
 - `symlink_to` is `std::os::unix::fs::symlink`. The name `symlink` belongs to the kind.
 - The order of `read_dir` is that of the system, as in Rust. A name that is no UTF-8
   makes it fail with `no_text`.

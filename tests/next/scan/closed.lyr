@@ -1,0 +1,49 @@
+// A file is closed again whatever becomes of the function that reads it. A process often
+// may have 1,024 files at once, and this one opens 9,000 of them.
+let env.std.fs
+let env.std.host.(full, io_error, print, reason)
+let env.std.text.scan
+
+let r := arena 40
+
+let main : () -> () / alloc, fail oom, fs.read, io, state, diverge :=
+  | () -> (
+    said "${again 3000 whole 0}, ${again 3000 broken 0}, ${again 3000 greedy 0}\n"
+  )
+
+// One for each answer, ten for each error and 100 for each time without room. An error of
+// open itself ends the run.
+let again :
+  u32 ->
+    (
+      ref fs.handle -> result u32 io_error / (alloc, fail oom, fs.read, state, diverge)
+    ) ->
+    u32 -> string / alloc, fs.read, state, diverge :=
+  | n body made when n = 0 -> "${made}"
+  | n body made -> match with attempt (fs.open "closed.lyr" body) with
+    | ok (ok  k)     -> again (n - 1) body (made + k)
+    | ok (err full)  -> again (n - 1) body (made + 10)
+    | ok (err cause) -> "${n} are left: ${reason cause}"
+    | err _          -> again (n - 1) body (made + 100)
+
+let whole :
+  ref fs.handle -> result u32 io_error / alloc, fail oom, fs.read, state, diverge :=
+  | _ -> ok 1
+
+let broken :
+  ref fs.handle -> result u32 io_error / alloc, fail oom, fs.read, state, diverge :=
+  | _ -> err full
+
+// A read asks for the room of all that may come, and the arena has 40 bytes.
+let greedy :
+  ref fs.handle -> result u32 io_error / alloc, fail oom, fs.read, state, diverge :=
+  | file -> (
+    let s := mut (scan.empty_in r ());
+    match scan.line (fs.read_from file) s with
+      | ok _      -> ok 1
+      | err cause -> err cause
+  )
+
+let said : string -> () / io :=
+  | text -> match print text with
+    | _ -> ()

@@ -1,0 +1,16 @@
+// The file is closed once the function comes back, so nothing of it may leave.
+let env.std.fs
+let env.std.host.(io_error)
+let env.std.text.scan
+
+let r := arena 200000
+
+let main : () -> () / alloc, fail oom, fs.read, log, state, diverge :=
+  | () -> match fs.open "steps.lyr" (| (file : ref fs.handle) -> ok file) with
+    | ok file -> (
+      let s := mut (scan.empty_in r ());
+      match scan.line (fs.read_from file) s with
+        | ok _  -> log "it reads"
+        | err _ -> log "it does not"
+    )
+    | err _   -> log "no file"

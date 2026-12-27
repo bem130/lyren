@@ -1,0 +1,87 @@
+$ exec --native laws.lyr
+0 of 12285 laws are broken
+value ()
+[0]
+$ exec --native files.lyr
+1 [one]
+2 [two]
+3 []
+4 [	last]
+4 in all
+1 [one]
+2 [two]
+3 [last]
+3 in all
+1 [no line feed at the end]
+1 in all
+0 in all
+0 in all
+1 [a]
+2 is no text
+3 [c]
+3 in all
+1 [a]
+2 [b]
+3 is no text
+4 [c]
+4 in all
+81920
+5
+163840
+3
+4 in all
+1 [a]
+2 [b]
+2 in all
+it is a directory
+there is no such file
+value ()
+[0]
+$ exec --native closed.lyr
+3000, 30000, 300000
+value ()
+[0]
+$ exec disk.lyr
+open a.txt
+[first line]
+[second]
+close 7
+2 lines
+value ()
+[0]
+$ exec --native disk.lyr
+open a.txt
+[first line]
+[second]
+close 7
+2 lines
+value ()
+[0]
+$ exec --host steps.run steps.lyr
+[one]
+the system could not do it
+[two]
+12 bytes
+the system does not allow it
+no room
+[aéb]
+[c]
+the end
+the end
+value ()
+[0]
+$ check keeps.lyr
+keeps.lyr:12:44  error[N30] A loan of this place is still in use. Use it before the loan or after its end
+  |         let _ := scan.line read_input_into s;
+  |                                            ^
+[1]
+$ check outlives.lyr
+outlives.lyr:10:10  warning[N31] Not checked yet: unsupported region
+  |     | ok file -> (
+  |          ^
+[2]
+$ check quiet.lyr
+quiet.lyr:6:11  error[N30] The body has an effect that its type does not name
+  | let first :
+  |           ^
+[1]
