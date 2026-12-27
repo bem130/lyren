@@ -59,21 +59,43 @@ let collect_row :
 // once when there is room for a parallel key array and the term cache.
 // A failed encoding has touched no slots, so ordinary collection is safe.
 let square_groups : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b table width x pairs end -> (
-    let keys  := table + 8 * width;
-    let start := keys + 24;
-    let limit := end - 12 * pairs;
-    match true with
-      | _ when pairs < 128   -> collect b table width x 0 end
-      | _ when limit < start -> collect b table width x 0 end
-      | _ -> (
-        let _    := clear_keys b keys start;
-        let stop := encode_terms b x keys start limit;
-        match stop with
-          | 0 -> collect b table width x 0 end
-          | _ -> rows b table width start stop end
-      )
-  )
+  | b table width x pairs end -> match pairs < 128 with
+    | true  -> collect b table width x 0 end
+    | false -> (
+      let radix := 2 * max_degree b x 1 + 1;
+      let keys  := table + 8 * width;
+      let start := digits radix 4294967295 keys;
+      let limit := end - 12 * pairs;
+      match limit < start with
+        | true  -> collect b table width x 0 end
+        | false -> (
+          let _    := clear_keys b keys start;
+          let stop := encode_terms b x keys start radix start limit;
+          match stop with
+            | 0 -> collect b table width x 0 end
+            | _ -> rows b table width start stop end
+        )
+    )
+
+// Every factor occupies a record or a reference in a product list.
+// Twice the longest list in the arena fits in a word.
+let max_degree : bytes -> u32 -> u32 -> u32 :=
+  | b x longest -> match x with
+    | 0 -> longest
+    | _ -> (
+      let (p, _, rest) := parts b x;
+      let n := degree b p 0;
+      match longest < n with
+        | true  -> max_degree b rest n
+        | false -> max_degree b rest longest
+    )
+
+// Reserve one identity per digit. The greatest possible pair code,
+// including the offset of one, is radix^digits. Divide before stepping.
+let digits : u32 -> u32 -> u32 -> u32 :=
+  | radix room at -> match room < radix with
+    | true  -> at
+    | false -> digits radix (room / radix) (at + 4)
 
 let clear_keys : bytes -> u32 -> u32 -> u32 :=
   | b at stop -> match at = stop with
@@ -83,49 +105,48 @@ let clear_keys : bytes -> u32 -> u32 -> u32 :=
       clear_keys b (at + 4) stop
     )
 
-// Each term has its original product, coefficient and six base-32
-// digits. A numeral has the all-zero vector. Skip a trailing zero.
-let encode_terms : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b x keys at limit -> match x with
+// Each term has its original product, coefficient and packed
+// exponents. A numeral has the all-zero vector. Skip a trailing zero.
+let encode_terms : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b x keys start radix at limit -> match x with
     | 0 -> at
     | _ when limit < at + 12 -> 0
     | _ -> (
       let (p, n, rest) := parts b x;
       match n with
         | 0 -> at
-        | _ -> match encode b keys p 15 1 with
+        | _ -> match encode b keys start radix p 1 with
           | 0    -> 0
           | code -> (
             let _ := store32 b at p;
             let _ := store32 b (at + 4) n;
             let _ := store32 b (at + 8) (code - 1);
-            encode_terms b rest keys (at + 12) limit
+            encode_terms b rest keys start radix (at + 12) limit
           )
     )
 
-// Starting at one leaves zero for failure. At degree at most 15, adding
-// two vectors gives digits at most 30, with no carries between variables.
-let encode : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b keys p left code -> match tag_of b p with
-    | 0               -> code
-    | _ when left = 0 -> 0
+// Starting at one leaves zero for failure. At input degree d each
+// digit in a pair is at most 2*d, strictly less than the radix.
+let encode : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b keys start radix p code -> match tag_of b p with
+    | 0    -> code
     | kind -> (
       let (v, rest) := match kind with
         | 1 -> (p, 0)
         | _ -> (first b p, second b p);
-      match weight b keys v 1 with
+      match weight b keys start v radix 1 with
         | 0     -> 0
-        | digit -> encode b keys rest (left - 1) (code + digit)
+        | digit -> encode b keys start radix rest (code + digit)
     )
 
-// Give each fresh variable one digit, stopping before 32^6.
-let weight : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b at v place -> match place with
-    | 1073741824 -> 0
-    | _ -> match load32 b at with
+// Give each fresh variable one digit, stopping before the term cache.
+let weight : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b at stop v radix place -> match at = stop with
+    | true  -> 0
+    | false -> match load32 b at with
       | 0                -> (let _ := store32 b at v; place)
       | key when key = v -> place
-      | _                -> weight b (at + 4) v (place * 32)
+      | _                -> weight b (at + 4) stop v radix (place * radix)
 
 let rows : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b table width row stop end -> match row = stop with

@@ -121,16 +121,21 @@ slots fit, so linear probing always finds a free slot or a matching
 product. A hash match still requires checking all factor counts.
 
 For a square with a pair bound of at least 128, try caching the factor
-counts as one word per term. Assign each fresh variable a digit in
-base 32 by record identity. Allow six variables and at most 15 factors
-per input product. Adding two words then gives each exponent exactly,
-since every digit is at most 30 and six digits occupy 30 bits. The
+counts as one word per term. Count the factors in the longest term
+and take d to be at least one. Assign each fresh variable a digit
+in base r = 2d+1 by record identity. In a pair each exponent is at
+most 2d, so adding the two codes cannot carry between digits. The
 constant has code zero. Add one to the combined code so zero can
 select ordinary factor comparison. Only a full code match joins two
 groups, even when different codes hash to the same slot.
 
+For k digits the code including the offset is at most r^k. Divide
+4294967295 repeatedly by r to count how many digits fit without
+overflow. Degree two allows 13 variables, degree four allows ten,
+and degree 15 still allows six.
+
 Use a parallel word per slot for these codes. After that array, keep
-six variable identities and three words per term for the original
+one identity per digit and three words per term for the original
 product, coefficient and digit vector. Check every write against the
 reserved triples. No slot is filled until the whole input fits. If
 space, degree or variable count rules out packing, use the original

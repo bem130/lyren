@@ -35,27 +35,37 @@ let rows_cli : bytes -> bytes :=
   )
 
 // Compare a packed square with a rectangular product plus one row.
-// Six variables fit, a seventh must cause an ordinary comparison.
-// In the last square, a^32 could carry into the digit for b.
+// Seven variables fit at degree four. At degree two, 13 base-five
+// digits fit and the 14th falls back. The last square needs base 33.
 let square_rows : bytes -> bytes -> u32 :=
   | dir cli -> (
+    let head  := "let t := | (a b c d e f g : nat) : ";
     let six   := doubled_factors "(a+b+c+d+e+f+1)" 2;
     let seven := doubled_factors "(a+b+c+d+e+f+g)" 2;
-    let _     := square_row dir cli (in_parens six)   "E38@384 ";
-    let _     := square_row dir cli (in_parens seven) "E38@384 ";
+    let _     := square_row dir cli head (in_parens six)   "E38@384 ";
+    let _     := square_row dir cli head (in_parens seven) "E38@384 ";
+    let _     := digit_row dir cli 12 "E38@532 ";
+    let _     := digit_row dir cli 13 "E38@576 ";
     let high  := doubled_factors "a" 4;
     let low   := product_text (doubled_factors "(b+1)" 3) (doubled_factors "(b+1)" 2);
     let tail  := append_bytes "+b*" (product_text low "(b+1)*(b+1)");
-    square_row dir cli (in_parens (append_bytes high tail)) "E38@654 "
+    square_row dir cli head (in_parens (append_bytes high tail)) "E38@654 "
+  )
+
+let digit_row : bytes -> bytes -> u32 -> bytes -> u32 :=
+  | dir cli last code -> (
+    let names := indexed "x" " " last;
+    let head  := append_bytes "let t := | (" (append_bytes names " : nat) : ");
+    let sum   := in_parens (indexed "x" "+" last);
+    square_row dir cli head (in_parens (product_text sum sum)) code
   )
 
 let in_parens : bytes -> bytes :=
   | text -> append_bytes "(" (append_bytes text ")")
 
 // (t+1)^2 = t*(t+1) + t + 1, with the constant off by one as a control.
-let square_row : bytes -> bytes -> bytes -> bytes -> u32 :=
-  | dir cli t code -> (
-    let head  := "let t := | (a b c d e f g : nat) : ";
+let square_row : bytes -> bytes -> bytes -> bytes -> bytes -> u32 :=
+  | dir cli head t code -> (
     let next  := in_parens (append_bytes t "+1");
     let left  := append_bytes head (product_text next next);
     let right := append_bytes (product_text t next) (append_bytes "+" t);
