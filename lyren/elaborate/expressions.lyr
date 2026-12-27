@@ -1,5 +1,4 @@
-// Synthesize the type of an expression and add the effects of evaluating
-// it to the current computation. A place uses the given mode. Any other
+// Synthesize the type and add the effects. A place uses the given mode. Any other
 // expression yields a fresh temporary, which the caller may consume. A value
 // of a type that holds no loan ends those that its parts took, unless it is
 // a field that is lent and not read.
@@ -47,9 +46,10 @@ let synth_node :=
       ty
     )
     | 26 -> synth_select b e node how
-    | 27 when node_detail b node = 33  -> computed_anew b e node
-    | 27 when node_detail b node = 126 -> computed_anew b e node
-    | 27 when numeral_node b node      -> open_numeral b e node
+    | 27 when node_detail b node = 33           -> computed_anew b e node
+    | 27 when node_detail b node = 126          -> computed_anew b e node
+    | 27 when node_detail b node = cleanup_slot -> synth_slot b e node
+    | 27 when numeral_node b node               -> open_numeral b e node
     | 28 -> synth_scope b e node how 0
     | 29 -> array_value b e node
     | 30 when selects_range b node -> synth_range b e node how

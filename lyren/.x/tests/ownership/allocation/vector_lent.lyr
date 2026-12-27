@@ -314,7 +314,7 @@ let lent_result := (
     checker := next,
     verdict := accept,
   ),
-  execute := (status := pass, value := "(5, 3)", native := pending),
+  execute := (status := pass, value := "(5, 3)", native := pass),
 )
 
 // mem.swap takes two elements.
@@ -337,7 +337,7 @@ let swapped_elements := (
     checker := next,
     verdict := accept,
   ),
-  execute := (status := pass, value := "(2, 1)", native := pending),
+  execute := (status := pass, value := "(2, 1)", native := pass),
 )
 
 // A push may move the elements, chapter 26.

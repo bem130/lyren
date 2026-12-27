@@ -54,8 +54,8 @@ let check_cleanup :=
 
 // The plan is made before type checking. Check the resolved head of
 // each cleanup call, so a local named drop cannot take its place. A
-// construction in an aggregate or through an alias has no cleanup
-// plan. Refuse the declaration in that case.
+// construction without a destination, for instance through an alias,
+// makes the declaration unsupported.
 let check_owner_sites :=
   | (b e : bytes) (index owner node at : u32) : u32 -> match true with
     | _ when node = load_word b 20          -> 0

@@ -218,7 +218,7 @@ let plan_elements :=
         | _ -> (
           let value := construction b (local_source b element) owner;
           match value with
-            | 0 -> 0
+            | 0 -> plan_array b element local name owner
             | _ when lone_hole b local ->
               discard_owner b (local_source b element) name owner
             | _ -> (
@@ -338,21 +338,27 @@ let schedule_local :=
     match tight b 6 start with
       | true  -> 0
       | false -> (
-        let pending := new_node b tree_binding 0 start end;
-        let handler := new_node b tree_apply   0 start end;
-        let attempt := new_node b tree_name    1 start end;
-        let work    := new_node b tree_apply   0 start end;
-        let head    := copy_node b name;
-        let _       := store_word b (head + 16) (copy_node b owner);
-        let _       := put (b, work + 3, cleanup_call);
-        let _       := hold b work head;
-        let _       := store_word b (attempt + 16) work;
-        let _       := hold b handler attempt;
-        let _       := hold b pending handler;
-        let _       := put (b, pending + 3, implicit_cleanup);
-        let _       := store_word b (pending + 16) (load_word b link);
-        store_word b link pending
+        let work := new_node b tree_apply 0 start end;
+        let head := copy_node b name;
+        let _    := store_word b (head + 16) (copy_node b owner);
+        let _    := put (b, work + 3, cleanup_call);
+        schedule_work b binding link (hold b work head)
       )
+  )
+
+let schedule_work :=
+  | (b : bytes) (binding link work : u32) : u32 -> (
+    let start   := node_start b binding;
+    let end     := node_end   b binding;
+    let pending := new_node b tree_binding 0 start end;
+    let handler := new_node b tree_apply   0 start end;
+    let attempt := new_node b tree_name    1 start end;
+    let _       := store_word b (attempt + 16) work;
+    let _       := hold b handler attempt;
+    let _       := hold b pending handler;
+    let _       := put (b, pending + 3, implicit_cleanup);
+    let _       := store_word b (pending + 16) (load_word b link);
+    store_word b link pending
   )
 
 // An explicit drop after some statements ends the protected interval.
@@ -398,8 +404,10 @@ let close_local :=
     let handler := first_child b pending;
     let work    := next_sibling b (first_child b handler);
     let name    := first_child b work;
-    let prior   := before_drop b (next_sibling b pending) name (next_sibling b name);
-    let last    := match prior with
+    let prior   := match node_kind b work with
+      | 7 -> before_drop b (next_sibling b pending) name (next_sibling b name)
+      | _ -> 0;
+    let last := match prior with
       | 0 -> last_sibling b pending
       | _ -> next_sibling b prior;
     let body := match prior with

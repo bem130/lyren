@@ -1,0 +1,210 @@
+// RUN.UNIT - 26, Exit paths, and 30, Integrated mode. A local array
+// owns each fresh file until scope exit. The last element goes first.
+
+// Lending the first file leaves both for cleanup.
+let lend_then_close := (
+  id := "RUN.UNIT.343",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let read : ref file -> u32 := | _ -> 7
+
+    let main :=
+      | () ->
+        let xs := [file 1, file 2]
+        log "body"
+        read xs[0]
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("body", "closed 2", "closed 1"),
+    drops := ("drop", "drop"),
+    destroys := ("file", "file"),
+    native := pass,
+  ),
+)
+
+// The caller sees failure after both calls.
+let fail_then_close := (
+  id := "RUN.UNIT.344",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let risky :=
+      | () ->
+        let xs := [file 1, file 2]
+        log "body"
+        fail true
+        u32 3
+
+    let main :=
+      | () ->
+        let r := with attempt (risky ())
+        match r with
+          | err _ -> log "caught"
+          | ok _ -> log "wrong"
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("body", "closed 2", "closed 1", "caught"),
+    drops := ("drop", "drop"),
+    destroys := ("file", "file"),
+    native := pass,
+  ),
+)
+
+// The entire array ends between its two neighbors.
+let between_locals := (
+  id := "RUN.UNIT.345",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let main :=
+      | () ->
+        let older := file 0
+        let xs := [file 1, file 2]
+        let later := file 3
+        log "body"
+        u32 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("body", "closed 3", "closed 2", "closed 1", "closed 0"),
+    drops := ("drop", "drop", "drop", "drop"),
+    destroys := ("file", "file", "file", "file"),
+    native := pass,
+  ),
+)
+
+// A single element has no tuple node.
+let sole_element := (
+  id := "RUN.UNIT.346",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let main :=
+      | () ->
+        let xs := [file 5]
+        log "body"
+        u32 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("body", "closed 5"),
+    drops := ("drop",),
+    destroys := ("file",),
+    native := pass,
+  ),
+)
+
+// An inner array with the same name ends first.
+let two_arrays := (
+  id := "RUN.UNIT.347",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let main :=
+      | () ->
+        let xs := [file 1, file 2]
+        let xs := [file 3]
+        log "body"
+        u32 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("body", "closed 3", "closed 2", "closed 1"),
+    drops := ("drop", "drop", "drop"),
+    destroys := ("file", "file", "file"),
+    native := pass,
+  ),
+)
+
+// An ordinary index cannot take a file.
+let take_element := (
+  id := "RUN.UNIT.348",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let main :=
+      | () ->
+        let xs := [file 1, file 2]
+        drop xs[0]
+        log "body"
+        u32 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := missing_copy,
+    at := (line := 9, text := "xs[0]"),
+    message := "An indexed file does not copy.",
+  ),
+)
+
+// Cleanup is the only source of the effect.
+let charge_log := (
+  id := "RUN.UNIT.349",
+  source := raw """
+    let file := new u32
+
+    let drop : file -> () / log :=
+      | (file n) -> log "closed ${n}"
+
+    let main : () -> u32 :=
+      | () ->
+        let xs := [file 1, file 2]
+        u32 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 8, text := "[file 1, file 2]"),
+    message := "Closing a file requires log.",
+  ),
+)

@@ -1,0 +1,14 @@
+// attack: a local drop would replace the destructor for every element
+// source: own
+// expect: unsupported destructor
+
+let file := new u32
+
+let drop : file -> () / log :=
+  | _ -> log "closed"
+
+let main :=
+  | () ->
+    let drop : file -> () / log := | _ -> log "other"
+    let xs := [file 1, file 2]
+    u32 3

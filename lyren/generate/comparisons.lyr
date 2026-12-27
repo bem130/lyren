@@ -340,6 +340,7 @@ let lower_open :=
 let lower_prefix :=
   | (g b : bytes) (node : u32) (stated : bool) : (u32, u32) ->
     match node_detail b node with
+      | _ when node_detail b node = cleanup_slot -> lower_array_slot g b node
       | 126 -> lower_complement g b node
       | 33  -> (
         let argument := first_child b node;

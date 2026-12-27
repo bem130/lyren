@@ -28,6 +28,10 @@ For a direct non-resuming operation, `cleanup_exit` marks the application
 outside the cleanup and its `scope_works`. The checker verifies the callee
 and the absence of a failure from that work.
 
+The prefix with detail `cleanup_slot` has no source operator. Its child
+is the array name and its one-byte fact is the zero-based position.
+Only [the array cleanup plan](owned_paths.md#array-elements) emits it.
+
 In a complete tree the filter also gives each clause under a signature what it leaves
 out: a name alone in place of an input gets the type of that input as its
 child, and a clause without a result gets a result node with an empty

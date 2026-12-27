@@ -44,6 +44,12 @@ let main :=
 
 ## Values
 
+For [a literal of owners](../elaborate/owned_paths.md#array-elements),
+`lower_array_slot` reads one scalar for each generated destructor call.
+The binding releases the block after those calls. No source-level index
+can request this transfer. The evaluator clears the slot before the call
+so its structural walk does not destroy that value a second time.
+
 - **Literals.** `[x, y, z]` runs its elements from left to right. They wait
   on the unwind stack until the last one ran, and only then `block_new` makes
   the array and `block_put` fills it, so a failure never finds half an array.

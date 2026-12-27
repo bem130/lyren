@@ -188,6 +188,10 @@ let cleanup_field := 11
 // An operation that runs after cleanup, and its non-failing work.
 let cleanup_exit := 12
 
+// A prefix with no written operator takes a slot at array cleanup.
+// Its fact is the zero-based index. See elaborate/owned_arrays.lyr.
+let cleanup_slot := 0
+
 // Two places of (x, y) := e; share storage, see lyren/elaborate/together.lyr.
 let places_overlap := 1
 

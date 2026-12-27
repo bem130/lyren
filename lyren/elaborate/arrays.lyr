@@ -68,6 +68,31 @@ let check_elements :=
       check_elements b e later ty unknown (count + 1)
     )
 
+// Only the generated reverse walk may take an element. The last
+// operation consumes the array so that a surviving loan conflicts.
+let synth_slot :=
+  | (b e : bytes) (node : u32) : u32 -> (
+    let name  := first_child b node;
+    let slot  := find_local b e name;
+    let at    := node_start b node;
+    let index := node_fact  b node;
+    match true with
+      | _ when slot = 0 -> unsupported e missing_destructor at
+      | _ when binding_moved e (slot - 1) -> unsupported e missing_destructor at
+      | _ -> (
+        let how := match index with
+          | 0 -> use_consume
+          | _ -> use_shared;
+        let ty := resolve e (synth b e name how);
+        match true with
+          | _ when elaborate_failed e -> 0
+          | _ when opposite (type_kind e ty = type_array) ->
+            unsupported e missing_destructor at
+          | _ when index < type_second e ty -> type_first e ty
+          | _                               -> unsupported e missing_destructor at
+      )
+  )
+
 // A literal checked against array t n must have n elements, whatever they
 // are. Without an expected type, zero, its elements fix t.
 let synth_array :=

@@ -44,3 +44,19 @@ In RUN.PROG.413 the body releases the buffer, the helper logs `closed`,
 then it releases the file. RUN.PROG.415 checks that order on failure.
 More complex destructor bodies, later partial moves and permissions
 across module boundaries still need a general analysis of required fields.
+
+## Array elements
+
+For `let xs := [file 1, file 2]` with `file := new u32`,
+[owned_arrays.lyr](owned_arrays.lyr) registers one deferred sequence
+after construction. Each call takes one slot, from last to first.
+The final call consumes the array in the checker. A normal `xs[i]`
+still lends a noncopying value. A move of the array has no plan at
+the destination and remains unsupported.
+
+The literal must have 1 to 256 direct constructions with numeric literal
+arguments. A slot number fits in the [node fact](images.md). In particular
+no element can fail while earlier elements await registration. General
+expressions need cleanup of that partially initialized prefix.
+[RUN.UNIT.343–349](../.x/tests/evaluation/units/owned_collections.lyr)
+cover the order among other owners, loans, failure and the effect row.

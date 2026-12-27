@@ -270,6 +270,22 @@ let lower_index :=
         | true  -> read_item_part g b node
         | false -> read_index     g b node
 
+// A scalar owner occupies one ordinary word. Its destructor takes the
+// word, and the surrounding binding still releases the array block.
+let lower_array_slot :=
+  | (g b : bytes) (node : u32) : (u32, u32) -> (
+    let at    := node_start b node;
+    let index := node_fact  b node;
+    let (found, place) := lend_holder g b (first_child b node);
+    let (ty, element, extent, first) := viewed g found place;
+    match true with
+      | _ when generation_failed g           -> (0, 0)
+      | _ when opposite (is_array ty)        -> not_lowered g at
+      | _ when opposite (index + 1 < extent) -> not_lowered g at
+      | _ when holds_owner element           -> not_lowered g at
+      | _ -> (element, read_element g b place first (constant_operand index) element at)
+  )
+
 // Whether a node is xs[i][j] or xs[i].y[j], where the place of the inner array needs one
 // name instead of the three of a slice.
 let reads_item :=

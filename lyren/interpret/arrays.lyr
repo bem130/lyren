@@ -17,6 +17,26 @@ let first_element :=
 let element_row :=
   | (v : bytes) (array i : u32) : u32 -> value_first v array + i * 16
 
+// Only a generated cleanup consumes an array element. Remove it before
+// entering the destructor so ordinary release cannot visit it again.
+let take_array_slot :=
+  | (b v : bytes) (node : u32) : u32 -> (
+    let array := evaluate b v (first_child b node) take_loan;
+    let index := node_fact  b node;
+    let at    := node_start b node;
+    match true with
+      | _ when run_halted v -> 0
+      | _ when opposite (value_kind v array = value_array) ->
+        lacking v lacking_expression at
+      | _ when opposite (index < value_second v array)     -> broken v broken_moved at
+      | _ -> (
+        let row  := element_row v array index;
+        let item := value_first v row;
+        let _    := store_word v (row + 4) (shared_value shared_unit);
+        item
+      )
+  )
+
 // The record of element i, also of an array of stack.array, which keeps
 // reached elements in a sparse trie, see stored_arrays.lyr.
 let element_place :=
