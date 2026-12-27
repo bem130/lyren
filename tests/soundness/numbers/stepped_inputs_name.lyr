@@ -1,0 +1,56 @@
+// attack: a name takes the loan of a place and moves it on
+// source: own
+// expect: unsupported expression
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (| s -> true) (
+  | old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done))
+)
+
+let pair := (
+  left  : run,
+  right : run
+)
+
+let code : run -> u32 :=
+  | idle    -> 0
+  | running -> 1
+  | done    -> 2
+
+let turn : mut run -> () / state :=
+  | q -> match q with
+    | idle -> (
+      q := running;
+    )
+    | _    -> ()
+
+let keep : mut run -> mut run :=
+  | r -> r
+
+let go : mut pair -> mut run -> () / state :=
+  | m o -> match m.left with
+    | idle -> (
+      match keep m.left with
+        | r -> (
+          match r with
+            | idle -> (
+              r := running;
+              m.left := running;
+            )
+            | _    -> ()
+        )
+    )
+    | _    -> ()
+
+let main :=
+  | () -> (
+    let m := mut (pair (left := idle, right := idle));
+    let xs : array run 2 := mut [idle, idle];
+    go m xs[0];
+    (code m.left, code m.right)
+  )

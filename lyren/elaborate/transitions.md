@@ -167,11 +167,28 @@ An element of an array or a slice is such a place if its index is a numeral, as 
 Any other index may stand for each element. So a write to `xs[i]` or a loan of it ends what
 is known of all of them, and a `match` on `xs[i]` tells nothing for a write behind it.
 
-A write leaves what is known of the other fields and elements of the same local. It ends what is known of
-every other local, since two names may stand for one place. What is known also ends
+A write leaves what is known of the other fields and elements of the same local. It ends
+what is known of every other local, since two names may stand for one place. But two inputs
+`mut t` of one clause never do, as no call can lend a place twice. So a function can move
+both of them on:
+
+```lyren
+let both : mut run -> mut run -> () / state :=
+  | a b -> match a with
+    | idle -> (match b with
+      | idle -> (
+        a := running;
+        b := running;
+      )
+      | _    -> ())
+    | _    -> ()
+```
+
+A name in a pattern or a `let` may have the loan of an input, so it is told apart from
+none. What is known also ends
 
 - where another function gets the place or a loan of what holds it,
-  while `turn m.right` leaves what is known of `m.left`,
+  while `turn m.right` leaves what is known of `m.left`, and of the other inputs,
 - where a function value is used, since it may have captured the place,
 - behind arms of which one wrote the place,
 - at the start and the end of a function, and around parts that may run later or in an

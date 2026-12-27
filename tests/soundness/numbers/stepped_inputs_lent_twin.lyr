@@ -1,0 +1,49 @@
+// attack: the twin of stepped_inputs_lent, which lends the other one
+// source: own
+// expect: value (1, 1)
+
+let phase := (
+  | idle
+  | running
+  | done
+)
+
+let run := refine phase (| s -> true) (
+  | old new -> ((old = idle) ∧ (new = running)) ∨ ((old = running) ∧ (new = done))
+)
+
+let pair := (
+  left  : run,
+  right : run
+)
+
+let code : run -> u32 :=
+  | idle    -> 0
+  | running -> 1
+  | done    -> 2
+
+let turn : mut run -> () / state :=
+  | q -> match q with
+    | idle -> (
+      q := running;
+    )
+    | _    -> ()
+
+let go : mut run -> mut run -> () / state :=
+  | a b -> match a with
+    | idle -> (
+      match b with
+        | idle -> (
+          turn b;
+          a := running;
+        )
+        | _    -> ()
+    )
+    | _    -> ()
+
+let main :=
+  | () -> (
+    let m := mut (pair (left := idle, right := idle));
+    go m.left m.right;
+    (code m.left, code m.right)
+  )
