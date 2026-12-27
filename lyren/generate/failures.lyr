@@ -482,7 +482,8 @@ let expect_kept : bytes -> bytes -> u32 -> u32 -> u32 :=
       part_type g ty 0
     )
 
-// A sequence ends with its value, or with that of an attempt that protects its rest.
+// A defer gives the value of the protected rest. Its final name is
+// synthetic, so the constructor that needs the expected type is inside.
 let expect_last : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
   | g b element trailing ty -> (
     let rest    := next_sibling b element;
@@ -492,7 +493,9 @@ let expect_last : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
     let takes := match handler with
       | 0 -> false
       | _ -> handles_failure g b handler;
+    let protected := protected_rest b element;
     match true with
+      | _ when 0 < protected -> expect g b (next_sibling b (first_child b protected)) ty
       | _ when rest = 0 -> match trailing with
         | 0 -> expect g b element ty
         | _ -> 0
