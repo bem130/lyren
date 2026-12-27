@@ -116,9 +116,11 @@ let detours   := lib (name := "detours",   deps := [stand])
 
 let reduction := lib (name := "reduction", deps := [graft, pen])
 
+let numbering := lib (name := "numbering", deps := [detours])
+
 let rewrite := lib (
   name := "rewrite",
-  deps := [detours, graft, interface, reduction, shorter]
+  deps := [numbering, graft, interface, reduction, shorter]
 )
 
 let print     := lib (name := "print",     deps := [imports, segments, orders])
@@ -199,7 +201,7 @@ let {pub} project := package (
     request, number, floats, bounds, state, atomics, clocks, threads, races, run, shape,
     octets, host_call, table, real_ops, atomic_ops, wasm, host_type, library, sections,
     preview1, wasi_start, filled, core_module, stand, interface, given, pen, shorter,
-    graft, detours, reduction, rewrite, print, fold, notes, ranges,
+    graft, detours, numbering, reduction, rewrite, print, fold, notes, ranges,
     summary, ink, wide, helpers, halves, dead, share, pure, inputs, arms, line,
     charges, level, questions, depth, frames, once, loads, checks, hoist, thread,
     inline, embed, move, loop, uncalled, halt, passes,
