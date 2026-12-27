@@ -323,7 +323,33 @@ EXPECTED
   cat "$d/matrix"
 }
 
-if [[ $# == 0 ]]; then set -- {4071..4077}; fi
+rules() {
+  local src="$x/rules.lyr" row want
+  "$lyr" check --dependent "$src"
+  sed 's/right 1 1 refl/right 1 2 refl/' "$src" > "$d/key.lyr"
+  sed 's/right 1 = 2/right 1 = 3/' "$src" > "$d/form.lyr"
+  sed 's/+ y ≤ 3/+ y ≤ 2/' "$src" > "$d/bound.lyr"
+  sed 's/2 1 h k/2 0 h k/' "$src" > "$d/weight.lyr"
+  reject_proof "$d/key.lyr" E37
+  reject_proof "$d/form.lyr" E38
+  reject_proof "$d/bound.lyr" E38
+  reject_proof "$d/weight.lyr" E38
+  build facts
+  build pair lyren/audit/tests/pair.lyr
+  for row in A12 A22 A13 W131 W020 W121 W130; do
+    case $row in
+      A12|W131|W020) want=00 ;;
+      A22|A13) want=41 ;;
+      W121|W130) want=51 ;;
+    esac
+    printf %s "$row" | "$d/facts" > "$d/$row.bin"
+    "$d/pair" < "$d/$row.bin" > "$d/$row.pair"
+    test "$(cat "$d/$row.pair")" = "$want"
+    echo "$row $want"
+  done
+}
+
+if [[ $# == 0 ]]; then set -- {4071..4078}; fi
 for issue in "$@"; do
   echo "Running #$issue"
   case "$issue" in
@@ -334,6 +360,7 @@ for issue in "$@"; do
     4075) rotation ;;
     4076) costs ;;
     4077) reuse ;;
+    4078) rules ;;
     *) echo "Unknown experiment $issue" >&2; exit 2 ;;
   esac
   echo "PASS #$issue"

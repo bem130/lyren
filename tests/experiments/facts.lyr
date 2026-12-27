@@ -1,13 +1,40 @@
-// Emit one replay frame for n occurrences of x <= 1. D uses distinct
-// variables, S reuses one rule 1 node. The last byte selects a tight
-// conclusion (T) or the same sum with a bound one smaller (F).
+// Emit one replay frame. A and W select the two rule examples.
+// A two-digit count selects the reconstruction experiment.
 let env.core.bool.(false, true)
 let env.core.num.(u32)
 let env.s0.io.(read, write)
 
 let main : u32 -> u32 :=
-  | _ -> (
-    let n     := (read 0 - 48) * 10 + (read 0 - 48);
+  | _ -> match read 0 with
+    | 65    -> assumption (read 0 - 48) (read 0 - 48)
+    | 87    -> weighted (read 0 - 48) (read 0 - 48) (read 0 - 48)
+    | digit -> many ((digit - 48) * 10 + (read 0 - 48))
+
+// Key 1 names 1 <= 2. The proposed key and upper bound vary independently.
+let assumption : u32 -> u32 -> u32 :=
+  | key bound -> (
+    let _ := words [40, 1, 1, 9, 3, 1, 1, 3, 1, 2, 7, 0, 1, 8, 1, 2];
+    let _ := words [3, 1, bound, 7, 0, 3, 12, 4, 16];
+    words [1, 1, 9, 1, 1, 0, 1, key, 7, 7, 2, 1, 1, 2, 1, bound]
+  )
+
+// Goal 2*x + n*y <= k. The certificate uses weights 2 and w.
+let weighted : u32 -> u32 -> u32 -> u32 :=
+  | n k w -> (
+    let _ := words [107, 1, 1, 9, 3, 1, 1];
+    let _ := facts 2 0;
+    let _ := words [3, 1, 2, 5, 1, 5, 1, 3, 1, n, 5, 1, 7, 3];
+    let _ := words [4, 1, 6, 8, 3, 1, k, 7, 9, 10, 12, 11, 58, 1, 1, 9, 3];
+    let _ := citations 2 0;
+    let _ := words [2, 2, 0, 1, 2, 2, w, 22, 7, 3, 1];
+    let _ := words [4, 1, 2, 1, 2, 1, 1, 0];
+    words [4, 1, 2, 1, n, 1, 1, 1, 2, 1, k]
+  )
+
+// D uses distinct variables, S reuses one rule 1 node. The last byte
+// selects a tight conclusion (T) or a bound one smaller (F).
+let many : u32 -> u32 :=
+  | n -> (
     let count := match read 0 with
       | 68 -> n
       | _  -> 1;

@@ -140,3 +140,29 @@ implications hold and five masks per implication keep a route, for 100
 reuses in 1,152 decisions. Subject and observation mismatches miss even
 for the weakest target. An unknown trace stays unresolved. This model
 makes no claim about an unbounded domain or the production cache.
+
+## [4078](https://github.com/ubugeeei-prod/lyren/issues/4078) · Assumptions and linear combinations
+
+[rules.lyr](rules.lyr) models a context by two natural-valued functions
+of the stable key. Rule 1 transports a proof between equal keys.
+Rule 2 multiplies two inequalities by arbitrary natural weights and adds
+them. The lemma includes zero weights. It proves preservation for this
+step, independent of either replay or a particular certificate format.
+
+[facts.lyr](facts.lyr) tests the [wire rules](../../tono/README.md#certificates).
+The two digits come from Tono and the independent replay respectively.
+
+| Case | Proposed step | Verdict |
+| --- | --- | --- |
+| A12 | Cite key 1 for its fact 1 ≤ 2 | 00 |
+| A22 | Cite the same fact under key 2 | 41 |
+| A13 | Cite key 1 for 1 ≤ 3, true but a different fact | 41 |
+| W131 | From x ≤ 1 and y ≤ 1 infer 2x + y ≤ 3 | 00 |
+| W020 | Give y weight zero and conclude 2x + 0y ≤ 2 | 00 |
+| W121 | Lower the first sum's bound to 2 | 51 |
+| W130 | Use zero for y but keep the first sum as goal | 51 |
+
+Separate dependent checks reject the changed key (E37), upper endpoint,
+bound and weight (E38). Truth alone does not identify a fact or validate
+a specific derivation. The lemmas do not establish parser correctness,
+scope handling, surplus coefficient checks or completeness of replay.
