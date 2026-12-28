@@ -1,0 +1,118 @@
+# URLs
+
+[Library modules of the next dialect](README.md)
+
+`env.std.net.url` takes a URL or a link such as `../logo.png` apart, by RFC 3986.
+`parse` reads the text once and lends each part from it, so no part is a new text.
+
+```text
+$ cat page.lyr
+// The parts of a URL in front of its fragment, each one that is missing as -.
+let env.std.net.url
+
+let main : () -> () / log :=
+  | () -> (
+    about "https://shop.example/books/list?page=2#top";
+    about "foo://example.com:8042/over/there?name=ferret#nose";
+    about "http://u@[2001:db8::7]:/c=GB?one";
+    about "../img/a b.png";
+    about "http://a b/";
+    about "a%"
+  )
+
+let about : str -> () / log :=
+  | source -> match with (attempt url.problem) (url.parse source) with
+    | ok it -> log "${word it.scheme} ${place it.server} [${it.path}] ${word it.query}"
+    | err why -> log "${source} ${url.message why}"
+
+let word : option str -> str :=
+  | some it -> it
+  | none    -> "-"
+
+let place : option url.server -> string :=
+  | some it -> "${word it.user}@${it.host}:${word it.port}"
+  | none    -> "-"
+$ lyr exec page.lyr
+https -@shop.example:- [/books/list] page=2
+foo -@example.com:8042 [/over/there] name=ferret
+http u@2001:db8::7: [/c=GB] one
+- - [../img/a b.png] -
+http://a b/ has no name or address of a host at offset 8
+a% has a % without two hexadecimal digits behind it at offset 1
+value ()
+```
+
+## The parts
+
+`parse : str -> url / fail problem` needs no memory and makes no connection.
+
+| Field of `url` | Type | In `https://u:p@[::1]:0080/a%2Fb?page=2#top` |
+| --- | --- | --- |
+| `scheme` | `option str` | `some "https"` |
+| `server` | `option server` | `some`, with the three fields below |
+| `path` | `str` | `"/a%2Fb"` |
+| `query` | `option str` | `some "page=2"` |
+| `fragment` | `option str` | `some "top"` |
+
+| Field of `server` | Type | In the same text |
+| --- | --- | --- |
+| `user` | `option str` | `some "u:p"` |
+| `host` | `str` | `"::1"`, without the brackets |
+| `port` | `option str` | `some "0080"` |
+
+- A part that is missing differs from an empty one. `http://a?` has an empty query and
+  `http://a` has none. `http://a:/` has an empty port.
+- A `:` in front of any `/`, `?` and `#` ends the scheme. A `//` behind it, or at the start
+  of a link, starts a server. A `?` behind the first `#` belongs to the fragment.
+- A part stands as it was written, with its percent signs, since `%2F` in a path is no
+  `/`. [percent.text](encoding.md#texts-inside-of-a-url) gives the meaning of one
+  segment.
+- A space and a character above 127 can stand in the path, the query and the fragment,
+  as people type them. The server takes neither.
+- A `\` is a character of the path, as the RFC has no other meaning for it. Browsers
+  read it as a `/`, so they take `/\evil.example` to the host `evil.example`, and
+  `parse` gives a path without a server. A program that lets a link through because
+  it has no server refuses a `\` in the path too.
+- The parts live as long as the text. A function that returns the parts of a string of
+  its own [does not pass the checker](../../../tests/next/net/url/expired.lyr). A program
+  that keeps them longer copies them.
+
+## What is wrong with a text
+
+A `problem` has the flaw as `what` and counts bytes from zero as `at`. `message` gives it in
+words, to stand behind the text. `parse` looks for the first two flaws in the whole text
+before it takes the text apart.
+
+| Flaw | What stands at the offset |
+| --- | --- |
+| `control_character` | The byte below 32, or 127 |
+| `wrong_escape` | The `%` without two hexadecimal digits |
+| `wrong_scheme` | The start of the text. A scheme is a letter, and then letters, digits, `+`, `-` and `.` |
+| `wrong_user` | The first byte that the name of a user cannot have |
+| `wrong_host` | The first byte that a host cannot have, the `[` of an address that is none of IPv6, or the end of the server if a right address has no `]` |
+| `wrong_port` | The start of a port that is no number from 0 to 65535 |
+
+A text with a line break can thus not add a line to a request. A second `@` is a wrong host,
+so it does not hide the host behind another name.
+
+## Laws and cases
+
+```text
+the parts of parse t in their order, each with its sign, are t
+```
+
+A [program](../../../tests/next/net/url/url_laws.lyr) tries four laws on 15 texts.
+Among them: no part holds a sign that ends it. [Another one](../../../tests/next/net/url/choices.lyr)
+takes the user, the port, the query and the fragment as missing, empty and given, and
+tries all 81 ways.
+
+The [cases](../../../tests/next/net/url/cases.lyr) have the examples of the RFC, with all
+links of its section 5.4. The regular expression of its appendix B, run by Python, gives
+their parts. The texts that are wrong, with their offsets, include those of the
+[library in S0](../net/README.md#urls). The
+[transcript](../../../tests/next/net/url/transcript.txt) runs them with the evaluator
+and as a native program, and ends with the errors for bytes in the place of a text and
+for parts that outlive their text.
+
+The module does not join parts, follow a link or read the pairs of a query yet. The
+library in S0 does.
