@@ -121,30 +121,32 @@ let differing_bit : u32 -> u32 -> u32 -> u32 -> u32 :=
       differing_bit (x / 2) (y / 2) (2 * weight) next
     )
 
-// A prefix admits one sequence of visits. Start at its first
-// candidate after the current miss. A difference in the original
-// masked words can rule out several candidates at this spacing.
-// Count all visits before the next candidate, including the gaps.
-let candidate_run : (u32, u32, u32, u32, u32) -> (u32, u32) -> u32 :=
-  | words visits -> (
-    let (skip, spacing) := visits;
-    match skip with
-      | 4294967295 -> skip
+// Keep the raw words at this offset. Different spacings can use
+// the same differing bit, even when hidden bits affect a carry.
+let candidate_at :
+  (u32, u32, u32, u32, u32) -> u32 -> (u32, u32, u32, u32, u32) :=
+  | words skip -> (
+    let (mask, x, dx, y, dy) := words;
+    let a     := x + dx * (skip + 1);
+    let b     := y + dy * (skip + 1);
+    let left  := guard_intersection a mask 1 0;
+    let right := guard_intersection b mask 1 0;
+    (differing_bit left right 1 0, a, dx, b, dy)
+  )
+
+// A prefix admits one sequence of visits. Count every visit before
+// its next possible match, including the gaps between candidates.
+let candidate_run : (u32, u32, u32, u32, u32) -> u32 -> u32 -> u32 :=
+  | candidate skip spacing -> (
+    let (bit, a, dx, b, dy) := candidate;
+    match bit with
+      | 0 -> skip
       | _ -> (
-        let (mask, x, dx, y, dy) := words;
-        let a     := x + dx * (skip + 1);
-        let b     := y + dy * (skip + 1);
-        let left  := guard_intersection a mask 1 0;
-        let right := guard_intersection b mask 1 0;
-        match differing_bit left right 1 0 with
-          | 0   -> skip
-          | bit -> (
-            let more := differing_run a (dx * spacing) b (dy * spacing) bit;
-            // The next group can start beyond the last u32 visit.
-            match more < (4294967295 - skip) / spacing with
-              | true  -> skip + (more + 1) * spacing
-              | false -> 4294967295
-          )
+        let more := differing_run a (dx * spacing) b (dy * spacing) bit;
+        // The next group can start beyond the last u32 visit.
+        match more < (4294967295 - skip) / spacing with
+          | true  -> skip + (more + 1) * spacing
+          | false -> 4294967295
       )
   )
 
@@ -162,8 +164,12 @@ let residue_run :
         let (skip, _) := first_visit mask step gap 1 0;
         skip
       )
-      | _ when fuel = 0 ->
-        candidate_run words (first_visit (mask - high) step gap 1 0)
+      | _ when fuel = 0 -> (
+        let (skip, spacing) := first_visit (mask - high) step gap 1 0;
+        match skip with
+          | 4294967295 -> skip
+          | _          -> candidate_run (candidate_at words skip) skip spacing
+      )
       | _ -> (
         let bit  := mask - high + 1;
         let full := mask + bit;
@@ -220,53 +226,88 @@ let longer_run : u32 -> u32 -> u32 :=
     | true  -> y
     | false -> x
 
-// Among spacings from two to n, minimize the larger movement of
-// the two words. This only chooses a spacing. Even an exact cycle
-// needs a check at each offset that could match first.
-let cycle_spacing : u32 -> u32 -> u32 -> (u32, u32) :=
-  | dx dy n -> (
+// After scaling, a step of magnitude x is 2^31 - x away from a
+// flip of the highest selected bit. Removing the same flip from
+// both steps preserves equality. Minimize the larger movement
+// with and without this adjustment separately.
+let cycle_spacing : u32 -> u32 -> u32 -> bool -> (u32, u32) :=
+  | dx dy n flip -> (
     let x    := step_magnitude (dx * n);
     let y    := step_magnitude (dy * n);
-    let move := longer_run x y;
+    let move := match flip with
+      | true  -> 2147483648 - shorter_run x y
+      | false -> longer_run x y;
     match n with
       | 2 -> (n, move)
       | _ -> (
-        let (best, size) := cycle_spacing dx dy (n - 1);
+        let (best, size) := cycle_spacing dx dy (n - 1) flip;
         match move < size with
           | true  -> (n, move)
           | false -> (best, size)
       )
   )
 
-// Each sequence starts one visit later. No later offset can beat
-// a match at the first candidate of the current sequence.
-let offset_run : (u32, u32, u32, u32, u32) -> u32 -> u32 -> u32 :=
-  | words spacing skip -> (
-    let run := candidate_run words (skip, spacing);
-    match true with
-      | _ when run = skip         -> run
-      | _ when skip + 1 = spacing -> run
-      | _ -> shorter_run run (offset_run words spacing (skip + 1))
+// Each partition keeps its spacing and the number of misses
+// common to all its offsets. A zero spacing disables a duplicate.
+let offset_bound :
+  (u32, u32, u32, u32, u32) -> u32 -> (u32, u32) -> (u32, u32) :=
+  | candidate skip bound -> (
+    let (spacing, run) := bound;
+    match skip < spacing with
+      | false -> bound
+      | true  -> (
+        let more := candidate_run candidate skip spacing;
+        (spacing, shorter_run run more)
+      )
+  )
+
+// Visit the starting offsets in order. A match here is the first
+// one. Otherwise finish each partition before taking the longest
+// proven run. Mixing bounds at one offset could skip a hit.
+let offset_run :
+  (u32, u32, u32, u32, u32) -> u32 -> (u32, u32) -> (u32, u32) ->
+  (u32, u32) -> u32 :=
+  | words skip low direct flipped -> (
+    let (p, a) := low;
+    let (q, b) := direct;
+    let (r, c) := flipped;
+    match skip < longer_run p (longer_run q r) with
+      | false -> longer_run a (longer_run b c)
+      | true  -> (
+        let candidate := candidate_at words skip;
+        let (bit, _, _, _, _) := candidate;
+        match bit with
+          | 0 -> skip
+          | _ -> offset_run words (skip + 1)
+            (offset_bound candidate skip low)
+            (offset_bound candidate skip direct)
+            (offset_bound candidate skip flipped)
+      )
   )
 
 // With three low holes, the nine ways to fill two cover every
-// residue modulo four. Check the one, two or four sequences
-// once. Spend the remaining offsets on a second partition. Scale
-// the highest selected bit to the sign bit so u32 wrap measures
-// movement modulo the period of the mask.
+// residue modulo four. Keep the original low and direct bounds.
+// Try a joint flip when it gives less drift, sharing the same
+// offsets. Scale the highest selected bit to the sign bit so u32
+// wrap measures movement modulo the period of the mask.
 let cycle_run : (u32, u32, u32, u32, u32) -> u32 -> u32 :=
   | words step -> (
     let (mask, _, dx, _, dy) := words;
     let spacing := visit_stride 3 step 0 1;
-    match offset_run words spacing 0 with
-      | 0   -> 0
-      | run -> (
-        let scale := 2147483648 / differing_bit mask 0 1 0;
-        let (cycle, _) := cycle_spacing (dx * scale) (dy * scale) (9 - spacing);
-        match cycle = spacing with
-          | true  -> run
-          | false -> longer_run run (offset_run words cycle 0)
-      )
+    let scale   := 2147483648 / differing_bit mask 0 1 0;
+    let x       := dx * scale;
+    let y       := dy * scale;
+    let (p, direct) := cycle_spacing x y (9 - spacing) false;
+    let (q, flipped) := cycle_spacing x y (9 - spacing) true;
+    let regular := match p = spacing with
+      | true  -> (0, 0)
+      | false -> (p, 4294967295);
+    let shared := match true with
+      | _ when q = spacing      -> (0, 0)
+      | _ when q = p            -> (0, 0)
+      | _ when flipped < direct -> (q, 4294967295)
+      | _                       -> (0, 0);
+    offset_run words 0 (spacing, 4294967295) regular shared
   )
 
 // While the words match, respect both scalar bounds unless the

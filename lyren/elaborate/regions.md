@@ -294,6 +294,16 @@ advances by 1 and the right retreats by 3 modulo 1024. Taking the
 earliest possible match across all three offsets preserves the
 [order of exits](../../tests/compiler/placement/values/call_sparse_cycle_tie.lyr).
 
+A [shared flip](../.x/tests/ownership/allocation/sparse_flips.lyr) of the
+highest selected bit also preserves equality. With a mask of 896,
+three decrements change `170 * n` and `853 * n` by 514 and 513
+modulo 1024. Subtracting 512 from both steps leaves 2 and 1.
+From 767 the [first match](../../tests/compiler/placement/values/call_sparse_flip.lyr)
+is at 192, after 575 exchanges. Keep the [original spacing](../../tests/soundness/ownership/arenas_turn_flip_direct.lyr)
+as well. Reuse the words at each starting offset, find the earliest
+possible match for each spacing, then skip the longest proven run
+of misses.
+
 Two functions can [call each other](../.x/tests/ownership/allocation/mutual.lyr).
 The first sees only exits an even number of steps away, the second
 only those an odd number away. Each step can exchange the providers or
@@ -319,7 +329,7 @@ It also does so if there is
 [no exit before wrapping](../../tests/soundness/ownership/arenas_turn_unequal_skip.lyr).
 The search examines at most 64 intervals per function, even if
 [a square wraps many times](../../tests/soundness/ownership/arenas_turn_square_limit.lyr)
-or the [candidates for a sparse mask](../../tests/soundness/ownership/arenas_turn_cycle_limit.lyr)
+or the [candidates for a sparse mask](../../tests/soundness/ownership/arenas_turn_flip_limit.lyr)
 come too often.
 If [either search runs out](../../tests/soundness/ownership/arenas_turn_limit.lyr),
 an earlier exit there could still change which box escapes.
