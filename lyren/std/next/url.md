@@ -4,6 +4,7 @@
 
 `env.std.net.url` takes a URL or a link such as `../logo.png` apart, by RFC 3986.
 `parse` reads the text once and lends each part from it, so no part is a new text.
+`join` writes the parts as one text again.
 
 ```text
 $ cat page.lyr
@@ -95,6 +96,26 @@ before it takes the text apart.
 A text with a line break can thus not add a line to a request. A second `@` is a wrong host,
 so it does not hide the host behind another name.
 
+## The text of the parts
+
+`join : url -> string` writes the parts in their order, each with its sign.
+
+- `join` puts a `%` with two digits where a character cannot stand in its part. A `?`
+  in a path or a line break in a query from a user thus stays inside of its part. A
+  `%` with two hexadecimal digits behind it stays as it is.
+- For a text that `parse` has read, `join` gives the same text back, but for a blank,
+  one of `" < > [ \ ] ^ ` { | }`, a byte that is not of ASCII and a second `#`. Each
+  of them gets its `%`. Brackets stay around an address alone.
+- A path that would read as a server or as a scheme gets a dot in front: `//a/b`
+  without a server becomes `/.//a/b`, and `a:b` without a scheme becomes `./a:b`. A
+  path beside a server gets a `/` in front.
+- A scheme keeps letters, digits and `+ - .` alone, and a port its digits. A port
+  `80@evil.example` from a user thus names no other host: `parse` refuses the text.
+- `join` takes a `%` with two digits as a sign that is written already. A program
+  that puts raw text from a user into a part sends it through
+  [percent.encode](encoding.md#texts-inside-of-a-url) first. Without it `..%2F` in a
+  name of a file stays as it is, and a server reads `../`.
+
 ## Laws and cases
 
 ```text
@@ -106,6 +127,19 @@ Among them: no part holds a sign that ends it. [Another one](../../../tests/next
 takes the user, the port, the query and the fragment as missing, empty and given, and
 tries all 81 ways.
 
+```text
+parse (join u) has a part exactly where u has one
+```
+
+A [third one](../../../tests/next/net/url/join_laws.lyr) tries six laws of `join` on 13
+texts and on 10 records that no text gives. A
+[path](../../../tests/next/net/url/long.lyr) of 560,000 bytes shows that the time of
+`join` grows with the length. The
+[texts that `join` writes](../../../tests/next/net/url/written.lyr) are those of the
+cases of the library in S0, and five for a port and a scheme from a user. Its 41
+[right and wrong texts](../../../tests/next/net/url/verdicts.lyr) come from the tests of
+`net/url` of Go: `parse` takes the right ones, and `join` gives each of them back.
+
 The [cases](../../../tests/next/net/url/cases.lyr) have the examples of the RFC, with all
 links of its section 5.4. The regular expression of its appendix B, run by Python, gives
 their parts. The texts that are wrong, with their offsets, include those of the
@@ -114,5 +148,5 @@ their parts. The texts that are wrong, with their offsets, include those of the
 and as a native program, and ends with the errors for bytes in the place of a text and
 for parts that outlive their text.
 
-The module does not join parts, follow a link or read the pairs of a query yet. The
-library in S0 does.
+The module does not follow a link or read the pairs of a query yet. The library in S0
+does.
