@@ -134,9 +134,12 @@ let countdown_call :
 // operation can change the series. The flag records a use of the
 // subject even when both differences vanish. A different name,
 // possibly signed, is never evidence about this u32 counter.
+// A periodic word keeps the current low bits, step, mask and span.
+// Its unmasked input always depends on the subject.
 let guard_term := (
   | unavailable_word
-  | guard_series (bool, (u32, u32, u32), u32)
+  | guard_series  (bool, (u32, u32, u32), u32)
+  | periodic_word (u32, u32, u32, u32)
 )
 
 let guard_operand : bytes -> bytes -> u32 -> u32 -> (u32, u32) -> guard_term :=
@@ -157,14 +160,17 @@ let guard_operand : bytes -> bytes -> u32 -> u32 -> (u32, u32) -> guard_term :=
         | false -> unavailable_word
         | true  -> (
           let first  := first_child b node;
-          let x      := guard_operand b state subject first count;
+          let x      := guard_scalar (guard_operand b state subject first count);
           let op     := node_detail b node;
           let right  := next_sibling b first;
           let result := match true with
             | _ when kind = tree_prefix -> guard_complement x
             | _ when guard_either (op = 20) (op = 21) ->
               guard_shift op x (selector_word b (unwrapped b right))
-            | _ -> guard_binary op x (guard_operand b state subject right count);
+            | _ -> (
+              let y := guard_scalar (guard_operand b state subject right count);
+              guard_binary op x y
+            );
           let _ := selector_ascend state;
           result
         )
@@ -183,9 +189,7 @@ let guard_either : bool -> bool -> bool :=
 
 let guard_binary : u32 -> guard_term -> guard_term -> guard_term :=
   | op left right -> match left with
-    | unavailable_word -> unavailable_word
     | guard_series (a, first, nx) -> match right with
-      | unavailable_word -> unavailable_word
       | guard_series (c, second, ny) -> (
         let (x, dx, ddx) := first;
         let (y, dy, ddy) := second;
@@ -200,6 +204,8 @@ let guard_binary : u32 -> guard_term -> guard_term -> guard_term :=
           | 94  -> guard_bits op uses_input first second span
           | _   -> unavailable_word
       )
+      | _                            -> unavailable_word
+    | _                           -> unavailable_word
 
 // A constant can scale either series. For two linear factors, the
 // next product is (x + dx) * (y + dy). Its difference changes by
@@ -299,9 +305,15 @@ let comparison_run : (u32, u32, u32) -> (u32, u32, u32) -> u32 :=
 
 let guard_compare : u32 -> guard_term -> guard_term -> guard_run :=
   | op left right -> match left with
-    | unavailable_word -> unknown_guard
+    | unavailable_word   -> unknown_guard
+    | periodic_word word -> match op with
+      | 61 -> periodic_equality word right
+      | _  -> guard_compare op (guard_scalar left) right
     | guard_series (a, first, nx) -> match right with
-      | unavailable_word -> unknown_guard
+      | unavailable_word   -> unknown_guard
+      | periodic_word word -> match op with
+        | 61 -> periodic_equality word left
+        | _  -> guard_compare op left (guard_scalar right)
       | guard_series (c, second, ny) -> (
         let (x, _, _) := first;
         let (y, _, _) := second;

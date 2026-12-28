@@ -345,6 +345,7 @@ ownership/allocation/matches.lyr
 ownership/allocation/mutual.lyr
 ownership/allocation/negated.lyr
 ownership/allocation/owners.lyr
+ownership/allocation/periodic.lyr
 ownership/allocation/products.lyr
 ownership/allocation/providers.lyr
 ownership/allocation/quadratic.lyr

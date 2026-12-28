@@ -58,12 +58,83 @@ let guard_bits :
       | 38  -> (both, y, x)
       | 124 -> (x + y - both, 4294967295 - y, 4294967295 - x)
       | _   -> (x + y - 2 * both, 4294967295, 4294967295);
-    let run := match true with
-      | _ when fixed_series dy ddy -> masked_run left  mask_x
-      | _ when fixed_series dx ddx -> masked_run right mask_y
-      | _                          -> 0;
-    guard_series (uses_input, (value, 0, 0), shorter_run span run)
+    match true with
+      | _ when opposite uses_input -> guard_series (false, (value, 0, 0), span)
+      | _ when fixed_series dy ddy -> masked_word op left  mask_x value span
+      | _ when fixed_series dx ddx -> masked_word op right mask_y value span
+      | _                          -> current_word value
   )
+
+// A low mask of the form 2^k - 1 observes a linear word modulo
+// 2^k. Retain the step for an equality test only. Other operations
+// may use the result just until the masked word changes.
+let masked_word :
+  u32 -> (u32, u32, u32) -> u32 -> u32 -> u32 -> guard_term :=
+  | op series mask value span -> (
+    let (_, dx, ddx) := series;
+    let run := masked_run series mask;
+    match true with
+      | _ when 0 < run -> guard_series (true, (value, 0, 0), shorter_run span run)
+      | _ when opposite (op = 38) -> current_word value
+      | _ when 0 < ddx            -> current_word value
+      | _ when 0 < guard_intersection mask (mask + 1) 1 0 -> current_word value
+      | _ -> periodic_word (value, dx, mask, span)
+  )
+
+let current_word : u32 -> guard_term :=
+  | x -> guard_series (true, (x, 0, 0), 0)
+
+// In a nested operation or an ordering, only this visit is known.
+let guard_scalar : guard_term -> guard_term :=
+  | term -> match term with
+    | periodic_word (x, _, _, _) -> current_word x
+    | _                          -> term
+
+// The equality currently fails. Solve step * visits = gap modulo
+// mask + 1 from the low bit up. An even step cannot close an odd gap.
+// Otherwise divide both sides by two, or for an odd step take the
+// parity of the gap as the next bit of the visit count. The mask
+// loses one bit each time, even when the modulus is 2^32. The first
+// hit ends the run, so only visits - 1 additional misses are safe.
+let unequal_run : u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | mask step gap weight visits -> match true with
+    | _ when mask = 0     -> visits - 1
+    | _ when step % 2 = 0 -> match gap % 2 with
+      | 1 -> 4294967295
+      | _ -> unequal_run (mask / 2) (step / 2) (gap / 2) weight visits
+    | _ -> (
+      let bit  := gap % 2;
+      let rest := (gap - step * bit) / 2;
+      unequal_run (mask / 2) step rest (2 * weight) (visits + bit * weight)
+    )
+
+// Two words with the same mask meet when their difference reaches
+// zero in that period. Each operand can impose an earlier deadline.
+let periodic_equality :
+  (u32, u32, u32, u32) -> guard_term -> guard_run :=
+  | periodic other -> (
+    let (x, dx, mask, nx) := periodic;
+    match other with
+      | unavailable_word -> unknown_guard
+      | guard_series (_, series, ny)    -> (
+        let (y, dy, ddy) := series;
+        match fixed_series dy ddy with
+          | false -> steady_guard (x = y, 0)
+          | true  -> match mask < y with
+            | true  -> steady_guard (false, shorter_run nx ny)
+            | false -> periodic_run mask dx (y - x) (shorter_run nx ny)
+      )
+      | periodic_word (y, dy, bits, ny) -> match mask = bits with
+        | false -> steady_guard (x = y, 0)
+        | true  -> periodic_run mask (dx - dy) (y - x) (shorter_run nx ny)
+  )
+
+let periodic_run : u32 -> u32 -> u32 -> u32 -> guard_run :=
+  | mask step gap span -> match gap with
+    | 0 -> match guard_intersection mask step 1 0 with
+      | 0 -> steady_guard (true, span)
+      | _ -> steady_guard (true, 0)
+    | _ -> steady_guard (false, shorter_run span (unequal_run mask step gap 1 0))
 
 let guard_scale : u32 -> u32 -> u32 :=
   | count scale -> match count with
@@ -73,19 +144,18 @@ let guard_scale : u32 -> u32 -> u32 :=
 // Complement changes the sign of both differences.
 let guard_complement : guard_term -> guard_term :=
   | term -> match term with
-    | unavailable_word -> unavailable_word
     | guard_series (uses_input, series, span) -> (
       let (x, dx, ddx) := series;
       match uses_input with
         | false -> unavailable_word
         | true  -> guard_series (true, (4294967295 - x, 0 - dx, 0 - ddx), span)
     )
+    | _                                       -> unavailable_word
 
 // Only a literal shift count below the width supplies a scale.
 // A right shift keeps its value until a retained bit changes.
 let guard_shift : u32 -> guard_term -> (bool, u32) -> guard_term :=
   | op term amount -> match term with
-    | unavailable_word -> unavailable_word
     | guard_series (uses_input, series, span) -> (
       let (literal, count) := amount;
       let (x, dx, ddx) := series;
@@ -104,3 +174,4 @@ let guard_shift : u32 -> guard_term -> (bool, u32) -> guard_term :=
             )
         )
     )
+    | _                                       -> unavailable_word

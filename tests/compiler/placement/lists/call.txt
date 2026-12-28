@@ -34,6 +34,11 @@ call_negated_inner rejected region at s
 call_negated_range passed
 call_negated_wrap passed
 call_part passed in parts
+call_periodic passed
+call_periodic_inner rejected region at s
+call_periodic_miss passed
+call_periodic_outside passed
+call_periodic_wrap passed
 call_scaled passed
 call_scaled_inner rejected region at s
 call_shared passed

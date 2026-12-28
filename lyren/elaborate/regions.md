@@ -220,6 +220,17 @@ changing operands, test the result again on the next visit. A surrounding
 [product](../../tests/soundness/ownership/arenas_turn_bits.lyr) can use
 the masked value only for the visits it covers.
 
+A [low mask](../.x/tests/ownership/allocation/periodic.lyr) selects the
+bottom `k` bits of a word. If the step is fixed, those bits repeat
+modulo `2^k`. For example, `(n & 255) = 1` first holds at 257 when
+counting down from 325. With a step of two from an even number,
+it never holds. For [two words with the same mask](../../tests/soundness/ownership/arenas_turn_periodic_together.lyr),
+use the difference of their steps. The checker and generator find the
+first match one bit at a time, in at most 32 steps. They stop sooner
+if another exit can win or either word's step could change. At a
+[tie](../../tests/soundness/ownership/arenas_turn_periodic_tie.lyr)
+they still test the arms in source order.
+
 Two functions can [call each other](../.x/tests/ownership/allocation/mutual.lyr).
 The first sees only exits an even number of steps away, the second
 only those an odd number away. Each step can exchange the providers or
@@ -245,7 +256,7 @@ It also does so if there is
 [no exit before wrapping](../../tests/soundness/ownership/arenas_turn_unequal_skip.lyr).
 The search examines at most 64 intervals per function, even if
 [a square wraps many times](../../tests/soundness/ownership/arenas_turn_square_limit.lyr)
-or [a mask changes on every visit](../../tests/soundness/ownership/arenas_turn_bits_limit.lyr).
+or [a mask with a gap](../../tests/soundness/ownership/arenas_turn_periodic_gap.lyr) changes on every visit.
 If [either search runs out](../../tests/soundness/ownership/arenas_turn_limit.lyr),
 an earlier exit there could still change which box escapes.
 An unknown count suffices only for a

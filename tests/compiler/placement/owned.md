@@ -261,6 +261,11 @@ Each function gives a box of the arena `r` and one of `s`. One box leaves
 | call_negated_inner | The first box in the fallback arm needs `s`. | rejected region at the arena `s` |
 | call_negated_range | From 4 the negated disjunction first holds at 2. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_negated_wrap | The square wraps to zero at 65536 and becomes nonzero after one exchange. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_periodic | The low byte first reaches 1 after 65 exchanges. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_periodic_inner | The first box after those exchanges needs `s`. | rejected region at the arena `s` |
+| call_periodic_miss | Counting down from 134 by two skips 1 and reaches 0 after 67 exchanges. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_periodic_outside | No low six bits equal 64, so all 66 exchanges run. | `r+1 s+2 s-2 r-1`, then `value 1` |
+| call_periodic_wrap | Counting down from 325 reaches a low byte of 1 at 257. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_scaled | Doubling 2147483650 gives 4. After one exchange it gives 2. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_scaled_inner | The first box after the exchange lives in `s`. | rejected region at the arena `s` |
 | call_square | The square wraps to zero at 65536 after one exchange. | `s+1 r+2 s-1 r-2`, then `value 2` |

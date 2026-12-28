@@ -553,7 +553,10 @@ its value. Status 1 means it failed and already dropped what it held.
   answer and preserves the number of visits it covers. For [a right
   shift](../../tests/compiler/placement/values/call_bits_shift.lyr), the generator skips
   visits only while the retained bits stay fixed. It checks a [changing
-  XOR](../../tests/compiler/placement/values/call_bits_xor.lyr) at every visit. A
+  XOR](../../tests/compiler/placement/values/call_bits_xor.lyr) at every visit.
+  For [low bits compared for equality](../../tests/compiler/placement/values/call_periodic.lyr),
+  it can skip a whole run of misses even when the bits change on each visit.
+  From 66, the first low byte equal to 1 comes after 65 exchanges. A
   [product of two changing words](../../tests/compiler/placement/values/call_square.lyr)
   can change by a different amount at each visit. Use the bounds on those changes even
   when the first two products are equal. An unfinished search on either side leaves the
