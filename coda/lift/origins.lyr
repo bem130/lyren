@@ -62,6 +62,9 @@ let all : bytes -> pass -> u32 -> u32 -> u32 :=
 //   s, t       the same for the 144 bytes of a record on a file and the 16 of a time
 //   k          the 4,096 bytes of a page, which nobody changes
 //   v, w       the place of 8 and of 4 bytes that the system writes
+//   r, x       the place of bytes that it writes, as many as input 3 or 4 says
+//   m, e, y    the place of 8, of 12 and of 16 bytes that it reads
+//   n, a       the place of 32 and of 120 bytes that it writes
 //   l          an i64
 let opened := "3iih"
 
@@ -124,7 +127,20 @@ let origin : bytes -> pass -> imports.import -> u32 -> u32 :=
     | imports.write_slice   -> match imports.on_mac b with
       | true  -> library b how names.output "i2l" "l" n
       | false -> n
-    | imports.scratch -> n
+    | imports.scratch     -> n
+    | imports.take_signal ->
+      system b how names.rt_sigprocmask 14 "imli" n
+        |> system b how names.rt_sigtimedwait 128 "mlyi"
+    | imports.poll  -> system b how names.poll 7 "riih" n
+    | imports.queue ->
+      system b how names.epoll_create1 291 "i" n
+        |> system b how names.epoll_ctl  233 "iiie"
+        |> system b how names.epoll_wait 232 "ixiih"
+    | imports.ring  ->
+      place_once b how n
+        |> all_reaching b how names.io_uring_setup 425 "ia"
+        |> all_reaching b how names.io_uring_enter 426 "iiiili"
+    | imports.talk  -> of_sockets b how n
 
 // How an argument comes to the memory, unless another import has asked for that.
 let argument : bytes -> pass -> bool -> u32 -> u32 :=
@@ -137,8 +153,35 @@ let argument : bytes -> pass -> bool -> u32 -> u32 :=
 // What starts another program needs where the memory is, and a file for the variables. The
 // system reads through the addresses in a list, so it reaches all of the memory.
 let start : bytes -> pass -> u32 -> u32 :=
+  | b how n -> place b how n |> all_reaching b how names.execve 59 "1hll"
+
+// The call that says where the memory is.
+let place : bytes -> pass -> u32 -> u32 :=
+  | b how n -> system b how names.mremap 25 "klll" n
+
+// The same, unless an import that starts another program has asked for that.
+let place_once : bytes -> pass -> u32 -> u32 :=
+  | b how n -> match imports.asks b 13 with
+    | true  -> n
+    | false -> match imports.asks b 19 with
+      | true  -> n
+      | false -> place b how n
+
+// The program can give an address for a word of accept and of fcntl.
+let of_sockets : bytes -> pass -> u32 -> u32 :=
   | b how n ->
-    system b how names.mremap 25 "klll" n |> reaching b how names.execve 59 "1hll" 1
+    system b how names.socket 41 "iii" n
+      |> system b how names.connect 42 "i2i"
+      |> all_reaching b how names.accept 43 "iii"
+      |> system b how names.sendto      44 "i2iili"
+      |> system b how names.recvfrom    45 "iqiill"
+      |> system b how names.shutdown    48 "ii"
+      |> system b how names.bind        49 "i2i"
+      |> system b how names.listen      50 "ii"
+      |> system b how names.getsockname 51 "inw"
+      |> system b how names.socketpair  53 "iiiv"
+      |> system b how names.setsockopt  54 "iii4i"
+      |> all_reaching b how names.fcntl 72 "iii"
 
 let variables : bytes -> pass -> u32 -> u32 :=
   | b how n -> (
@@ -217,6 +260,10 @@ let service : bytes -> pass -> u32 -> u32 -> bytes -> bytes -> u32 -> u32 :=
 
 let system : bytes -> pass -> u32 -> u32 -> bytes -> u32 -> u32 :=
   | b how name which args n -> reaching b how name which args 0 n
+
+// The same for a call that reaches all of the memory, whatever its inputs say.
+let all_reaching : bytes -> pass -> u32 -> u32 -> bytes -> u32 -> u32 :=
+  | b how name which args n -> reaching b how name which args 1 n
 
 // The same with a 1 if the system reaches more of the memory than the inputs say.
 let reaching : bytes -> pass -> u32 -> u32 -> bytes -> u32 -> u32 -> u32 :=
@@ -320,6 +367,13 @@ let show_type : u32 -> u32 :=
     | 118 -> text.show "[\"flat\",\"rw\",8]"
     | 119 -> text.show "[\"flat\",\"rw\",4]"
     | 107 -> text.show "[\"flat\",\"r\",4096]"
+    | 114 -> show_range "rw" 3
+    | 120 -> show_range "rw" 4
+    | 109 -> text.show "[\"flat\",\"r\",8]"
+    | 101 -> text.show "[\"flat\",\"r\",12]"
+    | 121 -> text.show "[\"flat\",\"r\",16]"
+    | 110 -> text.show "[\"flat\",\"rw\",32]"
+    | 97  -> text.show "[\"flat\",\"rw\",120]"
     | _   -> show_range "r" (letter - 48)
 
 let show_range : bytes -> u32 -> u32 :=
@@ -373,6 +427,13 @@ let pack_type : bytes -> u32 -> u32 :=
     | 118 -> record b 6 8
     | 119 -> record b 6 4
     | 107 -> record b 5 4096
+    | 114 -> range b 6 3
+    | 120 -> range b 6 4
+    | 109 -> record b 5 8
+    | 101 -> record b 5 12
+    | 121 -> record b 5 16
+    | 110 -> record b 6 32
+    | 97  -> record b 6 120
     | _   -> range b 5 (letter - 48)
 
 let scalar : bytes -> u32 -> u32 :=

@@ -554,7 +554,7 @@ the median:
 1. **The imports of a file.** A program that read its input, a file or an argument went
    without the passes, since the lifter knew three imports of a process alone. It
    [has 21 more](../../coda/lift/README.md) now. What starts programs or talks over a
-   network still goes to the process linker.
+   network [followed](#programs-that-wait-through-coda--2026-12-28).
 2. **Eight bytes at a time.** The end of a line is a byte that a loop looks for.
    [`seek`](../../coda/graph/reduction.md#a-byte-that-a-loop-looks-for) puts a loop in
    front of such a one that asks eight bytes at once. The tables of `rows` and the texts of
@@ -641,3 +641,25 @@ of `power_in`. Two programs of the [library probe](std/README.md) use it:
 Work on numbers of one or two digits of 64 bits changed less, in instructions: `shown`
 takes 11 percent fewer, `power_in` 10, `power` 7 and `times` 3. `parse` takes 9 percent
 more and `over` 7, for the question whether the number is long.
+
+## Programs that wait, through Coda · 2026-12-28
+
+The machine of the boots on Linux above. A program that starts others with `std.process`,
+has a time limit or talks over TCP waits for several files, for which the
+[lifter](../../coda/lift/README.md#processes) had no blocks. So `link` made it. Now only
+programs with [other workers](../../lyren/generate/turns.md#tasks-on-other-workers) go that
+way. Both revisions took turns, the median of 11 to 31 runs and in brackets the lowest one. The
+times include the start of the process.
+
+| Program | Before (ms) | After (ms) | Bytes before | After |
+| --- | ---: | ---: | ---: | ---: |
+| 20,000 times 100 octets there and back over TCP, both ends in one program | 141.5 (110.5) | 63.5 (50.0) | 271,747 | 71,289 |
+| Take the 1,988,895 octets of `seq 300000` and add up its numbers | 53.9 (43.7) | 10.3 (8.7) | 214,403 | 48,302 |
+| Eight tasks read a file each 100 times through io_uring and hash its 20,000 to 69,091 octets | 273.8 (201.1) | 96.7 (82.3) | 193,795 | 52,389 |
+| Two tasks that sleep 3,000 times each for a nanosecond | 7.2 (5.8) | 2.3 (1.8) | 166,211 | 41,488 |
+| Start `true` 300 times | 543.8 (520.4) | 555.1 (514.7) | 199,235 | 46,662 |
+
+The last one waits for the system and gains nothing. A build takes longer, as for
+[any other program](#generated-programs-through-coda--2026-12-25) that goes this way: 90 ms
+in place of 18 for [echo.lyr](../../tests/next/tcp/echo.lyr), which `lyr exec` pays once for
+each change of the source.

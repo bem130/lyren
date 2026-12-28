@@ -1,0 +1,370 @@
+// Where the calls that wait and those of sockets end a program and where they do not. The
+// cases are like those of edges.lyr. signals.lyr, polls.lyr, queues.lyr, rings.lyr and
+// sockets.lyr show what the calls are for. The unit declares one of each group of calls.
+let env.memory := 1
+
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.io.(read)
+let env.s0.mem.(alloc, bytes, get, put, size)
+let env.deps.compiler.backends.native.file_process.(host_folder)
+let env.deps.compiler.backends.native.host_process.(host_close, host_dup, host_open)
+let env.deps.compiler.backends.native.host_process.(host_pipe, host_write)
+let env.deps.compiler.backends.native.poll_process.(host_poll)
+let env.deps.compiler.backends.native.queue_process.(host_queue)
+let env.deps.compiler.backends.native.report_process.(host_monotonic)
+let env.deps.compiler.backends.native.ring_process.(host_ring)
+let env.deps.compiler.backends.native.signal_process.(host_signal)
+let env.deps.compiler.backends.native.socket_process.(host_socket)
+let env.deps.driver.native.host.(append_bytes)
+let env.package.compiler.native.checks.(digits, path_arg, show)
+
+let main : u32 -> u32 :=
+  | _ -> (
+    let k := number (path_arg 2) 0 0;
+    match k / 20 with
+      | 0 -> of_waits k
+      | 1 -> of_queues  (k - 20)
+      | 2 -> of_sockets (k - 40)
+      | 3 -> of_parts   (k - 60)
+      | _ -> show "end\n"
+  )
+
+let number : bytes -> u32 -> u32 -> u32 :=
+  | text i n -> match i = size text with
+    | true  -> n
+    | false -> number text (i + 1) (10 * n + get (text, i) - 48)
+
+// Signals, descriptors and single bytes that wait.
+let of_waits : u32 -> u32 :=
+  | k -> match k with
+    | 0  -> line "block with the longest time" (host_signal (0, 999))
+    | 1  -> line "block with a longer time"    (host_signal (0, 1000))
+    | 2  -> line "let through"     (host_signal (1, 0))
+    | 3  -> line "no such request" (host_signal (3, 0))
+    | 4  -> line "a request below 0" (host_signal (4294967295, 0))
+    | 5  -> line "wait too long" (host_signal (2, 1000))
+    | 6  -> line "wait for one"  (host_signal (2, 1))
+    | 7  -> line "no descriptor" (asked 4294967295 1 5)
+    | 8  -> line "a closed one" (asked 99 1 0)
+    | 9  -> line "a file for reading" (host_open (0, 0, "/\x00") |> asks 1)
+    | 10 -> line "a part of a record" (host_poll (0, slice (record 99 1) 7))
+    | 11 -> line "the rest of two records" (host_poll (0, two_records 0))
+    | 12 -> (
+      let (from, to) := host_pipe 0;
+      let _ := line "an empty pipe" (asked from 1 1);
+      let _ := line "room in it"    (asked to   5 4294967295);
+      let _ := host_close to;
+      line "nobody writes" (asked from 1 4294967295)
+    )
+    | 13 -> (
+      let _ := input "abc";
+      let _ := line "a byte" (read 0);
+      let _ := line "more to read" (asked 0 1 0);
+      let _ := line "the next one" (read 0);
+      let _ := line "the last one" (read 0);
+      line "the end of the input" (asked 0 1 0)
+    )
+    | 14 -> (
+      let _     := input "ab";
+      let _     := line "a byte" (read 0);
+      let queue := host_queue (0, 0, 0, "");
+      let _     := line "watch the input" (host_queue (1, queue, 0, record 1 0));
+      let _     := line "more to read" (host_queue (3, queue, 0, alloc 16));
+      let _     := line "the last one" (read 0);
+      read 0 |> line "no more"
+    )
+    | _  -> nothing 0
+
+let asks : u32 -> u32 -> u32 :=
+  | kind file -> asked file kind 0
+
+// The answer, with what is there to do in the hundreds.
+let asked : u32 -> u32 -> u32 -> u32 :=
+  | file kind time -> (
+    let one    := slice (record file kind) 8;
+    let answer := host_poll (time, one);
+    answer + 100 * get (one, 6)
+  )
+
+// Twelve bytes: a word of four, another one and zeros.
+let record : u32 -> u32 -> bytes :=
+  | first second -> (
+    let b := alloc 12;
+    let _ := set b 0 first;
+    let _ := set b 4 second;
+    b
+  )
+
+let set : bytes -> u32 -> u32 -> u32 :=
+  | b at n -> (
+    let _ := put (b, at, n % 256);
+    let _ := put (b, at + 1, n / 256   % 256);
+    let _ := put (b, at + 2, n / 65536 % 256);
+    put (b, at + 3, n / 16777216)
+  )
+
+// The first bytes of some.
+let slice : bytes -> u32 -> bytes :=
+  | b count -> (
+    let part := alloc count;
+    let _    := copy b part count 0;
+    part
+  )
+
+let copy : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | from to count i -> match i = count with
+    | true  -> 0
+    | false -> (
+      let _ := put (to, i, get (from, i));
+      copy from to count (i + 1)
+    )
+
+// The second record has all but its last byte.
+let two_records : u32 -> bytes :=
+  | _ -> (
+    let b := alloc 15;
+    let _ := set b 0 99;
+    let _ := set b 8 99;
+    b
+  )
+
+// The bytes become what this program reads.
+let input : bytes -> u32 :=
+  | text -> (
+    let (from, to) := host_pipe 0;
+    let _ := host_write (to, 0, size text, text);
+    let _ := host_close to;
+    let _ := host_dup (from, 0);
+    host_close from
+  )
+
+let nothing : u32 -> u32 :=
+  | _ -> 0
+
+let line : bytes -> u32 -> u32 :=
+  | name answer -> (
+    let _ := show name;
+    let _ := show ": ";
+    let _ := match 2147483647 < answer with
+      | true  -> show (append_bytes "error " (digits (0 - answer)))
+      | false -> show (digits answer);
+    show "\n"
+  )
+
+// Queues and rings.
+let of_queues : u32 -> u32 :=
+  | k -> match k with
+    | 0 -> line "add to no queue" (host_queue (1, 99, 0, record 1 0))
+    | 1 -> line "add no file" (host_queue (1, host_queue (0, 0, 0, ""), 99, record 1 0))
+    | 2 -> line "add a folder" (
+      host_queue (1, host_queue (0, 0, 0, ""), host_open (0, 0, "/\x00"), record 1 0)
+    )
+    | 3 -> line "another request" (
+      host_queue (9, host_queue (0, 0, 0, ""), host_pipe 0 |> reader, record 1 0)
+    )
+    | 4 -> line "drop from no queue" (host_queue (2, 99, 0, record 0 0))
+    | 5 -> line "wait in no queue" (host_queue (3, 99, 0, alloc 16))
+    | 6 -> line "wait without room" (host_queue (3, host_queue (0, 0, 0, ""), 0, ""))
+    | 7 -> changed 0
+    | 8 -> line "wait for a pipe" (host_queue (3, host_pipe 0 |> reader, 0, alloc 16))
+    | 9 -> line "a second place" (host_ring (0, 0, 0, record 0 0) |> distance)
+    | 10 -> line "rings without entries" (host_ring (1, 0, 0, alloc 120) |> known 22)
+    | 11 -> line "rings of no such kind" (
+      host_ring (1, 4, 0, with_flags 4294967295) |> known 22
+    )
+    | 12 -> line "submit to no rings" (host_ring (2, 99, 1, "") |> known 9)
+    | 13 -> line "submit to a folder" (
+      host_ring (2, host_open (0, 0, "/\x00"), 1, "") |> known 95
+    )
+    | _  -> nothing 0
+
+let reader : (u32, u32) -> u32 :=
+  | (x, _) -> x
+
+// A request that changes what is asked, 3 on Linux, is that of a wait here.
+let changed : u32 -> u32 :=
+  | _ -> (
+    let queue := host_queue (0, 0, 0, "");
+    let (from, to) := host_pipe 0;
+    let _    := line "add" (host_queue (1, queue, to, record 4 7));
+    let room := alloc 33;
+    let _    := line "ready" (host_queue (3, queue, 4294967295, room));
+    let _    := line "for writing" (word room 0);
+    let _    := line "its mark"    (word room 4);
+    let _    := line "drop" (host_queue (2, queue, to, record 0 0));
+    let _    := line "drop again" (host_queue (2, queue, to, record 0 0));
+    line "add the other" (host_queue (1, queue, from, record 1 0))
+  )
+
+let word : bytes -> u32 -> u32 :=
+  | b at -> (
+    let low  := get (b, at) + 256 * get (b, at + 1);
+    let high := get (b, at + 2) + 256 * get (b, at + 3);
+    low + 65536 * high
+  )
+
+let distance : u32 -> u32 :=
+  | before -> host_ring (0, 0, 0, alloc 4) - before
+
+let with_flags : u32 -> bytes :=
+  | flags -> (
+    let params := alloc 120;
+    let _      := set params 8 flags;
+    params
+  )
+
+// A system without rings answers with 38, and one that keeps programs from them with 1.
+// Give the error of the others then.
+let known : u32 -> u32 -> u32 :=
+  | error answer -> match 0 - answer with
+    | 38 -> 0 - error
+    | 1  -> 0 - error
+    | _  -> answer
+
+let stream := 526337
+
+// Sockets and their options.
+let of_sockets : u32 -> u32 :=
+  | k -> match k with
+    | 0 -> line "no such call" (host_socket (4000, 0, 0, 0, ""))
+    | 1 -> line "put a word" (host_socket (2048, 0, 1, 0, alloc 4))
+    | 2 -> line "read a word" (host_socket (2050, 0, 0, 0, ""))
+    | 3 -> line "copy to others" (host_socket (2049, 0, 0, 4, alloc 4))
+    | 4 -> line "copy from them" (host_socket (2051, 0, 0, 4, alloc 4))
+    | 5 -> line "no such family" (host_socket (82, 99, 1, 0, ""))
+    | 6 -> line "accept without listening" (host_socket (86, made 0, 0, 0, ""))
+    | 7 -> line "accept from a pipe" (host_socket (86, host_pipe 0 |> reader, 0, 0, ""))
+    | 8 -> line "shut without an end" (host_socket (96,  made 0, 2, 0, ""))
+    | 9 -> line "shut in no way"      (host_socket (96,  made 0, 3, 0, ""))
+    | 10 -> line "listen anywhere"     (host_socket (100, made 0, 1, 0, ""))
+    | 11 -> line "listen with what cannot"
+      (host_socket (100, host_socket (82, 2, 2, 0, ""), 1, 0, ""))
+    | 12 -> line "an option" (host_socket (108, made 0, 1, 2, record 1 0))
+    | 13 -> line "a short option" (host_socket (108, made 0, 1, 2, "\x01\x00\x00"))
+    | 14 -> line "no such option" (host_socket (108, made 0, 1, 9999, record 1 0))
+    | 15 -> named 0
+    | 16 -> paired 0
+    | 17 -> line "no such pair" (host_socket (106, 2, 1, 0, alloc 8))
+    | 18 -> flagged 0
+    | _  -> line "flags of nothing" (host_socket (144, 99, 3, 0, ""))
+
+let made : u32 -> u32 :=
+  | _ -> host_socket (82, 2, stream, 0, "")
+
+let named : u32 -> u32 :=
+  | _ -> (
+    let place := alloc 36;
+    let _     := set place 32 28;
+    let at    := host_ring (0, 0, 0, place);
+    let _     := line "name it" (host_socket (102, made 0, at, at + 32, place));
+    let _     := line "how long"   (word place 32);
+    let _     := line "its family" (word place 0);
+    let _     := set place 32 1;
+    let _     := set place 0  0;
+    let _     := line "with little room"
+      (host_socket (102, made 0, at, at + 32, place));
+    let _ := line "how long" (word place 32);
+    let _ := line "a part"   (word place 0);
+    line "name nothing" (host_socket (102, 99, at, at + 32, place))
+  )
+
+let paired : u32 -> u32 :=
+  | _ -> (
+    let ends := alloc 8;
+    let _    := line "pair" (host_socket (106, 1, 1, 0, ends));
+    let near := word ends 0;
+    let far  := word ends 4;
+    let _    := line "write" (host_write (near, 0, 3, "abc"));
+    let room := alloc 6;
+    let _    := line "take some" (host_socket (91, far, 1, 2, room));
+    let _    := line "in front of them" (get (room, 0));
+    let _    := line "the first one"    (get (room, 1));
+    let _    := line "the second one"   (get (room, 2));
+    let _    := line "behind them"      (get (room, 3));
+    let _    := line "take nothing"  (host_socket (91, far, 6, 0, room));
+    let _    := line "take the rest" (host_socket (91, far, 0, 6, room));
+    let _    := line "close" (host_close far);
+    line "nobody listens" (host_socket (89, near, 0, 6, room))
+  )
+
+let flagged : u32 -> u32 :=
+  | _ -> (
+    let (from, _) := host_pipe 0;
+    let _      := line "keep it at exec" (host_socket (144, from, 2, 0, ""));
+    let _      := line "what it has"     (host_socket (144, from, 1, 0, ""));
+    let second := host_socket (144, from, 1030, 0, "");
+    let _      := line "a second one closes" (host_socket (144, second, 1, 0,    ""));
+    let _      := line "do not wait"         (host_socket (144, second, 4, 2048, ""));
+    let _      := line "nothing yet"         (host_socket (144, from,   3, 0,    ""));
+    line "no such request" (host_socket (144, from, 9999, 0, ""))
+  )
+
+// Calls with a part of the bytes. An address has sixteen of them.
+let of_parts : u32 -> u32 :=
+  | k -> match k with
+    | 0  -> line "send behind the end" (host_socket (89, 99, 4, 1, "abcd"))
+    | 1  -> line "send one too many"   (host_socket (89, 99, 2, 3, "abcd"))
+    | 2  -> line "send from below" (host_socket (89, 99, 4294967295, 1, "abcd"))
+    | 3  -> line "send nothing"        (host_socket (89, 99, 4, 0, "abcd"))
+    | 4  -> line "take one too many"   (host_socket (91, 99, 0, 5, "abcd"))
+    | 5  -> line "take to all of them" (host_socket (91, 99, 0, 4, "abcd"))
+    | 6  -> line "take as many as wrap" (host_socket (91, 99, 2, 4294967294, "abcd"))
+    | 7  -> line "bind to a part" (host_socket (99, 99, 1, 16, alloc 16))
+    | 8  -> line "bind nothing"   (host_socket (99, 99, 0, 16, alloc 16))
+    | 9  -> line "bind to no family" (host_socket (99, made 0, 0, 3,  alloc 16))
+    | 10 -> line "bind elsewhere"    (host_socket (99, made 0, 4, 16, other 0))
+    | 11 -> line "call a part" (host_socket (85, 99, 1, 16, alloc 16))
+    | 12 -> line "call nobody" (host_socket (85, made 0, 0, 2, alloc 16))
+    | 13 -> twice 0
+    | 14 -> caller 0
+    | _  -> nothing 0
+
+// An address behind four bytes, which this machine does not have.
+let other : u32 -> bytes :=
+  | _ -> (
+    let place := alloc 20;
+    let _     := put (place, 4,  2);
+    let _     := put (place, 8,  192);
+    let _     := put (place, 10, 2);
+    let _     := put (place, 11, 1);
+    place
+  )
+
+// Two sockets cannot have one port.
+let twice : u32 -> u32 :=
+  | _ -> (
+    let place := alloc 36;
+    let _     := put (place, 0, 2);
+    let _     := put (place, 4, 127);
+    let _     := put (place, 7, 1);
+    let one   := made 0;
+    let _     := line "take a port" (host_socket (99, one, 0, 16, place));
+    let _     := set place 32 28;
+    let at    := host_ring (0, 0, 0, place);
+    let _     := line "which one" (host_socket (102, one, at, at + 32, place));
+    line "take it again" (host_socket (99, made 0, 0, 16, place))
+  )
+
+// On Linux accept can also tell who calls, if it gets the addresses of room for that.
+let caller : u32 -> u32 :=
+  | _ -> (
+    let place := alloc 36;
+    let _     := put (place, 0, 2);
+    let _     := put (place, 4, 127);
+    let _     := put (place, 7, 1);
+    let port  := made 0;
+    let _     := host_socket (99,  port, 0, 16, place);
+    let _     := host_socket (100, port, 1, 0,  "");
+    let _     := set place 32 28;
+    let at    := host_ring (0, 0, 0, place);
+    let _     := host_socket (102, port, at, at + 32, place);
+    let _     := host_socket (85, made 0, 0, 16, place);
+    let _     := asked port 1 4294967295;
+    let _     := set place 0 0;
+    let _     := set place 4 0;
+    let guest := host_socket (86, port, at, at + 32, place);
+    let _     := line "somebody calls" (guest / 4294963200);
+    let _     := line "with an address of" (get (place, 0));
+    line "from" (get (place, 4))
+  )

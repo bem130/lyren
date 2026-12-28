@@ -2,10 +2,9 @@
 // of a stream. Each does what linux_process.lyr of lyren/compiler/backends/native does in
 // machine code, see bodies.lyr.
 //
-// Another program gets its arguments as a list of addresses, and Coda has no form for one
-// of the machine. But `mremap` says where a page is if it asks for the size that the page
-// has, and changes nothing then. The rest is a sum of 64 bits. The lists stand behind the
-// memory of the program, where no value of it leads.
+// Another program gets its arguments as a list of addresses, which `mremap` helps to know,
+// see calls.lyr. The lists stand behind the memory of the program, where no value of it
+// leads.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes, get, size)
@@ -205,10 +204,8 @@ let {pub} execute : bytes -> bool -> u32 :=
     let first  := out.literal b 0;
     let to     := out.literal b 1;
     let _      := calls.three b codes.send to first first;
-    let page   := out.long_literal b 4096;
     let zero   := out.long_literal b 0;
-    let start  := calls.call b names.mremap 4 (first, page, page, zero);
-    let _      := give_error b start zero;
+    let start  := calls.start_of_memory b zero;
     let place  := out.literal b origin;
     let _      := out.pair b codes.store64 place start;
     let end    := calls.two b codes.add 0 1;
@@ -221,16 +218,6 @@ let {pub} execute : bytes -> bool -> u32 :=
     calls.call b names.execve 4 (0, 1, vector, others) |> calls.narrow b
   )
 
-// Go on in a block if an answer of 64 bits is no error, and give it back if it is one.
-let give_error : bytes -> u32 -> u32 -> u32 :=
-  | b answer zero -> (
-    let next := calls.coming b;
-    let _    := calls.two b codes.lt_s answer zero |> calls.choose b (next + 1) next;
-    let _    := calls.block b;
-    let _    := calls.narrow b answer;
-    calls.block b
-  )
-
 // The variables of this program, as the system keeps them in a file. Return the address of
 // their list for the machine. The list stands behind the text at a multiple of eight.
 let variables : bytes -> u32 -> u32 -> u32 :=
@@ -240,7 +227,7 @@ let variables : bytes -> u32 -> u32 -> u32 :=
     let mode   := out.literal b 0;
     let length := out.literal b 19;
     let file   := calls.ask b names.open 4 (path, flags, mode, length);
-    let _      := give_error b file zero;
+    let _      := calls.give_error b file zero;
     let from   := calls.one b codes.wrap file;
     let text   := out.literal b (behind_memory b + 65536 * list_pages);
     let limit  := out.literal b (behind_memory b + 65536 * pages b);
@@ -259,7 +246,7 @@ let variables : bytes -> u32 -> u32 -> u32 :=
       |> calls.jump_with b again;
     let _     := calls.block b;
     let _     := calls.call b names.close 1 (from, 0, 0, 0);
-    let _     := give_error b count zero;
+    let _     := calls.give_error b count zero;
     let none  := out.literal b 0;
     let _     := out.pair b codes.store8 at none;
     let eight := out.literal b 8;

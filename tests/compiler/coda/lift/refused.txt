@@ -36,10 +36,10 @@ frames_stored | turns | record 255 1 0, record 256 1 7, record 257 17 0, record 
 next_early | states | record 328 1 20 | unsupported record 328
 next_unknown | states | record 330 12 399 | unsupported record 330
 next_input_left | states | record 326 2 0, record 327 2 0 | unsupported record 330
-import_other | asks | table 34 4 362 33 326 | unsupported import 33
-import_other_jump | asks | table 38 8 326 37 362 | unsupported import 37
+import_other_jump | asks | table 9 8 326 2 362 | unsupported import 2
 import_second | asks | table 9 2 362 8 326 | unsupported import 2
 import_worker | asks | table 25 4 362 21 326 | unsupported import 41
+import_shared_socket | asks | table 45 4 362 37 326 | unsupported import 37
 import_lrpe_other | asks | table 45 4 362 44 326 | unsupported import 44
 import_last | asks | table 48 4 362 47 326 | unsupported import 47
 mac_mkdir | asks | table 33 4 362 21 326, front 77 | unsupported import 21
@@ -47,6 +47,11 @@ mac_reads_beside_bytes | asks | table 9 4 362 7 326, front 77 | unsupported impo
 mac_closes_beside_bytes | asks | table 10 9 362 8 326, front 77 | unsupported import 9
 mac_chooses_stream | asks | table 9 3 362 8 326, front 77 | unsupported import 3
 mac_starts | asks | table 14 4 362 13 326, front 77 | unsupported import 13
+mac_signal | asks | table 34 4 362 33 326, front 77 | unsupported import 33
+mac_poll | asks | table 35 4 362 34 326, front 77 | unsupported import 34
+mac_queue | asks | table 36 4 362 35 326, front 77 | unsupported import 35
+mac_ring | asks | table 37 4 362 36 326, front 77 | unsupported import 36
+mac_socket | asks | table 38 4 362 37 326, front 77 | unsupported import 37
 mac_open_below | asks | table 45 4 362 38 326, front 77 | unsupported import 38
 import_not_anywhere | asks | table 11 4 362 10 326, front 77 | unsupported import 10
 import_too_many | asks | table 49 4 362 8 326 | unsupported size

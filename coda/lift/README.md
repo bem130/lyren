@@ -166,7 +166,8 @@ The image of a program that calls the system has a
 [table](../../lyren/compiler/backends/native/process_table.lyr) in front, with the first
 record of each import. An import has a body that traps, and a linker puts its own code
 there. The lifter writes [blocks of its own](bodies.lyr) for each one that a module can do.
-Those that start another program are in [starts.lyr](starts.lyr).
+Those that start another program are in [starts.lyr](starts.lyr), those that wait in
+[waits.lyr](waits.lyr) and those of sockets in [sockets.lyr](sockets.lyr).
 Three of them need no more than the module has or one call:
 
 | Import | In the module |
@@ -196,14 +197,24 @@ without workers. An LRP6 table has the names of files behind the clock, so its 1
 | 18, `host_scratch` | None. The place and the length of the reserved bytes are at 32 and 36 |
 | 21 to 27, folders, modes, removing, `rename` and links | 83, 90, 87, 84, 82, 86 and 88 |
 | 28 to 32, facts, links, names and the folder | 4, 6, 89, 217 and 79 |
+| 33, `host_signal` | 14, `rt_sigprocmask`, and 128, `rt_sigtimedwait` |
+| 34, `host_poll` | 7, `poll` |
+| 35, `host_queue` | 291, 233 and 232 of `epoll` |
+| 36, `host_ring` | 425 and 426 of `io_uring`, and 25, `mremap`, for the address of a place |
+| 37, `host_socket` | The [twelve calls](../../lyren/compiler/backends/native/socket_process.lyr) that it lists, from 41 to 54 and 72. Any other number gets `ENOSYS` |
 | 38 to 40, below an open folder | 257, and 263 without and with `AT_REMOVEDIR` |
 
-Each call but `close` and `execve` starts again if a signal comes first. A range that leaves its bytes
-traps, and so does a path that is empty, has no zero octet at its end or is longer than
-32,768 octets with it. The answer is the low word of what the system gives, so an error is a
-number from -4095 to -1 as in the image.
-[edges.lyr](../../tests/compiler/files/edges.lyr) and
-[starts.lyr](../../tests/compiler/files/starts.lyr) try each of these on both ways.
+Each call from 0 to 32 but `close` and `execve` starts again if a signal comes first.
+The others answer with that error, since the program knows how much of its time is left.
+A range that leaves its bytes traps, and so does a path that is empty, has no zero octet
+at its end or is longer than 32,768 octets with it. The answer is the low word of what
+the system gives, so an error is a number from -4095 to -1 as in the image.
+[edges.lyr](../../tests/compiler/files/edges.lyr),
+[starts.lyr](../../tests/compiler/files/starts.lyr) and
+[waits.lyr](../../tests/compiler/files/waits.lyr) try each of these on both ways. In one
+point a module is stricter: a record that the system reads or fills for `epoll`,
+`io_uring`, `getsockname` or `socketpair` has to lie in the bytes of the call, and the
+process linker does not look.
 
 The numbers are those of Linux on x86-64. Another target refuses a module with such an
 import, or would call something else. The module names
@@ -223,15 +234,22 @@ that no call uses costs nothing.
 The process linker asks the system for each single byte. Coda keeps those that a program
 writes until a call of the system, and [reads ahead](../system/README.md#imports). Another
 process or a slice would miss what has been read. So a program that reads single bytes and
-also has import 7, 9, 11, 12, 13, 17 or 19 calls a function `take`, which reads one byte.
+also has import 7, 9, 11, 12, 13, 17, 19 or one from 34 to 37 calls a function `take`, which
+reads one byte.
 [octets.lyr](../../tests/compiler/files/octets.lyr) shows that both ways agree.
 
-What is left waits for several files or for signals, talks over a network or
-[runs workers](../../lyren/compiler/backends/native/workers.md). The lifter looks through
-all calls first and refuses a program that uses one of these. One that only has it in the
-table is fine, as each generated program has all of them there.
-[lyr build](../../lyren/generate/program.md#through-coda) sends such a program to the
-process linker.
+`io_uring` reads and writes at addresses that the program puts into its memory. The first
+word of `host_ring` gives them. A program of Coda for Linux has its memory at a fixed place
+below 2 GiB, and an image has at most 1 GiB, so each address has one word, and the lifter
+checks that. These imports say `"reach":"memory"`, and so do `accept` and `fcntl`, which can
+get an address too.
+
+What is left are the [workers](../../lyren/compiler/backends/native/workers.md), 41 to
+44. In a program with the table of LRPE import 37 stands for their common memory, too,
+so it is refused there. The lifter looks through all calls first and refuses a program
+that uses one of these. One that only has it in the table is fine, as each generated
+program has all of them there. [lyr build](../../lyren/generate/program.md#through-coda)
+sends such a program to the process linker.
 
 ### On macOS
 
@@ -346,6 +364,7 @@ module can stand before it, but not in [Wire v2](#wire-v2).
 | [imports.lyr](imports.lyr) | The request in front of an image, the table in front of a process, and which of these the module needs |
 | [bodies.lyr](bodies.lyr), [calls.lyr](calls.lyr) | The blocks of each import, and the words for blocks that no walk finds |
 | [starts.lyr](starts.lyr) | The imports that start another program, and the functions for single bytes beside them |
+| [waits.lyr](waits.lyr), [sockets.lyr](sockets.lyr) | The imports that wait, and the one for sockets |
 | [runtime.lyr](runtime.lyr) | The 246 records of C0 and what a call of each routine costs |
 | [functions.lyr](functions.lyr) | Finds the functions, their inputs and their results |
 | [body.lyr](body.lyr) | Walks through a function, once to find joins and segments, and once to write |

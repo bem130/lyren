@@ -1,0 +1,127 @@
+// What stands in the module for the imports that wait: for a signal, for descriptors, in
+// a queue and for the rings of io_uring. Each does what linux_files.lyr of
+// lyren/compiler/backends/native does in machine code, see bodies.lyr. None asks again if
+// a signal comes first, since the program knows how much of its time is left.
+//
+// A record that the system reads or fills has to lie in its bytes. The process linker
+// tests only that it starts there.
+let env.core.bool.(bool)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.lift.names
+
+let env.package.lift.codes
+
+let env.package.lift.out
+
+let env.package.lift.calls
+
+// The eight bytes of the signals lie where starts.lyr puts a text, and the time where that
+// of the clock comes.
+let signals := 64
+
+let time    := 16
+
+// SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGTSTP and SIGWINCH, a bit for each.
+let watched := 134758407
+
+// 0 blocks these signals and 1 lets them through. 2 waits for one as many milliseconds as
+// the second word says and gives its number, or 0 if none came.
+let {pub} take_signal : bytes -> u32 :=
+  | b -> (
+    let _     := out.literal b 3    |> calls.two b codes.lt_u 0 |> calls.holds b;
+    let _     := out.literal b 1000 |> calls.two b codes.lt_u 1 |> calls.holds b;
+    let set   := out.literal b signals;
+    let _     := out.long_literal b watched |> out.pair b codes.store64 set;
+    let none  := out.long_literal b 0;
+    let eight := out.literal      b 8;
+    let two   := out.literal      b 2;
+    let next  := calls.coming b;
+    let _     := calls.two b codes.eq 0 two |> calls.choose b next (next + 1);
+    let _     := calls.block b;
+    let _     := calls.call b names.rt_sigprocmask 4 (0, set, none, eight);
+    let _     := out.literal b 0 |> calls.gives b;
+    let _     := calls.block b;
+    let at    := out.literal b time;
+    let _     := out.pair b codes.store64 at none;
+    let rest  := out.literal b 1000000
+      |> calls.two b codes.mul 1
+      |> calls.one b codes.extend_u;
+    let last  := out.literal b (time + 8);
+    let _     := out.pair b codes.store64 last rest;
+    let given := calls.call b names.rt_sigtimedwait 4 (set, none, at, eight)
+      |> calls.one b codes.wrap;
+    let zero := out.literal b 0;
+    // An error, such as the end of the time, is no signal.
+    calls.two b codes.lt_s zero given |> calls.two b codes.mul given |> calls.gives b
+  )
+
+// The time and the records, of eight bytes each.
+let {pub} poll : bytes -> u32 :=
+  | b -> (
+    let count := out.literal b 8 |> calls.two b codes.div_u 2;
+    calls.call b names.poll 4 (1, count, 0, 2) |> calls.narrow b
+  )
+
+// 0 makes a queue, 3 waits in it, and any other word changes what it watches. A record
+// has twelve bytes, and a wait gets one for each sixteen of the room.
+let {pub} queue : bytes -> u32 :=
+  | b -> (
+    let next := calls.coming b;
+    let _    := calls.choose b next (next + 1) 0;
+    let _    := calls.block b;
+    let _    := out.literal b 524288
+      |> single b names.epoll_create1
+      |> calls.narrow b;
+    let _     := calls.block b;
+    let three := out.literal b 3;
+    let _     := calls.two b codes.eq 0 three |> calls.choose b (next + 2) (next + 3);
+    let _     := calls.block b;
+    let _     := calls.at_least b 4 12;
+    let _     := calls.call b names.epoll_ctl 4 (1, 0, 2, 3) |> calls.narrow b;
+    let _     := calls.block b;
+    let count := out.literal b 16 |> calls.two b codes.div_u 4;
+    calls.call_more b names.epoll_wait 5 (1, 3, count, 2) (4, 0) |> calls.narrow b
+  )
+
+let single : bytes -> u32 -> u32 -> u32 :=
+  | b name x -> calls.call b name 1 (x, 0, 0, 0)
+
+// 0 says where a place is for the machine, 1 makes the rings, and any other word gives
+// them entries and takes what is done. The system reads and writes through the addresses
+// in the memory from then on, so the module lets it reach all of that.
+let {pub} ring : bytes -> u32 :=
+  | b -> (
+    let next := calls.coming b;
+    let _    := calls.choose b (next + 3) next 0;
+    let _    := calls.block b;
+    let one  := out.literal b 1;
+    let _    := calls.two b codes.eq 0 one |> calls.choose b (next + 1) (next + 2);
+    let _    := calls.block b;
+    let zero := out.literal b 0;
+    let none := out.long_literal b 0;
+    let _    := calls.call_more b names.io_uring_enter 6 (1, 2, zero, one) (none, zero)
+      |> calls.narrow b;
+    let _ := calls.block b;
+    let _ := calls.at_least b 4 120;
+    let _ := calls.call b names.io_uring_setup 2 (1, 3, 0, 0) |> calls.narrow b;
+    let _ := calls.block b;
+    tell_address b
+  )
+
+// The address has one word, or the answer is EFAULT. A program without so much memory
+// that some of it has a longer one never sees that.
+let tell_address : bytes -> u32 :=
+  | b -> (
+    let zero  := out.long_literal b 0;
+    let start := calls.start_of_memory b zero;
+    let place := calls.one b codes.extend_u 3 |> calls.two b codes.add start;
+    let short := calls.one b codes.wrap place;
+    let same  := calls.one b codes.extend_u short |> calls.two b codes.eq place;
+    let next  := calls.coming b;
+    let _     := calls.choose b next (next + 1) same;
+    let _     := calls.block b;
+    let _     := out.literal b 4294967282 |> calls.gives b;
+    let _     := calls.block b;
+    calls.gives b short
+  )

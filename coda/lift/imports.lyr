@@ -51,6 +51,11 @@ let {pub} import := (
   | seek_file
   | run_command
   | lock_file
+  | take_signal
+  | poll
+  | queue
+  | ring
+  | talk
 )
 
 // Whether a module can do what a program asks.
@@ -94,6 +99,11 @@ let import_of : u32 -> answer :=
     | 30 -> can readlink
     | 31 -> can read_folder
     | 32 -> can this_folder
+    | 33 -> can take_signal
+    | 34 -> can poll
+    | 35 -> can queue
+    | 36 -> can ring
+    | 37 -> can talk
     | 38 -> can open_below
     | 39 -> can unlink_below
     | 40 -> can rmdir_below
@@ -236,14 +246,18 @@ let is_on_mac : import -> bool :=
     | this_folder    -> true
     | _              -> false
 
+// In a program with workers a socket also stands for the memory that they share, and the
+// table of LRPE is for such a program.
 let offered : bytes -> u32 -> answer :=
   | b k -> match import_of k with
     | cannot -> cannot
     | can it -> match on_mac b with
-      | false -> can it
       | true  -> match is_on_mac it with
         | true  -> can it
         | false -> cannot
+      | false -> match k with
+        | 37 when count b = 45 -> cannot
+        | _                    -> can it
 
 // Note a call of an import, or refuse the program if no module can do what it asks.
 let {pub} called : bytes -> u32 -> u32 :=
@@ -270,8 +284,8 @@ let asked_from : bytes -> u32 -> u32 -> u32 :=
 // Coda reads single bytes from a buffer that it fills ahead, and the process linker asks
 // the system for each one. So a program that also reads slices would miss what the buffer
 // holds, and one that closes its input would still get that. This is so for whatever
-// tells how far the input has been read or gives it to another program. A module for Linux
-// asks for each byte, too, if the program has such an import.
+// tells how far the input has been read, waits for more of it or gives it to another
+// program. A module for Linux asks for each byte, too, if the program has such an import.
 let {pub} reads_at_once : bytes -> bool :=
   | b -> match on_mac b with
     | true  -> false
@@ -282,7 +296,9 @@ let asks_for_input : bytes -> u32 :=
     let asked := room.asked;
     let here  := get (b, asked + 7) + get (b, asked + 9) + get (b, asked + 17);
     let other := get (b, asked + 11) + get (b, asked + 12);
-    here + other + get (b, asked + 13) + get (b, asked + 19)
+    let more  := get (b, asked + 13) + get (b, asked + 19);
+    let waits := get (b, asked + 34) + get (b, asked + 35);
+    here + other + more + waits + get (b, asked + 36) + get (b, asked + 37)
   )
 
 // A module for macOS has no such function, so the program is refused then.

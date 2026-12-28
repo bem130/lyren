@@ -9,139 +9,199 @@ let env.package.graph.cells
 
 let env.package.lift.room
 
-let {pub} errno         := 0
+let {pub} errno           := 0
 
-let {pub} entries       := 1
+let {pub} entries         := 1
 
-let {pub} allocator     := 2
+let {pub} accept          := 2
 
-let {pub} arg_copy      := 3
+let {pub} allocator       := 3
 
-let {pub} arg_count     := 4
+let {pub} arg_copy        := 4
 
-let {pub} arg_end       := 5
+let {pub} arg_count       := 5
 
-let {pub} arg_size      := 6
+let {pub} arg_end         := 6
 
-let {pub} chmod         := 7
+let {pub} arg_size        := 7
 
-let {pub} clock         := 8
+let {pub} bind            := 8
 
-let {pub} clock_gettime := 9
+let {pub} chmod           := 9
 
-let {pub} close         := 10
+let {pub} clock           := 10
 
-let {pub} dup2          := 11
+let {pub} clock_gettime   := 11
 
-let {pub} emit          := 12
+let {pub} close           := 12
 
-let {pub} error         := 13
+let {pub} connect         := 13
 
-let {pub} execve        := 14
+let {pub} dup2            := 14
 
-let {pub} flock         := 15
+let {pub} emit            := 15
 
-let {pub} fork          := 16
+let {pub} epoll_create1   := 16
 
-let {pub} getcwd        := 17
+let {pub} epoll_ctl       := 17
 
-let {pub} getdents64    := 18
+let {pub} epoll_wait      := 18
 
-let {pub} link          := 19
+let {pub} error           := 19
 
-let {pub} lseek         := 20
+let {pub} execve          := 20
 
-let {pub} lstat         := 21
+let {pub} fcntl           := 21
 
-let {pub} main          := 22
+let {pub} flock           := 22
 
-let {pub} memcpy        := 23
+let {pub} fork            := 23
 
-let {pub} memfd_create  := 24
+let {pub} getcwd          := 24
 
-let {pub} mkdir         := 25
+let {pub} getdents64      := 25
 
-let {pub} mremap        := 26
+let {pub} getsockname     := 26
 
-let {pub} open          := 27
+let {pub} io_uring_enter  := 27
 
-let {pub} openat        := 28
+let {pub} io_uring_setup  := 28
 
-let {pub} pipe2         := 29
+let {pub} link            := 29
 
-let {pub} input         := 30
+let {pub} listen          := 30
 
-let {pub} readlink      := 31
+let {pub} lseek           := 31
 
-let {pub} rename        := 32
+let {pub} lstat           := 32
 
-let {pub} rmdir         := 33
+let {pub} main            := 33
 
-let {pub} rmdirat       := 34
+let {pub} memcpy          := 34
 
-let {pub} stat          := 35
+let {pub} memfd_create    := 35
 
-let {pub} symlink       := 36
+let {pub} mkdir           := 36
 
-let {pub} take          := 37
+let {pub} mremap          := 37
 
-let {pub} unlink        := 38
+let {pub} open            := 38
 
-let {pub} unlinkat      := 39
+let {pub} openat          := 39
 
-let {pub} vector        := 40
+let {pub} pipe2           := 40
 
-let {pub} wait4         := 41
+let {pub} poll            := 41
 
-let {pub} output        := 42
+let {pub} input           := 42
 
-let {pub} functions     := 48
+let {pub} readlink        := 43
+
+let {pub} recvfrom        := 44
+
+let {pub} rename          := 45
+
+let {pub} rmdir           := 46
+
+let {pub} rmdirat         := 47
+
+let {pub} rt_sigprocmask  := 48
+
+let {pub} rt_sigtimedwait := 49
+
+let {pub} sendto          := 50
+
+let {pub} setsockopt      := 51
+
+let {pub} shutdown        := 52
+
+let {pub} socket          := 53
+
+let {pub} socketpair      := 54
+
+let {pub} stat            := 55
+
+let {pub} symlink         := 56
+
+let {pub} take            := 57
+
+let {pub} unlink          := 58
+
+let {pub} unlinkat        := 59
+
+let {pub} vector          := 60
+
+let {pub} wait4           := 61
+
+let {pub} output          := 62
+
+let {pub} functions       := 64
 
 let {pub} spelling : u32 -> bytes :=
   | name -> match name with
     | 0  -> "__error"
     | 1  -> "__getdirentries64"
-    | 2  -> "alloc"
-    | 3  -> "arg_copy"
-    | 4  -> "arg_count"
-    | 5  -> "arg_end"
-    | 6  -> "arg_size"
-    | 7  -> "chmod"
-    | 8  -> "clock"
-    | 9  -> "clock_gettime"
-    | 10 -> "close"
-    | 11 -> "dup2"
-    | 12 -> "emit"
-    | 13 -> "error"
-    | 14 -> "execve"
-    | 15 -> "flock"
-    | 16 -> "fork"
-    | 17 -> "getcwd"
-    | 18 -> "getdents64"
-    | 19 -> "link"
-    | 20 -> "lseek"
-    | 21 -> "lstat"
-    | 22 -> "main"
-    | 23 -> "memcpy"
-    | 24 -> "memfd_create"
-    | 25 -> "mkdir"
-    | 26 -> "mremap"
-    | 27 -> "open"
-    | 28 -> "openat"
-    | 29 -> "pipe2"
-    | 30 -> "read"
-    | 31 -> "readlink"
-    | 32 -> "rename"
-    | 33 -> "rmdir"
-    | 34 -> "rmdirat"
-    | 35 -> "stat"
-    | 36 -> "symlink"
-    | 37 -> "take"
-    | 38 -> "unlink"
-    | 39 -> "unlinkat"
-    | 40 -> "vector"
-    | 41 -> "wait4"
-    | 42 -> "write"
+    | 2  -> "accept"
+    | 3  -> "alloc"
+    | 4  -> "arg_copy"
+    | 5  -> "arg_count"
+    | 6  -> "arg_end"
+    | 7  -> "arg_size"
+    | 8  -> "bind"
+    | 9  -> "chmod"
+    | 10 -> "clock"
+    | 11 -> "clock_gettime"
+    | 12 -> "close"
+    | 13 -> "connect"
+    | 14 -> "dup2"
+    | 15 -> "emit"
+    | 16 -> "epoll_create1"
+    | 17 -> "epoll_ctl"
+    | 18 -> "epoll_wait"
+    | 19 -> "error"
+    | 20 -> "execve"
+    | 21 -> "fcntl"
+    | 22 -> "flock"
+    | 23 -> "fork"
+    | 24 -> "getcwd"
+    | 25 -> "getdents64"
+    | 26 -> "getsockname"
+    | 27 -> "io_uring_enter"
+    | 28 -> "io_uring_setup"
+    | 29 -> "link"
+    | 30 -> "listen"
+    | 31 -> "lseek"
+    | 32 -> "lstat"
+    | 33 -> "main"
+    | 34 -> "memcpy"
+    | 35 -> "memfd_create"
+    | 36 -> "mkdir"
+    | 37 -> "mremap"
+    | 38 -> "open"
+    | 39 -> "openat"
+    | 40 -> "pipe2"
+    | 41 -> "poll"
+    | 42 -> "read"
+    | 43 -> "readlink"
+    | 44 -> "recvfrom"
+    | 45 -> "rename"
+    | 46 -> "rmdir"
+    | 47 -> "rmdirat"
+    | 48 -> "rt_sigprocmask"
+    | 49 -> "rt_sigtimedwait"
+    | 50 -> "sendto"
+    | 51 -> "setsockopt"
+    | 52 -> "shutdown"
+    | 53 -> "socket"
+    | 54 -> "socketpair"
+    | 55 -> "stat"
+    | 56 -> "symlink"
+    | 57 -> "take"
+    | 58 -> "unlink"
+    | 59 -> "unlinkat"
+    | 60 -> "vector"
+    | 61 -> "wait4"
+    | 62 -> "write"
     | _  -> "f"
 
 // The symbol of an import from C, which is its name but for those that begin with no

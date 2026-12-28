@@ -1,0 +1,116 @@
+// What stands in the module for what a program asks of a socket. socket_process.lyr of
+// lyren/compiler/backends/native lists the calls, and each one has a block here. Their
+// number is twice that of Linux, with one more for those that take a part of the bytes.
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.lift.imports
+
+let env.package.lift.names
+
+let env.package.lift.codes
+
+let env.package.lift.out
+
+let env.package.lift.calls
+
+// A socket whose other end is closed answers with an error, and no signal comes.
+let silent := 16384
+
+// The inputs are the number, the socket, two words, and the bytes as their place and their
+// length. The rest of the program knows of no other number, and ENOSYS answers it.
+let {pub} talk : bytes -> u32 :=
+  | b -> (
+    let _ := next_if b 91;
+    let _ := receive b;
+    let _ := next_if b 89;
+    let _ := send_part b;
+    let _ := next_if b 86;
+    let _ := with_words b names.accept 3;
+    let _ := next_if b 144;
+    let _ := with_words b names.fcntl 3;
+    let _ := next_if b 82;
+    let _ := with_words b names.socket 3;
+    let _ := next_if b 85;
+    let _ := with_address b names.connect;
+    let _ := next_if b 96;
+    let _ := with_words b names.shutdown 2;
+    let _ := next_if b 108;
+    let _ := set_option b;
+    let _ := next_if b 99;
+    let _ := with_address b names.bind;
+    let _ := next_if b 100;
+    let _ := with_words b names.listen 2;
+    let _ := next_if b 102;
+    let _ := name_of b;
+    let _ := next_if b 106;
+    let _ := make_pair b;
+    out.literal b 4294967258 |> calls.gives b
+  )
+
+// Go on in the next block if the number is this one, and behind that if not.
+let next_if : bytes -> u32 -> u32 :=
+  | b number -> (
+    let wanted := out.literal b number;
+    let next   := calls.coming b;
+    let _      := calls.two b codes.eq 0 wanted |> calls.choose b (next + 1) next;
+    calls.block b
+  )
+
+// Give the answer. What comes then is the test for another number.
+let answer : bytes -> u32 -> u32 :=
+  | b x -> (
+    let _ := calls.narrow b x;
+    calls.block b
+  )
+
+let with_words : bytes -> u32 -> u32 -> u32 :=
+  | b name count -> calls.call b name count (1, 2, 3, 0) |> answer b
+
+// The first word is where the part starts and the second one how many bytes it has.
+let part : bytes -> u32 :=
+  | b -> calls.inside b (2, 3) (4, 5)
+
+let with_address : bytes -> u32 -> u32 :=
+  | b name -> (
+    let from := part b;
+    calls.call b name 3 (1, from, 3, 0) |> answer b
+  )
+
+let send_part : bytes -> u32 :=
+  | b -> (
+    let from  := part b;
+    let flags := out.literal      b silent;
+    let none  := out.long_literal b 0;
+    let zero  := out.literal      b 0;
+    calls.call_more b names.sendto 6 (1, from, 3, flags) (none, zero) |> answer b
+  )
+
+let receive : bytes -> u32 :=
+  | b -> (
+    let from := part b;
+    let zero := out.literal b 0;
+    let none := out.long_literal b 0;
+    calls.call_more b names.recvfrom 6 (1, from, 3, zero) (none, none) |> answer b
+  )
+
+let set_option : bytes -> u32 :=
+  | b -> calls.call_more b names.setsockopt 5 (1, 2, 3, 4) (5, 0) |> answer b
+
+// The word at 32 says how much room the address has, and gets how long it is. The program
+// gives both addresses, too, and the place is enough.
+let name_of : bytes -> u32 :=
+  | b -> (
+    let _     := calls.at_least b 5 36;
+    let count := out.literal b 32 |> calls.two b codes.add 4;
+    let most  := out.literal b 32;
+    let _     := calls.one b codes.load32 count
+      |> calls.two b codes.lt_u most
+      |> calls.is_zero b;
+    calls.call b names.getsockname 3 (1, 4, count, 0) |> answer b
+  )
+
+let make_pair : bytes -> u32 :=
+  | b -> (
+    let _ := calls.at_least b 5 8;
+    calls.call b names.socketpair 4 (1, 2, 3, 4) |> answer b
+  )

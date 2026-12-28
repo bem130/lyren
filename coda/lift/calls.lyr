@@ -8,6 +8,8 @@ let env.package.graph.cells
 
 let env.package.lift.room
 
+let env.package.lift.names
+
 let env.package.lift.codes
 
 let env.package.lift.values
@@ -88,6 +90,21 @@ let below : bytes -> u32 -> u32 -> u32 -> u32 :=
     | true  -> out.value b x
     | false -> 0
 
+// Call one that takes five or six numbers.
+let {pub} call_more :
+  bytes -> u32 -> u32 -> (u32, u32, u32, u32) -> (u32, u32) -> u32 :=
+  | b name count (p, q, r, s) (t, u) -> (
+    let _ := out.call b name count;
+    let _ := out.value b p;
+    let _ := out.value b q;
+    let _ := out.value b r;
+    let _ := out.value b s;
+    let _ := out.value b t;
+    let _ := below b 5 count u;
+    let _ := out.close b;
+    values.define b
+  )
+
 // Go on in one block if x is zero and in another one if not.
 let {pub} choose : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b zero other x -> (
@@ -156,6 +173,50 @@ let last_of : bytes -> u32 -> u32 :=
 
 let has_zero : bytes -> u32 -> u32 :=
   | b at -> one b codes.load8 at |> is_zero b
+
+// The start is in the bytes, and so are as many as the count says. Return their place.
+let {pub} inside : bytes -> (u32, u32) -> (u32, u32) -> u32 :=
+  | b (start, count) (place, length) -> (
+    let _ := within b length start count;
+    two b codes.add place start
+  )
+
+// Trap if so many bytes behind a start do not lie in as many as the first number says.
+let {pub} within : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b whole start count -> (
+    let _    := two b codes.lt_u whole start |> is_zero b;
+    let left := two b codes.sub whole start;
+    two b codes.lt_u left count |> is_zero b
+  )
+
+// Trap if a length is below a number.
+let {pub} at_least : bytes -> u32 -> u32 -> u32 :=
+  | b length least -> (
+    let most := out.literal b least;
+    two b codes.lt_u length most |> is_zero b
+  )
+
+// Where the memory is for the machine. Coda has no form for that. But `mremap` says where
+// a page is if it asks for the size that the page has, and changes nothing then. The rest
+// is a sum of 64 bits.
+let {pub} start_of_memory : bytes -> u32 -> u32 :=
+  | b zero -> (
+    let first := out.literal b 0;
+    let page  := out.long_literal b 4096;
+    let start := call b names.mremap 4 (first, page, page, zero);
+    let _     := give_error b start zero;
+    start
+  )
+
+// Go on in a block if an answer of 64 bits is no error, and give it back if it is one.
+let {pub} give_error : bytes -> u32 -> u32 -> u32 :=
+  | b answer zero -> (
+    let next := coming b;
+    let _    := two b codes.lt_s answer zero |> choose b (next + 1) next;
+    let _    := block b;
+    let _    := narrow b answer;
+    block b
+  )
 
 // Call the system until no signal comes first. The answer has 64 bits.
 let {pub} ask : bytes -> u32 -> u32 -> (u32, u32, u32, u32) -> u32 :=

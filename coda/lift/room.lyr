@@ -163,9 +163,9 @@ let {pub} sections := 5862044
 let {pub} rows_of_module := 5862236
 
 // For each name its number among the functions and that of its string.
-let {pub} most_names := 4048
+let {pub} most_names := 4064
 
-let {pub} identities := 5991772
+let {pub} identities := 5992284
 
 // A constant has what the order goes by and its number. Those of 64 bits stand behind the
 // others. A slot has the row of a constant plus one.
@@ -173,22 +173,22 @@ let {pub} most_constants := 16384
 
 let {pub} most_longs     := 16
 
-let {pub} constants      := 6024156
+let {pub} constants      := 6024796
 
 let {pub} slot_count     := 32768
 
-let {pub} constant_slots := 6155356
+let {pub} constant_slots := 6155996
 
 // What is sorted: a key, and the place that gets the number of the entry.
-let {pub} entries := 6286428
+let {pub} entries := 6287068
 
 // A place in the store, and twice what stands there: the number of instructions, or the
 // row of a constant plus a half.
 let {pub} most_gaps := 196608
 
-let {pub} gaps      := 6417628
+let {pub} gaps      := 6418268
 
 // The bodies of the functions without what stands in the gaps, and then the sections.
-let {pub} store       := 7990492
+let {pub} store       := 7991132
 
-let {pub} wire_extent := 11136220
+let {pub} wire_extent := 11136860

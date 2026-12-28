@@ -3,8 +3,9 @@
 // code: it traps if a range leaves its bytes or a path does not end with a NUL, asks
 // again if a signal came first, and gives the low word of the answer. One that calls
 // the library of macOS does what darwin_host.lyr and darwin_files.lyr there do. So only
-// an open, a read and a write start again there if a signal came first. The imports
-// that start other programs are in starts.lyr.
+// an open, a read and a write start again there if a signal came first. The imports that
+// start other programs are in starts.lyr, those that wait in waits.lyr and those of
+// sockets in sockets.lyr.
 //
 // The inputs are the values from 0 on, bytes as their place and their length.
 let env.core.bool.(false, true)
@@ -23,6 +24,10 @@ let env.package.lift.out
 let env.package.lift.calls
 
 let env.package.lift.starts
+
+let env.package.lift.waits
+
+let env.package.lift.sockets
 
 // Write the blocks of an import with so many inputs.
 let {pub} write_blocks : bytes -> u32 -> imports.import -> u32 :=
@@ -64,6 +69,11 @@ let {pub} write_blocks : bytes -> u32 -> imports.import -> u32 :=
       | imports.await_end      -> starts.wait b
       | imports.replace        -> starts.execute b false
       | imports.run_command    -> starts.execute b true
+      | imports.take_signal    -> waits.take_signal b
+      | imports.poll           -> waits.poll        b
+      | imports.queue          -> waits.queue       b
+      | imports.ring           -> waits.ring        b
+      | imports.talk           -> sockets.talk b
   )
 
 let leave : bytes -> u32 :=
@@ -81,12 +91,10 @@ let give_slice : bytes -> u32 :=
       | true  -> transfer b names.output from
   )
 
-// The start is in the bytes, and so are as many as the count says. Return their place.
 let inside : bytes -> u32 :=
   | b -> (
     let _ := in_memory b 3 4;
-    let _ := within b 4 1 2;
-    calls.two b codes.add 3 1
+    calls.inside b (1, 2) (3, 4)
   )
 
 // On macOS all of the bytes have to be in the memory, or a place in them could start
@@ -96,15 +104,8 @@ let in_memory : bytes -> u32 -> u32 -> u32 :=
     | false -> 0
     | true  -> (
       let memory := image.memory b |> out.literal b;
-      within b memory place length
+      calls.within b memory place length
     )
-
-let within : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b whole start count -> (
-    let _    := calls.two b codes.lt_u whole start |> calls.is_zero b;
-    let left := calls.two b codes.sub whole start;
-    calls.two b codes.lt_u left count |> calls.is_zero b
-  )
 
 // The low words of the seconds and of the nanoseconds. The system writes them to the
 // room of the frames, where nothing of a module lies but the end of its memory. The
