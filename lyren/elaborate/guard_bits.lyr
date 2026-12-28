@@ -62,79 +62,170 @@ let guard_bits :
       | _ when opposite uses_input -> guard_series (false, (value, 0, 0), span)
       | _ when fixed_series dy ddy -> masked_word op left  mask_x value span
       | _ when fixed_series dx ddx -> masked_word op right mask_y value span
-      | _                          -> current_word value
+      | _                          -> guard_series (true, (value, 0, 0), 0)
   )
 
-// A low mask of the form 2^k - 1 observes a linear word modulo
-// 2^k. Retain the step for an equality test only. Other operations
-// may use the result just until the masked word changes.
+// Keep the unmasked word for equality, even when several visits
+// share the current value. Other operations see only that value
+// and the number of visits for which it holds.
 let masked_word :
   u32 -> (u32, u32, u32) -> u32 -> u32 -> u32 -> guard_term :=
   | op series mask value span -> (
-    let (_, dx, ddx) := series;
-    let run := masked_run series mask;
+    let (x, dx, ddx) := series;
+    let run    := masked_run series mask;
+    let scalar := guard_series (true, (value, 0, 0), shorter_run span run);
     match true with
-      | _ when 0 < run -> guard_series (true, (value, 0, 0), shorter_run span run)
-      | _ when opposite (op = 38) -> current_word value
-      | _ when 0 < ddx            -> current_word value
-      | _ when 0 < guard_intersection mask (mask + 1) 1 0 -> current_word value
-      | _ -> periodic_word (value, dx, mask, span)
+      | _ when run = 4294967295 -> scalar
+      | _ when 0 < ddx          -> scalar
+      | _ when op = 38          -> periodic_word (x, dx, mask, span)
+      | _                       -> scalar
   )
 
-let current_word : u32 -> guard_term :=
-  | x -> guard_series (true, (x, 0, 0), 0)
-
-// In a nested operation or an ordering, only this visit is known.
 let guard_scalar : guard_term -> guard_term :=
   | term -> match term with
-    | periodic_word (x, _, _, _) -> current_word x
-    | _                          -> term
+    | periodic_word (x, dx, mask, span) -> (
+      let value := guard_intersection x mask 1 0;
+      let run   := masked_run (x, dx, 0) mask;
+      guard_series (true, (value, 0, 0), shorter_run span run)
+    )
+    | _                                 -> term
 
-// The equality currently fails. Solve step * visits = gap modulo
-// mask + 1 from the low bit up. An even step cannot close an odd gap.
-// Otherwise divide both sides by two, or for an odd step take the
-// parity of the gap as the next bit of the visit count. The mask
-// loses one bit each time, even when the modulus is 2^32. The first
-// hit ends the run, so only visits - 1 additional misses are safe.
-let unequal_run : u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+// Solve step * visits = gap modulo mask + 1 from the low bit up.
+// An even step cannot close an odd gap. Otherwise divide both sides
+// by two, or for an odd step take the parity of the gap as the next
+// bit of the visit count. The mask loses one bit each time, even
+// when the modulus is 2^32. A miss forever covers every visit.
+let first_visit : u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | mask step gap weight visits -> match true with
-    | _ when mask = 0     -> visits - 1
+    | _ when mask = 0     -> visits
     | _ when step % 2 = 0 -> match gap % 2 with
       | 1 -> 4294967295
-      | _ -> unequal_run (mask / 2) (step / 2) (gap / 2) weight visits
+      | _ -> first_visit (mask / 2) (step / 2) (gap / 2) weight visits
     | _ -> (
       let bit  := gap % 2;
       let rest := (gap - step * bit) / 2;
-      unequal_run (mask / 2) step rest (2 * weight) (visits + bit * weight)
+      first_visit (mask / 2) step rest (2 * weight) (visits + bit * weight)
     )
 
-// Two words with the same mask meet when their difference reaches
-// zero in that period. Each operand can impose an earlier deadline.
+// A miss lasts at least until the highest bit on which the words
+// disagree can change. Keep the unselected bits below it when
+// counting down to the boundary of its block.
+let differing_bit : u32 -> u32 -> u32 -> u32 -> u32 :=
+  | x y weight bit -> match x = y with
+    | true  -> bit
+    | false -> (
+      let next := match x % 2 = y % 2 with
+        | true  -> bit
+        | false -> weight;
+      differing_bit (x / 2) (y / 2) (2 * weight) next
+    )
+
+// When the masked words agree, each missing bit can contribute its
+// weight, zero or its negative to the difference of the raw words.
+// A fixed target has zeros in the holes, leaving only two choices.
+// Fill the lowest hole first. When the budget ends, keep just the
+// prefix below the next hole. Retest every candidate in full.
+let residue_run : bool -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | fixed mask step gap fuel -> (
+    let high := guard_intersection mask (mask + 1) 1 0;
+    match true with
+      | _ when high = 0 -> first_visit mask step gap 1 0
+      | _ when fuel = 0 -> first_visit (mask - high) step gap 1 0
+      | _ -> (
+        let bit  := mask - high + 1;
+        let full := mask + bit;
+        let same := residue_run fixed full step gap (fuel - 1);
+        match same with
+          | 0 -> 0
+          | _ -> (
+            let plus := residue_run fixed full step (gap + bit) (fuel - 1);
+            let run  := shorter_run same plus;
+            match fixed with
+              | true  -> run
+              | false ->
+                shorter_run run (residue_run fixed full step (gap - bit) (fuel - 1))
+          )
+      )
+  )
+
+// A bit of weight b repeats every 2b. Use the smaller signed step
+// modulo 2b to reach either edge of its block. For the top bit the
+// period wraps to zero, leaving the original u32 step.
+let bit_run : u32 -> u32 -> u32 -> u32 :=
+  | x dx bit -> (
+    let period := 2 * bit;
+    let step   := guard_intersection dx (period - 1) 1 0;
+    let offset := x % bit;
+    match step < bit with
+      | true  -> before_wrap (offset - bit) step
+      | false -> before_wrap offset (step - period)
+  )
+
+// While the words match, respect both scalar bounds unless the
+// raw words and steps agree modulo the entire period. On a miss
+// the differing bit and the residues give independent bounds.
+// Start the residue search at the next visit as this one failed.
+let masked_equality : u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> guard_run :=
+  | mask x dx y dy span -> (
+    let left  := guard_intersection x mask 1 0;
+    let right := guard_intersection y mask 1 0;
+    let step  := dx - dy;
+    match differing_bit left right 1 0 with
+      | 0   -> (
+        let full  := 2 * differing_bit mask 0 1 0 - 1;
+        let gap   := guard_intersection full (x - y) 1 0;
+        let delta := guard_intersection full step 1 0;
+        match fixed_series gap delta with
+          | true  -> steady_guard (true, span)
+          | false -> (
+            let first  := masked_run (x, dx, 0) mask;
+            let second := masked_run (y, dy, 0) mask;
+            steady_guard (true, shorter_run span (shorter_run first second))
+          )
+      )
+      | bit -> (
+        // Bits below the common power of two never change. The
+        // left word varies, so the common scale is nonzero.
+        let scale := guard_block 4294967295 dx dy 1;
+        match left % scale = right % scale with
+          | false -> steady_guard (false, span)
+          | true  -> (
+            let bound  := shorter_run (bit_run x dx bit) (bit_run y dy bit);
+            let stride := dx / scale - dy / scale;
+            let gap    := y / scale - x / scale - stride;
+            // At most 16 residues against a constant, nine otherwise.
+            let run := match dy with
+              | 0 -> residue_run true  (mask / scale) stride gap 4
+              | _ -> residue_run false (mask / scale) stride gap 2;
+            let more := match run < bound with
+              | true  -> bound
+              | false -> run;
+            steady_guard (false, shorter_run span more)
+          )
+      )
+  )
+
 let periodic_equality :
   (u32, u32, u32, u32) -> guard_term -> guard_run :=
   | periodic other -> (
     let (x, dx, mask, nx) := periodic;
+    let left := periodic_word periodic;
     match other with
       | unavailable_word -> unknown_guard
       | guard_series (_, series, ny)    -> (
         let (y, dy, ddy) := series;
-        match fixed_series dy ddy with
-          | false -> steady_guard (x = y, 0)
-          | true  -> match mask < y with
-            | true  -> steady_guard (false, shorter_run nx ny)
-            | false -> periodic_run mask dx (y - x) (shorter_run nx ny)
+        let span := shorter_run nx ny;
+        match true with
+          | _ when opposite (fixed_series dy ddy)    ->
+            guard_compare 61 (guard_scalar left) other
+          | _ when guard_intersection y mask 1 0 = y ->
+            masked_equality mask x dx y 0 span
+          | _                                        -> steady_guard (false, span)
       )
       | periodic_word (y, dy, bits, ny) -> match mask = bits with
-        | false -> steady_guard (x = y, 0)
-        | true  -> periodic_run mask (dx - dy) (y - x) (shorter_run nx ny)
+        | true  -> masked_equality mask x dx y dy (shorter_run nx ny)
+        | false -> guard_compare 61 (guard_scalar left) (guard_scalar other)
   )
-
-let periodic_run : u32 -> u32 -> u32 -> u32 -> guard_run :=
-  | mask step gap span -> match gap with
-    | 0 -> match guard_intersection mask step 1 0 with
-      | 0 -> steady_guard (true, span)
-      | _ -> steady_guard (true, 0)
-    | _ -> steady_guard (false, shorter_run span (unequal_run mask step gap 1 0))
 
 let guard_scale : u32 -> u32 -> u32 :=
   | count scale -> match count with

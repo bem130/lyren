@@ -1,6 +1,6 @@
 // attack: the mask skips a bit and can match 3 before 1
 // source: own
-// expect: unsupported region
+// expect: rejected region
 let env.core.effect.(fail)
 let env.core.failure.(oom)
 let env.core.mem.(alloc, arena, box, provider)

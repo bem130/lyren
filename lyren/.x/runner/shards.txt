@@ -357,6 +357,7 @@ ownership/allocation/providers.lyr
 ownership/allocation/quadratic.lyr
 ownership/allocation/requests.lyr
 ownership/allocation/scaled.lyr
+ownership/allocation/sparse.lyr
 ownership/allocation/storage.lyr
 ownership/allocation/strides.lyr
 ownership/allocation/trees.lyr

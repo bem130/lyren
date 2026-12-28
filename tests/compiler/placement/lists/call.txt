@@ -43,6 +43,12 @@ call_scaled passed
 call_scaled_inner rejected region at s
 call_shared passed
 call_shared_on passed
+call_sparse passed
+call_sparse_both passed
+call_sparse_carry passed
+call_sparse_inner rejected region at s
+call_sparse_many passed
+call_sparse_stride passed
 call_square passed
 call_square_flat passed
 call_square_inner rejected region at s

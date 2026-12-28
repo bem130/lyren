@@ -134,8 +134,8 @@ let countdown_call :
 // operation can change the series. The flag records a use of the
 // subject even when both differences vanish. A different name,
 // possibly signed, is never evidence about this u32 counter.
-// A periodic word keeps the current low bits, step, mask and span.
-// Its unmasked input always depends on the subject.
+// A periodic word keeps the unmasked input, step, mask and span.
+// A carry from a hidden bit can change the next visible bit.
 let guard_term := (
   | unavailable_word
   | guard_series  (bool, (u32, u32, u32), u32)

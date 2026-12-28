@@ -1,0 +1,29 @@
+// The triple reaches 513 at 171 before the exit at 170.
+let env.core.effect.(fail)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, arena, box, provider)
+let env.core.num.(u32)
+
+let one : box u32 -> u32 :=
+  | (box n) -> n
+
+let both : provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+  | r s -> (with (alloc r) (box (u32 1)), with (alloc s) (box (u32 2)))
+
+let turn : u32 -> provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+  | n r s -> match n with
+    | 0   -> both r s
+    | 170 -> both r s
+    | _ when ((3 * n) & 253) = 1 -> both r s
+    | _                          -> turn (n - 1) s r
+
+let main :=
+  | () -> (
+    let r    := arena 4;
+    let kept := (
+      let s := arena 4;
+      let (a, _) := turn 237 r s;
+      a
+    );
+    one kept
+  )

@@ -557,7 +557,11 @@ its value. Status 1 means it failed and already dropped what it held.
   XOR](../../tests/compiler/placement/values/call_bits_xor.lyr) at every visit.
   For [low bits compared for equality](../../tests/compiler/placement/values/call_periodic.lyr),
   it can skip a whole run of misses even when the bits change on each visit.
-  From 66, the first low byte equal to 1 comes after 65 exchanges. A
+  From 66, the first low byte equal to 1 comes after 65 exchanges.
+  With [gaps in the mask](../../tests/compiler/placement/values/call_sparse.lyr)
+  several values can match. From 72, `(n & 253) = 1` first holds at 3.
+  The generator checks the whole guard at each candidate, including
+  when [both words change](../../tests/compiler/placement/values/call_sparse_both.lyr). A
   [product of two changing words](../../tests/compiler/placement/values/call_square.lyr)
   can change by a different amount at each visit. Use the bounds on those changes even
   when the first two products are equal. An unfinished search on either side leaves the

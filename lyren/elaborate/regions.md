@@ -236,6 +236,22 @@ if another exit can win or either word's step could change. At a
 [tie](../../tests/soundness/ownership/arenas_turn_periodic_tie.lyr)
 they still test the arms in source order.
 
+A [mask with gaps](../.x/tests/ownership/allocation/sparse.lyr) can match
+several words in one period. Counting down from 72, `(n & 253) = 1`
+first holds at 3, before an exit at 2. Keep the unmasked input because
+[a carry from a hidden bit](../../tests/soundness/ownership/arenas_turn_sparse_carry.lyr)
+can change a selected bit. Ignore low bits that [both steps preserve](../../tests/soundness/ownership/arenas_turn_sparse_aligned.lyr)
+after checking that the selected ones agree.
+
+On a miss, the highest differing bit must change on at least one side.
+The difference of the two inputs must also be a sum of contributions
+from the missing bits, modulo the period. Each contributes zero or its
+weight against a fixed target. With [two changing inputs](../../tests/soundness/ownership/arenas_turn_sparse_both.lyr)
+it can also contribute the negative of its weight. Try at most four
+missing bits in the first case and two in the second. If another gap
+remains, use only the bits below it for this calculation. Skip visits
+ruled out by either bound and test the whole guard again.
+
 Two functions can [call each other](../.x/tests/ownership/allocation/mutual.lyr).
 The first sees only exits an even number of steps away, the second
 only those an odd number away. Each step can exchange the providers or
@@ -261,7 +277,8 @@ It also does so if there is
 [no exit before wrapping](../../tests/soundness/ownership/arenas_turn_unequal_skip.lyr).
 The search examines at most 64 intervals per function, even if
 [a square wraps many times](../../tests/soundness/ownership/arenas_turn_square_limit.lyr)
-or [a mask with a gap](../../tests/soundness/ownership/arenas_turn_periodic_gap.lyr) changes on every visit.
+or the [candidates for a sparse mask](../../tests/soundness/ownership/arenas_turn_sparse_limit.lyr)
+come too often.
 If [either search runs out](../../tests/soundness/ownership/arenas_turn_limit.lyr),
 an earlier exit there could still change which box escapes.
 An unknown count suffices only for a
