@@ -12,7 +12,7 @@ let defer_optional : bytes -> bytes -> u32 -> u32 :=
   | e p step -> match step with
     | 0 -> 0
     | _ -> (
-      let place := steps.place_asked p step;
+      let place := steps.place_of p step;
       let _     := match place with
         | 0 -> 0
         | _ -> match note_of e place with
