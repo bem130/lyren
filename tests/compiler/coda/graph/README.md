@@ -663,5 +663,4 @@ modules](../../../../coda/graph/halves.md) to the module that it reads. A line o
 
 ## Generated modules
 
-[generated.md](generated.md) describes the modules that [grow.lyr](grow.lyr) draws from a kind
-and a seed, and how to look for faults with more of them.
+[Try more seeds](generated.md) for each kind of module that [grow.lyr](grow.lyr) draws.
