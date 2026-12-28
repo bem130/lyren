@@ -124,6 +124,7 @@ late_parents | moved 0 1 2 5 6 3 4
 later_literal | moved
 lengths | moved
 library | moved
+lightest | moved
 literal_slots | moved
 literals | file
 loads | file
@@ -289,6 +290,7 @@ wasi_io | file
 wasi_mem | moved
 wasi_plain | text
 wasi_start | moved
+weighed | moved
 wide | moved
 wide_literals | file
 windows | moved
