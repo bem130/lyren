@@ -298,9 +298,9 @@ For two moving words, if the mask still omits the lowest three bits
 after removing the common power of two, the nine ways to fill two
 holes cover all residues modulo four. Depending on the relative step,
 there are only one, two or four distinct sequences of visits.
-Check each once. Use the remaining offsets to try a [short cycle](../.x/tests/ownership/allocation/sparse_cycles.lyr)
-that makes both steps small modulo the mask period. Check each
-offset of that cycle too. Either calculation can rule out a visit.
+Check each once. Subtract the number of sequences from nine to
+get the maximum length of a [short cycle](../.x/tests/ownership/allocation/sparse_cycles.lyr).
+Choose a cycle that makes both steps small modulo the mask period.
 
 For example, `((341 * n) & 768) = (n & 768)` first holds at
 [512](../../tests/soundness/ownership/arenas_turn_offset_limit.lyr)
@@ -318,6 +318,16 @@ is at 192, after 575 exchanges. Keep the [original spacing](../../tests/soundnes
 as well. Reuse the words at each starting offset, find the earliest
 possible match for each spacing, then skip the longest proven run
 of misses.
+
+Sharing the starting offsets leaves room to try a [longer cycle](../.x/tests/ownership/allocation/sparse_jumps.lyr)
+of up to nine visits if it reduces the larger of the two movements,
+with or without a shared flip. Keep the shorter cycles too. A smaller
+movement can still cross a bit boundary sooner.
+For `((227 * n) & 992) = ((796 * n) & 992)`, nine decrements advance
+the two words by 5 and 4 modulo 1024. Counting down from 767, the
+[first match](../../tests/compiler/placement/values/call_sparse_jump.lyr)
+is at 225 after 542 exchanges. An [earlier arm](../../tests/compiler/placement/values/call_sparse_jump_tie.lyr)
+can still win at that visit.
 
 Two functions can [call each other](../.x/tests/ownership/allocation/mutual.lyr).
 The first sees only exits an even number of steps away, the second
@@ -344,7 +354,7 @@ It also does so if there is
 [no exit before wrapping](../../tests/soundness/ownership/arenas_turn_unequal_skip.lyr).
 The search examines at most 64 intervals per function, even if
 [a square wraps many times](../../tests/soundness/ownership/arenas_turn_square_limit.lyr)
-or the [candidates for a sparse mask](../../tests/soundness/ownership/arenas_turn_gap_limit.lyr)
+or the [candidates for a sparse mask](../../tests/soundness/ownership/arenas_turn_jump_limit.lyr)
 come too often.
 If [either search runs out](../../tests/soundness/ownership/arenas_turn_limit.lyr),
 an earlier exit there could still change which box escapes.

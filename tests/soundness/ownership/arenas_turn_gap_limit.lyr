@@ -1,6 +1,6 @@
-// attack: the search runs out before the first match at 225
+// attack: after 542 exchanges the second box still needs s at 225
 // source: own
-// expect: unsupported region
+// expect: rejected region
 let env.core.(
   effect.(fail),
   failure.(oom),

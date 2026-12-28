@@ -289,6 +289,10 @@ Each function gives a box of the arena `r` and one of `s`. One box leaves
 | call_sparse_gap_inner | The second box at 57 still needs `s`. | rejected region at the arena `s` |
 | call_sparse_gap_tie | The earlier arm at 57 reverses the providers. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_sparse_inner | The first box at 3 still belongs to `s`. | rejected region at the arena `s` |
+| call_sparse_jump | The first match at 225 takes 542 exchanges. | `r+1 s+2 s-2 r-1`, then `value 1` |
+| call_sparse_jump_inner | The second box at 225 still needs `s`. | rejected region at the arena `s` |
+| call_sparse_jump_shift | Adding 16 to both words moves the first match to 198. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_sparse_jump_tie | The earlier arm at 225 reverses the providers. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_sparse_many | Only the high and low bits of the byte matter. The first hit is 127. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_sparse_offset | The first match is at 382 after 129 exchanges. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_sparse_offset_even | The low two bits are both set at the first match at 383. | `r+1 s+2 s-2 r-1`, then `value 1` |

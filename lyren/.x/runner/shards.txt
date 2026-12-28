@@ -368,6 +368,7 @@ ownership/allocation/sparse.lyr
 ownership/allocation/sparse_cycles.lyr
 ownership/allocation/sparse_flips.lyr
 ownership/allocation/sparse_gaps.lyr
+ownership/allocation/sparse_jumps.lyr
 ownership/allocation/sparse_offsets.lyr
 ownership/allocation/sparse_visits.lyr
 ownership/allocation/storage.lyr
