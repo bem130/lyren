@@ -67,8 +67,8 @@ let {pub} stored : bytes -> u32 -> u32 -> (u32, u32) :=
 
 // Find the address of an access, and trap if one of its bytes is outside of the memory.
 // The register of an address can have anything in its upper half, so the lower one moves.
-let {pub} reach : bytes -> u32 -> width -> u32 -> (place, u32) :=
-  | b v many to -> match v with
+let {pub} reach : bytes -> u32 -> u32 -> width -> u32 -> (place, u32) :=
+  | b _ v many to -> match v with
     | _ when constants.is_known b v -> fixed b (constants.low b v) many to
     | _ -> (
       let (x, then) := bring.value b v bank.spare to;

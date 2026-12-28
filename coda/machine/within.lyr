@@ -1,0 +1,287 @@
+// Which accesses need no comparison with the end of the memory, because something before
+// them says that they are inside:
+//
+//   check (lt_u s L)      s is less than L behind this
+//   switch (lt_u s L)     s is less than L in a block that only this way leads to
+//   an access at s        s is less than the end for its width behind this
+//
+// A program that the lifter makes checks an address against its own memory and then adds
+// the place of that memory, so its access is at s and D more. It is inside if L - 1 + D is,
+// and that sum must stay below 2^32, where an i32 begins again at 0.
+//
+// The cell of an access has no type to keep, so its upper byte says what was found. The
+// memory never becomes smaller. An atomic access has a type there and is not looked at.
+//
+// The tables here end before needs.lyr begins with its own in the same room. A block comes
+// behind those that dominate it, so one walk sees each definition before its uses.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes, put)
+let env.package.graph.places
+
+let env.package.graph.cells
+
+let env.package.graph.words
+
+let env.package.graph.code
+
+let env.package.graph.flow
+
+let env.package.machine.tables
+
+let env.package.machine.constants
+
+let env.package.machine.widths.(eight, end_for, four, one, sixteen, two)
+
+let {pub} is_known : bytes -> u32 -> bool :=
+  | b at -> 0 < code.type b at
+
+// Every value is a sum of its root and an offset. Two bytes have the root and one more, or
+// 0 for a value that is its own, and four bytes have the offset.
+let root : u32 -> u32 :=
+  | v -> tables.newest + 2 * v
+
+let offset : u32 -> u32 :=
+  | v -> tables.lasts + 4 * v
+
+// How many ways lead into a block.
+let ways : u32 -> u32 :=
+  | n -> tables.traits + 2 * n
+
+// The newest fact about a root, or 0. A fact has the block where it holds, the value that
+// is below a limit, the fact before it, and the limit.
+let known : u32 -> u32 :=
+  | v -> tables.ways + 2 * v
+
+let fact : u32 -> u32 :=
+  | n -> tables.lists + 12 * n
+
+let fact_count := tables.lists
+
+let fact_room  := 4096
+
+// So many facts about one root are looked at.
+let most_looks := 8
+
+let {pub} function : bytes -> u32 -> u32 -> u32 :=
+  | b at reached -> match cells.load4 b places.memory with
+    | 0 -> 0
+    | _ -> (
+      let count := cells.load b places.value_count;
+      let total := code.blocks b at |> cells.load b;
+      let _     := constants.forget b count;
+      let _     := cells.clear b (root  0) (root  count);
+      let _     := cells.clear b (known 0) (known count);
+      let _     := cells.clear b (ways  0) (ways  total);
+      let _     := cells.store b (ways 0) 1;
+      let _     := cells.store b fact_count 1;
+      let _     := edges_of b reached 0;
+      blocks b reached 0
+    )
+
+let edges_of : bytes -> u32 -> u32 -> u32 :=
+  | b reached k -> match k with
+    | _ when k = reached -> 0
+    | _ -> (
+      let (way, left) := flow.nth b reached k |> flow.ending b |> code.first_edge b;
+      let _ := edges b way left;
+      edges_of b reached (k + 1)
+    )
+
+let edges : bytes -> u32 -> u32 -> u32 :=
+  | b way left -> match left with
+    | 0 -> 0
+    | _ -> (
+      let place := cells.load b way |> ways;
+      let _     := cells.load b place + 1 |> cells.store b place;
+      let (following, rest) := code.next_edge b way left;
+      edges b following rest
+    )
+
+let blocks : bytes -> u32 -> u32 -> u32 :=
+  | b reached k -> match k with
+    | _ when k = reached -> 0
+    | _ -> (
+      let n    := flow.nth b reached k;
+      let list := flow.start b n;
+      let v    := flow.first_value b n + cells.load b list;
+      let last := flow.ending b n;
+      let _    := body b n (code.after_list b list) last v;
+      let _    := match code.finish b last with
+        | words.switch   -> branch b last
+        | words.return   -> 0
+        | words.jump     -> 0
+        | words.tail     -> 0
+        | words.trap     -> 0
+        | words.tail_ref -> 0
+        | words.endless  -> 0;
+      blocks b reached (k + 1)
+    )
+
+let body : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b n at stop v -> match at with
+    | _ when at = stop -> 0
+    | _ -> (
+      let _ := match code.form b at with
+        | words.literal     -> constants.define b v at
+        | words.pair        -> pair b at v
+        | words.acting      -> action b n at
+        | words.single      -> 0
+        | words.charging    -> 0
+        | words.referring   -> 0
+        | words.testing     -> 0
+        | words.calling     -> 0
+        | words.on_vectors  -> 0
+        | words.on_floats   -> 0
+        | words.calling_ref -> 0
+        | words.atomic      -> 0
+        | words.spawning    -> 0
+        | words.joining     -> 0
+        | words.formless    -> 0;
+      body b n (code.after b at) stop (v + code.defined b at)
+    )
+
+let is_literal : bytes -> u32 -> bool :=
+  | b place -> cells.load b place |> constants.is_known b
+
+let root_of : bytes -> u32 -> u32 :=
+  | b v -> match cells.load b (root v) with
+    | 0 -> v
+    | _ -> cells.load b (root v) - 1
+
+let offset_of : bytes -> u32 -> u32 :=
+  | b v -> match cells.load b (root v) with
+    | 0 -> 0
+    | _ -> cells.load4 b (offset v)
+
+// The operation, and 256 or more on top of that if its operands are no i32.
+let kind : bytes -> u32 -> u32 :=
+  | b at -> code.operation b at + 256 * code.type b at
+
+let pair : bytes -> u32 -> u32 -> u32 :=
+  | b at v -> (
+    let _ := constants.define b v at;
+    match kind b at with
+      | 1 -> match is_literal b (at + 4) with
+        | true  -> sum b v (at + 2) (number b (at + 4))
+        | false -> match is_literal b (at + 2) with
+          | true  -> sum b v (at + 4) (number b (at + 2))
+          | false -> 0
+      | 2 -> match is_literal b (at + 4) with
+        | true  -> sum b v (at + 2) (0 - number b (at + 4))
+        | false -> 0
+      | _ -> 0
+  )
+
+let number : bytes -> u32 -> u32 :=
+  | b place -> cells.load b place |> constants.low b
+
+let sum : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b v place n -> (
+    let x := cells.load b place;
+    let _ := offset_of b x + n |> cells.store4 b (offset v);
+    cells.store b (root v) (root_of b x + 1)
+  )
+
+let action : bytes -> u32 -> u32 -> u32 :=
+  | b n at -> match code.operation b at with
+    | 27 -> access b n at (end_for b one)
+    | 28 -> access b n at (end_for b four)
+    | 31 -> cells.load b (at + 2) |> learn b n
+    | 33 -> access b n at (end_for b one)
+    | 34 -> access b n at (end_for b four)
+    | 40 -> access b n at (end_for b two)
+    | 41 -> access b n at (end_for b eight)
+    | 42 -> access b n at (end_for b two)
+    | 43 -> access b n at (end_for b eight)
+    | 98 -> access b n at (end_for b sixteen)
+    | 99 -> access b n at (end_for b sixteen)
+    | _  -> 0
+
+// An end of 2^32 is no limit for a word, and access.lyr writes nothing for it that a fact
+// could save.
+let access : bytes -> u32 -> u32 -> (u32, u32) -> u32 :=
+  | b n at (end, high) -> match high with
+    | 0 -> (
+      let v := cells.load b (at + 2);
+      match root_of b v |> known |> cells.load b |> is_inside b n v end most_looks with
+        | true  -> put (b, at + 1, 1)
+        | false -> note b n v end
+    )
+    | _ -> 0
+
+// Whether a fact from place i of the list on says that v is below the end in block n.
+let is_inside : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> bool :=
+  | b n v end left i -> match i with
+    | 0               -> false
+    | _ when left = 0 -> false
+    | _ -> (
+      let s     := cells.load b (fact i + 2);
+      let d     := offset_of b v - offset_of b s;
+      let limit := cells.load4 b (fact i + 6);
+      match is_below d limit end with
+        | true  -> match flow.dominates b (cells.load b (fact i)) n with
+          | true  -> true
+          | false -> cells.load b (fact i + 4) |> is_inside b n v end (left - 1)
+        | false -> cells.load b (fact i + 4) |> is_inside b n v end (left - 1)
+    )
+
+// Whether each number below the limit and d stay below the end together, and below 2^32.
+let is_below : u32 -> u32 -> u32 -> bool :=
+  | d limit end -> match limit with
+    | 0 -> false
+    | _ when 4294967295 - d < limit -> false
+    | _ when end < limit + d        -> false
+    | _                             -> true
+
+// Note that v is below a limit in block n and below it.
+let note : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b n v limit -> (
+    let i := cells.load b fact_count;
+    match i with
+      | _ when i = fact_room -> 0
+      | _ -> (
+        let place := root_of b v |> known;
+        let _     := cells.store b (fact i) n;
+        let _     := cells.store b (fact i + 2) v;
+        let _     := cells.load b place |> cells.store b (fact i + 4);
+        let _     := cells.store4 b (fact i + 6) limit;
+        let _     := cells.store b place i;
+        cells.store b fact_count (i + 1)
+      )
+  )
+
+// Note what follows in block n if v is 1.
+let learn : bytes -> u32 -> u32 -> u32 :=
+  | b n v -> (
+    let at := constants.definition b v;
+    match at with
+      | 0 -> 0
+      | _ -> match kind b at with
+        | 16 when is_literal b (at + 4) ->
+          note b n (cells.load b (at + 2)) (number b (at + 4))
+        | _                             -> 0
+  )
+
+// A comparison gives 0 or 1. Its switch says something about the way for 1 only if 0 goes
+// another way: without a case for either of them both take the last one.
+let branch : bytes -> u32 -> u32 :=
+  | b at -> (
+    let (way, left) := code.first_edge b at;
+    let yes := way_to b 1 way left;
+    let to  := cells.load b yes;
+    let no  := way_to b 0 way left;
+    match ways to |> cells.load b with
+      | _ when no = yes -> 0
+      | 1               -> cells.load b (at + 2) |> learn b to
+      | _               -> 0
+  )
+
+let way_to : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b n way left -> match left with
+    | 1 -> way
+    | _ when cells.load4 b (way - 4) = n -> way
+    | _ -> (
+      let (following, rest) := code.next_edge b way left;
+      way_to b n following rest
+    )

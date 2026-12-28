@@ -30,7 +30,8 @@ words with those of an assembler, which takes no part in a build.
 
 ## Operations
 
-[forms.lyr](forms.lyr) says which literal an instruction can hold. A division by
+[forms.lyr](forms.lyr) says which literal an instruction can hold. For a sum, a difference
+and a comparison that is a number below 4096 or a multiple of 4096 below 2^24. A division by
 zero is a trap in Coda and zero on this processor, so there is a test in front of it.
 It is left out only for a literal other than zero. An operation without a use
 has no code, except for the test of a division.
@@ -248,8 +249,9 @@ guard page below the stack without access via `mprotect`. For Linux it is a part
 file, and it has 64 KiB more for the frame that x29 stands on. On both systems the size of
 the stack can [come from the charges](../../system/README.md#linux).
 
-[access.lyr](access.lyr) compares each address with the size of the memory
-before it loads or stores. A word adds 3 to the address first, in 64 bits, so
+[access.lyr](access.lyr) compares an address with the size of the memory
+before it loads or stores, unless something before it
+[says that it is inside](../../machine/README.md#accesses-that-are-inside). A word adds 3 to the address first, in 64 bits, so
 the sum cannot start again at zero. The instruction holds the size of up to 255
 pages. For a larger memory the size is in x17, less 3 for a word. An address that
 is a literal is compared when the code is written. A `check` right behind its comparison only needs the

@@ -82,6 +82,7 @@ host | file
 host_floats | file
 imports | file
 indirect | moved
+inside | file
 inexact | moved
 inexact_less | moved
 join_inputs | text

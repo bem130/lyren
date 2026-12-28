@@ -104,6 +104,29 @@ distance_nothing_more | distant | 1000 nothing_more 6 > GH | return
 distance_literals | distant | 1000 literals > J | return
 distance_one_place | distant | 1000 one_place 5 > abcdefghij | return
 distance_widths | distant | 1000 widths 100 > ABEFABG | return
+inside_to_end | inside | 1000 to_end 65528 | return 0
+inside_past_end_1 | inside | 1000 past_end 65528 | return 0
+inside_past_end_2 | inside | 1000 past_end 65529 | trap
+inside_narrow_first_1 | inside | 1000 narrow_first 65532 | return 0 0
+inside_narrow_first_2 | inside | 1000 narrow_first 65533 | trap
+inside_wide_first_1 | inside | 1000 wide_first 65532 | return 0 0
+inside_wide_first_2 | inside | 1000 wide_first 65533 | trap
+inside_below_first_1 | inside | 1000 below_first 65535 | return 0
+inside_below_first_2 | inside | 1000 below_first 0 | trap
+inside_either_way_1 | inside | 1000 either_way 65535 | return 0
+inside_either_way_2 | inside | 1000 either_way 65536 | trap
+inside_not_always_1 | inside | 1000 not_always 65535 0 | return 0
+inside_not_always_2 | inside | 1000 not_always 65536 0 | trap
+inside_wraps_to_end | inside | 1000 wraps_to_end 0 | trap
+inside_sum_checked_1 | inside | 1000 sum_checked 65525 | return 0
+inside_sum_checked_2 | inside | 1000 sum_checked -10 | trap
+inside_less_than_checked_1 | inside | 1000 less_than_checked 1 | return 0 0
+inside_less_than_checked_2 | inside | 1000 less_than_checked 0 | trap
+inside_older_fact_1 | inside | 1000 older_fact 15 | return 0 0
+inside_older_fact_2 | inside | 1000 older_fact 16 | trap
+inside_in_arm_1 | inside | 1000 in_arm 15 | return 0
+inside_in_arm_2 | inside | 1000 in_arm 16 | trap
+inside_in_arm_3 | inside | 1000 in_arm 17 | return 1
 bounded_byte_1 | bounded | 1000 byte 4 > M | return
 bounded_byte_2 | bounded | 1000 byte 263 > P | return
 bounded_half_1 | bounded | 1000 half 4 > M | return

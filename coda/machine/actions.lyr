@@ -94,7 +94,7 @@ let {pub} instruction : bytes -> u32 -> u32 -> u32 -> u32 :=
 // A load whose result nobody reads can still trap.
 let load : bytes -> u32 -> u32 -> widths.width -> u32 -> u32 :=
   | b at v many to -> (
-    let (from, next) := access.reach b (cells.load b (at + 2)) many to;
+    let (from, next) := access.reach b at (cells.load b (at + 2)) many to;
     match tables.spot b v with
       | 0 -> next
       | _ -> (
@@ -105,14 +105,14 @@ let load : bytes -> u32 -> u32 -> widths.width -> u32 -> u32 :=
 
 let store : bytes -> u32 -> widths.width -> u32 -> u32 :=
   | b at many to -> (
-    let (target, then) := access.reach  b (cells.load b (at + 2)) many to;
+    let (target, then) := access.reach  b at (cells.load b (at + 2)) many to;
     let (x, next)      := access.stored b (cells.load b (at + 4)) then;
     access.store b x many target next
   )
 
 let load_wide : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b at v to -> (
-    let (from, next) := access.reach b (cells.load b (at + 2)) widths.sixteen to;
+    let (from, next) := access.reach b at (cells.load b (at + 2)) widths.sixteen to;
     match tables.spot b v with
       | 0 -> next
       | _ -> (
@@ -123,7 +123,7 @@ let load_wide : bytes -> u32 -> u32 -> u32 -> u32 :=
 
 let store_wide : bytes -> u32 -> u32 -> u32 :=
   | b at to -> (
-    let (target, then) := access.reach b (cells.load b (at + 2)) widths.sixteen to;
+    let (target, then) := access.reach b at (cells.load b (at + 2)) widths.sixteen to;
     let (x, next) := wides.in_register b (cells.load b (at + 4)) wides.second then;
     access.store b x widths.sixteen target next
   )
