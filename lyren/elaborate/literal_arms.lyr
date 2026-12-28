@@ -323,19 +323,29 @@ let join_guards : u32 -> guard_run -> guard_run -> guard_run :=
         | true  -> prefer_guard op right left
         | false -> prefer_guard op left  right
 
+// Negation changes the answer on exactly the same visits as its
+// operand. It gives no evidence when the operand is undecided.
+let negate_guard : guard_run -> guard_run :=
+  | run -> match run with
+    | unknown_guard               -> unknown_guard
+    | steady_guard (answer, span) -> steady_guard (opposite answer, span)
+
 let guard_test : bytes -> bytes -> u32 -> u32 -> (u32, u32) -> guard_run :=
   | b state subject guard count -> (
-    let test := unwrapped b guard;
-    let at   := node_start  b test;
-    let op   := node_detail b test;
+    let test    := unwrapped b guard;
+    let at      := node_start  b test;
+    let op      := node_detail b test;
+    let negated := node_with b test tree_prefix 33;
+    let infix   := node_kind b test = tree_infix;
     match true with
-      | _ when opposite (node_kind b test = tree_infix) -> unknown_guard
-      | _ when opposite (selector_step state at)        -> unknown_guard
-      | _ when opposite (selector_descend state at)     -> unknown_guard
+      | _ when opposite (guard_either negated infix) -> unknown_guard
+      | _ when opposite (selector_step state at)     -> unknown_guard
+      | _ when opposite (selector_descend state at)  -> unknown_guard
       | _ -> (
         let left  := first_child b test;
         let right := next_sibling b left;
         let run   := match true with
+          | _ when negated -> negate_guard (guard_test b state subject left count)
           | _ when guard_either (op = guard_or) (op = guard_and) ->
             join_guards op (guard_test b state subject left count)
               (guard_test b state subject right count)

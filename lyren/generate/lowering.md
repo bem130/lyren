@@ -565,6 +565,8 @@ value. Status 1 means it failed and already dropped what it held.
   it skips visits only while the guard keeps its answer. For example,
   [one false conjunct](../../tests/compiler/placement/values/call_decisive.lyr)
   rules out the arm even if the other conjunct depends on another input.
+  [Negation](../../tests/compiler/placement/values/call_negated_range.lyr)
+  reverses the answer and preserves the number of visits it covers.
   A [product of two changing words](../../tests/compiler/placement/values/call_square.lyr)
   can change by a different amount at each visit. Use the bounds on
   those changes even when the first two products are equal.

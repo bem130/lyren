@@ -25,6 +25,10 @@ call_guarded_mutual passed
 call_mutual passed
 call_mutual_inner rejected region at s
 call_mutual_stop passed
+call_negated passed
+call_negated_inner rejected region at s
+call_negated_range passed
+call_negated_wrap passed
 call_part passed in parts
 call_scaled passed
 call_scaled_inner rejected region at s

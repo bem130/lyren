@@ -1,0 +1,26 @@
+// attack: the negated equality rules out the first arm
+// source: own
+// expect: rejected region
+
+let one : box u32 -> u32 :=
+  | (box n) -> n
+
+let both : provider -> provider -> (box u32, box u32) / alloc, fail oom :=
+  | r s -> (with (alloc r) (box (u32 1)), with (alloc s) (box (u32 2)))
+
+let choose :
+  provider -> provider -> u32 -> i32 -> (box u32, box u32) / alloc, fail oom :=
+  | r s n m -> match n with
+    | _ when ¬(n * n = 36) ∧ (m < 0) -> both r s
+    | _                              -> both s r
+
+let main :=
+  | () -> (
+    let r    := arena 4;
+    let kept := (
+      let s := arena 4;
+      let (a, _) := choose r s 6 (i32 0 - 1);
+      a
+    );
+    one kept
+  )

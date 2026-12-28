@@ -164,6 +164,11 @@ If neither suffices, both answers must be known and only their common
 interval counts. Test again at its end. The checker still checks
 [both operands for type and purity](../.x/spec/06-guards.md#check).
 
+[Negating a guard](../.x/tests/ownership/allocation/negated.lyr) flips its
+answer over the same interval. Counting down from 4, `¬((n < 1) ∨ (n ≥ 3))`
+is false at 4 and 3. It first holds at 2, after two provider exchanges.
+If the checker cannot decide `m < 0`, it cannot decide `¬(m < 0)` either.
+
 Two functions can [call each other](../.x/tests/ownership/allocation/mutual.lyr).
 The first sees only exits an even number of steps away, the second
 only those an odd number away. Each step can exchange the providers or

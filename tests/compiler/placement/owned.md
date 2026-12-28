@@ -249,6 +249,10 @@ Each function gives a box of the arena `r` and one of `s`. One box leaves
 | call_mutual | Only `turn` swaps. It runs twice in three steps. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_mutual_inner | In two steps `turn` swaps just once. | rejected region at the arena `s` |
 | call_mutual_stop | From 4, `turn` skips 3 and `back` reverses the boxes at 1. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_negated | At 6 the negated equality is false for either sign of `m`. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_negated_inner | The first box in the fallback arm needs `s`. | rejected region at the arena `s` |
+| call_negated_range | From 4 the negated disjunction first holds at 2. | `r+1 s+2 s-2 r-1`, then `value 1` |
+| call_negated_wrap | The square wraps to zero at 65536 and becomes nonzero after one exchange. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_scaled | Doubling 2147483650 gives 4. After one exchange it gives 2. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_scaled_inner | The first box after the exchange lives in `s`. | rejected region at the arena `s` |
 | call_square | The square wraps to zero at 65536 after one exchange. | `s+1 r+2 s-1 r-2`, then `value 2` |
