@@ -252,6 +252,22 @@ missing bits in the first case and two in the second. If another gap
 remains, use only the bits below it for this calculation. Skip visits
 ruled out by either bound and test the whole guard again.
 
+Low bits that already agree can restrict the [possible visits](../.x/tests/ownership/allocation/sparse_visits.lyr).
+For each consecutive low bit, an odd difference between the steps
+requires an even number of visits. Count pairs from then on. An even
+difference already preserves that bit. Stop at the first missing or
+differing bit. For example, counting down from 511, `((127 * n) & 129) = 1`
+needs an odd `n`. On every second visit the low byte increases by 2
+modulo 256, from 129 to 131 and eventually 1. The [first match](../../tests/soundness/ownership/arenas_turn_sparse_limit.lyr)
+is at 383 after 128 exchanges.
+
+Compare the differing bit at those visits. If it [flips on both sides](../../tests/soundness/ownership/arenas_turn_sampled_pair.lyr)
+it still differs. Add its weight to both steps to cancel the two
+flips. This changes the bit on both sides at odd candidates only,
+so it preserves whether the bits agree.
+Other guards can still shorten the interval, and the [first matching arm](../../tests/compiler/placement/values/call_sparse_tie.lyr)
+still wins a tie.
+
 Two functions can [call each other](../.x/tests/ownership/allocation/mutual.lyr).
 The first sees only exits an even number of steps away, the second
 only those an odd number away. Each step can exchange the providers or
@@ -277,7 +293,7 @@ It also does so if there is
 [no exit before wrapping](../../tests/soundness/ownership/arenas_turn_unequal_skip.lyr).
 The search examines at most 64 intervals per function, even if
 [a square wraps many times](../../tests/soundness/ownership/arenas_turn_square_limit.lyr)
-or the [candidates for a sparse mask](../../tests/soundness/ownership/arenas_turn_sparse_limit.lyr)
+or the [candidates for a sparse mask](../../tests/soundness/ownership/arenas_turn_sampled_limit.lyr)
 come too often.
 If [either search runs out](../../tests/soundness/ownership/arenas_turn_limit.lyr),
 an earlier exit there could still change which box escapes.

@@ -161,6 +161,26 @@ let bit_run : u32 -> u32 -> u32 -> u32 :=
       | false -> before_wrap offset (step - period)
   )
 
+// Every hit must preserve the low selected bits that already agree.
+// An odd relative step forces an even number of visits. Count pairs
+// from there. An even step already preserves this bit on every visit.
+// Stop at the first gap in the mask or difference in the words.
+let visit_stride : u32 -> u32 -> u32 -> u32 -> u32 :=
+  | mask step gap stride -> match true with
+    | _ when mask % 2 = 0 -> stride
+    | _ when gap % 2 = 1  -> stride
+    | _ when step % 2 = 0 ->
+      visit_stride (mask / 2) (step / 2) (gap / 2) stride
+    | _                   -> visit_stride (mask / 2) step (gap / 2) (2 * stride)
+
+// The selected bit differs now. It can stay different even if both
+// sides flip at every candidate. Adding its weight to both steps
+// flips both bits on odd candidates, preserving their disagreement.
+let differing_run : u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | x dx y dy bit -> match shorter_run (bit_run x dx bit) (bit_run y dy bit) with
+    | 0   -> shorter_run (bit_run x (dx + bit) bit) (bit_run y (dy + bit) bit)
+    | run -> run
+
 // While the words match, respect both scalar bounds unless the
 // raw words and steps agree modulo the entire period. On a miss
 // the differing bit and the residues give independent bounds.
@@ -190,13 +210,18 @@ let masked_equality : u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> guard_run :=
         match left % scale = right % scale with
           | false -> steady_guard (false, span)
           | true  -> (
-            let bound  := shorter_run (bit_run x dx bit) (bit_run y dy bit);
-            let stride := dx / scale - dy / scale;
-            let gap    := y / scale - x / scale - stride;
+            let relative := dx / scale - dy / scale;
+            let delta    := y / scale - x / scale;
+            let spacing  := visit_stride (mask / scale) relative delta 1;
+            let misses   := differing_run x (dx * spacing) y (dy * spacing) bit;
+            // Include the visits before the next candidate. The
+            // unlimited run maps back to itself in u32 arithmetic.
+            let bound := (misses + 1) * spacing - 1;
+            let gap   := delta - relative;
             // At most 16 residues against a constant, nine otherwise.
             let run := match dy with
-              | 0 -> residue_run true  (mask / scale) stride gap 4
-              | _ -> residue_run false (mask / scale) stride gap 2;
+              | 0 -> residue_run true  (mask / scale) relative gap 4
+              | _ -> residue_run false (mask / scale) relative gap 2;
             let more := match run < bound with
               | true  -> bound
               | false -> run;

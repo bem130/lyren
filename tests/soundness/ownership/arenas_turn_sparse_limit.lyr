@@ -1,6 +1,6 @@
-// attack: the steps of 127 exhaust the bound before the hit at 383
+// attack: after 128 exchanges the second box still needs s at 383
 // source: own
-// expect: unsupported region
+// expect: rejected region
 let env.core.(
   effect.(fail),
   failure.(oom),

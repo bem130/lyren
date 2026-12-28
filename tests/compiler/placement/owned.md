@@ -269,11 +269,16 @@ Each function gives a box of the arena `r` and one of `s`. One box leaves
 | call_scaled | Doubling 2147483650 gives 4. After one exchange it gives 2. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_scaled_inner | The first box after the exchange lives in `s`. | rejected region at the arena `s` |
 | call_sparse | The mask matches 3 before the literal exit at 2. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_sparse_alternating | The two high bits alternate until they agree at 384. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_sparse_both | The two masked words first meet at 43 after 101 exchanges. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_sparse_carry | The triple reaches 513 at 171 before the exit at 170. | `r+1 s+2 s-2 r-1`, then `value 1` |
+| call_sparse_even | The first match is at 383 after 128 exchanges. | `r+1 s+2 s-2 r-1`, then `value 1` |
+| call_sparse_even_inner | The second box at 383 still needs `s`. | rejected region at the arena `s` |
+| call_sparse_four | Only one visit in four can match. The first hit is at 767. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_sparse_inner | The first box at 3 still belongs to `s`. | rejected region at the arena `s` |
 | call_sparse_many | Only the high and low bits of the byte matter. The first hit is 127. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_sparse_stride | Steps of three skip 3 and reach 1 after 66 exchanges. | `r+1 s+2 s-2 r-1`, then `value 1` |
+| call_sparse_tie | The earlier arm at 383 reverses the providers. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_square | The square wraps to zero at 65536 after one exchange. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_square_inner | The first box at 65536 still needs `s`. | rejected region at the arena `s` |
 | call_square_flat | The products are 0, 0 and 2. Two exchanges restore the order. | `r+1 s+2 s-2 r-1`, then `value 1` |
