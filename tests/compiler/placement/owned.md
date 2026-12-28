@@ -277,6 +277,11 @@ Each function gives a box of the arena `r` and one of `s`. One box leaves
 | call_sparse_four | Only one visit in four can match. The first hit is at 767. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_sparse_inner | The first box at 3 still belongs to `s`. | rejected region at the arena `s` |
 | call_sparse_many | Only the high and low bits of the byte matter. The first hit is 127. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_sparse_offset | The first match is at 382 after 129 exchanges. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_sparse_offset_even | The low two bits are both set at the first match at 383. | `r+1 s+2 s-2 r-1`, then `value 1` |
+| call_sparse_offset_inner | The first box at 382 still needs `s`. | rejected region at the arena `s` |
+| call_sparse_offset_pair | Both masked words first agree at 256. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_sparse_offset_tie | The earlier arm at 382 reverses the providers. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_sparse_stride | Steps of three skip 3 and reach 1 after 66 exchanges. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_sparse_tie | The earlier arm at 383 reverses the providers. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_square | The square wraps to zero at 65536 after one exchange. | `s+1 r+2 s-1 r-2`, then `value 2` |

@@ -94,12 +94,13 @@ let guard_scalar : guard_term -> guard_term :=
 // An even step cannot close an odd gap. Otherwise divide both sides
 // by two, or for an odd step take the parity of the gap as the next
 // bit of the visit count. The mask loses one bit each time, even
-// when the modulus is 2^32. A miss forever covers every visit.
-let first_visit : u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+// when the modulus is 2^32. The final weight is the spacing
+// between solutions, with zero denoting a full u32 period.
+let first_visit : u32 -> u32 -> u32 -> u32 -> u32 -> (u32, u32) :=
   | mask step gap weight visits -> match true with
-    | _ when mask = 0     -> visits
+    | _ when mask = 0     -> (visits, weight)
     | _ when step % 2 = 0 -> match gap % 2 with
-      | 1 -> 4294967295
+      | 1 -> (4294967295, 0)
       | _ -> first_visit (mask / 2) (step / 2) (gap / 2) weight visits
     | _ -> (
       let bit  := gap % 2;
@@ -120,30 +121,62 @@ let differing_bit : u32 -> u32 -> u32 -> u32 -> u32 :=
       differing_bit (x / 2) (y / 2) (2 * weight) next
     )
 
+// A prefix admits one sequence of visits. Start at its first
+// candidate after the current miss. A difference in the original
+// masked words can rule out several candidates at this spacing.
+// Count all visits before the next candidate, including the gaps.
+let candidate_run : (u32, u32, u32, u32, u32) -> (u32, u32) -> u32 :=
+  | words visits -> (
+    let (skip, spacing) := visits;
+    match skip with
+      | 4294967295 -> skip
+      | _ -> (
+        let (mask, x, dx, y, dy) := words;
+        let a     := x + dx * (skip + 1);
+        let b     := y + dy * (skip + 1);
+        let left  := guard_intersection a mask 1 0;
+        let right := guard_intersection b mask 1 0;
+        match differing_bit left right 1 0 with
+          | 0   -> skip
+          | bit -> (
+            let more := differing_run a (dx * spacing) b (dy * spacing) bit;
+            match more with
+              | 4294967295 -> more
+              | _          -> skip + (more + 1) * spacing
+          )
+      )
+  )
+
 // When the masked words agree, each missing bit can contribute its
 // weight, zero or its negative to the difference of the raw words.
 // A fixed target has zeros in the holes, leaving only two choices.
 // Fill the lowest hole first. When the budget ends, keep just the
 // prefix below the next hole. Retest every candidate in full.
-let residue_run : bool -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | fixed mask step gap fuel -> (
+let residue_run :
+  (u32, u32, u32, u32, u32) -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | words mask step gap fuel -> (
     let high := guard_intersection mask (mask + 1) 1 0;
     match true with
-      | _ when high = 0 -> first_visit mask step gap 1 0
-      | _ when fuel = 0 -> first_visit (mask - high) step gap 1 0
+      | _ when high = 0 -> (
+        let (skip, _) := first_visit mask step gap 1 0;
+        skip
+      )
+      | _ when fuel = 0 ->
+        candidate_run words (first_visit (mask - high) step gap 1 0)
       | _ -> (
         let bit  := mask - high + 1;
         let full := mask + bit;
-        let same := residue_run fixed full step gap (fuel - 1);
+        let same := residue_run words full step gap (fuel - 1);
         match same with
           | 0 -> 0
           | _ -> (
-            let plus := residue_run fixed full step (gap + bit) (fuel - 1);
+            let plus := residue_run words full step (gap + bit) (fuel - 1);
             let run  := shorter_run same plus;
-            match fixed with
-              | true  -> run
-              | false ->
-                shorter_run run (residue_run fixed full step (gap - bit) (fuel - 1))
+            let (_, _, _, _, dy) := words;
+            match dy with
+              | 0 -> run
+              | _ ->
+                shorter_run run (residue_run words full step (gap - bit) (fuel - 1))
           )
       )
   )
@@ -219,10 +252,12 @@ let masked_equality : u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> guard_run :=
             let bound := (misses + 1) * spacing - 1;
             let gap   := delta - relative;
             // At most 16 residues against a constant, nine otherwise.
-            let run := match dy with
-              | 0 -> residue_run true  (mask / scale) relative gap 4
-              | _ -> residue_run false (mask / scale) relative gap 2;
-            let more := match run < bound with
+            let fuel := match dy with
+              | 0 -> 4
+              | _ -> 2;
+            let words := (mask, x, dx, y, dy);
+            let run   := residue_run words (mask / scale) relative gap fuel;
+            let more  := match run < bound with
               | true  -> bound
               | false -> run;
             steady_guard (false, shorter_run span more)

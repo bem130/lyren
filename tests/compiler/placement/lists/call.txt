@@ -52,6 +52,11 @@ call_sparse_even_inner rejected region at s
 call_sparse_four passed
 call_sparse_inner rejected region at s
 call_sparse_many passed
+call_sparse_offset passed
+call_sparse_offset_even passed
+call_sparse_offset_inner rejected region at s
+call_sparse_offset_pair passed
+call_sparse_offset_tie passed
 call_sparse_stride passed
 call_sparse_tie passed
 call_square passed

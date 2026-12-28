@@ -1,6 +1,6 @@
-// attack: no low bit rules out the visits before the match at 382
+// attack: after 129 exchanges the first box still needs s at 382
 // source: own
-// expect: unsupported region
+// expect: rejected region
 let env.core.(
   effect.(fail),
   failure.(oom),
