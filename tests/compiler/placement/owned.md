@@ -237,6 +237,10 @@ Each function gives a box of the arena `r` and one of `s`. One box leaves
 | call_compound | Only `back` sees 4. Its second comparison succeeds. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_compound_inner | The first box needs `s` at this exit. | rejected region at the arena `s` |
 | call_compound_tie | Both guards hold at 3. The first reverses the exchange. | `r+1 s+2 s-2 r-1`, then `value 1` |
+| call_decisive | The first comparison fails for 6, so the second arm wins. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_decisive_inner | The first box of the second arm still needs `s`. | rejected region at the arena `s` |
+| call_decisive_nested | The conjunction fails at 2. The disjunction and the bound hold at 1. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_decisive_right | The second comparison decides the disjunction at 6. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_exits | Counting from 2 to 1 puts the second box in `r`. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_exits_inner | The first box still needs `s` at 1. | rejected region at the arena `s` |
 | call_guarded | The guard first succeeds at 1, after one exchange. | `s+1 r+2 s-1 r-2`, then `value 2` |

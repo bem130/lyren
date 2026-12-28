@@ -152,10 +152,17 @@ They skip visits only while the words keep their order and neither can
 wrap. Since [unsigned arithmetic wraps](../.x/spec/14-data.md#arithmetic),
 `2 * n < 4` also holds at 2147483649, and
 [`n * n = 0` holds at 65536](../../tests/compiler/placement/values/call_square.lyr).
-For [comparisons joined by `∧` or `∨`](../.x/tests/ownership/allocation/conditions.lyr),
-keep the shorter interval where both answers are known. Skip only
-visits on which all exits still fail. For example, the search
+Skip only visits on which all exits still fail. For example, the search
 can rule out `2 * n = 3` even when starting at 4294967295.
+
+For [comparisons joined by `∧` or `∨`](../.x/tests/ownership/allocation/conditions.lyr),
+one operand can [decide the result](../.x/tests/ownership/allocation/decisive.lyr).
+At `n = 6`, `(n * n = 0) ∧ (m < 0)` is false for every `m`, and
+`(m < 0) ∨ (n * n = 36)` is true. A false conjunct or a true disjunct
+suffices for its whole interval. If both suffice, use the longer one.
+If neither suffices, both answers must be known and only their common
+interval counts. Test again at its end. The checker still checks
+[both operands for type and purity](../.x/spec/06-guards.md#check).
 
 Two functions can [call each other](../.x/tests/ownership/allocation/mutual.lyr).
 The first sees only exits an even number of steps away, the second
@@ -171,7 +178,8 @@ to the same function subtracts `a + b`. For example, with 2 and 3
 sees 11 and 6 while the second sees 9 and 4. When the sum exceeds the
 largest word, each function can be visited at most once before wrapping.
 
-In each function the exits must cover zero. The final unguarded wildcard
+In each function the exits must cover zero. Once an exit matches zero,
+later guards need no answer at zero. The final unguarded wildcard
 calls the next function with the counter in the same position, a positive
 literal decrement and each provider passed once. The checker keeps the
 conservative result for a guard that needs

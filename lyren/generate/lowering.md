@@ -562,7 +562,9 @@ value. Status 1 means it failed and already dropped what it held.
   counts each function's visits using its starting word and the total
   decrement per cycle. It tests guards in source order with wrapping
   word arithmetic. For [a compound guard](../../tests/compiler/placement/values/call_compound.lyr),
-  it skips visits only while every comparison keeps its answer.
+  it skips visits only while the guard keeps its answer. For example,
+  [one false conjunct](../../tests/compiler/placement/values/call_decisive.lyr)
+  rules out the arm even if the other conjunct depends on another input.
   A [product of two changing words](../../tests/compiler/placement/values/call_square.lyr)
   can change by a different amount at each visit. Use the bounds on
   those changes even when the first two products are equal.

@@ -12,6 +12,10 @@ call_compound_inner rejected region at s
 call_compound_tie passed
 call_crossed passed
 call_crossed_inner rejected region at s
+call_decisive passed
+call_decisive_inner rejected region at s
+call_decisive_nested passed
+call_decisive_right passed
 call_escape rejected region at s
 call_exits passed
 call_exits_inner rejected region at s

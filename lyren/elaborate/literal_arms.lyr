@@ -89,12 +89,14 @@ let countdown_link :
       match true with
         | _ when 0 < next_sibling b pattern -> (0, 0, 0, input_order)
         | _ when 0 < next -> (
-          let catch_all := match selector_wildcard b pattern with
-            | true  -> opposite (node_kind b body = tree_guard)
-            | false -> false;
-          match catch_all with
-            | true  -> (0, 0, 0, input_order)
-            | false -> countdown_base b state input subject arm zero
+          let (literal, _) := selector_word b pattern;
+          let valid := match selector_wildcard b pattern with
+            | true  -> node_kind b body = tree_guard
+            | false -> literal;
+          match true with
+            | _ when opposite valid -> (0, 0, 0, input_order)
+            | _ when zero           -> countdown_link b state input subject next true
+            | _                     -> countdown_base b state input subject arm
         )
         | _ when opposite zero           -> (0, 0, 0, input_order)
         | _ when 0 < next_sibling b body -> (0, 0, 0, input_order)
@@ -102,14 +104,15 @@ let countdown_link :
         | _ -> countdown_call b state input subject (unwrapped b body)
     )
 
+// Once an earlier exit covers zero, a later guard need only be
+// decided on visits that actually reach it.
 let countdown_base :
-  bytes -> bytes -> u32 -> u32 -> u32 -> bool -> (u32, u32, u32, arm_order) :=
-  | b state input subject arm zero ->
+  bytes -> bytes -> u32 -> u32 -> u32 -> (u32, u32, u32, arm_order) :=
+  | b state input subject arm ->
     match arm_test b state subject (first_child b arm) (0, 0) with
       | unknown_guard -> (0, 0, 0, input_order)
       | steady_guard (fits, _) ->
-        countdown_link b state input subject (next_sibling b arm)
-          (guard_either zero fits)
+        countdown_link b state input subject (next_sibling b arm) fits
 
 let countdown_call :
   bytes -> bytes -> u32 -> u32 -> u32 -> (u32, u32, u32, arm_order) :=
@@ -291,20 +294,35 @@ let guard_compare : u32 -> guard_term -> guard_term -> guard_run :=
           | _  -> unknown_guard
       )
 
+let guard_or  := 11
+
+let guard_and := 17
+
+// A true disjunct or false conjunct decides the result on its own.
+// Otherwise this operand is neutral for as long as its answer holds.
+let prefer_guard : u32 -> guard_run -> guard_run -> guard_run :=
+  | op longer shorter -> match longer with
+    | unknown_guard -> unknown_guard
+    | steady_guard (answer, _) -> (
+      let decides := match answer with
+        | true  -> op = guard_or
+        | false -> op = guard_and;
+      match decides with
+        | true  -> longer
+        | false -> shorter
+    )
+
+// A decisive operand covers its whole run. If the longer run is
+// neutral, use the shorter one. An unknown operand has no known run.
 let join_guards : u32 -> guard_run -> guard_run -> guard_run :=
   | op left right -> match left with
-    | unknown_guard -> unknown_guard
-    | steady_guard (x, first) -> match right with
-      | unknown_guard -> unknown_guard
-      | steady_guard (y, second) -> (
-        let answer := match true with
-          | _ when op = 11 -> guard_either x y
-          | _ when x       -> y
-          | _              -> false;
-        steady_guard (answer, shorter_run first second)
-      )
+    | unknown_guard -> prefer_guard op right left
+    | steady_guard (_, first) -> match right with
+      | unknown_guard -> prefer_guard op left right
+      | steady_guard (_, second) -> match first < second with
+        | true  -> prefer_guard op right left
+        | false -> prefer_guard op left  right
 
-// The syntax tree uses 11 for disjunction and 17 for conjunction.
 let guard_test : bytes -> bytes -> u32 -> u32 -> (u32, u32) -> guard_run :=
   | b state subject guard count -> (
     let test := unwrapped b guard;
@@ -318,7 +336,7 @@ let guard_test : bytes -> bytes -> u32 -> u32 -> (u32, u32) -> guard_run :=
         let left  := first_child b test;
         let right := next_sibling b left;
         let run   := match true with
-          | _ when guard_either (op = 11) (op = 17) ->
+          | _ when guard_either (op = guard_or) (op = guard_and) ->
             join_guards op (guard_test b state subject left count)
               (guard_test b state subject right count)
           | _ ->
