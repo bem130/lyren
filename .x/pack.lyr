@@ -174,7 +174,7 @@ let make_plain : u32 -> u32 -> u32 :=
     let start := start_dir work;
     let (name, paths) := coda_program i;
     let image := compile_filter start name paths;
-    plain_through start (target_name x64_linux) image
+    plain_through start (target_name x64_linux) name image
       |> install_step work (plain_dir work) name image
   )
 

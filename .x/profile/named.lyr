@@ -315,18 +315,29 @@ let share_first :
   ref work ->
     bool / async, fs.read, fs.write, io, process, state, alloc, fail oom, diverge :=
   | w -> (
-    let request := "${w.out}.request";
-    let answer  := "${w.out}.answer";
-    let tool    := "${w.install}/workspace-tools/optimize";
-    match status_of tool request answer with
+    let answer := "${w.out}.answer";
+    match status_of_passes w with
       | 0 -> (
         match has_first_pass answer with
           | false -> true
           | true  -> match asks_share w with
             | false -> false
-            | true  -> shared w (status_of tool request answer)
+            | true  -> shared w (status_of_passes w)
       )
       | _ -> true
+  )
+
+// The tools of the boot can take 16 times the work in one request behind `wide`.
+let status_of_passes :
+  ref work -> u8 / async, fs.read, fs.write, io, process, state, alloc, fail oom :=
+  | w -> (
+    let wide := "${w.out}.wide";
+    match done wide (fs.write_text wide "wide ") with
+      | false -> 1
+      | true  -> match added "${w.out}.request" wide with
+        | false -> 1
+        | true  ->
+          status_of "${w.install}/workspace-tools/optimize" wide "${w.out}.answer"
   )
 
 let asks_share : ref work -> bool / fs.read, fs.write, io, state, alloc, fail oom :=
@@ -361,7 +372,7 @@ let improved :
   | w -> (
     let request := "${w.out}.request";
     let answer  := "${w.out}.answer";
-    match status_of "${w.install}/workspace-tools/optimize" request answer with
+    match status_of_passes w with
       | 0 -> (
         match starts_with 115 answer with
           | false -> true

@@ -277,7 +277,7 @@ let make_plain : place -> u32 -> u32 :=
     let (name, unit) := coda_unit work i;
     let slow   := slow_dir work;
     let image  := compile_unit (literal name) (under slow "c0_wide") unit;
-    let object := match plain_through slow (target_name aarch64_macos) image with
+    let object := match plain_through slow (target_name aarch64_macos) name image with
       | given object -> object
       | refused (program, why) -> (
         let _ := refusal_line name program why;

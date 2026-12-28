@@ -3,6 +3,7 @@
 // object file or WASI module, see coda/arch/x64/README.md,
 // coda/arch/aarch64/README.md and coda/graph/wasi_main.lyr. If one of them
 // refuses the image, fallback takes it, and a line says so.
+let env.core.bool.(false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
 
@@ -68,12 +69,27 @@ let all_written : bytes -> u32 -> u32 -> u32 -> u32 :=
 let optimizer_tools : bytes -> bytes -> [u32] :=
   | writer fallback -> [tool fallback, tool "lift", tool "optimize", tool writer]
 
-// All passes in one run are too much work for a large module. Then the answer is
+// All passes in one run are too much work for a very large module. Then the answer is
 // the request for the rest of them. A module starts with CODA, and no request does.
 let improved : u32 -> u32 -> u32 :=
   | target module -> match module with
     | 0 -> 0
-    | _ -> all_improved target (append (literal "all\n") module)
+    | _ -> improved_widely target (append (literal "all\n") module)
+
+// The boot gives `optimize` the budget for requests behind `wide`. In a boot without Coda
+// it has less, and if that is not enough it ends without a word. Then the usual requests do
+// the same in more steps.
+let improved_widely : u32 -> u32 -> u32 :=
+  | target request -> (
+    let wide := append (literal "wide ") request;
+    match end_of (run_image (tool "optimize") wide) with
+      | finished answer -> match starts answer "CODA" with
+        | true  -> answer
+        | false -> improved_widely target answer
+      | stopped why     -> match length why with
+        | 0 -> all_improved target request
+        | _ -> no_answer target "optimize" why
+  )
 
 let all_improved : u32 -> u32 -> u32 :=
   | target request -> (
@@ -91,12 +107,15 @@ let through_coda : u32 -> bytes -> u32 -> u32 :=
     | 0 -> 0
     | _ -> match end_of (run_image (tool program) input) with
       | finished answer -> answer
-      | stopped why     -> (
-        let _ := match target with
-          | 0 -> 0
-          | _ -> report_plain target program why;
-        0
-      )
+      | stopped why     -> no_answer target program why
+
+let no_answer : u32 -> bytes -> u32 -> u32 :=
+  | target program why -> (
+    let _ := match target with
+      | 0 -> 0
+      | _ -> report_plain target program why;
+    0
+  )
 
 let report_plain : u32 -> bytes -> u32 -> u32 :=
   | target program why -> (

@@ -4,6 +4,51 @@ Measurements of `optimize` itself, the tool with the
 [passes of Coda](../../coda/graph/README.md#optimize-a-module). What the passes bring for
 programs stands in [optimizer.md](optimizer.md).
 
+## All passes in one request · 2026-12-28
+
+A request has a price, and 72 million was the most. The price is that of the worst module,
+and a usual one takes a small part of it. So a program of the full dialect went through
+`optimize` in two or three requests, and a large tool in up to 63. Each of them reads, checks
+and prints the whole module again, and splits the literals that `share` has put together.
+
+The word [`wide`](../../coda/graph/groups.md#a-wide-request) in front of the line allows 16
+times the price. The boot now gives `optimize` 4,096 pages, and with them the budget for it.
+
+x86-64 with 4 processors, tools of `f3eafa2e8`, both ways in turn. The time and the
+instructions are those of all requests for a module:
+
+| | Requests | Median before | Median after | Instructions |
+| --- | ---: | ---: | ---: | ---: |
+| [owner](../../tests/next/channel/owner.lyr), 41 runs | 3, then 1 | 118.7 ms | 102.4 ms | 873, then 760 million |
+| [crew](../../tests/next/tcp/crew.lyr), 41 runs | 3, then 1 | 103.7 ms | 88.8 ms | 734, then 636 million |
+| `optimize` itself, 8 runs | 35, then 2 | 1,721 ms | 648 ms | |
+
+| | Before | After |
+| --- | ---: | ---: |
+| `./x boot` without an earlier install, median of 3 | 16.3 s | 10.6 s |
+| Its user time | 33.2 s | 21.8 s |
+| `lyr build` of owner, median of 15 | 188 ms | 153 ms |
+| `lyr build` of crew, median of 15 | 161 ms | 139 ms |
+
+The boot no longer [leaves a pass out](../../lyren/build/native_darwin.md#a-pass-that-is-too-much).
+Before, `frames` was too much for `lsp_check`, `next_coda` and `next_generate`, and `given`
+for the last one. For the same input the first now takes 12 percent fewer instructions, the
+last one 11 percent and `next_coda` 3 percent. The others take as many as before, within 0.1
+percent. All tools together have 0.5 percent fewer bytes, `optimize` 0.2 percent more.
+
+What did not help:
+
+- **Fewer passes.** Without one of the 76 words `optimize` takes at most 3.1 percent less for a
+  small program, and without most of them less than 1. The one that saves most is `frames`,
+  and without it `optimize` itself takes 12 percent more. The search ran two programs, and the
+  order serves many others, so it stays.
+- **A profile by function.** No function takes more than 7 percent. The writer, the verifier
+  and the tables of values share the time, and nearly every new function is a real change.
+
+What went wrong on the way: a tool that Coda has not made has only 75 billion units. The first
+version gave up on Coda when they were spent, so after `LYREN_BOOT_DIRECT=1 ./x boot` a program
+of 145 KB came out with 759 KB. Now `lyr build` goes on with the usual requests.
+
 ## Coda makes itself in three rounds · 2026-12-28
 
 A boot from nothing spent much of its time on `optimize` for the tools of Coda. The linker

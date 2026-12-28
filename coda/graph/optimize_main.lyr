@@ -128,9 +128,10 @@ let main : u32 -> u32 :=
     let _    := starts.initial b (imports.stop b) stop;
     let sum  := starts.total b + imports.work b;
     let base := passes.base_cost * sum + data_cost * segments.total b;
+    let most := wanted.share b * most_work;
     let left := match base with
-      | _ when most_work < base -> too_much 0
-      | _                       -> most_work - base;
+      | _ when most < base -> too_much 0
+      | _                  -> most - base;
     let _ := match first with
       | _ when first = last -> check.module b
       | _ when passes.is_reading (wanted.named b first) ->

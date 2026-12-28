@@ -432,8 +432,17 @@ let passes_for : bytes -> bytes :=
 
 let no_feature : bytes := "bare\n"
 
+// Behind `wide` a request can have 16 times the work. The boot gives `optimize` the budget
+// for that. In a boot without Coda it has less, and if that is not enough it ends without
+// a word. Then the usual requests do the same in more steps.
 let improved_coda : u32 -> bytes -> u32 :=
-  | module request -> all_coda request module
+  | module request -> match ask "optimize" "wide " [literal request, module] with
+    | finished answer -> match starts answer "CODA" with
+      | true  -> answer
+      | false -> improved_coda answer ""
+    | stopped verdict -> match length verdict with
+      | 0 -> all_coda request module
+      | _ -> passed_over "optimize" verdict
 
 let all_coda : bytes -> u32 -> u32 :=
   | request module -> match ask "optimize" request [module] with

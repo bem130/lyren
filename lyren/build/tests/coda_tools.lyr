@@ -295,7 +295,7 @@ let make_object : place -> bytes -> u32 -> u32 :=
     let place (tools := tools, work := work, coda := coda, kind := kind, ..) := at;
     let image := compile_unit (literal name) (under tools "c0_wide") unit;
     let _     := save (kept work name ".b0") image;
-    match module_of coda name image with
+    match module_of coda usual_work name image with
       | refused why  -> refuse work name why
       | given module -> (
         let _ := ensure (is (slice module 0 4) "CODA") "No module of Wire v2.\n";
@@ -342,7 +342,7 @@ let check_other_targets : u32 -> u32 -> bytes -> u32 -> u32 :=
 // behind them, and a lowerer that pays too little for them ends with `Out of fuel` for the
 // largest tools, see prices.lyr of coda/machine.
 let check_without_passes : u32 -> u32 -> bytes -> u32 -> u32 :=
-  | work coda name image -> match lifted coda image with
+  | work coda name image -> match lifted coda name image with
     | refused why  -> refuse work name why
     | given module -> (
       let _ := check_other_targets work coda name module;

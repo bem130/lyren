@@ -258,6 +258,8 @@ that returns 0 must leave the tables as it found them.
 `ranges`, `share` and `dead` also start with what the pass before them found and
 nobody has written yet, see [groups.md](../coda/graph/groups.md). Compare the final
 modules with and without that when a pass or the writer changes.
+The boot and `lyr build` ask with [`wide`](../coda/graph/groups.md#a-wide-request), so nearly
+every module gets all passes in one request. Keep the price of a pass at its worst case.
 [kept.lyr](../tests/compiler/coda/graph/kept.lyr) checks the size limit and
 restores the blocks after a function moves.
 

@@ -1,7 +1,8 @@
 // The line in front of a module for the optimizer: `write`, `some` or `report` and then the
 // passes in their order. `all` alone stands for `some` and the usual passes, and `bare` for
-// `some`, the pass of that name and the usual ones.
-let env.core.bool.(bool)
+// `some`, the pass of that name and the usual ones. `wide` in front of the line allows a
+// larger request, see optimize_main.lyr.
+let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.io.(read, write)
 let env.s0.mem.(bytes, get, put, size)
@@ -33,6 +34,10 @@ let {pub} extent := line + room
 // `all` or `bare`.
 let short := numbers
 
+// Whether `wide` stood in front of the line. No word has its number here, as the first one
+// is longer than this.
+let wide := numbers + 1
+
 // Read the line and return its end.
 let {pub} take : bytes -> u32 :=
   | b -> (
@@ -49,6 +54,12 @@ let {pub} take : bytes -> u32 :=
 let {pub} was_short : bytes -> bool :=
   | b -> 0 < get (b, short)
 
+// How many times its usual work the tool can do for this request.
+let {pub} share : bytes -> u32 :=
+  | b -> match get (b, wide) with
+    | 0 -> 1
+    | _ -> 16
+
 // Each word has a space behind it.
 let take_from : bytes -> u32 -> u32 :=
   | b at -> (
@@ -64,9 +75,23 @@ let take_from : bytes -> u32 -> u32 :=
       | _ when 126 < x -> text.stop "malformed request"
       | _ -> (
         let _ := put (b, at, x);
-        take_from b (at + 1)
+        match x with
+          | 32 when at = line + 4 -> behind_wide b |> take_from b
+          | _                     -> take_from b (at + 1)
       )
   )
+
+// Where the line goes on behind its first word of four letters. `wide` leaves no trace in
+// it, so all others find the line at the same place.
+let behind_wide : bytes -> u32 :=
+  | b -> match get (b, wide) with
+    | 1 -> line + 5
+    | _ -> match text.is_word b line "wide" with
+      | false -> line + 5
+      | true  -> (
+        let _ := put (b, wide, 1);
+        line
+      )
 
 let spell_all : bytes -> u32 -> u32 :=
   | b last -> match last - line with

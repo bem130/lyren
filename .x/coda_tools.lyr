@@ -66,26 +66,42 @@ let program_through : u32 -> bytes -> u32 -> step :=
 
 // The code of an image without a pass. The first programs of Coda in a boot run on slow
 // ones, so only the steps that every program needs are worth their time there.
-let plain_through : u32 -> bytes -> u32 -> step :=
-  | coda writer image -> match lifted coda image with
+let plain_through : u32 -> bytes -> bytes -> u32 -> step :=
+  | coda writer name image -> match lifted coda name image with
     | refused why  -> refused why
     | given module -> code_of coda writer module
 
 let code_through : u32 -> bytes -> bytes -> u32 -> step :=
-  | coda writer name image -> match module_of coda name image with
+  | coda writer name image -> match module_of coda wide_work name image with
     | refused why  -> refused why
     | given module -> code_of coda writer module
 
 // The module of an image, after the passes. A line of the log may need the name of the
 // tool.
-let module_of : u32 -> bytes -> u32 -> step :=
-  | coda name image -> match lifted coda image with
+let module_of : u32 -> request_work -> bytes -> u32 -> step :=
+  | coda most name image -> match lifted coda name image with
     | refused why  -> refused why
-    | given module -> append (literal "all\n") module |> improved coda name
+    | given module -> append (literal "all\n") module |> improved coda most name
 
-// The module as lift writes it, see coda/lift/README.md.
-let lifted : u32 -> u32 -> step :=
-  | coda image -> append (literal "2") image |> coda_step coda "lift"
+// The module as lift writes it, see coda/lift/README.md. The budget of a program grows
+// with its memory. For `optimize` the module gets 4,096 pages, so it has 17 times as much
+// as with its own memory and can take large requests. Pages that it never touches cost
+// nothing.
+let lifted : u32 -> bytes -> u32 -> step :=
+  | coda name image -> (
+    let request := match is (literal name) "optimize" with
+      | true  -> "2P4096\n"
+      | false -> "2";
+    append (literal request) image |> coda_step coda "lift"
+  )
+
+// How much work a request to `optimize` can ask for: as much as the program can do in 15
+// MiB of memory, or 16 times that, see coda/graph/groups.md#a-wide-request. Only a tool that
+// Coda has made with more pages has the budget for that. Those of a test have not.
+let request_work := (
+  | usual_work
+  | wide_work
+)
 
 // All passes in one run are too much work for a large module. Then the answer is
 // the request for the rest of them. A module starts with CODA, or with a brace in JSON,
@@ -93,38 +109,44 @@ let lifted : u32 -> u32 -> step :=
 //
 // The first pass of such a request can still be too much. No pass needs another one, so
 // it is left out then.
-let improved : u32 -> bytes -> u32 -> step :=
-  | coda name request -> match coda_step coda "optimize" request with
+let improved : u32 -> request_work -> bytes -> u32 -> step :=
+  | coda most name request -> match optimize_step coda most request with
       | given answer -> match true with
-        | _ when is_module answer               -> given answer
-        | _ when is (slice request 0 4) "all\n" -> share_first coda name request answer
-        | _                                     -> improved coda name answer
+        | _ when is_module answer -> given answer
+        | _ when is (slice request 0 4) "all\n" ->
+          share_first coda most name request answer
+        | _                                     -> improved coda most name answer
       | refused (program, why) -> match is why "unsupported size" with
         | false -> refused (program, why)
         | true  -> match is (slice request 0 5) "some " with
           | false -> refused (program, why)
-          | true  -> without_first coda name request
+          | true  -> without_first coda most name request
+
+let optimize_step : u32 -> request_work -> u32 -> step :=
+  | coda most request -> match most with
+    | usual_work -> coda_step coda "optimize" request
+    | wide_work  -> append (literal "wide ") request |> coda_step coda "optimize"
 
 // If the answer to `all` still has its first pass, this one alone was too much and none
 // has run. Merge repeated computations once, then ask for all of them again. The second
 // answer goes on as any other, also without the first pass.
-let share_first : u32 -> bytes -> u32 -> u32 -> step :=
-  | coda name request answer -> match is (slice answer 0 12) "some ranges " with
-    | false -> improved coda name answer
+let share_first : u32 -> request_work -> bytes -> u32 -> u32 -> step :=
+  | coda most name request answer -> match is (slice answer 0 12) "some ranges " with
+    | false -> improved coda most name answer
     | true  -> (
       let module := slice request 4 (length request);
-      match coda_step coda "optimize" (append (literal "write share\n") module) with
-        | refused _     -> improved coda name answer
-        | given smaller -> append (literal "all\n") smaller |> all_once coda name
+      match optimize_step coda most (append (literal "write share\n") module) with
+        | refused _     -> improved coda most name answer
+        | given smaller -> append (literal "all\n") smaller |> all_once coda most name
     )
 
 // Ask for all passes, and for the rest of them, but not to share once more.
-let all_once : u32 -> bytes -> u32 -> step :=
-  | coda name request -> match coda_step coda "optimize" request with
+let all_once : u32 -> request_work -> bytes -> u32 -> step :=
+  | coda most name request -> match optimize_step coda most request with
       | refused why  -> refused why
       | given answer -> match is_module answer with
         | true  -> given answer
-        | false -> improved coda name answer
+        | false -> improved coda most name answer
 
 let is_module : u32 -> bool :=
   | answer -> match is (slice answer 0 1) "{" with
@@ -133,14 +155,14 @@ let is_module : u32 -> bool :=
 
 // Go on without the first pass of a request, or give its module if no other is left.
 // The line of a request has at most 400 bytes. The module is too long for the arena.
-let without_first : u32 -> bytes -> u32 -> step :=
-  | coda name request -> (
+let without_first : u32 -> request_work -> bytes -> u32 -> step :=
+  | coda most name request -> (
     let b   := slice request 0 400 |> buffer;
     let end := word_end b 5;
     let _   := left_out_line name (slice request 5 end);
     let on  := slice request (end + 1) (length request);
     match get (b, end) with
-      | 32 -> append (literal "some ") on |> improved coda name
+      | 32 -> append (literal "some ") on |> improved coda most name
       | _  -> given on
   )
 

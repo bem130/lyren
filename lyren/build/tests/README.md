@@ -159,7 +159,9 @@ and the reason. Put that line into
 reason here. A line there that Coda no longer needs stops the test too. A run ends with
 the lines that it left out.
 
-In December 2026 no line stands there. A module that is too large for one pass goes
+In December 2026 no line stands there. The tools here come from `filter`, so they have no
+budget for a [wide request](../../../coda/graph/groups.md#a-wide-request), and a module that
+is too large for one pass goes
 [without it](../native_darwin.md#a-pass-that-is-too-much), and a line of the output says
 so. `check_left_out` tries this with a module of the
 [writer of limits](../../../tests/compiler/coda/graph/limits.lyr). Before a list

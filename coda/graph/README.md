@@ -510,15 +510,15 @@ switches it changed. The last line has the cells before and after.
 | --- | --- | --- |
 | The module or the report | 0 | |
 | `P...`, `G...` | 1 | The [refusal](#refusals) of the module |
-| `malformed request` | 1 | The line does not start with `write`, `some` or `report` |
+| `malformed request` | 1 | The line does not start with `write`, `some` or `report`, or with [`wide`](groups.md#a-wide-request) in front of one of them |
 | `unknown pass` | 1 | A word names no pass |
 | `unsupported size` | 1 | The request is [too much](#size-of-a-request). A report can have lines before it |
 
-This tool asks for 15 MiB of memory, since the budget of a program grows with it.
+This tool asks for 15 MiB of memory, since the budget of a program grows with it. The boot gives it [more](groups.md#a-wide-request).
 
 ### Size of a request
 
-A request has a price, and 72,000,000 is the most. To read, check and print the module
+A request has a price, and 72,000,000 is the most, or [16 times that](groups.md#a-wide-request). To read, check and print the module
 costs 31 times its [work](#refusals), and 3 for each byte of start data. Each pass costs
 6 to 40 times the work of the module at that moment, as `cost` in
 [passes.lyr](passes.lyr) says. So any single pass fits for 1,000,000 units of work, the first

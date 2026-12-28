@@ -13,6 +13,13 @@ all_fit | sum | - | all | = sum
 all_are_left | limit | r70 | all | < some halt inputs inline share thread line embed uncalled fold share thread line embed inline uncalled loads given fold share ranges dead line embed uncalled thread line loads checks gather dead line embed move uncalled inline move uncalled jumps move uncalled jumps inputs share ranges dead thread frames fold given once loads fold share dead embed uncalled thread line loads inputs fold share ranges checks gather line dead inputs fold dead hoist seek charges dead uncalled
 all_gives_twice | summed | - | all | = summed_less
 all_and_more | sum | - | all fold | ! malformed request
+wide_all | summed | - | wide all | = summed_less
+wide_report | hoisted | - | wide report hoist | hoist chain 6; hoist nested 2; hoist sibling 2; hoist diamond 3; cells 602 602
+wide_alone | sum | - | wide | ! malformed request
+wide_twice | sum | - | wide wide all | ! malformed request
+wide_behind | sum | - | some wide fold | ! unknown pass
+wide_no_mode | sum | - | wide fold | ! malformed request
+wider | sum | - | wider all | ! malformed request
 rules | rules | - | write fold | = rules_folded
 repeated_targets | apart | s240 | report fold | cells 1044960 1044960
 cancel_offsets | offsets | - | write fold dead | = offsets_less
@@ -255,6 +262,7 @@ share_one_hash | limit | q13100 | report share | cells 65506 65506
 share_siblings | apart | q2 | report share | share f0 1; share f1 1; cells 73768 73774
 work_most | limit | v16384 | report inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs line | cells 49158 49158
 work_many | limit | v16384 | report inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs line loop | ! unsupported size
+work_many_wide | limit | v16384 | wide report inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs inputs line loop | cells 49158 49158
 brought | brought | - | write loads | = brought_less
 brought_counted | brought | - | report loads | loads both_ways 1; loads two_targets 1; loads overwritten 4; loads in_its_number 1; loads stay_called 1; loads stay_outside 1; loads almost_full 1; cells 1278 1267
 flat_loads | flat_loads | - | write loads ranges pure dead | = flat_loads_less

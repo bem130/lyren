@@ -436,8 +436,8 @@ Coda refuses lsp_check: program unsupported size
 
 #### A pass that is too much
 
-For a large filter one pass alone can be more than `optimize` takes in one
-[request](../../coda/graph/README.md#size-of-a-request), if it cannot
+Today each filter gets all passes in one or two [wide requests](../../coda/graph/groups.md#a-wide-request).
+For a much larger one a single pass can still be more than `optimize` takes in one, if it cannot
 [stop halfway](../../coda/graph/groups.md#a-pass-in-several-requests). No pass needs
 another one to be right, so the boot, on Linux too, goes on without this one and says so
 each time it makes the filter:
