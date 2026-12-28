@@ -1,6 +1,6 @@
-// attack: the changing high bits exhaust the search before the match at 512
+// attack: after 255 exchanges the first box still needs s at 512
 // source: own
-// expect: unsupported region
+// expect: rejected region
 let env.core.(
   effect.(fail),
   failure.(oom),

@@ -47,6 +47,11 @@ call_sparse passed
 call_sparse_alternating passed
 call_sparse_both passed
 call_sparse_carry passed
+call_sparse_cycle passed
+call_sparse_cycle_even passed
+call_sparse_cycle_five passed
+call_sparse_cycle_inner rejected region at s
+call_sparse_cycle_tie passed
 call_sparse_even passed
 call_sparse_even_inner rejected region at s
 call_sparse_four passed

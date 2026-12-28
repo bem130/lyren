@@ -566,7 +566,9 @@ its value. Status 1 means it failed and already dropped what it held.
   can match the low bits, count the changes of the higher bits every
   four visits. When [several offsets](../../tests/compiler/placement/values/call_sparse_offset.lyr)
   are possible, take the earliest candidate across them. Use the full
-  number of exchanges for the provider order.
+  number of exchanges for the provider order. For example, checking
+  [every third visit](../../tests/compiler/placement/values/call_sparse_cycle.lyr)
+  from each offset gives 255 exchanges and puts the second box in `r`.
   The generator checks the whole guard at each candidate, including
   when [both words change](../../tests/compiler/placement/values/call_sparse_both.lyr). A
   [product of two changing words](../../tests/compiler/placement/values/call_square.lyr)

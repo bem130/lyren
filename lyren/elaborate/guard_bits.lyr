@@ -140,9 +140,10 @@ let candidate_run : (u32, u32, u32, u32, u32) -> (u32, u32) -> u32 :=
           | 0   -> skip
           | bit -> (
             let more := differing_run a (dx * spacing) b (dy * spacing) bit;
-            match more with
-              | 4294967295 -> more
-              | _          -> skip + (more + 1) * spacing
+            // The next group can start beyond the last u32 visit.
+            match more < (4294967295 - skip) / spacing with
+              | true  -> skip + (more + 1) * spacing
+              | false -> 4294967295
           )
       )
   )
@@ -214,6 +215,60 @@ let differing_run : u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
     | 0   -> shorter_run (bit_run x (dx + bit) bit) (bit_run y (dy + bit) bit)
     | run -> run
 
+let longer_run : u32 -> u32 -> u32 :=
+  | x y -> match x < y with
+    | true  -> y
+    | false -> x
+
+// Among spacings from two to n, minimize the larger movement of
+// the two words. This only chooses a spacing. Even an exact cycle
+// needs a check at each offset that could match first.
+let cycle_spacing : u32 -> u32 -> u32 -> (u32, u32) :=
+  | dx dy n -> (
+    let x    := step_magnitude (dx * n);
+    let y    := step_magnitude (dy * n);
+    let move := longer_run x y;
+    match n with
+      | 2 -> (n, move)
+      | _ -> (
+        let (best, size) := cycle_spacing dx dy (n - 1);
+        match move < size with
+          | true  -> (n, move)
+          | false -> (best, size)
+      )
+  )
+
+// Each sequence starts one visit later. No later offset can beat
+// a match at the first candidate of the current sequence.
+let offset_run : (u32, u32, u32, u32, u32) -> u32 -> u32 -> u32 :=
+  | words spacing skip -> (
+    let run := candidate_run words (skip, spacing);
+    match true with
+      | _ when run = skip         -> run
+      | _ when skip + 1 = spacing -> run
+      | _ -> shorter_run run (offset_run words spacing (skip + 1))
+  )
+
+// With three low holes, the nine ways to fill two cover every
+// residue modulo four. Check the one, two or four sequences
+// once. Spend the remaining offsets on a second partition. Scale
+// the highest selected bit to the sign bit so u32 wrap measures
+// movement modulo the period of the mask.
+let cycle_run : (u32, u32, u32, u32, u32) -> u32 -> u32 :=
+  | words step -> (
+    let (mask, _, dx, _, dy) := words;
+    let spacing := visit_stride 3 step 0 1;
+    match offset_run words spacing 0 with
+      | 0   -> 0
+      | run -> (
+        let scale := 2147483648 / differing_bit mask 0 1 0;
+        let (cycle, _) := cycle_spacing (dx * scale) (dy * scale) (9 - spacing);
+        match cycle = spacing with
+          | true  -> run
+          | false -> longer_run run (offset_run words cycle 0)
+      )
+  )
+
 // While the words match, respect both scalar bounds unless the
 // raw words and steps agree modulo the entire period. On a miss
 // the differing bit and the residues give independent bounds.
@@ -252,14 +307,13 @@ let masked_equality : u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> guard_run :=
             let bound := (misses + 1) * spacing - 1;
             let gap   := delta - relative;
             // At most 16 residues against a constant, nine otherwise.
-            let fuel := match dy with
-              | 0 -> 4
-              | _ -> 2;
-            let words := (mask, x, dx, y, dy);
-            let run   := residue_run words (mask / scale) relative gap fuel;
-            let more  := match run < bound with
-              | true  -> bound
-              | false -> run;
+            let words   := (mask, x, dx, y, dy);
+            let reduced := mask / scale;
+            let run     := match true with
+              | _ when dy = 0          -> residue_run words reduced relative gap 4
+              | _ when reduced % 8 = 0 -> cycle_run words relative
+              | _                      -> residue_run words reduced relative gap 2;
+            let more := longer_run bound run;
             steady_guard (false, shorter_run span more)
           )
       )

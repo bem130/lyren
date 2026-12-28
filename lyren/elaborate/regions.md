@@ -279,6 +279,21 @@ as the low two bits of the product. From 511 it first holds at
 With a multiplier of [385](../../tests/compiler/placement/values/call_sparse_offset_even.lyr)
 it first holds at 383 instead.
 
+For two moving words, if the mask still omits the lowest three bits
+after removing the common power of two, the nine ways to fill two
+holes cover all residues modulo four. Depending on the relative step,
+there are only one, two or four distinct sequences of visits.
+Check each once. Use the remaining offsets to try a [short cycle](../.x/tests/ownership/allocation/sparse_cycles.lyr)
+that makes both steps small modulo the mask period. Check each
+offset of that cycle too. Either calculation can rule out a visit.
+
+For example, `((341 * n) & 768) = (n & 768)` first holds at
+[512](../../tests/soundness/ownership/arenas_turn_offset_limit.lyr)
+when counting down from 767. Every three visits the left word
+advances by 1 and the right retreats by 3 modulo 1024. Taking the
+earliest possible match across all three offsets preserves the
+[order of exits](../../tests/compiler/placement/values/call_sparse_cycle_tie.lyr).
+
 Two functions can [call each other](../.x/tests/ownership/allocation/mutual.lyr).
 The first sees only exits an even number of steps away, the second
 only those an odd number away. Each step can exchange the providers or
@@ -304,7 +319,7 @@ It also does so if there is
 [no exit before wrapping](../../tests/soundness/ownership/arenas_turn_unequal_skip.lyr).
 The search examines at most 64 intervals per function, even if
 [a square wraps many times](../../tests/soundness/ownership/arenas_turn_square_limit.lyr)
-or the [candidates for a sparse mask](../../tests/soundness/ownership/arenas_turn_offset_limit.lyr)
+or the [candidates for a sparse mask](../../tests/soundness/ownership/arenas_turn_cycle_limit.lyr)
 come too often.
 If [either search runs out](../../tests/soundness/ownership/arenas_turn_limit.lyr),
 an earlier exit there could still change which box escapes.

@@ -272,6 +272,11 @@ Each function gives a box of the arena `r` and one of `s`. One box leaves
 | call_sparse_alternating | The two high bits alternate until they agree at 384. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_sparse_both | The two masked words first meet at 43 after 101 exchanges. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_sparse_carry | The triple reaches 513 at 171 before the exit at 170. | `r+1 s+2 s-2 r-1`, then `value 1` |
+| call_sparse_cycle | The high bits first agree at 512 after 255 exchanges. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_sparse_cycle_even | From 766 the first match takes 254 exchanges. | `r+1 s+2 s-2 r-1`, then `value 1` |
+| call_sparse_cycle_five | Over five visits the changes are +3 and -5 modulo 2048. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_sparse_cycle_inner | The first box at 512 still needs `s`. | rejected region at the arena `s` |
+| call_sparse_cycle_tie | The earlier arm at 512 reverses the providers. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_sparse_even | The first match is at 383 after 128 exchanges. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_sparse_even_inner | The second box at 383 still needs `s`. | rejected region at the arena `s` |
 | call_sparse_four | Only one visit in four can match. The first hit is at 767. | `s+1 r+2 s-1 r-2`, then `value 2` |
