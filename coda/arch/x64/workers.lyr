@@ -51,11 +51,20 @@ let rsi := encoder.rsi
 let rdi := encoder.rdi
 
 // Three registers that a call keeps. The second one has the distance of a block.
-let rbx          := 3
+let rbx := 3
 
-let rbp          := 5
+let rbp := 5
 
-let r12          := 12
+let r12 := 12
+
+// Three that a call of the system keeps, for the copy of the memory: the page that comes
+// next, the place behind the last page, and the place with what the system says about the
+// next one.
+let page         := 8
+
+let behind       := 9
+
+let entry        := 10
 
 let most_workers := 16
 
@@ -329,32 +338,92 @@ let copy : bytes -> u32 -> u32 :=
       |> encoder.literal b rcx (layout.numbers + 4096) 0
       |> encoder.operation b words.sub 1 rcx rsi
       |> encoder.repeat_move b
-      |> encoder.sum_number b 1 rdx r12 4095
-      |> encoder.shift_number b encoder.right 1 rdx 12
+      |> encoder.sum_number b 1 behind r12 4095
+      |> encoder.shift_number b encoder.right 1 behind 12
       |> ahead b encoder.equal;
-    encoder.literal b rsi layout.memory 0 none
+    encoder.shift_number b encoder.left 1 behind 12 none
+      |> encoder.operation_number b words.add 1 behind layout.memory
+      |> encoder.load b 1 rax (encoder.at (behind, 4294967288))
+      |> open_entries b
       |> pages b
+      |> encoder.move b 0 rdi r12
+      |> ask b 3
       |> land b none
   )
 
-// So many pages as rdx says, from the address in rsi on:
+// open("/proc/self/pagemap", O_CLOEXEC), with the name on the stack for the call.
+let open_entries : bytes -> u32 -> u32 :=
+  | b to ->
+    encoder.literal b rax 28769 0 to
+      |> encoder.push b rax
+      |> encoder.literal b rax 1882154604 1835362145
+      |> encoder.push b rax
+      |> encoder.literal b rax 1869770799 1702047587
+      |> encoder.push b rax
+      |> encoder.move b 1 rdi encoder.stack
+      |> encoder.literal b rsi 524288 0
+      |> ask b 2
+      |> encoder.operation_number b words.add 1 encoder.stack 24
+      |> encoder.move b 0 r12 rax
+
+// Copy the pages of the memory before the last one, r9, that are not all zero.
 //
-//   page: pxor xmm0, xmm0 / pxor xmm1, xmm1 / mov ecx, 64
+// Many programs name all of their memory as used, but have touched few pages of it. Reading
+// each page takes long, and for one that nobody has touched the system first has to put
+// zeros there. But the file in r12 has eight bytes for each page, whose upper two bits say
+// that it is there or that it is swapped out. A page with neither is zero, since no part of
+// the memory comes from the file of the program, see start.lyr.
+//
+// The bytes for 512 pages at a time go to the stack for signals of the worker. If the
+// system does not give them, all of these pages count as touched.
+let pages : bytes -> u32 -> u32 :=
+  | b to -> (
+    let more  := encoder.literal b page layout.memory 0 to;
+    let known := encoder.move b 0 rdi r12 more
+      |> encoder.sum_number b 1 rsi rbp layout.own_stack
+      |> encoder.literal b rdx 4096 0
+      |> encoder.move b 1 entry page
+      |> encoder.shift_number b encoder.right 1 entry 9
+      |> ask b 17
+      |> encoder.move b 1 entry rsi
+      |> encoder.compare b 1 rax rdx
+      |> ahead b encoder.equal;
+    // or eax, -1 / rep stosb
+    let next := encoder.move b 1 rdi rsi known
+      |> encoder.move b 0 rcx rdx
+      |> texts.raw b "\x83\xc8\xff\xf3\xaa"
+      |> land b known;
+    let untouched := encoder.test_byte b (encoder.at (entry, 7)) 192 next
+      |> ahead b encoder.equal;
+    let done := copy_page b untouched
+      |> land b untouched
+      |> encoder.operation_number b words.add 1 page 4096
+      |> encoder.compare b 1 page behind
+      |> ahead b encoder.equal;
+    // test r10d, 4095
+    encoder.operation_number b words.add 1 entry 8 done
+      |> texts.raw b "\x41\xf7\xc2\xff\x0f\x00\x00"
+      |> branches.back b (branches.jump_if encoder.different) next
+      |> branches.back b branches.jump more
+      |> land b done
+  )
+
+// The page at r8, unless it is all zero:
+//
+//         mov rsi, r8 / pxor xmm0, xmm0 / pxor xmm1, xmm1 / mov ecx, 64
 //   scan: por xmm0, [rsi] / por xmm1, [rsi + 16] / por xmm0, [rsi + 32]
 //         por xmm1, [rsi + 48] / add rsi, 64 / dec ecx / jnz scan
 //         por xmm0, xmm1 / packsswb xmm0, xmm0 / movq rax, xmm0 / test rax, rax / jz next
-//         sub rsi, 4096 / lea rdi, [rsi + rbp] / mov ch, 2 / rep movsq
-//   next: dec edx / jnz page
-let pages : bytes -> u32 -> u32 :=
+//         mov rsi, r8 / lea rdi, [rsi + rbp] / mov ch, 2 / rep movsq
+//   next:
+let copy_page : bytes -> u32 -> u32 :=
   | b to ->
-    texts.raw b "\x66\x0f\xef\xc0\x66\x0f\xef\xc9\xb9\x40\x00\x00\x00" to
+    texts.raw b "\x4c\x89\xc6\x66\x0f\xef\xc0\x66\x0f\xef\xc9\xb9\x40\x00\x00\x00" to
       |> texts.raw b "\x66\x0f\xeb\x06\x66\x0f\xeb\x4e\x10\x66\x0f\xeb\x46\x20"
       |> texts.raw b "\x66\x0f\xeb\x4e\x30\x48\x83\xc6\x40\xff\xc9\x75\xe5"
       |> texts.raw b "\x66\x0f\xeb\xc1\x66\x0f\x63\xc0\x66\x48\x0f\x7e\xc0"
-      |> texts.raw b "\x48\x85\xc0\x74\x10"
-      |> texts.raw b "\x48\x81\xee\x00\x10\x00\x00\x48\x8d\x3c\x2e"
-      |> texts.raw b "\xb5\x02\xf3\x48\xa5"
-      |> texts.raw b "\xff\xca\x75\xb2"
+      |> texts.raw b "\x48\x85\xc0\x74\x0c"
+      |> texts.raw b "\x4c\x89\xc6\x48\x8d\x3c\x2e\xb5\x02\xf3\x48\xa5"
 
 // What the block says about its worker. It has no arguments, and has read nothing ahead.
 let describe : bytes -> u32 -> u32 :=

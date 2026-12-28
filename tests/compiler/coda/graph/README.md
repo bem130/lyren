@@ -127,6 +127,7 @@ search without a bound spends the steps of `compile`.
 | [system](modules/system.json) | System calls of Linux with each type at the boundary, ranges at the end of the memory, and calls between other actions |
 | [process](modules/process.json) | The [services of the process](../../../../coda/graph/imports.md#services-of-the-process), and a function that calls one in a second process with the same memory |
 | [workers](modules/workers.json) | [Workers](../../../../coda/arch/x64/README.md#workers) with each kind of end, their copy of the memory and the memory that they share, as [programs for Linux](../linux/README.md) |
+| [worker_pages](modules/worker_pages.json) | Workers with a copy of a larger memory, most of which nobody has touched |
 | [callbacks](modules/callbacks.json) | A system call with the reach `"all"`, without a `room` |
 | [system_far](modules/system_far.json), [system_half](modules/system_half.json) | Ranges of system calls in memories that end at 2^32 and at 2^31, with lengths and factors on both sides of 2^31 |
 | [references](modules/references.json) | [References](../../../../coda/graph/references.md) over an edge, as an input and as a result, to a function that takes one, in tail calls that need one frame, and to functions that write, store and trap |

@@ -98,7 +98,11 @@ lanes_of_the_other_vector | wides.pair b packed.low_lanes  false y x d to => wid
 smallest_the_other_way | (packed.float_min + more_for shape) false y x d to => (packed.float_min + more_for shape) false x y d to | packed_lanes | 1 chosen > 100011111333405126370145113372146723321015574267901260123 | 0
 nan_waits_for_nobody | match nans.reads_bits b at k x v with => match false with | packed_lanes | 1 late 2 > 0101 | 0
 fault_of_a_worker_far_away | copies.inward b encoder.rax => encoder.move b 1 encoder.rax encoder.rax | workers | 1 ends 6 > 1 0 0 0 0 0 0  | 0
-last_page_not_copied | rdx r12 4095 => rdx r12 0 | workers | 1 copies 40001 > 0 5 0 0 9  | 0
+last_page_not_copied | encoder.sum_number b 1 behind r12 4095 => encoder.sum_number b 1 behind r12 0 | workers | 1 copies 40001 > 0 5 0 0 9  | 0
+use_behind_the_memory | encoder.load b 1 rax (encoder.at (behind, 4294967288)) => encoder.load b 1 rax (encoder.at (behind, 4294963192)) | workers | 1 copies 65537 > 9 5 0 0 9  | 0
+entries_of_other_pages | encoder.right 1 entry 9 => encoder.right 1 entry 8 | worker_pages | 1 marks 7 4259840 > 0 0 0  | 0
+entries_not_read_again | branches.back b branches.jump more => branches.back b branches.jump next | worker_pages | 1 pages 2097152 2097153 > 0 5 0 0 9  | 0
+swapped_pages_only | (encoder.at (entry, 7)) 192 next => (encoder.at (entry, 7)) 64 next | worker_pages | 1 marks 7 4259840 > 0 0 0  | 0
 one_worker_less | most_workers := 16 => most_workers := 15 | workers | 1 many 1 > 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 -11  | 1
 words_at_half_a_word | encoder.test_byte b (encoder.register rax) 3 to => encoder.test_byte b (encoder.register rax) 1 to | workers | 1 swaps 6 > 0  | 0
 shared_one_byte_more | encoder.compare_number b 1 rsi shared_size => encoder.compare_number b 1 rsi (shared_size + 1) | workers | 1 takes 8388609 0 0 > 0  | 0

@@ -57,8 +57,13 @@ let rules : u32 -> [bytes] :=
     "exec \"$0\" 1>&-",
   ]
 
+// The last one cannot open the file that says which pages of the memory are there.
 let sizes : u32 -> [bytes] :=
-  | _ -> ["\"$0\" reuse", "\"$0\" memory 7830528"]
+  | _ -> [
+    "\"$0\" reuse",
+    "\"$0\" memory 7830528",
+    "ulimit -n 3 && exec \"$0\" memory 7830528",
+  ]
 
 let laws : u32 -> [bytes] :=
   | _ -> [

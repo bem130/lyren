@@ -384,7 +384,11 @@ such a program, see [copies.lyr](copies.lyr), and any other program stays as it 
 The block of a worker has 5 GB of addresses, from below its stack to behind the last address
 that an access can have. The system gives no memory for them, but `ulimit -v` counts them. Only the
 stack and the pages of the module are there, so an access outside of these faults as in the
-first thread, and ends the worker with status 1. The copy leaves out each page that is zero.
+first thread, and ends the worker with status 1.
+
+The copy leaves out each page that is zero. A program often names all of its memory as used
+and has touched little of it, so `/proc/self/pagemap` says which pages are there at all. The
+first thread only reads these. If it cannot open or read that file, it reads all of them.
 
 The first thread waits for all workers before the process ends, however that comes. A worker
 closes its file at its end, whatever ends it. The number 57, `fork`, works in the first
@@ -395,7 +399,7 @@ The shared memory has 8 MiB, which the system gives when a thread uses them. A p
 of it traps, and so does a word that is not at a multiple of four. All that a thread wrote
 before it swapped a word is there for each thread that has read this word.
 
-A program of 15 MiB starts and joins a worker in [about 0.3 ms](../../../.x/bench/workers.md).
+A program of 16 MiB starts and joins a worker in [about 0.1 ms](../../../.x/bench/workers.md).
 
 ## Places of code
 

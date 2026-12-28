@@ -193,13 +193,16 @@ refuse the programs of [unbound.txt](unbound.txt), and every other one that of
 `has_workers` says whether the lowerer starts
 [workers](../../../../coda/arch/x64/README.md#workers) itself, as only the one for x86-64 does.
 It runs the lines of [workers.txt](workers.txt), which have the form of flat.txt and call the
-module [workers](../graph/modules/workers.json):
+module [workers](../graph/modules/workers.json) or
+[worker_pages](../graph/modules/worker_pages.json):
 
 - `ends` starts one worker, joins it and writes its status, the length of its result and five
   bytes of that. `leaves` joins nobody, and the worker writes later than the program ends.
 - `many` starts workers until there is no number for one, twice. `counts` starts one after the
   other. `refuses` asks for what the first thread cannot have, and `forks` for a second process.
 - `copies` says how many bytes of the memory are in use, and both threads change one of them.
+  `pages` does so in a memory of 1,040 pages. The lowerer asks the system about 512 of them
+  at a time. `marks` writes to some, and the worker counts those that it has.
 - `shares`, `swaps`, `words` and `takes` go to the memory that all threads share, also at its end,
   past it and between its words.
 
