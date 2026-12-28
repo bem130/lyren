@@ -4,6 +4,50 @@ Measurements of `optimize` itself, the tool with the
 [passes of Coda](../../coda/graph/README.md#optimize-a-module). What the passes bring for
 programs stands in [optimizer.md](optimizer.md).
 
+## The lowerer in one run · 2026-12-28
+
+`x64_linux` had the same limit as [`optimize`](#all-passes-in-one-request--2026-12-28). A run
+pays for its work in front, 72 million was all that it had, and the largest tools took two or
+three runs. Now the boot gives every lowerer 4,096 pages, and the module goes to it with a
+[wide turn](../../coda/machine/README.md#a-wide-turn). That alone brings a tool of one run
+nothing, so the walks through a module became shorter as well. The program is the same, byte
+for byte, for all 60 modules here and for each of the other seven targets.
+
+x86-64 with 4 processors, tools of `8464e70e0`, both ways in turn, 9 runs each. The modules
+are those that `optimize` made at `1c9a9fa5c`. The time and the instructions are those of all
+runs for one:
+
+| | Runs | Median before | Median after | Instructions |
+| --- | ---: | ---: | ---: | ---: |
+| [owner](../../tests/next/channel/owner.lyr) | 1 | 18.6 ms | 14.7 ms | 128, then 94 million |
+| [crew](../../tests/next/tcp/crew.lyr) | 1 | 16.8 ms | 13.1 ms | 112, then 83 million |
+| `lsp_settle` | 1 | 87.4 ms | 66.1 ms | 662, then 485 million |
+| `next_coda` | 2, then 1 | 136.5 ms | 86.4 ms | 1,062, then 651 million |
+| `next_generate` | 3, then 1 | 239.6 ms | 129.9 ms | 1,839, then 970 million |
+| All 57 tools of the boot and 3 programs, least of 4 | 68, then 60 | 1,910 ms | 1,287 ms | |
+
+| | Before | After |
+| --- | ---: | ---: |
+| `./x boot` without an earlier install, median of 3 | 11.8 s | 11.3 s |
+| Its user time | 22.8 s | 22.3 s |
+| `lyr build` of owner, median of 15 | 160 ms | 146 ms |
+| `lyr build` of crew, median of 15 | 135 ms | 125 ms |
+
+What made the walks shorter:
+
+- **Prices.** They are added up from a table by operation, once for each part of the work.
+  Before, each part asked for the form of every instruction again.
+- **Values across a call.** `wishes.cross` goes through a block once, behind its first call.
+- **Debts and room on x86-64.** A group of functions that end in each other is looked at once,
+  and a function whose ways all take the same room needs no full plan.
+
+What went wrong on the way: with fewer walks two of the wrong lowerers in the
+[lists of mistakes](../../tests/compiler/coda/linux/README.md#mistakes) had nothing left to
+replace, and two more did nothing wrong any more. Each has a mistake again that its test
+notices. One of them needed a
+[module of its own](../../tests/compiler/coda/graph/modules/tilted.json), whose two ways take
+100 and 300 bytes.
+
 ## All passes in one request · 2026-12-28
 
 A request has a price, and 72 million was the most. The price is that of the worst module,

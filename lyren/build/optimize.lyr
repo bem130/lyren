@@ -21,8 +21,26 @@ let coda_output : bytes -> u32 -> u32 -> u32 :=
 let written_through : bytes -> u32 -> bytes -> u32 -> u32 :=
   | writer target request image -> (
     let module := lifted target image request;
-    through_coda target writer module |> all_written writer target module
+    match starts (literal writer) "compile_wasi" with
+      | true  -> through_coda target writer module
+      | false ->
+        written_widely writer target module |> all_written writer target module
   )
+
+// A lowerer spends 72,000,000 on the functions of a module in one run and then has to be
+// asked again, see coda/machine/README.md#several-runs. As `optimize` below it can take 16
+// times that, and the usual number if it ends without a word.
+let written_widely : bytes -> u32 -> u32 -> u32 :=
+  | writer target module -> match module with
+    | 0 -> 0
+    | _ -> match end_of (run_image (tool writer) (append module (wide_turn 0))) with
+      | finished answer -> answer
+      | stopped why     -> match length why with
+        | 0 -> through_coda target writer module
+        | _ -> no_answer target writer why
+
+let wide_turn : u32 -> u32 :=
+  | _ -> literal "[1152000000]"
 
 // The module that lift writes for a request in front of an image, after the passes.
 let lifted : u32 -> u32 -> bytes -> u32 :=
@@ -53,7 +71,7 @@ let command_world : u32 -> u32 :=
 let unhurried_output : bytes -> u32 -> u32 :=
   | writer image -> written_through writer 0 "P4096\n" image
 
-// A module can also be too much for one run of the writer. Then the answer is a list of
+// A module can also be too much for a wide turn. Then the answer is a list of
 // numbers and what the next run needs, which gets it behind the module.
 let all_written : bytes -> u32 -> u32 -> u32 -> u32 :=
   | writer target module answer -> match answer with

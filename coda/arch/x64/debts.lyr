@@ -32,8 +32,6 @@ let env.package.graph.imports
 
 let env.package.graph.flow
 
-let env.package.graph.check
-
 let env.package.arch.bank
 
 let env.package.machine.tables
@@ -107,58 +105,57 @@ let {pub} left_by : bytes -> u32 -> u32 :=
 // form groups. `main` leaves nothing, and neither does an import, which nothing ends
 // with. So its number stays 0. A caller through a reference does not know which function it
 // calls, so one with a reference to it leaves nothing either.
-let {pub} choose : bytes -> u32 -> u32 :=
+//
+// So `begin_groups` comes first. Then `guess_for` gets each function with its blocks in
+// their order, and `end_groups` comes last.
+let {pub} begin_groups : bytes -> u32 -> u32 :=
   | b main -> (
     let first := imports.stop b;
-    let _     := each b alone first;
+    let _     := each_name b alone 0;
     let _     := names.set_mark b main 0;
-    let _     := match signatures.has_any b with
-      | true  -> each b named first
-      | false -> 0;
-    let _ := each b joined  first;
-    let _ := each b guessed first;
-    each b agreed first
+    each b (signatures.has_any b) first
   )
 
-let step := (
+let {pub} guess_for : bytes -> u32 -> u32 -> u32 :=
+  | b at reached -> guess b (cells.load b at |> group b) reached
+
+let {pub} end_groups : bytes -> u32 :=
+  | b -> each_name b agreed 0
+
+// What a function starts with, and what it leaves in the end. An import has neither.
+let turn := (
   | alone
-  | named
-  | joined
-  | guessed
   | agreed
 )
 
-let each : bytes -> step -> u32 -> u32 :=
-  | b what at -> match at with
+let each_name : bytes -> turn -> u32 -> u32 :=
+  | b what f -> match f with
+    | _ when f = names.count b -> 0
+    | _ -> (
+      let _ := match names.code b f |> code.is_import b with
+        | true  -> 0
+        | false -> match what with
+          | alone  -> (
+            let _ := names.set_values b f f;
+            names.set_mark b f unknown
+          )
+          | agreed -> group b f |> names.mark b |> known |> names.set_mark b f;
+      each_name b what (f + 1)
+    )
+
+// Put each function into the group of those that it ends with. In a module with references
+// also look for the functions that these name.
+let each : bytes -> bool -> u32 -> u32 :=
+  | b has_references at -> match at with
     | _ when at = cells.load4 b places.code_end -> 0
     | _ -> (
-      let f    := cells.load b at;
-      let next := match what with
-        | alone   -> (
-          let _ := names.set_values b f f;
-          let _ := names.set_mark   b f unknown;
-          flow.survey b at
-        )
-        | named   -> (
-          let end := flow.survey b at;
-          let _   := code.blocks b at |> cells.load b |> all_named b 0;
-          end
-        )
-        | joined  -> (
-          let end := flow.survey b at;
-          let _   := code.blocks b at |> cells.load b |> join b f 0;
-          end
-        )
-        | guessed -> (
-          let end := check.function b at;
-          let _   := flow.order b 0 |> guess b (group b f);
-          end
-        )
-        | agreed  -> (
-          let _ := group b f |> names.mark b |> known |> names.set_mark b f;
-          flow.survey b at
-        );
-      each b what next
+      let next  := flow.survey b at;
+      let count := code.blocks b at |> cells.load b;
+      let _     := match has_references with
+        | true  -> all_named b 0 count
+        | false -> 0;
+      let _ := join b (cells.load b at) 0 count;
+      each b has_references next
     )
 
 let all_named : bytes -> u32 -> u32 -> u32 :=
@@ -174,10 +171,16 @@ let named_from : bytes -> u32 -> u32 -> u32 :=
     | _ when at = last -> 0
     | _ -> (
       let _ := match code.operation b at = words.making with
-        | true  -> names.set_mark b (cells.load b (at + 2)) 0
+        | true  -> cells.load b (at + 2) |> bare b
         | false -> 0;
       code.after b at |> named_from b last
     )
+
+// Nobody ends with an import, so that one has no group.
+let bare : bytes -> u32 -> u32 :=
+  | b g -> match names.code b g |> code.is_import b with
+    | true  -> 0
+    | false -> names.set_mark b (group b g) 0
 
 let known : u32 -> u32 :=
   | n -> match n with
@@ -300,7 +303,9 @@ let edges : bytes -> u32 -> u32 -> u32 -> u32 :=
 let through : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b at last n -> match at with
     | _ when at = last -> n
-    | _                -> behind b at n |> through b (code.after b at) last
+    | _ when code.operation b at |> words.is_plain ->
+      through b (code.after_fixed b at) last n
+    | _ -> behind b at n |> through b (code.after b at) last
 
 let behind : bytes -> u32 -> u32 -> u32 :=
   | b at n -> match code.form b at with

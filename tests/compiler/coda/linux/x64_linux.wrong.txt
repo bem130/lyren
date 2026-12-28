@@ -9,7 +9,7 @@ keeper_too_narrow | spot = bank.keeper -> 1 => spot = bank.keeper -> 0 | longer 
 operand_too_narrow | encoder.load b (load_width b v) d (place b v) to => encoder.load b 0 d (place b v) to | longer | 1 checks_adds -3 -1 -8 0 | 1
 room_lost_too_early | match known < p with => match p < known with | frames | 1 either 0 | 1
 room_asked_once | cells.load4 b there < e with => cells.load4 b there + 1 < 2 with | frames | 1 too_much | 0
-room_mark_taken | let most    := 65534 => let most    := 65535 | unlike | 1 same 1 4565 | 1
+room_ways_taken_for_even | cells.load b to = e -> each_even => cells.load b to < unknown -> each_even | tilted | 1 same 0 69800 | 1
 room_not_lost | change b had e to => change b e e to | frames | 1 crowded 1 | 0
 debt_of_check_lost | jumps.to_known b branches.jump tables.owing => jumps.to_known b branches.jump tables.trap | owing | 1 short_check | 1
 debt_of_later_check_lost | leave_owing b (now b) over => leave_owing b 0 over | debts | 1 short_many 69 | 1
@@ -84,7 +84,7 @@ argument_target_unchecked | foreign.process it -> must_fit b at 0 count to => fo
 reference_overwritten | match is_passed b at v with => match false with | indirect | 1 turned 65 66 67 | 2 started: Out of stack
 reference_given_back | match bank.last_free < tables.spot b v with => match false with | indirect | 1 kept 16 | 2 started: Out of stack
 reference_not_paid | let ready := debts.settle b 0 to => let ready := to | indirect | 1 even_call | 1
-debt_behind_a_reference | names.set_mark b (cells.load b (at + 2)) 0 => 0 | indirect | 1 short_return | 1
+debt_behind_a_reference | names.set_mark b (group b g) 0 => 0 | indirect | 1 short_return | 1
 debt_of_a_tail_ref | names.set_mark b (group b f) 0 => 0 | indirect | 1 even_lent 1 | 1 started: Out of fuel after 5 billion steps
 reference_without_a_bound | names.count b + signatures.number b => names.count b | indirect | 1 most 300000 | 2 started: Out of stack
 uneven_allowed | (extent - 1) to => 0 to | atomic_each | 1 letters 2 > AB@C1D | 0

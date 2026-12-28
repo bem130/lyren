@@ -33,8 +33,9 @@ A `P`, a number of pages and a line feed in front of the image ask for a module 
 Only the field changes. The allocator still ends where the image has it, so with fewer
 pages a program can trap on memory that it was given. The changed runs of `lyr`
 [ask for 4,096](../../lyren/build/optimize.lyr) this way, and so does the boot for
-[`optimize`](../graph/groups.md#a-wide-request), since the budget of a module grows with
-its memory:
+[`optimize`](../graph/groups.md#a-wide-request) and the
+[lowerers](../machine/README.md#a-wide-turn), since the budget of a module grows with its
+memory:
 
 ```sh
 { echo P4096; cat .work/dev/coda+graph/verify.b0; } | "$P+lift/lift" > verify.cw

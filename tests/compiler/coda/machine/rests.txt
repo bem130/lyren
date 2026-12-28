@@ -1,6 +1,8 @@
 as_it_is | 1,0,P,C,T,M | all | the program
 another_turn | 72000000,0,P,C,T,M | all | the program
 no_turn | 0,0,P,C,T,M | all | the program
+a_wide_turn | 1152000000,0,P,C,T,M | all | the program
+more_than_a_run | 2147483647,0,P,C,T,M | all | the program
 nothing_behind | 1 | none | the program
 nothing_and_no_size | 1,0 | none | the program
 no_bracket | 1,0,P,C,T,M | open | P1@2562

@@ -39,7 +39,8 @@ others follow [by import](../../lyren/build/packages.md#modules).
 
 A program that is too much work for one run takes
 [several](../machine/README.md#several-runs): an answer that starts with `[` goes behind the
-module in the next run. The build tool, the boot and `lyr build --next` do so.
+module in the next run. The build tool, the boot and `lyr build --next` do so. They ask for
+a [wide turn](../machine/README.md#a-wide-turn), so nearly every module takes one run.
 
 The one for whole programs asks for 15 MiB and the others for 7, since the instructions
 of a native tool [grow with its memory](../../lyren/.x/spec/s0/README.md). The files

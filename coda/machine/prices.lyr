@@ -15,11 +15,12 @@ let env.package.graph.code
 
 let env.package.graph.imports
 
-// To make the graph of a module of Wire v2, to read a module and check it, to choose what
-// holds for all of its functions, and to lower them.
+// To make the graph of a module of Wire v2, to read a module and check it, both of these,
+// to choose what holds for all of its functions, and to lower them.
 let {pub} work := (
   | unpacking
   | reading
+  | taking
   | choosing
   | lowering
 )
@@ -63,6 +64,7 @@ let price : work -> thing -> u32 :=
       | passed    -> 8
       | block     -> 194
       | edge      -> 26
+    | taking    -> price unpacking one + price reading one
     | choosing  -> match one with
       | literal   -> 38
       | computing -> 44
@@ -89,13 +91,13 @@ let price : work -> thing -> u32 :=
 // A step of needs.lyr.
 let {pub} step := 33
 
-// To read so many bytes of a module. A text pays for its bytes alone. A module of Wire v2
-// is several times shorter for the same graph, and some of the graph has no byte there,
-// such as the results of a call. So it also pays for what the graph has.
+// To read so many bytes of a module and to check it. A text pays for its bytes alone. A
+// module of Wire v2 is several times shorter for the same graph, and some of the graph has
+// no byte there, such as the results of a call. So it also pays for what the graph has.
 let {pub} input : bytes -> u32 -> u32 :=
   | b length -> match get (b, places.is_second) with
-    | 0 -> length / 4 * 13 + 13
-    | _ -> length * 8 + 8000 + module b unpacking
+    | 0 -> length / 4 * 13 + 13 + module b reading
+    | _ -> length * 8 + 8000 + module b taking
 
 // To look at the start data for the number of the module and to write it. A segment of one
 // byte takes the most for each byte that it keeps.
@@ -106,8 +108,22 @@ let {pub} data : bytes -> u32 :=
 let {pub} state : u32 -> u32 :=
   | length -> length / 2 * 3 + 3
 
+// What the module costs for each work, or 0 before someone asks.
+let sums := places.prices + 1040
+
+// Several parts of a lowerer can ask this about the same work, so the sum stays.
 let {pub} module : bytes -> work -> u32 :=
-  | b to -> imports.work b * import_price to |> functions b to (imports.stop b)
+  | b to -> (
+    let place := sums + 4 * number to;
+    match cells.load4 b place with
+      | 0 -> (
+        let _   := look_up b to;
+        let sum := imports.work b * import_price to |> functions b (imports.stop b);
+        let _   := cells.store4 b place sum;
+        sum
+      )
+      | _ -> cells.load4 b place
+  )
 
 // To write the code that calls the imports, see system/linux/bridges.lyr.
 let {pub} bridges : bytes -> u32 :=
@@ -118,65 +134,128 @@ let import_price : work -> u32 :=
   | to -> match to with
     | unpacking -> 17
     | reading   -> 4
+    | taking    -> import_price unpacking + import_price reading
     | choosing  -> 2
     | lowering  -> 12
 
-let functions : bytes -> work -> u32 -> u32 -> u32 :=
-  | b to at sum -> match at with
+let functions : bytes -> u32 -> u32 -> u32 :=
+  | b at sum -> match at with
     | _ when at = cells.load4 b places.code_end -> sum
     | _ -> (
-      let (next, more) := function b to at;
-      functions b to next (sum + more)
+      let (next, more) := one b at;
+      functions b next (sum + more)
     )
 
 // The place behind a function, and what the work for it costs.
 let {pub} function : bytes -> work -> u32 -> (u32, u32) :=
   | b to at -> (
-    let list := code.blocks b at;
-    blocks b to (list + 2) (cells.load b list) 0
+    let _ := look_up b to;
+    one b at
   )
 
-let blocks : bytes -> work -> u32 -> u32 -> u32 -> (u32, u32) :=
-  | b to at left sum -> match left with
-    | 0 -> (at, sum)
-    | _ -> (
-      let inputs := cells.load b at * price to passed;
-      let (last, more) := sum + price to block + inputs
-        |> body b to (code.after_list b at);
-      let next := code.after_ending b last;
-      let (_, edges) := code.first_edge b last;
-      let ending := (next - last) / 2 * price to passed + edges * price to edge;
-      more + ending |> blocks b to next (left - 1)
+// Most instructions cost what their operation says. So a table has the price for each of
+// the 256, with four bytes, and behind them those of what an operation has beside it.
+let of_passed := places.prices + 1024
+
+let of_block  := places.prices + 1028
+
+let of_edge   := places.prices + 1032
+
+// The work that the table is for, or 0 before the first one.
+let filled_for := places.prices + 1036
+
+let look_up : bytes -> work -> u32 :=
+  | b to -> match cells.load4 b filled_for = number to with
+    | true  -> 0
+    | false -> (
+      let _ := number to |> cells.store4 b filled_for;
+      let _ := price to passed |> cells.store4 b of_passed;
+      let _ := price to block  |> cells.store4 b of_block;
+      let _ := price to edge   |> cells.store4 b of_edge;
+      fill b to 0
     )
 
-let body : bytes -> work -> u32 -> u32 -> (u32, u32) :=
-  | b to at sum -> (
-    let next := code.after b at;
-    match code.form b at with
-      | words.literal    -> sum + price to literal   |> body b to next
-      | words.pair       -> sum + price to computing |> body b to next
-      | words.single     -> sum + price to computing |> body b to next
-      | words.acting     -> sum + price to acting    |> body b to next
-      | words.charging   -> sum + price to charging  |> body b to next
-      | words.calling    -> sum + call b to at next |> body b to next
-      | words.on_vectors -> sum + price to acting |> body b to next
-      | words.on_floats   -> (
-        let one := match code.operation b at |> words.can_miss with
-          | true  -> fitting
-          | false -> floating;
-        sum + price to one |> body b to next
-      )
-      | words.referring   -> sum + price to computing |> body b to next
-      | words.testing     -> sum + price to computing |> body b to next
-      | words.calling_ref -> sum + call b to at next |> body b to next
-      | words.atomic   -> sum + price to acting |> body b to next
-      | words.spawning -> sum + call b to at next |> body b to next
-      | words.joining  -> sum + call b to at next |> body b to next
-      | words.formless -> (at, sum)
+let number : work -> u32 :=
+  | to -> match to with
+    | unpacking -> 1
+    | reading   -> 2
+    | taking    -> 3
+    | choosing  -> 4
+    | lowering  -> 5
+
+let fill : bytes -> work -> u32 -> u32 :=
+  | b to op -> match op with
+    | 256 -> 0
+    | _   -> (
+      let _ := alone to op |> cells.store4 b (places.prices + 4 * op);
+      fill b to (op + 1)
+    )
+
+// What an operation costs without its list. A `join` always has the same two cells.
+let alone : work -> u32 -> u32 :=
+  | to op -> match words.form_of op with
+    | words.joining -> price to calling + 2 * price to passed
+    | _             -> thing_of op |> price to
+
+let thing_of : u32 -> thing :=
+  | op -> match words.form_of op with
+    | words.literal    -> literal
+    | words.pair       -> computing
+    | words.single     -> computing
+    | words.acting     -> acting
+    | words.charging   -> charging
+    | words.calling    -> calling
+    | words.on_vectors -> acting
+    | words.on_floats   -> match words.can_miss op with
+      | true  -> fitting
+      | false -> floating
+    | words.referring   -> computing
+    | words.testing     -> computing
+    | words.calling_ref -> calling
+    | words.atomic   -> acting
+    | words.spawning -> calling
+    | words.joining  -> calling
+    | words.formless -> passed
+
+let one : bytes -> u32 -> (u32, u32) :=
+  | b at -> (
+    let list := code.blocks b at;
+    blocks b (list + 2) (cells.load b list) 0
   )
 
-let call : bytes -> work -> u32 -> u32 -> u32 :=
-  | b to at next -> (
-    let values := (next - at) / 2 + code.defined b at;
-    price to calling + values * price to passed
+let blocks : bytes -> u32 -> u32 -> u32 -> (u32, u32) :=
+  | b at left sum -> match left with
+    | 0 -> (at, sum)
+    | _ -> (
+      let (last, inside) := body b (code.after_list b at) sum;
+      let next := code.after_ending b last;
+      let (_, edges) := code.first_edge b last;
+      let values := (next - last) / 2 + cells.load b at;
+      let around := values * cells.load4 b of_passed + edges * cells.load4 b of_edge;
+      inside + around + cells.load4 b of_block |> blocks b next (left - 1)
+    )
+
+// The place of the ending, and the sum with all that stands in front of it.
+let body : bytes -> u32 -> u32 -> (u32, u32) :=
+  | b at sum -> (
+    let cell   := cells.load b at;
+    let own    := cells.load4 b (places.prices + 4 * (cell % 256));
+    let length := code.length_of b cell;
+    match length with
+      | 6 -> body b (at + 6) (sum + own)
+      | 0 -> (
+        let next := code.after b at;
+        match next with
+          | _ when next = at -> (at, sum)
+          | _                -> sum + own + listed b at next |> body b next
+      )
+      | _ -> body b (at + length) (sum + own)
   )
+
+// The cells of an instruction and its results count as values that are passed. A `ref`
+// passes none.
+let listed : bytes -> u32 -> u32 -> u32 :=
+  | b at next -> match code.form b at with
+    | words.referring -> 0
+    | _ ->
+      ((next - at) / 2 + code.defined b at) * cells.load4 b of_passed

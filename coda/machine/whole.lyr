@@ -39,7 +39,7 @@ let {pub} outcome := (
 let {pub} program : bytes -> outcome :=
   | b -> (
     let f := main.of b;
-    let _ := sizes.measure b places.code (cells.load4 b places.code_end) 0;
+    let _ := sizes.measure b;
     let (from, so_far) := rest.take b;
     let (at, to)       := match from with
       | 0 -> ways_out b f |> turns.from b allowance.some (imports.stop b)

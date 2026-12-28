@@ -27,7 +27,7 @@ let {pub} module : bytes -> u32 :=
     let _    := jumps.begin b;
     let _    := debts.disable b;
     let _    := modes.choose b;
-    let _    := sizes.measure b places.code (cells.load4 b places.code_end) 0;
+    let _    := sizes.measure b;
     let stop := entry.gates b places.other_code |> turns.all b |> entry.exits b;
     entries b 0 (cells.load b places.export_count) stop
   )

@@ -212,6 +212,30 @@ The first run can have `[TURN]` behind its module. A run always lowers one funct
 `[1]` asks for one function in each run. Without a request a run goes as far as it can. The
 first run can also have `[TURN,STACK]`, and the rests keep both numbers.
 
+### A wide turn
+
+A run has 72,000,000 for everything, since that is what a program with 15 MiB of memory can
+do. With more memory it can do more, but it does not know how much. So a `TURN` above that
+number also raises what the run has, up to 16 times as much:
+
+```text
+[1152000000]
+```
+
+The largest tools of this repository took three runs, and each of them read, checked and
+looked through the whole module again. With a wide turn one run is enough for every tool.
+
+A lowerer has to be able to spend that. The boot lifts it as a module of
+[4,096 pages](../lift/README.md), as it does with
+[`optimize`](../graph/groups.md#a-wide-request), and so it has 1,280 billion units.
+
+| Who | Asks for a wide turn | Budget of the lowerer |
+| --- | --- | --- |
+| `./x boot`, for its own filters | Yes, but not for the first programs of Coda | 1,280 billion |
+| `lyr build` | Yes | The same tool |
+| `lyr build` after a [boot without Coda](../arch/x64/README.md#the-tools-of-a-boot) | Yes. Once the lowerer ends with `Out of fuel`, it runs again without the request | 75 billion |
+| [named.lyr](../../.x/profile/named.lyr) and the tests, which make their own lowerers | No | 75 billion |
+
 A rest for another module, or one with a wrong length or place, is an `unsupported rest`.
 The bytes are taken as they are. Whoever changes them can change the program, so keep a rest
 as you would keep the program.
@@ -220,6 +244,10 @@ A tool with a single run, such as the one for the spots, answers `unsupported si
 So does every lowerer if one function alone costs more than a run has.
 
 ### Prices
+
+What a module costs for each part of the work is added up once, with a table of what each
+operation costs. The walks of the lowerers became shorter after the measurement below, and
+the prices stayed, so there is more room above the work than it says.
 
 A price is what one instruction, one block, one edge or one value on its way costs at most.
 The prices come from a measurement in December 2026. Lowerers that print what they have
@@ -265,7 +293,8 @@ loongarch64, ppc64le and riscv64, though its JSON became a program. So the [test
 tools](../../lyren/build/tests/coda_tools.lyr) gives every tool to each lowerer for Linux in
 both formats.
 
-A run has 75,000 million units and pays with 72,000 million. If a change makes a lowerer
+A run has 75,000 million units and pays with 72,000 million, or 16 times that with a [wide
+turn](#a-wide-turn). If a change makes a lowerer
 slower than its prices, it can end with `Out of fuel` again. The row `tests_many` of the
 [programs for Linux](../../tests/compiler/coda/linux/programs.txt) is close to that: a run
 of it spends up to 89 % of the units on x86-64.

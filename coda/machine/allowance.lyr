@@ -21,14 +21,21 @@ let env.package.machine.prices
 // Pay for the module that was read. Without a request a turn is all that a run has.
 let {pub} begin : bytes -> u32 -> u32 :=
   | b most -> (
-    let _ := cells.store4 b tables.left most;
+    let _ := cells.load4 b tables.asked |> within most |> cells.store4 b tables.left;
     let _ := match cells.load4 b tables.asked with
       | 0 -> cells.store4 b tables.asked most
       | _ -> 0;
     let _ := cells.load4 b tables.asked |> cells.store4 b tables.turn;
-    let _ := cells.load4 b places.position |> prices.input b |> pay b;
-    prices.module b prices.reading |> pay b
+    cells.load4 b places.position |> prices.input b |> pay b
   )
+
+// A program with more memory than 15 MiB can do more, but it cannot tell. So a turn above
+// the usual number raises that, too, up to 16 times as much.
+let within : u32 -> u32 -> u32 :=
+  | most asked -> match asked with
+    | _ when asked < most      -> most
+    | _ when 16 * most < asked -> 16 * most
+    | _                        -> asked
 
 // Pay for work that has to be done now.
 let {pub} pay : bytes -> u32 -> u32 :=

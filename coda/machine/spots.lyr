@@ -198,12 +198,12 @@ let choose_all : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b v stop i at -> match v with
     | _ when v = stop -> 0
     | _ -> (
-      let _ := match pairs.first b v with
-        | _ when pairs.first b v = v -> (
-          let kind := marks.kind b v;
-          choose b v (pairs.mate b v) i at kind
-        )
-        | _                          -> 0;
+      let _ := match pairs.are_there b with
+        | false -> marks.kind b v |> choose b v v i at
+        | true  -> match pairs.first b v with
+          | _ when pairs.first b v = v ->
+            marks.kind b v |> choose b v (pairs.mate b v) i at
+          | _                          -> 0;
       choose_all b (v + 1) stop i at
     )
 

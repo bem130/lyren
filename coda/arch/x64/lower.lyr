@@ -18,6 +18,8 @@ let env.package.graph.names
 
 let env.package.graph.code
 
+let env.package.graph.imports
+
 let env.package.graph.flow
 
 let env.package.graph.marks
@@ -103,9 +105,26 @@ let {pub} begin : bytes -> u32 -> u32 :=
     let _ := prices.module b prices.choosing |> allowance.pay b;
     let _ := copies.begin b;
     let _ := debts.begin b;
-    let _ := debts.choose b main;
-    rooms.choose b
+    let _ := debts.begin_groups b main;
+    let _ := look_through b true (imports.stop b) |> rooms.choose b;
+    debts.end_groups b
   )
+
+// Both choices follow the ways through each function, but need no type of a value. So this
+// finds only the blocks and their order in place of a whole check. Return whether every
+// function gives back the room that it takes.
+let look_through : bytes -> bool -> u32 -> bool :=
+  | b so_far at -> match at with
+    | _ when at = cells.load4 b places.code_end -> so_far
+    | _ -> (
+      let next    := flow.survey b at;
+      let reached := code.blocks b at |> cells.load b |> flow.analyse b;
+      let _       := debts.guess_for b at reached;
+      let more    := match so_far with
+        | true  -> rooms.gives_back b reached
+        | false -> false;
+      look_through b more next
+    )
 
 // The way out that only the functions of this processor need. A trap where the code
 // has not paid r11 units yet comes here. If they are not there, the run had ended

@@ -130,6 +130,11 @@ let {pub} is_whole : bytes -> u32 -> u32 -> bool :=
 
 // Whether v only shares its spot with another value, which stands in front of it there.
 let {pub} is_behind : bytes -> u32 -> bool :=
+  | b v -> match are_there b with
+    | false -> false
+    | true  -> shares b v
+
+let shares : bytes -> u32 -> bool :=
   | b v -> match part_of b v with
     | alone   -> false
     | filling -> false

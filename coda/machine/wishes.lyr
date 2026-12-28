@@ -350,25 +350,89 @@ let given : bytes -> u32 -> u32 -> u32 -> u32 :=
       given b (at + 2) stop (input + 1)
     )
 
-// A value lives across a call if one stands between its definition and its
-// last use in some block.
+// A value lives across a call if one stands between its definition and its last use in some
+// block. So each value that is read behind a call does, unless the last call or what stands
+// behind that defines it. These have the numbers from `bound` on up to the next one, v.
 let cross : bytes -> u32 -> u32 -> u32 :=
   | b reached k -> match k with
     | _ when k = reached -> 0
     | _ -> (
       let n    := flow.nth b reached k;
-      let _    := lasts.block b n;
       let list := flow.start b n;
-      let v    := flow.first_value b n;
-      let next := v + cells.load b list;
-      let at   := code.after_list b list;
-      let stop := flow.ending b n;
-      let call := find_call b at stop 1;
-      let _    := needs.head b n |> cross_list b call;
-      let _    := cross_range b call v next;
-      let _    := cross_body b at stop next 1 call;
+      let v    := flow.first_value b n + cells.load b list;
+      let _    := code.after_list b list |> before_call b (flow.ending b n) v;
       cross b reached (k + 1)
     )
+
+// Nothing in front of the first call matters.
+let before_call : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b stop v at -> match at with
+    | _ when at = stop -> 0
+    | _ -> (
+      let (next, more) := code.step b at v;
+      match code.operation b at |> words.leaves with
+        | true  -> behind_call b next stop more v
+        | false -> before_call b stop more next
+    )
+
+let behind_call : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b at stop v bound -> match at with
+    | _ when at = stop -> (
+      let (from, end) := operands.at_end b at;
+      let _ := cross_all b from end v bound;
+      let _ := cross_called b at v bound;
+      let (way, left) := code.first_edge b at;
+      cross_edges b way left v bound
+    )
+    | _ -> (
+      let (from, end) := operands.of b at;
+      let _    := cross_all b from end v bound;
+      let _    := cross_called b at v bound;
+      let more := v + code.defined b at;
+      match code.operation b at |> words.leaves with
+        | true  -> behind_call b end stop more v
+        | false -> behind_call b end stop more bound
+    )
+
+let cross_called : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b at v bound -> match operands.called b at with
+    | 0   -> 0
+    | one -> cells.load b one |> cross_one b v bound
+
+// What a later block needs outlives the ending.
+let cross_edges : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b way left v bound -> match left with
+    | 0 -> 0
+    | _ -> (
+      let (following, rest) := code.next_edge b way left;
+      let _ := cross_all b (way + 4) (code.after_edge b way) v bound;
+      let _ := cells.load b way |> needs.head b |> cross_list b v bound;
+      cross_edges b following rest v bound
+    )
+
+let cross_list : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b v bound entry -> match entry with
+    | 0 -> 0
+    | _ -> (
+      let _ := needs.value b entry |> cross_one b v bound;
+      needs.next b entry |> cross_list b v bound
+    )
+
+let cross_all : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b at stop v bound -> match at with
+    | _ when at = stop -> 0
+    | _ -> (
+      let _ := cells.load b at |> cross_one b v bound;
+      cross_all b (at + 2) stop v bound
+    )
+
+// A value that needs no spot does not need one here either.
+let cross_one : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b v bound x -> match x - bound < v - bound with
+    | true  -> 0
+    | false -> match get (b, tables.traits + x) with
+      | 1 -> put (b, tables.traits + x, 2)
+      | _ -> 0
 
 // The number of the first call from here on. A block without one has it
 // beyond its end.
@@ -391,38 +455,3 @@ let {pub} find_call : bytes -> u32 -> u32 -> u32 -> u32 :=
       | words.spawning    -> i
       | words.joining     -> i
       | words.formless    -> lasts.beyond
-
-let cross_list : bytes -> u32 -> u32 -> u32 :=
-  | b call entry -> match entry with
-    | 0 -> 0
-    | _ -> (
-      let v := needs.value b entry;
-      let _ := cross_range b call v (v + 1);
-      needs.next b entry |> cross_list b call
-    )
-
-let cross_range : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b call v stop -> match v with
-    | _ when v = stop -> 0
-    | _ -> (
-      let _ := match trait_of b v with
-        | unneeded -> 0
-        | needed   -> match v with
-          | _ when call < lasts.of b v -> raise b v crossing
-          | _                          -> 0
-        | crossing -> 0;
-      cross_range b call (v + 1) stop
-    )
-
-let cross_body : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b at stop v i call -> match at with
-    | _ when at = stop -> 0
-    | _ -> (
-      let next  := code.after b at;
-      let later := match i with
-        | _ when i < call -> call
-        | _               -> find_call b next stop (i + 1);
-      let end := v + code.defined b at;
-      let _   := cross_range b later v end;
-      cross_body b next stop end (i + 1) later
-    )

@@ -51,7 +51,10 @@ let optimized : u32 -> u32 -> u32 :=
 
 // The same holds for the lowerer, whose rest stands behind the module.
 let lowered : u32 -> u32 -> u32 :=
-  | tools module -> finished tools "x64_linux" module |> all_code tools module
+  | tools module ->
+    append module (literal "[1152000000]")
+      |> finished tools "x64_linux"
+      |> all_code tools module
 
 let all_code : u32 -> u32 -> u32 -> u32 :=
   | tools module answer -> match is (slice answer 0 1) "[" with

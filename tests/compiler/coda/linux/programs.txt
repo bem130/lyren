@@ -6,6 +6,9 @@ stack_full | deep | 1 down 2000000 | 2 started: Out of stack
 stack_full_with_slots | moves | 1 down 2000000 | 2 started: Out of stack
 stack_of_charges | wide | 1 most 300000 | 0
 stack_of_charges_and_one_more | wide | 1 most 300001 | 1
+room_on_two_ways | tilted | 1 same 0 69800 | 0
+room_on_the_other_way | tilted | 1 same 1 70000 | 0
+room_as_large_as_a_mark | unlike | 1 same 1 4565 | 0
 tails_in_one_frame | nested | 1 spins 3000000 | 0
 output_large | filled | 1 filled 65 300000 > A times 300000 | 0
 output_even | filled | 1 filled 65 131072 > A times 131072 | 0

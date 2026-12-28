@@ -218,7 +218,9 @@ let leave_block : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
 let through : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b at last taken -> match at with
     | _ when at = last -> taken
-    | _                -> charge b at taken |> through b (code.after b at) last
+    | _ when code.operation b at |> words.is_plain ->
+      through b (code.after_fixed b at) last taken
+    | _ -> charge b at taken |> through b (code.after b at) last
 
 let charge : bytes -> u32 -> u32 -> u32 :=
   | b at taken -> match code.form b at with
@@ -267,6 +269,11 @@ let write_blocks : bytes -> u32 -> u32 -> u32 -> u32 :=
     )
 
 let write_block : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b at taken to -> match code.operation b at |> words.is_plain with
+    | true  -> write_block b (code.after_fixed b at) taken to
+    | false -> write_rarer b at taken to
+
+let write_rarer : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b at taken to -> match code.form b at with
     | words.on_vectors  -> write_block b (code.after b at) taken to
     | words.on_floats   -> write_block b (code.after b at) taken to

@@ -615,6 +615,19 @@ let {pub} is_common : u32 -> bool :=
 let {pub} is_call : u32 -> bool :=
   | op -> op = 21
 
+// An action that takes a byte from the input or gives one to the output.
+let {pub} is_stream : u32 -> bool :=
+  | op -> match op with
+    | 29 -> true
+    | _  -> op = 32
+
+// Whether another function runs before the next instruction: one of the four calls.
+let {pub} leaves : u32 -> bool :=
+  | op -> match op with
+    | 21 -> true
+    | 63 -> true
+    | _  -> op - 70 < 2
+
 let {pub} is_charge : u32 -> bool :=
   | op -> op - 35 < 3
 

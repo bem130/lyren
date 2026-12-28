@@ -118,6 +118,9 @@ nested_tails | nested | 1000 spin 20 | return 8
 room_unlike_small | unlike | 100 after 0 | return 70000
 room_unlike_large | unlike | 100 after 1 | return 4565
 room_unlike_same | unlike | 100 same 1 4565 | return
+room_tilted_small | tilted | 100 after 1 | return 70000
+room_tilted_large | tilted | 100 after 0 | return 69800
+room_tilted_same | tilted | 100 same 0 69800 | return
 halted_passes | halted | 100 guarded 5 | return 330
 halted_check | halted | 100 guarded 0 > 7 | trap
 halted_call | halted | 100 nested 1 > C | trap

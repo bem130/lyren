@@ -9,13 +9,9 @@ let env.package.graph.text
 
 let env.package.graph.names
 
-let env.package.graph.imports
-
 let env.package.graph.code
 
 let env.package.graph.signatures
-
-let env.package.graph.flow
 
 let env.package.arch.bank
 
@@ -28,30 +24,30 @@ let env.package.machine.passing
 // Find out how many words the imports and the functions of the module pass at most. A call
 // through a reference that no function has never runs, but its code is there too. The
 // number is even, since a stack pointer can have to stay a multiple of two words.
-let {pub} measure : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b at stop most -> match at with
-    | _ when at = stop -> (
-      let words := signatures.first + signatures.number b
-        |> measure_signatures b signatures.first most;
-      cells.store b tables.passed_words (words + words % 2)
-    )
+let {pub} measure : bytes -> u32 :=
+  | b -> (
+    let words := measure_names b 0 0
+      |> measure_signatures b signatures.first (signatures.first + signatures.number b);
+    cells.store b tables.passed_words (words + words % 2)
+  )
+
+let measure_names : bytes -> u32 -> u32 -> u32 :=
+  | b f most -> match f with
+    | _ when f = names.count b -> most
     | _ -> (
+      let at      := names.code b f;
       let inputs  := code.inputs  b at |> passing.without_register b;
       let results := code.results b at |> passing.without_register b;
-      let next    := match code.is_import b at with
-        | true  -> imports.after b at
-        | false -> flow.survey b at;
-      larger most inputs |> larger results |> measure b next stop
+      larger most inputs |> larger results |> measure_names b (f + 1)
     )
 
 let measure_signatures : bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b n most stop -> match n with
+  | b n stop most -> match n with
     | _ when n = stop -> most
     | _ -> (
       let inputs  := signatures.inputs  b n |> passing.without_register b;
       let results := signatures.results b n |> passing.without_register b;
-      let next    := larger most inputs |> larger results;
-      measure_signatures b (n + 1) next stop
+      larger most inputs |> larger results |> measure_signatures b (n + 1) stop
     )
 
 let larger : u32 -> u32 -> u32 :=

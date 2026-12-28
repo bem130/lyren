@@ -159,6 +159,10 @@ and the reason. Put that line into
 reason here. A line there that Coda no longer needs stops the test too. A run ends with
 the lines that it left out.
 
+`check_one_run` gives each module to the lowerer of the boot with a
+[wide turn](../../../coda/machine/README.md#a-wide-turn), which has to write the same program
+in one run.
+
 In December 2026 no line stands there. The tools here come from `filter`, so they have no
 budget for a [wide request](../../../coda/graph/groups.md#a-wide-request), and a module that
 is too large for one pass goes

@@ -300,13 +300,9 @@ let is_at_hand : bytes -> u32 -> u32 :=
 // The place behind the streak that starts with this instruction, which is the same
 // place if none does. Computations at its end belong to it if they make a word.
 let {pub} end_of : bytes -> u32 -> u32 -> u32 :=
-  | b at v -> match part_of b at with
-    | computes -> at
-    | costs _  -> at
-    | rents    -> at
-    | foreign  -> at
-    | reads    -> stop_of b at v
-    | writes   -> stop_of b at v
+  | b at v -> match code.operation b at |> words.is_stream with
+    | true  -> stop_of b at v
+    | false -> at
 
 let stop_of : bytes -> u32 -> u32 -> u32 :=
   | b at v -> (

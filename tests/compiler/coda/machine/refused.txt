@@ -1,6 +1,6 @@
 semantics_spill | others b v spot + half_of b v => others b v spot | hash | W1@rotate.0.2
 inputs_together | others b v spot + half_of b v => others b v spot | full | W2@full.0.0
-lost_in_call | raise b v crossing => raise b v needed | hash | rotate 0:x0 1:x1 2:x14 3:x13 4:x14 5:x14 6:x0; W1@mix.0.6
+lost_in_call | put (b, tables.traits + x, 2) => put (b, tables.traits + x, 1) | hash | rotate 0:x0 1:x1 2:x14 3:x13 4:x14 5:x14 6:x0; W1@mix.0.6
 reserved | free_down b bank.last_free => free_down b (bank.last_free + 2) | sum | W3@sum.1.0
 unknown_to_frame | put (b, tables.used + spot, width_of b v spot) => put (b, tables.used + spot, 0) | sum | W3@sum.0.0
 no_spot | words.single   -> need_held b (at + 2) => words.single   -> 0 | repeated | twice 0:x0 1:x0; W1@main.3.1
@@ -15,5 +15,5 @@ last_use_on_edge | let _ := edges b way left end; => let _ := 0; | kept | W1@kep
 reference_lost | let _ := through b n at => let _ := 0 | through | here 0:x0 1:x14 2:x19 3:x0 4:x0 5:x14 6:x20 7:x0 8:x0; W1@ways.1.2
 reference_lost_at_end | through b n last => 0 | through | here 0:x0 1:x14 2:x19 3:x0 4:x0 5:x14 6:x20 7:x0 8:x0; W1@ways.2.5
 reference_free_too_early | let _ := through b last end => let _ := 0 | through | W1@here.0.8
-call_ref_unseen | words.calling_ref -> i => words.calling_ref -> find_call b (code.after b at) stop (i + 1) | through | here 0:x0 1:x14 2:x19 3:x0 4:x0 5:x14 6:x20 7:x0 8:x0; W1@ways.1.3
+call_ref_unseen | 63 -> true => 63 -> false | through | here 0:x0 1:x14 2:x19 3:x0 4:x0 5:x14 6:x20 7:x0 8:x0; W1@ways.1.3
 gap_in_the_frame | < spot            -> free_slot b registers.first_slot => < spot            -> free_slot b (registers.first_slot + 1) | lightest | W3@lightest.0.0

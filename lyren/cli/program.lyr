@@ -344,8 +344,17 @@ let lowered_coda : bytes -> u32 -> u32 :=
     let ready := passes_for target |> improved_coda module;
     match ready with
       | 0 -> 0
-      | _ -> pass_ask target [ready] |> all_code target ready
+      | _ -> first_code target ready |> all_code target ready
   )
+
+// With this turn a lowerer can have 16 times the work, as `optimize` behind `wide` below.
+// If it has not the budget for that, it ends without a word.
+let first_code : bytes -> u32 -> u32 :=
+  | target module -> match ask target "" [module, wide_turn 0] with
+    | finished output -> output
+    | stopped verdict -> match length verdict with
+      | 0 -> pass_ask target [module]
+      | _ -> passed_over target verdict
 
 // A module can be too much for one run of the lowerer. Then the answer is a list of
 // numbers and what the next run needs, which gets it behind the module.

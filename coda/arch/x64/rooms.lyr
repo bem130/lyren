@@ -23,11 +23,7 @@ let env.package.graph.words
 
 let env.package.graph.code
 
-let env.package.graph.imports
-
 let env.package.graph.flow
-
-let env.package.graph.check
 
 let env.package.arch.bank
 
@@ -70,18 +66,83 @@ let unknown := 65535
 let row : u32 -> u32 :=
   | n -> tables.wishes + 8 * n
 
-let {pub} choose : bytes -> u32 :=
-  | b -> each b (imports.stop b) |> cells.store4 b is_lazy
+// Say whether every function of the module gives back what it takes, see `gives_back`.
+let {pub} choose : bytes -> bool -> u32 :=
+  | b all_do -> as_number all_do |> cells.store4 b is_lazy
 
-// 1 if every function from a place on gives back what it takes.
-let each : bytes -> u32 -> u32 :=
-  | b at -> match at with
-    | _ when at = cells.load4 b places.code_end -> 1
+// Whether each block of the function has taken as much on all ways to it, and every end
+// gives back what the function took. Only `follow` needs to know what stands ahead.
+let {pub} gives_back : bytes -> u32 -> bool :=
+  | b reached -> (
+    let _ := forget b reached;
+    let _ := cells.store b (row 0) 0;
+    are_even b reached 0
+  )
+
+let are_even : bytes -> u32 -> u32 -> bool :=
+  | b reached k -> match k with
+    | _ when k = reached -> true
     | _ -> (
-      let next := check.function b at;
-      match flow.order b 0 |> follow b with
-        | true  -> each b next
-        | false -> 0
+      let n    := flow.nth b reached k;
+      let last := flow.ending b n;
+      let from := flow.start b n |> code.after_list b;
+      let e    := cells.load b (row n) |> charged b from last;
+      match ends_even b last e with
+        | true  -> are_even b reached (k + 1)
+        | false -> false
+    )
+
+// What is taken behind some instructions, or `unknown` if it is too much or less than none.
+let charged : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b at last e -> match at with
+    | _ when at = last -> e
+    | _ when code.operation b at |> words.is_plain  ->
+      charged b (code.after_fixed b at) last e
+    | _ when code.operation b at |> words.is_charge -> (
+      let n    := cells.load4 b (at + 2);
+      let next := code.after_fixed b at;
+      match code.operation b at |> words.charge_of with
+        | words.spend -> charged b next last e
+        | words.enter -> match n with
+          | _ when most - e < n -> unknown
+          | _                   -> charged b next last (e + n)
+        | words.leave -> match e with
+          | _ when e < n -> unknown
+          | _            -> charged b next last (e - n)
+    )
+    | _ -> charged b (code.after b at) last e
+
+let ends_even : bytes -> u32 -> u32 -> bool :=
+  | b at e -> match e with
+    | _ when e = unknown -> false
+    | _ -> match code.finish b at with
+      | words.return   -> e = 0
+      | words.tail     -> e = 0
+      | words.tail_ref -> e = 0
+      | words.trap     -> true
+      | words.endless  -> true
+      | words.jump     -> leads_even b at e
+      | words.switch   -> leads_even b at e
+
+let leads_even : bytes -> u32 -> u32 -> bool :=
+  | b at e -> (
+    let (way, left) := code.first_edge b at;
+    each_even b e way left
+  )
+
+let each_even : bytes -> u32 -> u32 -> u32 -> bool :=
+  | b e way left -> match left with
+    | 0 -> true
+    | _ -> (
+      let to := cells.load b way |> row;
+      let (following, rest) := code.next_edge b way left;
+      match cells.load b to with
+        | _ when cells.load b to = e -> each_even b e following rest
+        | _ when cells.load b to = unknown -> (
+          let _ := cells.store b to e;
+          each_even b e following rest
+        )
+        | _                                -> false
     )
 
 let {pub} plan : bytes -> u32 -> u32 :=
@@ -151,6 +212,11 @@ let comes_to_call : bytes -> u32 -> bool :=
   )
 
 let look_ahead : bytes -> u32 -> bool :=
+  | b at -> match code.operation b at |> words.is_plain with
+    | true  -> code.after_fixed b at |> look_ahead b
+    | false -> look_at b at
+
+let look_at : bytes -> u32 -> bool :=
   | b at -> match code.form b at with
     | words.literal  -> code.after b at |> look_ahead b
     | words.pair     -> code.after b at |> look_ahead b
@@ -250,6 +316,8 @@ let {pub} start_block : bytes -> u32 -> u32 :=
 let walk : bytes -> u32 -> u32 -> bool :=
   | b last at -> match at with
     | _ when at = last -> true
+    | _ when code.operation b at |> words.is_plain ->
+      code.after_fixed b at |> walk b last
     | _ -> match step b at with
       | true  -> code.after b at |> walk b last
       | false -> false

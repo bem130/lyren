@@ -9,7 +9,7 @@
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.io.(write)
-let env.s0.mem.(bytes, get, put4)
+let env.s0.mem.(bytes, get, get4, put4)
 let env.package.graph.places
 
 let env.package.graph.cells
@@ -74,8 +74,11 @@ let no_gap : bytes -> u32 :=
 let highest : bytes -> u32 -> u32 :=
   | b spot -> match get (b, tables.used + spot) with
     | 0 -> match spot with
-      | 0 -> 0
-      | _ -> highest b (spot - 1)
+      | 0               -> 0
+      | _ when spot < 8 -> highest b (spot - 1)
+      | _ -> match get4 (b, tables.used + spot - 4) with
+        | 0 -> highest b (spot - 5)
+        | _ -> highest b (spot - 1)
     | _ -> spot
 
 let blocks : bytes -> u32 -> u32 -> u32 -> u32 :=
@@ -200,7 +203,8 @@ let through : bytes -> u32 -> u32 :=
     | 0    -> 0
     | from -> find_all b from (from + 2)
 
-// A call may change every register that no function has to restore, and each wide one.
+// A call may change every register that no function has to restore, and each wide one. This
+// asks for the form, since the choice of the spots asks `words.leaves`.
 let clobber : bytes -> u32 -> u32 :=
   | b at -> match code.form b at with
     | words.literal     -> 0
