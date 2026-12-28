@@ -19,6 +19,7 @@ lyren/elaborate/open_texts.lyr
 lyren/elaborate/copying.lyr
 lyren/elaborate/candidates.lyr
 lyren/elaborate/literals.lyr
+lyren/elaborate/char_types.lyr
 lyren/elaborate/spellings.lyr
 lyren/elaborate/scope.lyr
 lyren/elaborate/flow.lyr
@@ -52,6 +53,7 @@ lyren/elaborate/conditions.lyr
 lyren/elaborate/decisions.lyr
 lyren/elaborate/lent_numbers.lyr
 lyren/elaborate/exact.lyr
+lyren/elaborate/fractions.lyr
 lyren/elaborate/bits.lyr
 lyren/elaborate/division.lyr
 lyren/elaborate/fused.lyr

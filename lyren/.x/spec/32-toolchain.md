@@ -118,6 +118,10 @@ Compare from the old client's viewpoint. A stack bound tightened from 128 to 64 
 
 Build, highlighting, completion, formatting, rename and `^?` share immutable revisions, lossless tokens and semantic queries. Keep bad bytes, comments and original spelling. Missing tokens have zero width. Convert byte and UTF-16 coordinates against the same revision. Check lexer and parser state on both sides of a reused region. Reject stale edits and compare incremental results against fresh parsing. Leave uncertain formatting regions intact. Require idempotence. Rename by resolved identity only. Show open goals and assumptions in partial answers. Recovery holes cannot justify proofs or published interfaces.
 
+A completion works within a budget of its own. When that runs out, the answer says that names may be missing. A diagnostic, the result of a build and the meaning of a program never depend on whether a completion was whole. [`lyr complete`](../../lsp/completion.md) takes the budget as an option.
+
+An edit of a grammar reaches the source that uses it and nothing else. So a parser may keep the tree of a declaration if the declaration has the same tokens and its operators the same order and associativity, and it has to read each other one again. The result is the tree of a reading from scratch. [`lyr reparse`](../../syntax/reread.md) shows what it kept and compares both.
+
 For human and AI changes record the stage, rule, old observation, new observation and smallest reproducer. Add a nearby success, failure and boundary case. Keep an independent oracle. Compare semantic observations under the [test protocol](../../../tests/README.md). Separate rejection from traps, crashes, timeouts and unsupported inputs. Require deterministic replay from distinct paths and environments. [Edit scenarios](../../../tests/edits.jsonl) and [compatibility scenarios](../../../tests/compat.jsonl) constrain policy models. Passing those models alone cannot certify the compiler.
 
 ### Inferred input hints

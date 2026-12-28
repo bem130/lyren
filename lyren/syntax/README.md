@@ -19,7 +19,8 @@ Join sources in this order with [join.sh](../../.x/join.sh). Append
    failure and depth registers and the limits, which only a parse uses.
 3. [reorder.lyr](reorder.lyr) lists the characters that reorder text.
 4. [lexer.lyr](lexer.lyr) splits the source into tokens.
-5. [names.lyr](names.lyr) reads names and their scalars.
+5. [names.lyr](names.lyr) reads names, the reserved glyphs and their scalars, which
+   [composed.lyr](composed.lyr) takes apart for the [checker](../elaborate/names.md).
 6. [blocks.lyr](blocks.lyr) adds the signs that [blocks](#blocks) leave out.
 7. [kinds.lyr](kinds.lyr) numbers the nodes, their roles and what a repair
    found missing.
@@ -34,7 +35,7 @@ Join sources in this order with [join.sh](../../.x/join.sh). Append
 14. [writer.lyr](writer.lyr) writes the tokens and comments there.
 15. [declarations.lyr](declarations.lyr) keeps the declarations that did not parse.
 
-A unit that prints no tree can leave out observe.lyr, about 7 KB.
+A unit without observe.lyr prints no tree. [reread.lyr](reread.md) keeps one over edits.
 
 [text.lyr](text.lyr) reads the [contents](#literal-contents) of a string literal,
 [fragments.lyr](fragments.lyr), after text.lyr, the text between its holes,
@@ -636,20 +637,19 @@ lines or the raw prefix as one leaf, and a string with holes as one
 token with a child per hole. The editor's hover reads the contents of a literal, the
 scalar of a character and the origin of an escape, and the evaluator and the generator
 read its fragments. The next-dialect checker types each hole and checks
-the escapes between the holes itself. No checker has the type `char` yet, so a
-character literal stops there as `unsupported expression`. The [recursion
+the escapes between the holes itself. It gives a character the
+[type `char`](../elaborate/characters.md). The [recursion
 groups](../elaborate/recursion.md) check the result that a constructor
 states, which the checker reports as `unsupported type`. The checker reads a
 [row of effects](../elaborate/rules.md) that names at most one variable or
-region. A group element, such as a callback parameter,
-holds one effect after its slash, since its comma separates components, and
-the specification spells no row of several there yet. Names use the ranges
-above, not the full Unicode identifier properties, and are not normalized to
-NFC. The layout knows no widths, so it neither wraps long lines nor aligns
-related ones. [lyr fmt](../fmt/README.md#next-dialect) does both: it
-[breaks the lines](../fmt/width.md) that pass 88 columns between
-`syntax_lay_out` and `syntax_write`, and [aligns](../fmt/README.md#alignment) the
-text that they give.
+region. A group element, such as a callback parameter, holds one effect after its slash,
+since its comma separates components, and the specification spells no row of several
+there yet. Names use the ranges above, not the full Unicode identifier properties, and
+keep their spelling, see [names](../elaborate/names.md). The layout knows no widths, so
+it neither wraps long lines nor aligns related ones. [lyr
+fmt](../fmt/README.md#next-dialect) does both: it [breaks the lines](../fmt/width.md)
+that pass 88 columns between `syntax_lay_out` and `syntax_write`, and
+[aligns](../fmt/README.md#alignment) the text that they give.
 [The editor](../lsp/README.md#sources-in-the-full-dialect) reports syntax errors from
 these trees. The [next-dialect checker](../elaborate/) checks complete trees
 of declarations. The checker and the evaluator read brackets and an index for

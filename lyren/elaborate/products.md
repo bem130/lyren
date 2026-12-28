@@ -57,6 +57,15 @@ and a type with constructor clauses takes no literal, both a type error, as
 what such a literal makes, so request `E` names the declaration for the evaluator and
 the generator, see [the table](README.md).
 
+## Expected numbers
+
+Where the type expected is a type that `new` makes of a number type, a numeral is the
+application of its constructor: after `let yen := new u32` the 1200 in
+`let price : yen := 1200` is `yen 1200`, as R124 asks. It has to fit the number type.
+[price.lyr](../../tests/next/rules/numbers/price.lyr) shows it in a constant and in
+arguments. A type with constructor clauses takes no numeral, and a name that is bound to
+a number stays one, both a type error. Request `E` names the declaration here, too.
+
 ## Labels and selections
 
 A record of a component in [types.lyr](types.lyr) holds the node that spelled
@@ -168,7 +177,7 @@ clause is not.
 A literal at an input `ref size` or `mut size` is unsupported, since chapter 7 asks for
 a record type and does not say whether that is what a loan input lends, while
 `f (size (w := 1, h := 2))` lends the new record. So is one at
-`layout packed size`, which the evaluator does not construct either.
+`layout packed size`, whose values a name for that type makes.
 
 No chapter says whether `p.x` reads a component behind constructor clauses, which may
 keep an invariant, or through a second type of its own, as in `let t := new r` for

@@ -1,8 +1,11 @@
 // The parse filter: lsp_parse.
-lyren/syntax/memory.lyr
+lyren/elaborate/parse_memory.lyr
 lyren/syntax/parser.files
 lyren/syntax/integers.lyr
+lyren/syntax/characters.lyr
+lyren/syntax/composed.lyr
 lyren/syntax/rounding_members.lyr
+lyren/elaborate/names_alike.lyr
 lyren/elaborate/library.lyr
 lyren/elaborate/core_words.lyr
 lyren/elaborate/modules.lyr
@@ -38,8 +41,16 @@ lyren/elaborate/extractors.lyr
 lyren/syntax/text.lyr
 lyren/syntax/fragments.lyr
 lyren/elaborate/templates.lyr
+lyren/elaborate/lazies.lyr
+lyren/elaborate/quotes.lyr
+lyren/elaborate/derivations.lyr
 lyren/elaborate/text_arms.lyr
 lyren/syntax/fixity.lyr
+lyren/syntax/fixity_modules.lyr
+lyren/syntax/reread.lyr
 lyren/elaborate/fixity.lyr
 lyren/elaborate/block_places.lyr
 lyren/elaborate/parse.lyr
+lyren/elaborate/expansions.lyr
+lyren/elaborate/rereading.lyr
+lyren/elaborate/parse_requests.lyr

@@ -16,9 +16,14 @@ The parse filter builds a tree image for the checker. The files in
 joins [clauses by pattern](declarations.md) and resolves scopes,
 `comptime`, [operations](host.md) and [handlers](handlers.md).
 It also moves [text patterns](guards.md#text-patterns) into guards, writes
-[templates](templates.md), [extractors](guards.md#extractors), chains of comparisons
-and [spreads](products.md#spreads) out and opens the scopes of
+[templates](templates.md), [extractors](guards.md#extractors), chains of comparisons,
+[spreads](products.md#spreads), [derived functions](derivations.md),
+[lazy inputs](calls.md#lazy-inputs) and [typed quotations](quotes.md) out and opens the
+scopes of
 [destructors for locals and inputs](declarations.md#destructors).
+[lyr expand](expansions.md) shows what it writes for a file, and
+[rereading.lyr](rereading.lyr) which declarations an edit
+[leaves alone](../syntax/reread.md).
 
 The checker comes in two units, since one does not fit the wide
 compiler's limits with room for more rules. The first checks scopes,
@@ -64,7 +69,8 @@ start with `lyren/syntax/arena.lyr`, [tree.lyr](tree.lyr) and the first six of t
    [decided.lyr](decided.lyr) holds the type of a decision and of the name of a proof.
    [lengths.lyr](lengths.lyr) reads the index of an array or a `fin`: a number,
    or an input `n` of a declaration, and [carriers.lyr](carriers.lyr) the type that a
-   refinement selects from. [tags.lyr](tags.lyr) counts the states of a sum.
+   refinement selects from. [tags.lyr](tags.lyr) counts the states of a sum, and
+   [code_types.lyr](code_types.lyr) tells the type of [code](quotes.md).
 5. [nodes.lyr](nodes.lyr) reads numerals, patterns and records in a tree,
    which needs no type. [bindings.lyr](bindings.lyr) tells the metadata of an export
    from a constant.
@@ -88,9 +94,11 @@ start with `lyren/syntax/arena.lyr`, [tree.lyr](tree.lyr) and the first six of t
    literal from what uses it, and give it the default last.
 9. [candidates.lyr](candidates.lyr) selects a candidate of an overload set
    by the head of its input.
-10. [literals.lyr](literals.lyr) decides which numerals a scalar type holds.
+10. [literals.lyr](literals.lyr) decides which numerals a scalar type holds, and
+    [char_types.lyr](char_types.lyr) types a [character](characters.md).
 11. [scope.lyr](scope.lyr) keeps the stack of locals and finds locals and
-    declarations by the rows of [spellings.lyr](spellings.lyr).
+    declarations by the rows of [spellings.lyr](spellings.lyr). The parse filter tells
+    with [names_alike.lyr](names_alike.lyr) which [spellings](names.md) are one name.
 12. [flow.lyr](flow.lyr) joins what became of each name where the paths of
     match arms, `∧`, `∨` and failures meet.
 13. [loan_types.lyr](loan_types.lyr) reads from the type of a callee which
@@ -122,8 +130,9 @@ start with `lyren/syntax/arena.lyr`, [tree.lyr](tree.lyr) and the first six of t
     or `decide_bool` [states](guards.md#guards). [decisions.lyr](decisions.lyr) checks
     [`decide`](propositions.md#decisions) and its patterns `yes` and `no`.
 22. [exact.lyr](exact.lyr) checks what `nat` and `int` take less than a type
-    of a fixed width, gives numerals alone their default and tells which exact numbers
-    may request storage.
+    of a fixed width, gives numerals alone their default, as
+    [fractions.lyr](fractions.lyr) does for [decimals](fractions.md), and tells which
+    exact numbers may request storage.
 23. [bits.lyr](bits.lyr) checks the shifts, `~` and what `&`, `|` and `^` ask
     beyond the rule of a sum.
 24. [division.lyr](division.lyr) checks `div`, `mod`, `quot` and `rem`, and
@@ -202,7 +211,7 @@ start with `lyren/syntax/arena.lyr`, [tree.lyr](tree.lyr) and the first six of t
     [product_regions.lyr](product_regions.lyr)
     and [raises.lyr](raises.lyr), in this order, reject a box or a vec that
     outlives its [arena](regions.md). The last one also checks `.await`.
-46. [constants.lyr](constants.lyr) checks `comptime e`, and
+46. [constants.lyr](constants.lyr) checks `comptime e` and `splice c`, and
     [indices.lyr](indices.lyr) computes the index of a type, binds
     `{n : nat}` and finds it from the arguments. [endpoints.lyr](endpoints.lyr)
     unfolds the calls in the [ends of a path](indices.md#endpoints-of-a-path).
@@ -238,14 +247,16 @@ proofs of a unit and gives it the verdict `internal` if they are in doubt.
 5. [coverage.lyr](coverage.lyr) checks that the arms of a match cover their
    subject and that each is reachable.
 6. [external.lyr](external.lyr) checks an external binding's metadata
-   record, and [pairs.lyr](pairs.lyr) the import against the export of a
-   symbol. [target_arms.lyr](target_arms.lyr) checks a foreign function with an
+   record, [defined_bits.lyr](defined_bits.lyr) how much of its result a routine
+   writes, and [pairs.lyr](pairs.lyr) the import against the export of a symbol.
+   [target_arms.lyr](target_arms.lyr) checks a foreign function with an
    [arm for each target](bindings.md#arms-for-targets).
 7. [bounds.lyr](bounds.lyr) checks what an array may hold and that an index is
    below the length, by its type or by a proof. It decides what becomes of a place
    without a proof.
 8. [spelling.lyr](spelling.lyr) spells the type of the declaration `target`, with
-   [spelled_sums.lyr](spelled_sums.lyr) for `(a | b)` and a decision.
+   [spelled_sums.lyr](spelled_sums.lyr) for `(a | b)` and a decision, and
+   [code_spelling.lyr](code_spelling.lyr) for the type of code.
 9. [extents.lyr](../compiler/layout/extents.lyr) does the arithmetic of
    layouts, and [layouts.lyr](layouts.lyr) walks the types that a source
    writes with it. The evaluator and the generator join both files too.
@@ -305,61 +316,9 @@ The settling filter reads both versions.
 
 ### Settling requests
 
-The settling filter reads a checked image, then the tree image. Its request `C` prints
-`accepted` or the verdict and its source offset. Its request `W` prints the same line
-and, after a verdict, the [reason](#reasons) for it. Its request `I` prints
-the line of `C` and, after `accepted`, the
-[values of index parameters](indices.md#reading-the-index-of-a-use).
-Request `J` adds the [equations from call arguments](indices.md#reading-the-argument-equations)
-when the image has marks. With `K` it also shows
-[which input solved a constraint](indices.md#which-argument-fixed-the-index).
-Request `T` prints the line of `C` and, after
-`accepted`, the type of the declaration `target`, as
-in `accepted : u8 -> u8 / fail u16`. A type that holds a region, a type
-parameter that no binder in it makes, two effects without an order or
-anything else without a faithful spelling, see [spelling.lyr](spelling.lyr),
-leaves `accepted` alone, so a line never shows part of a type. Its request `E`
-writes, for a unit that `C` accepts, what the reference evaluator reads after the
-tree image and the generator after its table: `LTR9`, the number of `default`
-calls, then each call's node and the name node of the nominal declaration whose
-unit entry it runs, then the node and the type of each numeral that was checked
-against a type or got one from its uses or by default. A local name in this list
-reads the bound numeral at the indicated integer width. A zero ends the list.
-Next comes each product
-that makes a value of the type [expected](products.md#expected-records) and the name
-node of the declaration of that type, and a zero, then the
-argument of each conversion of an integer and the type that it has there, and a
-zero, all as little-endian words. The type is its width, with
-65,536 more for a sign and 262,144 more for a floating one. A numeral of a `fin`
-or of a fast type has no row. The next list marks `xs[i]` with a nonliteral index,
-shifts with a nonliteral count and divisions that needed proof. Each index or count
-is in bounds and each divisor is nonzero. It also marks conversions checked at runtime,
-[`fork`](tasks.lyr) when its task may run on a copy of memory, each `p.x` that
-[moves out of p](rules.md) and each local lent to a letter for reading or exclusively,
-as `x` in `id x` or `some x`. A zero ends the list. Then come fields and elements lent
-exclusively by type, as `p.y` in `| p -> p.y` returning `mut {r} u32`, names that pass
-on a loan or are lent exclusively to a letter, and a zero.
-Then comes what each use of a declaration gave its inputs `{n : nat}`, four words each,
-and a zero: where the name of the use starts and the name node of `n`, then the name
-node of an input of the declaration around the use and how often it is taken. One row
-for each such input comes first, and a row with a zero and the number to add ends each
-index. After the zero come the types that uses gave the type parameters which an [entry
-names](handlers.md#entries-with-parameters), and a zero: where the name of the use
-starts, the name node of the parameter and the type. An array literal whose elements are
-options, results, sums, tuples or of a type with arguments has such a row for their type
-under its own node. So has a `let` without a written type under the name that it binds,
-if its value is of such a type and leaves a part open or ends in arms, and so has a
-`comptime e` of such a type or of an array of them under its own node. `write_type` in
-[answers.lyr](answers.lyr) lists the three words of each part of a type. Last come the
-attempts around [several failures](results.md#several-failures), each by where it starts
-and the type of its error, and a zero. Any other unit makes `E` write nothing and trap.
-
-```text
-$ printf I | cat - lyren/.x/tests/guards/log.lyr | parse > log.image
-$ printf C | cat - log.image | elaborate > log.checked
-$ printf C | cat - log.checked log.image | settle
-rejected effect@407
-```
+The settling filter reads a checked image, then the tree image, and
+[answers the request](requests.md) in front of them. `C` gives the verdict, `T` the type
+of a declaration and `E` what the reference evaluator and the generator read.
 
 The parse filter writes an [image](images.md) of the tree, and the page on the
 [fragment](fragment.md) lists what the checker reads.
@@ -415,9 +374,10 @@ and [declarations.md](declarations.md) what it asks of signatures, clauses,
 type parameters, sums, records and overload sets. [Results](results.md),
 [products](products.md), [arrays](arrays.md), [slices](slices.md),
 [indexes](indices.md), [written usages](usages.md), [proofs as inputs](propositions.md),
-[vecs](vecs.md), [arenas](regions.md), [atomic cells](atomics.md), [mutexes](mutexes.md),
-[raw pointers](pointers.md), [named operators](operators.md) and
-[values at build time](stages.md) have rules of their own.
+[characters](characters.md), [vecs](vecs.md), [arenas](regions.md),
+[atomic cells](atomics.md), [mutexes](mutexes.md), [raw pointers](pointers.md),
+[named operators](operators.md), [values at build time](stages.md) and
+[typed quotations](quotes.md) have rules of their own.
 
 ### Bytes
 
@@ -637,8 +597,7 @@ another module, updates of [products with labels](products.md) that no
 record declares, positional record arguments, spreads of a value whose
 [labels the source does not show](products.md#spreads), leading-dot projections
 as standalone stages or inferred from ordinary calls, labeled or `lazy` payloads,
-[delayed inputs and `force`](../.x/tests/evaluation/programs/endings.lyr)
-(RUN.PROG.316–317), a record with parameters that holds one of its
+functions with [lazy inputs](calls.md#lazy-inputs) as values, a record with parameters that holds one of its
 own type, a loan or a cell by its declaration, selections inside an import list,
 a selected name in a pattern that is no constructor, scopes beyond one module
 and on local bindings, abstract types with default evidence, a constructor set

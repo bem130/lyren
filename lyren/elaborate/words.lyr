@@ -20,8 +20,8 @@
 // 99 inr. No spelling has the others, which an import gives, see library.lyr: 90 len
 // of env.std.sized, 92 find of env.std.cpu, 93 find of env.target, 94 has, 95 avx2,
 // 96 any other name of these, 100 feature and 103 name of env.target, 101 print, 102
-// println and 104 debug of env.core.io. 105 is yes and 106 no. A match arm names a code
-// by its number, so a reader names only the codes it compares with: those of the
+// println and 104 debug of env.core.io. 105 is yes, 106 no and 107 char. A match arm names
+// a code by its number, so a reader names only the codes it compares with: those of the
 // checker are here, the group filter keeps two of its own in positivity.lyr and
 // termination.lyr, the reference evaluator in lyren/interpret/arena.lyr and the
 // generator in lyren/generate/declarations.lyr.
@@ -363,8 +363,10 @@ let whole_type : u32 -> bool :=
     | 58  -> true
     | 59  -> true
     | 71  -> true
+    | 74  -> true
     | 84  -> true
     | 100 -> true
+    | 107 -> true
     | _   -> code - word_oom < 5
 
 // The code of the prelude constructor that heads a pattern, or zero: some,
@@ -465,7 +467,8 @@ let guard_word : bytes -> u32 -> bool :=
 let refine_word : bytes -> u32 -> bool :=
   | b node -> reads_word b node 6 (packed 114 101 102 105) (packed 110 101 0 0)
 
-// The word of the delayed type lazy t, which the checker's prelude does not have yet.
+// The word of the delayed type lazy t, which lazies.lyr takes out of the types of inputs.
+// It has no code.
 let names_lazy : bytes -> u32 -> bool :=
   | b node -> reads_word b node 4 (packed 108 97 122 121) 0
 
@@ -476,12 +479,7 @@ let template_word : bytes -> u32 -> bool :=
     reads_word b node 8 (packed 116 101 109 112) (packed 108 97 116 101)
 
 let same_name : bytes -> u32 -> u32 -> bool :=
-  | b first second -> (
-    let length := node_end b first - node_start b first;
-    match length = node_end b second - node_start b second with
-      | false -> false
-      | true  -> same_source b (node_start b first) (node_start b second) length 0
-  )
+  | b first second -> spelled_same b first second
 
 // Whether two names of the unit scope are one: they have one spelling and one module.
 let same_global : bytes -> u32 -> u32 -> bool :=

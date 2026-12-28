@@ -9,6 +9,7 @@ lyren/elaborate/print.lyr
 lyren/elaborate/arena.lyr
 lyren/elaborate/allowance.lyr
 lyren/elaborate/refusals.lyr
+lyren/syntax/characters.lyr
 lyren/elaborate/nodes.lyr
 lyren/elaborate/spellings.lyr
 lyren/elaborate/scope.lyr
@@ -28,5 +29,7 @@ lyren/elaborate/components.lyr
 lyren/elaborate/positivity.lyr
 lyren/elaborate/termination.lyr
 lyren/elaborate/recursion.lyr
+lyren/elaborate/core_words.lyr
 lyren/lsp/reread.lyr
 lyren/lsp/occurrences.lyr
+lyren/lsp/completion.lyr

@@ -42,6 +42,9 @@ the module header that gives its import path.
 | [net/tcp.lyr](net/tcp.lyr), [net/address.lyr](net/address.lyr) and [net/block.lyr](net/block.lyr) | `env.std.net.tcp`, see [connections over TCP](tcp.md), `env.std.net.address`, see [addresses of the Internet](address.md), and `env.std.net.block`, see [blocks](address.md#blocks) |
 | [http.lyr](http.lyr) and [nine below it](http/) | `env.std.http`, see [programs that answer over HTTP](http.md) |
 | [html.lyr](html.lyr) and [nine below it](html/) | `env.std.html`, see [pages as programs](html.md) |
+| [pin.lyr](pin.lyr) | `env.std.pin`, see [values that stay in place](pin.md) |
+| [ptr/device.lyr](ptr/device.lyr) | `env.std.ptr.device`, see [registers of a device](device.md) |
+| [ptr/code.lyr](ptr/code.lyr) | `env.std.ptr.code`, see [addresses of machine code](code.md) |
 | [channel.lyr](channel.lyr) | `env.std.channel`, see [texts between tasks](channel.md) |
 | [cmp.lyr](cmp.lyr) | `env.std.cmp` |
 | [algebra.lyr](algebra.lyr) | `env.std.algebra`, see [monoids](algebra.md) |
@@ -57,6 +60,7 @@ the module header that gives its import path.
 | [num/wide.lyr](num/wide.lyr) | `env.std.num.wide`, see [pairs](math.md#pairs) |
 | [stats.lyr](stats.lyr) | `env.std.stats`, see [statistics](stats.md) |
 | [hash.lyr](hash.lyr) | `env.std.hash`, see [hashes](hash.md) |
+| [derive.lyr](derive.lyr) | `env.std.derive`, see [functions that fields tell](derive.md) |
 | [encoding/hex.lyr](encoding/hex.lyr), [encoding/base64.lyr](encoding/base64.lyr) and [encoding/html.lyr](encoding/html.lyr) | `env.std.encoding.hex`, see [hexadecimal digits](encoding.md#hexadecimal-digits), `env.std.encoding.base64`, see [Base64](encoding.md#base64), and `env.std.encoding.html`, see [texts inside of HTML](encoding.md#texts-inside-of-html) |
 | [encoding/csv.lyr](encoding/csv.lyr) and [encoding/pem.lyr](encoding/pem.lyr) | `env.std.encoding.csv`, see [tables as texts](csv.md), and `env.std.encoding.pem`, see [blocks with a label](encoding.md#blocks-with-a-label) |
 | [encoding/json.lyr](encoding/json.lyr) and [json/names.lyr](encoding/json/names.lyr) | `env.std.encoding.json`, see [JSON](json.md), and `env.std.encoding.json.names` below it |

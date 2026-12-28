@@ -1,6 +1,8 @@
 // The evaluator, which writes what it observed: next_run.
 lyren/interpret/shared.files
 lyren/elaborate/counted_words.lyr
+lyren/syntax/characters.lyr
+lyren/interpret/spelled.lyr
 lyren/interpret/values.lyr
 lyren/interpret/plain.lyr
 lyren/interpret/evaluate.lyr
@@ -18,6 +20,7 @@ lyren/interpret/literals.lyr
 lyren/syntax/rounding_members.lyr
 lyren/interpret/rounding.lyr
 lyren/interpret/reals.lyr
+lyren/interpret/rationals.lyr
 lyren/interpret/records.lyr
 lyren/interpret/cells.lyr
 lyren/interpret/updates.lyr

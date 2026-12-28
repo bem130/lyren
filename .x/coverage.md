@@ -74,11 +74,12 @@ written by hand. [laws.lyr](laws.lyr) makes them from what the cases say.
 | --- | --- | --- |
 | [Case families](../lyren/.x/tests/README.md#authoring) | `law := "R131"` in the case | Those of each claim that passes: parser, next checker, dependent checker, evaluator, generator or a model |
 | Rows of the suites defaults, destruction, execution, guards, inference and judgments | `"law": "R146"` behind the `"id"` of the row | Those that the pinned rows.txt lists: group analysis, next checker, dependent checker and evaluator |
-| [Programs](../tests/next/rules/groups.txt) of the transcripts below tests/next/rules | `// R101: ...` in the first line of the file | Those of the command: `exec`, `exec --native`, `check`, `check --dependent` or `fmt`. A refusal shows the stage of its first error code |
+| [Programs](../tests/next/rules/groups.txt) of the transcripts below tests/next/rules | `// R101: ...` in the first line of the file | Those of the command: `exec`, `exec --native`, `cost`, `check`, `check --dependent`, `fmt`, `expand`, `complete` or `reparse`. A refusal shows the stage of its first error code |
 | [laws.txt](../tests/corpus/laws.txt) | The rule itself | The literal adapter, whose log must pass exactly these rules |
 
 `exec --native` counts as the generator, also for a unit that `lyr` compiles straight
-[through Coda](../lyren/build/next.md#native-programs). A pending claim shows nothing.
+[through Coda](../lyren/build/next.md#native-programs), and so does `cost`, whose last
+program names the rule. A pending claim shows nothing.
 Neither does a verdict such as `limit`, `pending` or `unsupported`. In a transcript such
 a verdict is an error, since a program that lyr cannot judge has no place there. If
 several cases show the same side, the table names the one that the later stages ran.
@@ -94,18 +95,14 @@ counts as run by models only. A model computes a value, so its case stands
 on the accepting side.
 
 The [document runner](../tests/compiler/document/shards.lyr) prints the line of
-numbers over the table and holds two bounds for it: how many rules at least run
-on both sides, and how many at most have nothing. Changes that add evidence need
-no new number. When one fails there, a rule lost evidence, so look for the reason
-before you move a bound.
+numbers over the table and holds a bound for it, how many rules at least run on
+both sides. Changes that add evidence need no new number. When it fails there, a
+rule lost evidence, so look for the reason before you move the bound. No rule may
+have nothing, so a new rule comes with a case or a program that names it.
 Many rules state a value or an order and forbid nothing, so they keep an
 empty cell for good. [rules.txt](../tests/compiler/document/rules.txt) holds
 evidence of every kind for an index of its own, and
 [rules.out](../tests/compiler/document/rules.out) the page for it.
-
-No case may name R158, R161 or R165. Chapter 2 supersedes these examples of the
-draft, see [Labels](../lyren/.x/runner/legacy/slices.md#labels). R056 waits for
-a [decision](../lyren/.x/runner/legacy/slices.md#effects).
 
 ## CI report driver
 

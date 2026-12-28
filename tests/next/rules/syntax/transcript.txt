@@ -152,3 +152,166 @@ value ("((1 + (2 * 3)) + 4)", "((1 + (2 * 3)) + 4)", true)
 $ exec --native read_by_hand.lyr
 value ("((1 + (2 * 3)) + 4)", "((1 + (2 * 3)) + 4)", true)
 [0]
+$ exec one_name.lyr
+value ("2", 10)
+[0]
+$ exec --native one_name.lyr
+value ("2", 10)
+[0]
+$ check one_name_twice.lyr
+one_name_twice.lyr:4:5  error[N30] Another declaration has this name
+  | let café : u32 := 3
+  |     ^
+[1]
+$ exec selected_operator.lyr
+value (34, 7)
+[0]
+$ exec --native selected_operator.lyr
+value (34, 7)
+[0]
+$ exec unselected_operator.lyr
+unselected_operator.lyr:14:26  error[N29] No declaration makes this sign an operator
+  |   | () -> digits 1 2 + 3 ⊗ 2
+  |                          ^
+[1]
+$ exec public_operator.lyr
+value 123
+[0]
+$ exec --native public_operator.lyr
+value 123
+[0]
+$ exec private_operator.lyr
+private_operator.lyr:14:17  error[N30] A declaration shows this name to modules that its scope does not reach
+  | let env.kit.((_ ⊗ _), twelve)
+  |                 ^
+[1]
+$ exec setting_wide.lyr reads_setting.lyr
+value 30
+[0]
+$ exec --native setting_wide.lyr reads_setting.lyr
+value 30
+[0]
+$ exec setting_narrow.lyr reads_setting.lyr
+value 13
+[0]
+$ exec --native setting_narrow.lyr reads_setting.lyr
+value 13
+[0]
+$ exec parts_in_order.lyr
+read 5
+read 1
+read 9
+hole 5
+hole 1
+hole 9
+read 5
+read 1
+read 9
+text []
+hole 5
+text [ ∈ ]
+hole 1
+text [ to ]
+hole 9
+text []
+value ()
+[0]
+$ exec --native parts_in_order.lyr
+read 5
+read 1
+read 9
+hole 5
+hole 1
+hole 9
+read 5
+read 1
+read 9
+text []
+hole 5
+text [ ∈ ]
+hole 1
+text [ to ]
+hole 9
+text []
+value ()
+[0]
+$ expand inspected.lyr
+// R255: lyr expand shows what the uses of a macro and an operator stand for, and says
+// nothing of what they do. Only a run writes the lines of the log.
+let env.core.effect.(log)
+
+let level := precedence (above := sum, below := product, associativity := nonassoc)
+
+let (_ ⊕ _) := operator level tick
+
+let tick : u32 -> u32 -> u32 / log :=
+  | x y -> (
+    log "tick";
+    x + y
+  )
+
+let twice := macro (| (x : u32) : u32 -> x + x)
+
+let main :=
+  | () -> (
+    log "one ${1}, eight ${(let x : u32 := 4; let x : u32 := x + x; x)}";
+    tick 1 2
+  )
+[0]
+$ exec inspected.lyr
+one 1, eight 8
+tick
+value 3
+[0]
+$ exec --native inspected.lyr
+one 1, eight 8
+tick
+value 3
+[0]
+$ exec completed.lyr
+value 42
+[0]
+$ complete 17 23 completed.lyr
+count local
+count_down function
+counter type
+countries value
+[0]
+$ complete --steps 3 17 23 completed.lyr
+count local
+count_down function
+counter type
+lyr: The steps ran out, so there may be more names.
+[0]
+$ exec completed.lyr
+value 42
+[0]
+$ exec --native completed.lyr
+value 42
+[0]
+$ exec grammar_left.lyr
+value (3, 942)
+[0]
+$ exec grammar_right.lyr
+value (7, 942)
+[0]
+$ reparse grammar_left.lyr grammar_right.lyr
+grammar_right.lyr:6  kept  ⊖
+grammar_right.lyr:8  kept  ⊗
+grammar_right.lyr:10  kept  less
+grammar_right.lyr:13  kept  joined
+grammar_right.lyr:16  read  rest
+grammar_right.lyr:19  kept  number
+grammar_right.lyr:22  kept  main
+6 of 7 declarations kept
+[0]
+$ reparse grammar_left.lyr grammar_left.lyr
+grammar_left.lyr:6  kept  ⊖
+grammar_left.lyr:8  kept  ⊗
+grammar_left.lyr:10  kept  less
+grammar_left.lyr:13  kept  joined
+grammar_left.lyr:16  kept  rest
+grammar_left.lyr:19  kept  number
+grammar_left.lyr:22  kept  main
+7 of 7 declarations kept
+[0]

@@ -163,6 +163,8 @@ let closed_kind : u32 -> bool :=
     | 65 -> true
     | 67 -> true
     | 81 -> true
+    | 82 -> true
+    | 83 -> true
     | _  -> false
 
 // A function and a future hold their effects alike.

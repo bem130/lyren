@@ -97,31 +97,36 @@ let overview : u32 -> bytes :=
   | 10 -> "                  Lay out files or the workspace, or name them with --check\n"
   | 11 -> "  fix --write FILE...\n"
   | 12 -> "                  Import the words that files use, or name them with --check\n"
-  | 13 -> "  fuzz TARGET     Run a toolchain filter on drawn sources\n"
-  | 14 -> "  lint [FILES]    Show style warnings with line and column\n"
-  | 15 -> "  test TARGET...  Run suites or workspace binaries in lanes\n"
-  | 16 -> "  exec FILE...    Run Lyren source\n"
-  | 17 -> "  profile FILE    Count the function entries of one run\n"
-  | 18 -> "  lsp             Serve editor requests over stdio\n"
-  | 19 -> "  editor ACTION   List editors, set up Lyren support or remove it\n"
-  | 20 -> "  docs [FILE]     Generate HTML from /// comments\n\nWorkspace\n"
-  | 21 -> "  toolchain ACTION Inspect local tools (show, list, verify)\n"
-  | 22 -> "  pkg ACTION      List, lock or verify local packages "
-  | 23 -> "(list, lock, verify)\n"
-  | 24 -> "  --frozen        Require lyr.lock on build, run, test or pkg\n"
-  | 25 -> "  tasks           List declared tasks\n"
-  | 26 -> "  run NAME        Show dependencies with --explain or run the task\n"
-  | 27 -> "  build [LABEL]   Build //package:target or every binary\n"
-  | 28 -> "  build FILE...   Compile source to a program\n"
-  | 29 -> "  plan            Print every target, dependencies first\n"
-  | 30 -> "\nHelp  lyr help COMMAND\n"
-  | 31 -> "      lyr --ai COMMAND writes JSON Lines diagnostics to stderr\n"
-  | 32 -> "      lyr --linked COMMAND runs programs from files in .work/linked,\n"
-  | 33 -> "      where a profiler or a debugger can open them\n"
-  | 34 -> "      lyr --cache 64MiB COMMAND evicts old files from .work over 64 MiB\n"
-  | 35 -> "      lyr COMMAND --dialect full|s0 FILE names the dialect of FILE, which its\n"
-  | 36 -> "      package names otherwise with dialect in .config.lyr\n"
-  | 37 -> "\nTry   lyr run check --dry-run\n"
+  | 13 -> "  expand FILE...  Show what macros, operators and derive stand for\n"
+  | 14 -> "  complete LINE COLUMN FILE\n"
+  | 15 -> "                  Show what the name in front of a place may become\n"
+  | 16 -> "  reparse OLD NEW Show which declarations a change leaves alone\n"
+  | 17 -> "  fuzz TARGET     Run a toolchain filter on drawn sources\n"
+  | 18 -> "  lint [FILES]    Show style warnings with line and column\n"
+  | 19 -> "  test TARGET...  Run suites or workspace binaries in lanes\n"
+  | 20 -> "  exec FILE...    Run Lyren source\n"
+  | 21 -> "  profile FILE    Count the function entries of one run\n"
+  | 22 -> "  cost FILE OTHER Say whether two sources make the same program\n"
+  | 23 -> "  lsp             Serve editor requests over stdio\n"
+  | 24 -> "  editor ACTION   List editors, set up Lyren support or remove it\n"
+  | 25 -> "  docs [FILE]     Generate HTML from /// comments\n\nWorkspace\n"
+  | 26 -> "  toolchain ACTION Inspect local tools (show, list, verify)\n"
+  | 27 -> "  pkg ACTION      List, lock or verify local packages "
+  | 28 -> "(list, lock, verify)\n"
+  | 29 -> "  --frozen        Require lyr.lock on build, run, test or pkg\n"
+  | 30 -> "  tasks           List declared tasks\n"
+  | 31 -> "  run NAME        Show dependencies with --explain or run the task\n"
+  | 32 -> "  build [LABEL]   Build //package:target or every binary\n"
+  | 33 -> "  build FILE...   Compile source to a program\n"
+  | 34 -> "  plan            Print every target, dependencies first\n"
+  | 35 -> "\nHelp  lyr help COMMAND\n"
+  | 36 -> "      lyr --ai COMMAND writes JSON Lines diagnostics to stderr\n"
+  | 37 -> "      lyr --linked COMMAND runs programs from files in .work/linked,\n"
+  | 38 -> "      where a profiler or a debugger can open them\n"
+  | 39 -> "      lyr --cache 64MiB COMMAND evicts old files from .work over 64 MiB\n"
+  | 40 -> "      lyr COMMAND --dialect full|s0 FILE names the dialect of FILE, which its\n"
+  | 41 -> "      package names otherwise with dialect in .config.lyr\n"
+  | 42 -> "\nTry   lyr run check --dry-run\n"
   | _  -> ""
 
 let usage : reader -> topic -> u32 :=
@@ -165,6 +170,11 @@ let lookup : bytes -> u32 -> topic :=
       "Run main with stdin and count how often it entered each function. ",
       "OUTPUT receives the program's own output."
     )
+    | _ when is cmd n "cost"    -> entry (
+      "cost FILE OTHER",
+      "Compile two units and compare their programs, for example one with an ",
+      "abstraction and one written by hand. Exits 1 if they differ."
+    )
     | _ when is cmd n "docs"    -> brief
       "docs [FILE]"
       "Read FILE or stdin and write HTML for documented declarations."
@@ -178,33 +188,48 @@ let lookup : bytes -> u32 -> topic :=
       "Print FILE with an import for each word of env.core that lacks one. ",
       "--dependent is for proofs. --write changes files in place, --check exits 1 if one would change."
     )
-    | _ when is cmd n "fuzz"    -> entry (
+    | _ when is cmd n "expand"  -> entry (
+      "expand FILE...",
+      "Print the last FILE of a unit with what its macros, operators and derive ",
+      "stand for, as a source with the same meaning. Nothing of it runs."
+    )
+    | _ when is cmd n "complete" -> entry (
+      "complete [--steps N] LINE COLUMN FILE",
+      "Print the names in scope that the one in front of the place may become. ",
+      "FILE only has to parse. N bounds how many it looks at, 1024 by default."
+    )
+    | _ when is cmd n "reparse"  -> entry (
+      "reparse OLD NEW",
+      "Parse NEW with the tree of OLD at hand and print which declarations keep it. ",
+      "The others changed or use an operator whose grammar did. Neither file runs."
+    )
+    | _ when is cmd n "fuzz"     -> entry (
       "fuzz lsp_parse|lsp_check|fmt_next|native [--seed N] [--runs M]",
       "Run a filter on M drawn sources from seed N, 100 from 0 by default. ",
       "The first failure saves its source under .work/fuzz and exits 1."
     )
-    | _ when is cmd n "lint"    -> entry (
+    | _ when is cmd n "lint"     -> entry (
       "lint [FILES...]",
       "Report built-in style warnings on stderr. Omit files to lint the ",
       "workspace. Repository rules run only in lint tasks."
     )
-    | _ when is cmd n "test"    -> entry (
+    | _ when is cmd n "test"     -> entry (
       test_syntax,
       "Run each suite FILE, dev LABEL or SCOPE/.x, several in up to N lanes at once. ",
       "Standalone suites use B0. LYREN_TEST_CASE=TEXT runs cases whose titles contain it. --profile counts function entries, --coverage shows the branches that no suite took, and --mutate the changes of the code that none noticed."
     )
-    | _ when is cmd n "lsp"     -> brief
+    | _ when is cmd n "lsp"    -> brief
       "lsp [--stdio]"
       "Serve JSON-RPC over stdin and stdout, with or without --stdio."
-    | _ when is cmd n "editor"  -> entry (
+    | _ when is cmd n "editor" -> entry (
       "editor [list] | lyr editor setup|remove [--dry-run] [EDITOR...]",
       "List supported editors, install Lyren support or take it back. ",
       "Neither writes anything when a target belongs to someone else."
     )
-    | _ when is cmd n "new"     -> brief
+    | _ when is cmd n "new"    -> brief
       "new [NAME [--template app|minimal|s0]]"
       "Omit NAME to choose a name and template interactively."
-    | _ when is cmd n "init"    -> brief
+    | _ when is cmd n "init"   -> brief
       "init [NAME]"
       "Create a project here without replacing existing files."
     | _ when is cmd n "toolchain" -> entry (
@@ -250,11 +275,11 @@ let test_syntax : bytes := (
 )
 
 let exec_syntax : bytes := (
-  "exec [--dialect full|s0] [--native [--memory MIB]|--host RECORD] FILE... [-- ARGUMENT...]"
+  "exec [--dialect full|s0] [--native [--memory MIB] [--stack KIB]|--host RECORD] FILE... [-- ARGUMENT...]"
 )
 
 let build_syntax : bytes := (
-  "build [(LABEL|--jobs N) [--profile NAME]|[--memory MIB|--world WIT] FILE... [--out PROGRAM]]"
+  "build [(LABEL|--jobs N) [--profile NAME]|[[--memory MIB] [--stack KIB]|--world WIT] FILE... [--out PROGRAM]]"
 )
 
 let brief : bytes -> bytes -> topic :=

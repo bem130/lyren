@@ -2,6 +2,7 @@ abi/boundaries/callbacks.lyr
 abi/boundaries/obligations.lyr
 abi/boundaries/signatures.lyr
 abi/boundaries/targets.lyr
+abi/calls/defines.lyr
 abi/calls/foreign.lyr
 abi/calls/unsafe.lyr
 abi/cpu/evidence.lyr
@@ -102,6 +103,7 @@ effects/rows/several.lyr
 effects/rows/signatures.lyr
 effects/rows/solved.lyr
 effects/rows/written.lyr
+effects/staging/code.lyr
 effects/staging/composed.lyr
 effects/staging/expansions.lyr
 effects/staging/phases.lyr
@@ -273,6 +275,7 @@ inference/operators/evidence.lyr
 inference/operators/functions.lyr
 inference/operators/group_scopes.lyr
 inference/operators/groups.lyr
+inference/operators/imports.lyr
 inference/operators/loans.lyr
 inference/operators/merge.lyr
 inference/operators/names.lyr
@@ -567,6 +570,7 @@ types/indices/inputs.lyr
 types/indices/reads.lyr
 types/indices/sums.lyr
 types/layout/alternatives.lyr
+types/layout/bits.lyr
 types/layout/bounds.lyr
 types/layout/fields.lyr
 types/layout/forms.lyr
@@ -605,6 +609,7 @@ types/slice/operations.lyr
 types/slice/parts.lyr
 types/slice/ranges.lyr
 types/slice/results.lyr
+types/specialization/derived.lyr
 types/stability/measures.lyr
 types/stability/parts.lyr
 types/terms/endpoints.lyr

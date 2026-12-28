@@ -39,6 +39,73 @@ polymorphic body on an erased type.
 In particular, a program abstract over A cannot decide whether A was
 written using an alias. A syntax tool can inspect the submitted tokens.
 
+## Derived functions
+
+`derive` of `env.core.reflect` takes a record type and a list of
+capabilities. It gives a record with one function for each of them.
+
+```lyren
+let env.core.reflect.(derive)
+let env.std.derive.(eq, hash)
+
+let user := (
+  id   : u64,
+  name : string
+)
+
+let users := derive user (eq, hash)
+
+let same : ref user -> ref user -> bool :=
+  | a b -> users.eq a b
+```
+
+- The answer has the capabilities of the list and no other one. So
+  `users.encode` is an error, as is any field that a record does not have.
+- A capability is a declared record. Its first field is the answer for a
+  value without fields, or a function that makes it from `()`. The label of
+  each other field names a type, and its function takes a field of that type
+  and the answer for the fields before it. One that compares takes the field
+  of either value first.
+- The fields come in source order. Each label is that of the type as the
+  record writes it, without its arguments. A capability that lacks one
+  is an error at the type of that field.
+- `derive` writes source, which gets every check that a written function
+  gets. It takes no evidence that `eq` and `hash` agree. A capability that
+  claims so carries that law itself.
+
+## Typed quotations
+
+`env.core.syntax` gives three words, each of which takes one argument.
+`expr t` is the type of code whose expression has the type `t`. `quote e` is
+the code of `e`, and nothing runs. `splice c` stands for the expression that
+`c` is the code of.
+
+```lyren
+let env.core.syntax.(expr, quote, splice)
+
+let power : u32 -> expr u32 -> expr u32 :=
+  | 0 _ -> quote 1
+  | n x -> quote (splice x * splice (power (n - 1) x))
+
+let cube : u32 -> u32 :=
+  | y -> splice (power 3 (quote y))
+```
+
+- `expr t` is a type of its own. Nothing but `quote` makes a value of it and
+  nothing but `splice` runs one. So a function `() -> t` is no code, and
+  `splice c` has the type `t` wherever it stands, also in another quotation.
+- Every name in a quotation means what it means where the source writes it.
+  A binding around a splice takes no name of the code that comes there, and
+  code finds no name of the place that it goes to.
+- `quote` puts its argument one stage later and `splice` one stage earlier
+  than the expression around it. A name bound at one stage has no value at an
+  earlier one, so in `| n -> splice (pick n)` it is rejected. At a later stage
+  code may hold it, under the rules of a function that captures it. Code that
+  gives an owner away may stand in one place only.
+- `expr (t / e)` is the type of code with the effects `e`. A quotation has
+  none of them, and a splice has all of them. What computes the code itself
+  comes without an effect, since a build does that.
+
 ## Expansion judgment
 
 1. Parse with [scoped syntax](03-syntax.md). Resolve a transformer and

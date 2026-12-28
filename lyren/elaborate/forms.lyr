@@ -25,10 +25,11 @@ let type_group : bytes -> bytes -> u32 -> u32 :=
     let inner := first_child b node;
     let at    := node_start b node;
     match true with
-      | _ when node_detail b node = 123 -> unsupported e missing_type_form at
-      | _ when 0 < node_fact b node     -> unsupported e missing_type_form at
-      | _ when inner = 0                -> prim type_unit
-      | _                               -> type_of_tree b e inner
+      | _ when node_detail b node = 123      -> unsupported e missing_type_form at
+      | _ when node_fact b node = stage_unit -> unit_type b e node
+      | _ when 0 < node_fact b node          -> unsupported e missing_type_form at
+      | _ when inner = 0 -> prim type_unit
+      | _                -> type_of_tree b e inner
   )
 
 // A declaration of a type names it. (u8, u8) as a value is a pair of
@@ -534,6 +535,9 @@ let type_arrow_of : bytes -> bytes -> u32 -> u32 :=
     let arrow := new_type e type_arrow domain codomain word at;
     let _     := close_domain b e named arrow at;
     let _     := note_written_usage b e arrow left at;
+    let _     := match node_fact b node = arrow_once with
+      | true  -> set_runs e arrow runs_once
+      | false -> 0;
     hold_result e arrow
   )
 
@@ -650,13 +654,4 @@ let synth_query : bytes -> bytes -> u32 -> u32 -> u32 :=
       | _                                                     -> 0;
     let _ := defer b e (measures_type argument) query;
     later_scalar type_target_index
-  )
-
-// The first field of a record or of a record with an explicit layout, or zero.
-let labeled_fields : bytes -> u32 -> u32 :=
-  | e ty -> (
-    let record := type_second e ty;
-    match type_kind e ty with
-      | 27 -> type_first e record
-      | _  -> fields_of e ty
   )

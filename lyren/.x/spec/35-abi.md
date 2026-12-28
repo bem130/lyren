@@ -125,6 +125,12 @@ literals.
    says and in that order. No implementation drops one, joins it with an equal one,
    moves it over another one or runs it while it builds, also in a guard and in a
    top-level value.
+8. No compiler puts the result of a routine in assembly into its register. So a
+   declaration may end with the number of the low bits that the routine defines, as in
+   `defines := 8` for one whose last instruction is `setb al`. A caller reads as many bits
+   as the result has, so a smaller number is a type error at the number: such a routine
+   gives a `u8` and no `u64`. A result without a value needs no bit. The author vouches for
+   the number, and without one for every bit.
 
 A row is an upper bound. So a wrapper tells its callers that it reaches the outside if
 its own signature names the effect, although its body asks nobody:
@@ -216,6 +222,20 @@ through other inputs. Never store or return the pair. An escaping callback
 requires a separate owning registration and checked quiescence under
 [foreign loans](23-provenance.md#three-sources). A C function taking only
 a code pointer cannot receive this pair.
+
+### Code pointers
+
+The address of code that another language calls has a type of its own. It names the
+calling convention of that code, its inputs and its result, as `code.entry sysv64 u32 u32`
+of [the library](../../std/next/code.md) does.
+
+1. Two such types agree only if all three do. So an address of one convention goes into no
+   place for another one, and nothing converts it. Whoever needs both takes the address of
+   an adapter that follows the other convention.
+2. Only an unsafe operation makes one from a number. Its caller vouches that such code is
+   there as long as the program runs.
+3. It is no data pointer, so nothing reads the code through it, and no function of the
+   program, so no call takes it.
 
 ### Names of targets
 

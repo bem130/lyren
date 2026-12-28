@@ -140,7 +140,8 @@ let value_lead : bytes -> (u32, u32) -> bytes :=
     | _ when part_is text word "exposed"      -> "The type of this name shows "
     | _ when part_is text word "leaked"       -> "The inferred failure would expose "
     | _ when part_is text word "asked"        -> "A call of this name asks for "
-    | _                                       -> ""
+    | _ when part_is text word "defines" -> "These are too few bits for a result of type "
+    | _ -> ""
 
 let value_trail : bytes -> (u32, u32) -> bytes :=
   | text word -> match true with
@@ -156,6 +157,8 @@ let value_trail : bytes -> (u32, u32) -> bytes :=
     | _ when part_is text word "leaked"  ->
       ", which fewer modules can see. Catch it and fail with a type that all of them see"
     | _ when part_is text word "asked"   -> ", which fewer modules can see"
+    | _ when part_is text word "defines" ->
+      ". Define each bit, or give the result a narrower type"
     | _                                  -> ""
 
 // A value that does not copy, by the name of its binding, which a field of it starts
@@ -454,7 +457,9 @@ let unknown_text : bytes -> bytes -> u32 -> u32 -> u32 :=
         put_text out ". A type parameter is one small letter, as a" 0
       | _ when put_import out b offset stop -> 0
       | _ when loaded -> 0
-      | _             -> put_similar out b offset stop
+      | _ when rest_spelled b offset stop "derive" -> put_text out
+        " for this. Write derive t (c), where t and c are records of the source" 0
+      | _                                          -> put_similar out b offset stop
   )
 
 let capital : bytes -> u32 -> u32 -> bool :=
@@ -535,7 +540,10 @@ let state_text : bytes -> (u32, u32) -> bytes :=
     | _ when part_is text word "unmet"   ->
       "This value does not meet the condition of its type"
     | _ when part_is text word "stepped" -> "The old value does not allow this step"
-    | _                                  -> ""
+    | _ when part_is text word "scalars" ->
+      "A char holds one Unicode scalar. Write a text between double quotes"
+    | _ when part_is text word "forged" -> "Only quote makes code, and a function is none"
+    | _ -> ""
 
 // Whether the guard of a clause or an arm holds an offset.
 let in_guard : bytes -> u32 -> u32 -> u32 -> bool :=
@@ -632,29 +640,3 @@ let scope_words : bytes -> u32 -> bytes :=
       | false -> "Another declaration has this name"
     | _ when names_bar b offset -> "Another declaration has this name"
     | _ -> "A declaration shows this name to modules that its scope does not reach"
-
-// Whether a scope at offset leads to a module, as {super} and {env.package.a} do.
-let leads_around : bytes -> u32 -> bool :=
-  | b offset -> match true with
-    | _ when spells_at b offset "{super" 0 -> true
-    | _                                    -> spells_at b offset "{env." 0
-
-// Whether the name at offset stands behind a bar, as that of a constructor does.
-let names_bar : bytes -> u32 -> bool :=
-  | b offset -> (
-    let end := spaces_start b offset;
-    match end with
-      | 0 -> false
-      | _ -> source_byte b (end - 1) = 124
-  )
-
-// Whether the name at offset stands behind let, as that of a declaration does.
-let names_let : bytes -> u32 -> bool :=
-  | b offset -> (
-    let end := spaces_start b offset;
-    match end < 3 with
-      | true  -> false
-      | false -> match offset = end with
-        | true  -> false
-        | false -> spells_at b (end - 3) "let" 0
-  )
