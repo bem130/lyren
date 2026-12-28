@@ -180,6 +180,22 @@ the last byte of the memory and the status of the second one. A target that bind
 refuse the programs of [unbound.txt](unbound.txt), and every other one that of
 [bridgeless.txt](bridgeless.txt). Both have the form of floatless.txt.
 
+`has_workers` says whether the lowerer starts
+[workers](../../../../coda/arch/x64/README.md#workers) itself, as only the one for x86-64 does.
+It runs the lines of [workers.txt](workers.txt), which have the form of flat.txt and call the
+module [workers](../graph/modules/workers.json):
+
+- `ends` starts one worker, joins it and writes its status, the length of its result and five
+  bytes of that. `leaves` joins nobody, and the worker writes later than the program ends.
+- `many` starts workers until there is no number for one, twice. `counts` starts one after the
+  other. `refuses` asks for what the first thread cannot have, and `forks` for a second process.
+- `copies` says how many bytes of the memory are in use, and both threads change one of them.
+- `shares`, `swaps`, `words` and `takes` go to the memory that all threads share, also at its end,
+  past it and between its words.
+
+It has to refuse the programs of [workers_refused.txt](workers_refused.txt), whose form is that
+of floatless.txt. In these an import has other inputs, or stands beside one of C.
+
 ## Functions of C
 
 The file of a target also says whether a program with imports of C goes to a linker, in

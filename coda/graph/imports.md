@@ -188,7 +188,7 @@ A call has to give the values that the table of types states (G2, G3).
 | `verify` | Checks all of the above |
 | `evaluate` | Checks the module and answers `inconclusive import` before the run starts, also if nothing calls the import. It knows no foreign code, and a run finds all imports [before it starts](../.x/spec/extensions.md#f0) |
 | `optimize` | Keeps all imports in their order, also those that nothing calls |
-| `x64_linux`, `aarch64_linux`, `riscv64_linux`, `loongarch64_linux`, `ppc64le_linux`, `s390x_linux` | [Bind](../system/README.md#imports) each `["linux",n]` and `["start",service]`. A module with another origin is an `unsupported imports`, also if nothing calls that import |
+| `x64_linux`, `aarch64_linux`, `riscv64_linux`, `loongarch64_linux`, `ppc64le_linux`, `s390x_linux` | [Bind](../system/README.md#imports) each `["linux",n]` and `["start",service]`. On x86-64 seven numbers stand for [workers](../arch/x64/README.md#workers). A module with another origin is an `unsupported imports`, also if nothing calls that import |
 | `aarch64_macos` | [Binds](../system/README.md#imports) each `["start",service]` and leaves each `["c",symbol]` without the reach `"all"` to [the linker](../system/README.md#functions-of-c), including both together. Any other origin is an `unsupported imports` |
 | `x64_linux`, `aarch64_linux`, `riscv64_linux`, `loongarch64_linux`, `ppc64le_linux`, `s390x_linux` (with `c`) | Leave each `["c",symbol]` without the reach `"all"` to [the linker](../system/README.md#functions-of-c), and refuse any other one. On Linux no module has a symbol and a service |
 | `compile` | [Calls them](#in-webassembly) if all come from `"wasm"`, and answers `unsupported imports` otherwise |

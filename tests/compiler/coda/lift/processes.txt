@@ -17,5 +17,9 @@ process_widest | asks | byte 3 30, record 1 1 1073741824, record 222 1 107374182
 process_time | times | table 16 15 290 8 5 | 1 | inconclusive import
 process_names | asks | table 28 4 362 16 326 | 04 | inconclusive import
 process_before_workers | asks | table 25 4 362 20 326 | 04 | inconclusive import
+process_worker | asks | table 25 4 362 21 326 | 04 | inconclusive import
+process_worker_of_lrpe | asks | table 45 4 362 41 326 | 04 | inconclusive import
+process_worker_name | asks | table 45 4 362 44 326 | 04 | inconclusive import
+process_shared_memory | asks | table 45 4 362 37 326 | 04 | inconclusive import
 process_mac_writes | asks | table 9 4 362 8 326, front 77 | 12! | inconclusive import
 process_mac_time | times | table 16 15 290 8 5, front 77 | 1 | inconclusive import

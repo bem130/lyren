@@ -250,3 +250,4 @@ wasi_start | moved
 wide | moved
 windows | moved
 windows_less | moved
+workers | moved

@@ -33,6 +33,10 @@ let env.package.arch.frame
 
 let env.package.arch.linux
 
+let env.package.arch.copies
+
+let env.package.arch.workers
+
 let env.package.arch.services
 
 let {pub} env.package.arch.services.(keep_arguments)
@@ -50,7 +54,12 @@ let {pub} words_of : u32 -> u32 :=
 // Do what the import says. Each way tests all ranges first.
 let {pub} bridge : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b at count to -> match foreign.origin_of b at with
-    | foreign.system     -> ask b at count to
+    | foreign.system     -> match foreign.number b at |> copies.number_of with
+      | copies.of_system -> ask b at count to
+      | copies.own it    ->
+        must_fit b at 0 count to
+          |> jumps.to_known b branches.call tables.flush
+          |> workers.serve b it
     | foreign.process it -> must_fit b at 0 count to |> services.serve b it
 
 // The inputs go over the stack, since they change places.
@@ -58,9 +67,14 @@ let ask : bytes -> u32 -> u32 -> u32 -> u32 :=
   | b at count to ->
     open b at count to
       |> pop b (foreign.seen b at)
-      |> encoder.literal b linux.chosen (foreign.number b at) 0
-      |> calls.ask b
-      |> encoder.return b
+      |> request b (foreign.number b at)
+
+// A process with workers has more to do when it makes another one.
+let request : bytes -> u32 -> u32 -> u32 :=
+  | b number to -> match number with
+    | 57 when copies.has_workers b -> workers.fork b to
+    | _ ->
+      encoder.literal b linux.chosen number 0 to |> calls.ask b |> encoder.return b
 
 // Test all ranges, write the output that waits, and put what foreign code gets on the
 // stack, the first one deepest. The routine for the output leaves all registers alone
@@ -150,6 +164,7 @@ let push : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
         | foreign.range ->
           encoder.load b 0 bank.spare (place b at k) to
             |> encoder.operation_number b words.add 1 bank.spare layout.memory
+            |> copies.outward b bank.spare
             |> encoder.push b bank.spare;
       push b at (k + 1) count next
     )

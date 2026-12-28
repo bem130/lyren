@@ -11,7 +11,8 @@ What each [newer pass](optimizer.md) of the optimizer brings has a page too, and
 [fewer calls](calls.md), the [time that the passes take](optimize.md), the [time of a check](checker.md) and the
 [time of lyr itself](driver.md).
 Another one has a loop that takes [four items a round](window.md).
-What changed for [containers in place](containers.md) stands on its own page.
+What changed for [containers in place](containers.md) and for programs with
+[other workers](workers.md) stands on pages of their own.
 
 ## Native process probe
 

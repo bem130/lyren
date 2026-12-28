@@ -95,15 +95,32 @@ let {pub} place := (
 let on_place : bytes -> u32 -> u32 -> u32 -> place -> u32 -> u32 :=
   | b op type r it to -> match it with
     | register x -> on_two b op type r x to
-    | at (x, n)  -> opcode b (prefix_of type r x) op to |> beside b r x n
-    | fixed n    -> opcode b (prefix_of type r 0) op to |> alone b r n
+    | at (x, n)  ->
+      own_copy b op x to |> opcode b (prefix_of type r x) op |> beside b r x n
+    | fixed n    ->
+      own_copy b op 0 to |> opcode b (prefix_of type r 0) op |> alone b r n
+
+// In a program with workers each thread has its own copy of all that the code names, and
+// FS holds how much further that is. This byte in front of an instruction adds it, see
+// copies.lyr. The stack pointer has it already, and an address alone needs none.
+let own_copy : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b op x to -> match get (b, tables.distant) with
+    | 0                -> to
+    | _ when x = stack -> to
+    | _ when op = address_only -> to
+    | _                        -> byte b 100 to
+
+// The opcode of `lea`.
+let address_only := 141
 
 // The same for an access to a byte in a register.
 let on_byte : bytes -> u32 -> u32 -> place -> u32 -> u32 :=
   | b op r it to -> match it with
     | register x -> opcode b (byte_prefix r r x) op to |> byte b (two r x)
-    | at (x, n)  -> opcode b (byte_prefix r r x) op to |> beside b r x n
-    | fixed n    -> opcode b (byte_prefix r r 0) op to |> alone b r n
+    | at (x, n)  ->
+      own_copy b op x to |> opcode b (byte_prefix r r x) op |> beside b r x n
+    | fixed n    ->
+      own_copy b op 0 to |> opcode b (byte_prefix r r 0) op |> alone b r n
 
 let beside : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
   | b r x n to -> match n with
@@ -267,7 +284,7 @@ let sum_with : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
 
 // `lea d, [x + #n]`.
 let {pub} sum_number : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b type d x n to -> on_place b 141 type d (at (x, n)) to
+  | b type d x n to -> on_place b address_only type d (at (x, n)) to
 
 // The conditions after a comparison of x and y.
 let {pub} equal       := 4
@@ -524,13 +541,13 @@ let {pub} clear_upper : bytes -> u32 -> u32 :=
 // The map says in which list the opcode is.
 let {pub} extended : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> place -> u32 -> u32 :=
   | b map low wide op r it to -> (
-    let base := match it with
-      | register x -> x / 8
-      | at (x, _)  -> x / 8
-      | fixed _    -> 0;
+    let (base, from) := match it with
+      | register x -> (x / 8, to)
+      | at (x, _)  -> (x / 8, own_copy b 0 x to)
+      | fixed _    -> (0, own_copy b 0 0 to);
     let next := match map - 1 + base + wide with
-      | 0 -> some_bytes b (vex.short r low op) 3 to
-      | _ -> some_bytes b (vex.long map base wide r low op) 4 to;
+      | 0 -> some_bytes b (vex.short r low op) 3 from
+      | _ -> some_bytes b (vex.long map base wide r low op) 4 from;
     match it with
       | register x -> byte b (two r x) next
       | at (x, n)  -> beside b r x n next

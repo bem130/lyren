@@ -134,7 +134,9 @@ let floatless := lib (
 
 let wideless      := lib (name := "wideless")
 
-let linkless      := lib (name := "linkless",      deps := [graph "text"])
+let linkless      := lib (name := "linkless", deps := [graph "text"])
+
+let workerless    := lib (name := "workerless")
 
 let referenceless := lib (name := "referenceless", deps := [graph "text"])
 
@@ -157,9 +159,10 @@ let {pub} project := package (
   targets := [
     kinds, links, tables, constants, pairs, seats, passing, sizes, jumps, frame,
     bring, widths, within, ranges, foreign, bridgeless, floatless, wideless, linkless,
-    referenceless, atomicless, limits, floats, streams, operands, needs, lasts,
-    wishes, weights, spots, eager, nearby, witness, order, moves, compute, actions,
-    tests, lowering, main, whole, budget, texts, prices, allowance, rest, turns, run,
+    workerless, referenceless, atomicless, limits, floats, streams, operands, needs,
+    lasts, wishes, weights, spots, eager, nearby, witness, order, moves, compute,
+    actions, tests, lowering, main, whole, budget, texts, prices, allowance, rest,
+    turns, run,
     calls_out, bound,
   ],
   packages := ["flagless", "registers"],

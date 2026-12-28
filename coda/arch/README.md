@@ -69,6 +69,7 @@ use the same names for the same work.
 | `references` | [References to functions](../graph/references.md#on-a-processor): the address of a function, and a call and a jump to one. All processors for Linux and macOS have them. The Cortex-M3 passes on the names of [referenceless.lyr](../machine/referenceless.lyr), and `must_fit` of its `floats` refuses the module |
 | `atomics` | [Atomic forms](../graph/atomics.md#on-a-processor). All processors for Linux and macOS have them. The Cortex-M3 passes on the name of [atomicless.lyr](../machine/atomicless.lyr), and `must_fit` of its `floats` refuses the module |
 | `services` | For Linux: the [services of the process](../graph/imports.md#services-of-the-process) that `bridges` passes on to, and the step that keeps the place of the arguments |
+| `workers` | For Linux: what a program with [workers](x64/README.md#workers) does at its start and at its end. Every processor but x86-64 passes on the names of [workerless.lyr](../machine/workerless.lyr) |
 | `linked` | For Linux: how a linker completes a program that calls [C](../system/README.md#functions-of-c), what calls such a function, and how the program starts and ends then. A processor without it passes on the names of [linkless.lyr](../machine/linkless.lyr) |
 | `layout`, `faults` | For Linux: how a program divides its region, and what happens when an access faults |
 
@@ -147,8 +148,9 @@ to know which registers a call of the system leaves alone. This is what Linux 6.
 
 At the start of a program only the stack pointer has a meaning. The handler for faults,
 which only x86-64 has, gets rdi, rsi, rdx and the stack pointer. It takes everything else
-from the context that rdx points to. A program starts no thread, and its handler never
-returns.
+from the context that rdx points to. Its handler never returns. Only a program with
+[workers](x64/README.md#workers) starts threads, and each of these begins with the registers
+of the one that called `clone`.
 
 Nothing there changes how the processor rounds. So a program for a
 processor with `floats` sets that once, where it starts. On riscv64 each instruction says

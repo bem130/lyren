@@ -437,6 +437,7 @@ of the program. The last two also import its
 | [turns.lyr](turns.lyr) | The functions of a module, as many as a run can pay for |
 | [prices.lyr](prices.lyr), [allowance.lyr](allowance.lyr) | What the work costs, and what a run still has |
 | [rest.lyr](rest.lyr) | What one run hands to the next one |
+| [workerless.lyr](workerless.lyr) | The answers of a processor whose programs start no [worker](../arch/x64/README.md#workers) |
 | [foreign.lyr](foreign.lyr) | What foreign code gets for each input of an import, and what has to hold for a range |
 | [bridgeless.lyr](bridgeless.lyr) | The answers of a processor that cannot call an import yet |
 | [floatless.lyr](floatless.lyr) | Those of one that cannot compute with floats |

@@ -56,6 +56,10 @@ let {pub} import := (
   | queue
   | ring
   | talk
+  | start_worker
+  | join_worker
+  | end_worker
+  | name_thread
 )
 
 // Whether a module can do what a program asks.
@@ -64,7 +68,7 @@ let {pub} answer := (
   | cannot
 )
 
-// The numbers are the places in the longest table without workers, that of LRPD.
+// The numbers are the places in the longest table, that of LRPE.
 let import_of : u32 -> answer :=
   | k -> match k with
     | 0  -> can argument_count
@@ -107,6 +111,10 @@ let import_of : u32 -> answer :=
     | 38 -> can open_below
     | 39 -> can unlink_below
     | 40 -> can rmdir_below
+    | 41 -> can start_worker
+    | 42 -> can join_worker
+    | 43 -> can end_worker
+    | 44 -> can name_thread
     | _  -> cannot
 
 // A table of 28 has the names of files behind the clock, and one of 25 has workers there.
@@ -246,8 +254,6 @@ let is_on_mac : import -> bool :=
     | this_folder    -> true
     | _              -> false
 
-// In a program with workers a socket also stands for the memory that they share, and the
-// table of LRPE is for such a program.
 let offered : bytes -> u32 -> answer :=
   | b k -> match import_of k with
     | cannot -> cannot
@@ -255,9 +261,16 @@ let offered : bytes -> u32 -> answer :=
       | true  -> match is_on_mac it with
         | true  -> can it
         | false -> cannot
-      | false -> match k with
-        | 37 when count b = 45 -> cannot
-        | _                    -> can it
+      | false -> can it
+
+// Whether the threads of a program can share a memory. The table of LRPE has workers and
+// sockets, and one of the calls of a socket stands for that memory.
+let {pub} can_share : bytes -> bool :=
+  | b -> count b = 45
+
+// Whether the program starts a worker.
+let {pub} has_workers : bytes -> bool :=
+  | b -> asks b 41
 
 // Note a call of an import, or refuse the program if no module can do what it asks.
 let {pub} called : bytes -> u32 -> u32 :=
@@ -285,7 +298,8 @@ let asked_from : bytes -> u32 -> u32 -> u32 :=
 // the system for each one. So a program that also reads slices would miss what the buffer
 // holds, and one that closes its input would still get that. This is so for whatever
 // tells how far the input has been read, waits for more of it or gives it to another
-// program. A module for Linux asks for each byte, too, if the program has such an import.
+// program or a worker. A module for Linux asks for each byte, too, if the program has
+// such an import.
 let {pub} reads_at_once : bytes -> bool :=
   | b -> match on_mac b with
     | true  -> false
@@ -298,7 +312,8 @@ let asks_for_input : bytes -> u32 :=
     let other := get (b, asked + 11) + get (b, asked + 12);
     let more  := get (b, asked + 13) + get (b, asked + 19);
     let waits := get (b, asked + 34) + get (b, asked + 35);
-    here + other + more + waits + get (b, asked + 36) + get (b, asked + 37)
+    let last  := get (b, asked + 36) + get (b, asked + 37) + get (b, asked + 41);
+    here + other + more + waits + last
   )
 
 // A module for macOS has no such function, so the program is refused then.

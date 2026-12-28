@@ -24,6 +24,8 @@ let env.package.lift.out
 
 let env.package.lift.calls
 
+let env.package.lift.workers
+
 // What the start of the memory has behind the reserved slice of bodies.lyr: the stream of
 // single bytes less one, such a byte, where the memory is for the machine, and a text.
 let stream := 40
@@ -114,25 +116,53 @@ let {pub} choose_stream : bytes -> u32 :=
     calls.gives b 0
   )
 
-// The function that writes a byte there. Other programs write to these streams, too, so
-// none waits. The process ends with 3 if the system refuses it.
+// Whether each byte goes through a function.
+let {pub} emits : bytes -> bool :=
+  | b -> match imports.asks b 3 with
+    | true  -> true
+    | false -> imports.has_workers b
+
+// The function that writes a byte. If the program chooses a stream, other programs write to
+// these, too, so none waits. The process ends with 3 if the system refuses it, and a worker
+// has no such stream.
 let {pub} emit : bytes -> u32 :=
   | b -> (
-    let _      := out.function b names.emit 1 0;
-    let _      := calls.begin b 1;
+    let _ := out.function b names.emit 1 0;
+    let _ := calls.begin b 1;
+    let _ := only_the_first b;
+    let _ := match imports.asks b 3 with
+      | true  -> emit_there b
+      | false -> out.single b codes.output 0;
+    let _ := out.give b 0;
+    let _ := out.leave b;
+    out.finish b
+  )
+
+// End here in a worker.
+let only_the_first : bytes -> u32 :=
+  | b -> match imports.has_workers b with
+    | false -> 0
+    | true  -> (
+      let next := calls.coming b;
+      let _    := workers.is_one b |> calls.choose b (next + 1) next;
+      let _    := calls.block b;
+      let _    := fail b;
+      calls.block b
+    )
+
+let emit_there : bytes -> u32 :=
+  | b -> (
     let at     := out.literal b octet;
     let _      := out.pair b codes.store8 at 0;
     let one    := out.literal b 1;
     let which  := out.literal b stream |> calls.one b codes.load32;
     let to     := calls.two b codes.add which one;
     let answer := calls.three b codes.send to at one;
-    let _      := calls.two b codes.eq answer one |> calls.choose b 1 2;
+    let next   := calls.coming b;
+    let _      := calls.two b codes.eq answer one |> calls.choose b next (next + 1);
     let _      := calls.block b;
     let _      := fail b;
-    let _      := calls.block b;
-    let _      := out.give b 0;
-    let _      := out.leave b;
-    out.finish b
+    calls.block b
   )
 
 // End the process with 3 and say why.
@@ -154,20 +184,22 @@ let {pub} take : bytes -> u32 :=
   | b -> (
     let _      := out.function b names.take 0 1;
     let _      := calls.begin b 0;
+    let _      := only_the_first b;
     let zero   := out.literal b 0;
     let at     := out.literal b octet;
     let one    := out.literal b 1;
     let answer := calls.call b names.input 3 (zero, at, one, 0)
       |> calls.one b codes.wrap;
-    let _ := calls.two b codes.eq answer one |> calls.choose b 2 1;
-    let _ := calls.block b;
-    let _ := calls.one b codes.load8 at |> calls.gives b;
-    let _ := calls.block b;
-    let _ := calls.choose b 3 4 answer;
-    let _ := calls.block b;
-    let _ := out.literal b 4294967295 |> calls.gives b;
-    let _ := calls.block b;
-    let _ := fail b;
+    let next := calls.coming b;
+    let _    := calls.two b codes.eq answer one |> calls.choose b (next + 1) next;
+    let _    := calls.block b;
+    let _    := calls.one b codes.load8 at |> calls.gives b;
+    let _    := calls.block b;
+    let _    := calls.choose b (next + 2) (next + 3) answer;
+    let _    := calls.block b;
+    let _    := out.literal b 4294967295 |> calls.gives b;
+    let _    := calls.block b;
+    let _    := fail b;
     out.finish b
   )
 

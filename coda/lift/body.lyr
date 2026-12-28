@@ -20,6 +20,8 @@ let env.package.lift.calls
 
 let env.package.lift.bodies
 
+let env.package.lift.starts
+
 let env.package.lift.names
 
 let env.package.lift.codes
@@ -309,7 +311,7 @@ let step : bytes -> u32 -> image.record -> u32 :=
       let _ := run b 1;
       let v := values.pop b;
       let _ := is_byte b v;
-      let _ := match imports.asks b 3 with
+      let _ := match starts.emits b with
         | false -> out.single b codes.output v
         | true  -> calls.invoke b names.emit 1 (v, 0, 0, 0);
       let _ := segment b;

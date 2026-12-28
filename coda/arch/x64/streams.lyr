@@ -25,6 +25,8 @@ let env.package.machine.jumps
 
 let env.package.arch.layout
 
+let env.package.arch.copies
+
 let env.package.arch.ranges
 
 let env.package.system.calls
@@ -75,7 +77,9 @@ let flush : bytes -> u32 -> u32 :=
       |> branches.back b (branches.jump_if encoder.equal) done
       |> calls.choose b calls.write_some
       |> number b encoder.rdi 1
+      |> copies.outward b encoder.rsi
       |> calls.enter b calls.write_some
+      |> copies.inward b encoder.rsi
       |> encoder.compare_zero b 1 encoder.rax
       |> jumps.to_known b (branches.jump_if encoder.at_most) tables.broken
       |> encoder.operation_with b words.add 1 encoder.rsi (encoder.register encoder.rax)
@@ -105,7 +109,9 @@ let input : bytes -> u32 -> u32 :=
       |> number b encoder.rdi 0
       |> number b encoder.rsi layout.input
       |> number b encoder.rdx layout.buffer_size
+      |> copies.outward b encoder.rsi
       |> calls.enter b calls.read_some
+      |> copies.inward b encoder.rsi
       |> encoder.compare_zero b 1 encoder.rax
       |> branches.back b (branches.jump_if encoder.equal) last
       |> jumps.to_known b (branches.jump_if encoder.less) tables.broken
@@ -157,6 +163,7 @@ let send : bytes -> u32 -> u32 :=
       |> jumps.to_known b (branches.jump_if encoder.above) tables.broken
       |> encoder.change_number b words.add 1 (encoder.register encoder.rsi)
         layout.memory
+      |> copies.outward b encoder.rsi
       |> encoder.load b 0 encoder.rdi (encoder.fixed layout.asked)
       |> calls.choose b calls.write_some
       |> calls.enter  b calls.write_some

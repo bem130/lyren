@@ -382,6 +382,7 @@ let program_suites : u32 -> u32 -> u32 :=
     let coda := "coda/built.lyr\t";
     let _    := compiler_suite work tools coda "program/replay.lyr";
     let _    := compiler_suite work tools coda "files/lifted.lyr";
+    let _    := compiler_suite work tools coda "workers/lifted.lyr";
 
     let scans := "fmt/variants.lyr\ttests/compiler/fmt/corpus.lyr\t";
     let _     := compiler_suite work tools scans "fmt/runner.lyr";

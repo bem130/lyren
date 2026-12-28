@@ -59,7 +59,7 @@ let macos_deps := [
   aarch64 "adapters",
 ]
 
-let x64_deps := [x64 "lower", x64 "linux", x64 "bridges", x64 "linked"]
+let x64_deps := [x64 "lower", x64 "linux", x64 "bridges", x64 "workers", x64 "linked"]
 
 // x64_linux_named writes a table of functions for a profile, too.
 //
@@ -69,20 +69,23 @@ let {pub} project := package (
   targets := [
     program   "aarch64_macos"     macos_deps,
     for_linux "aarch64_linux" [
-      aarch64 "lower", aarch64 "linux", aarch64 "bridges", aarch64 "linked",
+      aarch64 "lower", aarch64 "linux", aarch64 "bridges", aarch64 "workers",
+      aarch64 "linked",
     ],
     for_linux "loongarch64_linux" [
       loongarch64 "lower", loongarch64 "linux", loongarch64 "bridges",
-      loongarch64 "linked",
+      loongarch64 "workers", loongarch64 "linked",
     ],
     for_linux "ppc64le_linux" [
-      ppc64le "lower", ppc64le "linux", ppc64le "bridges", ppc64le "linked",
+      ppc64le "lower", ppc64le "linux", ppc64le "bridges", ppc64le "workers",
+      ppc64le "linked",
     ],
     for_linux "riscv64_linux" [
-      riscv64 "lower", riscv64 "linux", riscv64 "bridges", riscv64 "linked",
+      riscv64 "lower", riscv64 "linux", riscv64 "bridges", riscv64 "workers",
+      riscv64 "linked",
     ],
     for_linux "s390x_linux" [
-      s390x "lower", s390x "linux", s390x "bridges", s390x "linked",
+      s390x "lower", s390x "linux", s390x "bridges", s390x "workers", s390x "linked",
     ],
     program   "thumbv7m_board"    board_deps,
     for_linux "x64_linux" x64_deps,

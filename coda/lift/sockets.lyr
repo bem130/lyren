@@ -1,6 +1,7 @@
 // What stands in the module for what a program asks of a socket. socket_process.lyr of
 // lyren/compiler/backends/native lists the calls, and each one has a block here. Their
 // number is twice that of Linux, with one more for those that take a part of the bytes.
+let env.core.bool.(false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
 let env.package.lift.imports
@@ -20,6 +21,9 @@ let silent := 16384
 // length. The rest of the program knows of no other number, and ENOSYS answers it.
 let {pub} talk : bytes -> u32 :=
   | b -> (
+    let _ := match imports.can_share b with
+      | false -> 0
+      | true  -> share b;
     let _ := next_if b 91;
     let _ := receive b;
     let _ := next_if b 89;
@@ -45,6 +49,19 @@ let {pub} talk : bytes -> u32 :=
     let _ := next_if b 106;
     let _ := make_pair b;
     out.literal b 4294967258 |> calls.gives b
+  )
+
+// These work on the memory that all threads share, and ask nothing of the system.
+let share : bytes -> u32 :=
+  | b -> (
+    let _ := next_if b 2048;
+    let _ := with_words b names.share_swap 2;
+    let _ := next_if b 2050;
+    let _ := with_words b names.share_word 1;
+    let _ := next_if b 2049;
+    let _ := with_address b names.share_in;
+    let _ := next_if b 2051;
+    with_address b names.share_out
   )
 
 // Go on in the next block if the number is this one, and behind that if not.

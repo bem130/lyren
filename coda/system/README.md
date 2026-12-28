@@ -77,7 +77,8 @@ A program can call the [imports](../graph/imports.md) with these origins:
 | `aarch64_macos` | No | Yes | [Yes](#functions-of-c) |
 
 The number of a system call is that of the target, and Coda does not look it up: `write` is 1
-on x86-64 and 64 on aarch64. A module with another origin, or with any import on another
+on x86-64 and 64 on aarch64. `x64_linux` answers the numbers from 2048 to 2054 itself, for the
+[workers](../arch/x64/README.md#workers) of a program. A module with another origin, or with any import on another
 target, gets no program but the line `unsupported imports`.
 
 Each import gets a *bridge* behind the ways out, which the module `bridges` of

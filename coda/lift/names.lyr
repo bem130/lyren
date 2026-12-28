@@ -53,89 +53,105 @@ let {pub} execve          := 20
 
 let {pub} fcntl           := 21
 
-let {pub} flock           := 22
+let {pub} finish          := 22
 
-let {pub} fork            := 23
+let {pub} flock           := 23
 
-let {pub} getcwd          := 24
+let {pub} fork            := 24
 
-let {pub} getdents64      := 25
+let {pub} getcwd          := 25
 
-let {pub} getsockname     := 26
+let {pub} getdents64      := 26
 
-let {pub} io_uring_enter  := 27
+let {pub} getsockname     := 27
 
-let {pub} io_uring_setup  := 28
+let {pub} gettid          := 28
 
-let {pub} link            := 29
+let {pub} io_uring_enter  := 29
 
-let {pub} listen          := 30
+let {pub} io_uring_setup  := 30
 
-let {pub} lseek           := 31
+let {pub} join            := 31
 
-let {pub} lstat           := 32
+let {pub} link            := 32
 
-let {pub} main            := 33
+let {pub} listen          := 33
 
-let {pub} memcpy          := 34
+let {pub} lseek           := 34
 
-let {pub} memfd_create    := 35
+let {pub} lstat           := 35
 
-let {pub} mkdir           := 36
+let {pub} main            := 36
 
-let {pub} mremap          := 37
+let {pub} memcpy          := 37
 
-let {pub} open            := 38
+let {pub} memfd_create    := 38
 
-let {pub} openat          := 39
+let {pub} mkdir           := 39
 
-let {pub} pipe2           := 40
+let {pub} mremap          := 40
 
-let {pub} poll            := 41
+let {pub} open            := 41
 
-let {pub} input           := 42
+let {pub} openat          := 42
 
-let {pub} readlink        := 43
+let {pub} pipe2           := 43
 
-let {pub} recvfrom        := 44
+let {pub} poll            := 44
 
-let {pub} rename          := 45
+let {pub} input           := 45
 
-let {pub} rmdir           := 46
+let {pub} readlink        := 46
 
-let {pub} rmdirat         := 47
+let {pub} recvfrom        := 47
 
-let {pub} rt_sigprocmask  := 48
+let {pub} rename          := 48
 
-let {pub} rt_sigtimedwait := 49
+let {pub} rmdir           := 49
 
-let {pub} sendto          := 50
+let {pub} rmdirat         := 50
 
-let {pub} setsockopt      := 51
+let {pub} rt_sigprocmask  := 51
 
-let {pub} shutdown        := 52
+let {pub} rt_sigtimedwait := 52
 
-let {pub} socket          := 53
+let {pub} sendto          := 53
 
-let {pub} socketpair      := 54
+let {pub} setsockopt      := 54
 
-let {pub} stat            := 55
+let {pub} share_in        := 55
 
-let {pub} symlink         := 56
+let {pub} share_out       := 56
 
-let {pub} take            := 57
+let {pub} share_swap      := 57
 
-let {pub} unlink          := 58
+let {pub} share_word      := 58
 
-let {pub} unlinkat        := 59
+let {pub} shutdown        := 59
 
-let {pub} vector          := 60
+let {pub} socket          := 60
 
-let {pub} wait4           := 61
+let {pub} socketpair      := 61
 
-let {pub} output          := 62
+let {pub} spawn           := 62
 
-let {pub} functions       := 64
+let {pub} stat            := 63
+
+let {pub} symlink         := 64
+
+let {pub} take            := 65
+
+let {pub} unlink          := 66
+
+let {pub} unlinkat        := 67
+
+let {pub} vector          := 68
+
+let {pub} wait4           := 69
+
+let {pub} output          := 70
+
+let {pub} functions       := 72
 
 let {pub} spelling : u32 -> bytes :=
   | name -> match name with
@@ -161,47 +177,55 @@ let {pub} spelling : u32 -> bytes :=
     | 19 -> "error"
     | 20 -> "execve"
     | 21 -> "fcntl"
-    | 22 -> "flock"
-    | 23 -> "fork"
-    | 24 -> "getcwd"
-    | 25 -> "getdents64"
-    | 26 -> "getsockname"
-    | 27 -> "io_uring_enter"
-    | 28 -> "io_uring_setup"
-    | 29 -> "link"
-    | 30 -> "listen"
-    | 31 -> "lseek"
-    | 32 -> "lstat"
-    | 33 -> "main"
-    | 34 -> "memcpy"
-    | 35 -> "memfd_create"
-    | 36 -> "mkdir"
-    | 37 -> "mremap"
-    | 38 -> "open"
-    | 39 -> "openat"
-    | 40 -> "pipe2"
-    | 41 -> "poll"
-    | 42 -> "read"
-    | 43 -> "readlink"
-    | 44 -> "recvfrom"
-    | 45 -> "rename"
-    | 46 -> "rmdir"
-    | 47 -> "rmdirat"
-    | 48 -> "rt_sigprocmask"
-    | 49 -> "rt_sigtimedwait"
-    | 50 -> "sendto"
-    | 51 -> "setsockopt"
-    | 52 -> "shutdown"
-    | 53 -> "socket"
-    | 54 -> "socketpair"
-    | 55 -> "stat"
-    | 56 -> "symlink"
-    | 57 -> "take"
-    | 58 -> "unlink"
-    | 59 -> "unlinkat"
-    | 60 -> "vector"
-    | 61 -> "wait4"
-    | 62 -> "write"
+    | 22 -> "finish"
+    | 23 -> "flock"
+    | 24 -> "fork"
+    | 25 -> "getcwd"
+    | 26 -> "getdents64"
+    | 27 -> "getsockname"
+    | 28 -> "gettid"
+    | 29 -> "io_uring_enter"
+    | 30 -> "io_uring_setup"
+    | 31 -> "join"
+    | 32 -> "link"
+    | 33 -> "listen"
+    | 34 -> "lseek"
+    | 35 -> "lstat"
+    | 36 -> "main"
+    | 37 -> "memcpy"
+    | 38 -> "memfd_create"
+    | 39 -> "mkdir"
+    | 40 -> "mremap"
+    | 41 -> "open"
+    | 42 -> "openat"
+    | 43 -> "pipe2"
+    | 44 -> "poll"
+    | 45 -> "read"
+    | 46 -> "readlink"
+    | 47 -> "recvfrom"
+    | 48 -> "rename"
+    | 49 -> "rmdir"
+    | 50 -> "rmdirat"
+    | 51 -> "rt_sigprocmask"
+    | 52 -> "rt_sigtimedwait"
+    | 53 -> "sendto"
+    | 54 -> "setsockopt"
+    | 55 -> "share_in"
+    | 56 -> "share_out"
+    | 57 -> "share_swap"
+    | 58 -> "share_word"
+    | 59 -> "shutdown"
+    | 60 -> "socket"
+    | 61 -> "socketpair"
+    | 62 -> "spawn"
+    | 63 -> "stat"
+    | 64 -> "symlink"
+    | 65 -> "take"
+    | 66 -> "unlink"
+    | 67 -> "unlinkat"
+    | 68 -> "vector"
+    | 69 -> "wait4"
+    | 70 -> "write"
     | _  -> "f"
 
 // The symbol of an import from C, which is its name but for those that begin with no

@@ -3,9 +3,8 @@
 // 256 MiB: its stdout, its stderr and its exit status in brackets. The replay finds the
 // files itself. The packaged tools build the programs with the process linker.
 //
-// On Linux the passes of Coda make a second program of each one that asks no more of the
-// system than to write and to end. That has to do the same. It has no fuel, so where the
-// first one ran out of that, it has to do what NAME.256.out says.
+// On Linux the passes of Coda make a second program of each one. That has to do the same. It
+// has no fuel, so where the first one ran out of that, it has to do what NAME.256.out says.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes, get, put, size)
@@ -37,7 +36,7 @@ let main :=
     match failed with
       | 0 -> (
         let _ := match has_lowerer tools with
-          | true  -> ensure (87 < twice) "Fewer programs go through Coda.\n"
+          | true  -> ensure (109 < twice) "Fewer programs go through Coda.\n"
           | false -> 0;
         out (cat (literal "programs of a user: ") count (literal " passed\n"))
       )

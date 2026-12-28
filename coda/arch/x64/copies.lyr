@@ -1,0 +1,176 @@
+// The numbers that a module can import from `linux` and that the program answers itself,
+// since Linux has none of them on x86-64, and what they change for the code around them.
+// workers.lyr has the routines.
+//
+// A worker is a thread that goes on where the program called for it, with a copy of all
+// that the program has: its stack, its numbers and its memory. The code names the
+// addresses of the first copy, and FS holds how much further that of a thread is. In the
+// first thread that is zero. So each instruction of a program with workers has one byte
+// more if it names an address, and an address that leaves the program gets the distance
+// here.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes, get, put)
+let env.package.graph.cells
+
+let env.package.graph.words
+
+let env.package.graph.text
+
+let env.package.graph.imports
+
+let env.package.machine.tables
+
+let env.package.machine.foreign
+
+let env.package.arch.encoder
+
+let env.package.arch.layout
+
+let env.package.system.symbols
+
+// What a program can do with the memory that all threads share, and with a worker.
+let {pub} answer := (
+  | swap_word
+  | give_bytes
+  | read_word
+  | take_bytes
+  | start
+  | join
+  | finish
+)
+
+let {pub} number := (
+  | own answer
+  | of_system
+)
+
+let {pub} number_of : u32 -> number :=
+  | n -> match n with
+    | 2048 -> own swap_word
+    | 2049 -> own give_bytes
+    | 2050 -> own read_word
+    | 2051 -> own take_bytes
+    | 2052 -> own start
+    | 2053 -> own join
+    | 2054 -> own finish
+    | _    -> of_system
+
+// Find out before the first function what the program has.
+let {pub} begin : bytes -> u32 :=
+  | b -> (
+    let _ := put (b, tables.workers, 0);
+    let _ := put (b, tables.shares,  0);
+    let _ := look b imports.first (imports.stop b);
+    put (b, tables.distant, get (b, tables.workers))
+  )
+
+let look : bytes -> u32 -> u32 -> u32 :=
+  | b at stop -> match at with
+    | _ when at = stop -> 0
+    | _ -> (
+      let _ := match symbols.is_one b at with
+        | true  -> 0
+        | false -> match foreign.origin_of b at with
+          | foreign.process _ -> 0
+          | foreign.system    -> foreign.number b at |> number_of |> note b at;
+      look b (imports.after b at) stop
+    )
+
+let note : bytes -> u32 -> number -> u32 :=
+  | b at it -> match it with
+    | of_system -> 0
+    | own which -> (
+      let (count, range) := inputs_of which;
+      let _ := has_inputs b at count range |> must_be;
+      // A program that a linker completes starts and ends in another way.
+      let _ := match symbols.any b with
+        | true  -> must_be false
+        | false -> 0;
+      put (b, flag_of which, 1)
+    )
+
+// How many inputs there are, and which of them is a range.
+let inputs_of : answer -> (u32, u32) :=
+  | it -> match it with
+    | swap_word  -> (2, no_range)
+    | give_bytes -> (3, 1)
+    | read_word  -> (1, no_range)
+    | take_bytes -> (3, 1)
+    | start      -> (2, no_range)
+    | join       -> (3, 1)
+    | finish     -> (2, 0)
+
+let no_range := 128
+
+let flag_of : answer -> u32 :=
+  | it -> match it with
+    | start  -> tables.workers
+    | join   -> tables.workers
+    | finish -> tables.workers
+    | _      -> tables.shares
+
+let must_be : bool -> u32 :=
+  | known -> match known with
+    | true  -> 0
+    | false -> text.stop "unsupported imports"
+
+// Whether an import has so many inputs, and all of them are words of 32 bits but for the
+// one with a number, which is a range with as many bytes as the next one says.
+let has_inputs : bytes -> u32 -> u32 -> u32 -> bool :=
+  | b at count range -> match imports.inputs b at with
+    | _ when imports.inputs b at = count -> are_words b at 0 count range
+    | _                                  -> false
+
+let are_words : bytes -> u32 -> u32 -> u32 -> u32 -> bool :=
+  | b at k count range -> match k with
+    | _ when k = count -> true
+    | _ -> (
+      let row  := imports.row b at k;
+      let fits := match k with
+        | _ when k = range -> is_counted b row (k + 2)
+        | _                -> cells.load b row = words.i32;
+      match fits with
+        | true  -> are_words b at (k + 1) count range
+        | false -> false
+    )
+
+let is_counted : bytes -> u32 -> u32 -> bool :=
+  | b row input -> match cells.load b row with
+    | _ when cells.load b row = words.flat -> match cells.load b (row + 4) with
+      | _ when cells.load b (row + 4) = input -> cells.load4 b (row + 6) = 1
+      | _                                     -> false
+    | _                                    -> false
+
+let {pub} has_workers : bytes -> bool :=
+  | b -> get (b, tables.workers) = 1
+
+let {pub} has_shared : bytes -> bool :=
+  | b -> get (b, tables.shares) = 1
+
+// The instructions that follow name addresses as they are for the machine.
+let {pub} near : bytes -> u32 -> u32 :=
+  | b to -> (
+    let _ := put (b, tables.distant, 0);
+    to
+  )
+
+// They name those of the first copy again.
+let {pub} far : bytes -> u32 -> u32 :=
+  | b to -> (
+    let _ := put (b, tables.distant, get (b, tables.workers));
+    to
+  )
+
+// Turn an address of the first copy into the one for the machine, and back.
+let {pub} outward : bytes -> u32 -> u32 -> u32 :=
+  | b x to -> move b words.add x to
+
+let {pub} inward : bytes -> u32 -> u32 -> u32 :=
+  | b x to -> move b words.sub x to
+
+let move : bytes -> words.arithmetic -> u32 -> u32 -> u32 :=
+  | b op x to -> match has_workers b with
+    | false -> to
+    | true  ->
+      far b to |> encoder.operation_with b op 1 x (encoder.fixed layout.distance)

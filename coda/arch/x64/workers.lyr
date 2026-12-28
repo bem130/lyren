@@ -1,0 +1,533 @@
+// The workers of a program for Linux: how one starts, how it ends, and how the first
+// thread waits for it. copies.lyr has the numbers for all of this and says how the code
+// finds the copy of its thread.
+//
+// To start a worker the program asks for a block as far as its own addresses reach, copies
+// what it has into it and clones a thread that runs there. The block starts below the
+// longest stack and ends behind the last address that an access can have. Nobody may use
+// it but for the parts that a program has, so an access outside of the memory faults in a
+// worker as well.
+//
+// The first page of the stack for signals says what holds for a thread, see layout.lyr. Its
+// distance is zero in the first one. The system stores the number of a worker before that
+// one starts. At its end it clears the number and wakes who waits.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.graph.words
+
+let env.package.machine.tables
+
+let env.package.machine.texts
+
+let env.package.machine.jumps
+
+let env.package.machine.widths.(memory_size)
+
+let env.package.arch.encoder
+
+let env.package.arch.branches
+
+let env.package.arch.layout
+
+let env.package.arch.copies
+
+let env.package.arch.linux
+
+let env.package.system.addresses
+
+let env.package.system.capacity
+
+let env.package.system.calls
+
+let rax := encoder.rax
+
+let rcx := encoder.rcx
+
+let rdx := encoder.rdx
+
+let rsi := encoder.rsi
+
+let rdi := encoder.rdi
+
+// Three registers that a call keeps. The second one has the distance of a block.
+let rbx          := 3
+
+let rbp          := 5
+
+let r12          := 12
+
+let most_workers := 16
+
+// The memory that all threads share: 8 MiB below every stack and above the file. The
+// system gives a page of it with the first use.
+let shared      := 1325400064
+
+let shared_size := 8388608
+
+// Where the block of a worker starts, less its distance, and how many bytes it has. An
+// address is a word of 32 bits and a number below 2^31, and an access takes a few bytes
+// more.
+let block_start := addresses.lowest_stack - 65536
+
+let block_low   := 2147549184 - block_start
+
+let block_high  := 1
+
+let {pub} are_there : bytes -> bool :=
+  | b -> copies.has_workers b
+
+// What the program does before its first function.
+let {pub} begin : bytes -> u32 -> u32 :=
+  | b to -> (
+    let next := match copies.has_shared b with
+      | true  -> map_shared b to
+      | false -> to;
+    match copies.has_workers b with
+      | false -> next
+      | true  ->
+        encoder.store_number b 1 (capacity.lowest b) (encoder.fixed layout.lowest) next
+          |> hold_streams b
+  )
+
+let ask : bytes -> u32 -> u32 -> u32 :=
+  | b n to -> encoder.literal b linux.chosen n 0 to |> calls.ask b
+
+let zero : bytes -> u32 -> u32 -> u32 :=
+  | b x to -> encoder.literal b x 0 0 to
+
+// Branch to a place that comes later. `land` says where that is.
+let ahead : bytes -> u32 -> u32 -> u32 :=
+  | b condition to -> branches.wait b (branches.jump_if condition) 0 to
+
+let leap : bytes -> u32 -> u32 :=
+  | b to -> branches.wait b branches.jump 0 to
+
+let land : bytes -> u32 -> u32 -> u32 :=
+  | b from to -> (
+    let _ := branches.aim b (from - 4) to;
+    to
+  )
+
+// Compare the distance of this thread with zero, which is that of the first one.
+let is_first : bytes -> u32 -> u32 :=
+  | b to ->
+    copies.far b to
+      |> encoder.change_number b words.eq 1 (encoder.fixed layout.distance) 0
+
+// The error of a call that a thread may not make.
+let refuse : bytes -> u32 -> u32 :=
+  | b to -> encoder.literal b rax 4294967295 4294967295 to |> encoder.return b
+
+// mmap for a private mapping without a file or a reserve, at this place and no other.
+let map_shared : bytes -> u32 -> u32 :=
+  | b to ->
+    encoder.literal b rdi shared 0 to
+      |> encoder.literal b rsi shared_size 0
+      |> encoder.literal b rdx 3 0
+      |> encoder.literal b (linux.input_of 3) 1064994 0
+      |> encoder.literal b (linux.input_of 4) 4294967295 4294967295
+      |> zero b (linux.input_of 5)
+      |> ask b 9
+      |> encoder.compare_number b 1 rax shared
+      |> jumps.to_known b (branches.jump_if encoder.different) tables.broken
+
+// A file takes the lowest free number, and a worker shares all files. So /dev/null takes
+// each of the first three that is closed. It is open in the wrong direction, so that a
+// read and a write fail as before, and another program does not get it.
+let hold_streams : bytes -> u32 -> u32 :=
+  | b to -> (
+    let next := zero b rbx to;
+    // fcntl(n, F_GETFD)
+    let open := encoder.move b 0 rdi rbx next
+      |> encoder.literal b rsi 1 0
+      |> ask b 72
+      |> encoder.compare_zero b 0 rax
+      |> ahead b (encoder.opposite encoder.negative);
+    // The name on the stack, and O_CLOEXEC, with O_WRONLY for 0.
+    let flags := zero b rax open
+      |> texts.raw b "\xb0\x6c"
+      |> encoder.push b rax
+      |> encoder.literal b rax 1986356271 1819635247
+      |> encoder.push b rax
+      |> encoder.move b 1 rdi encoder.stack
+      |> encoder.literal b rsi 524288 0
+      |> encoder.compare_zero b 0 rbx
+      |> ahead b encoder.different;
+    let held := encoder.operation_number b words.add 0 rsi 1 flags
+      |> land b flags
+      |> ask b 2
+      |> encoder.operation_number b words.add 1 encoder.stack 16
+      |> encoder.compare b 0 rax rbx
+      |> jumps.to_known b (branches.jump_if encoder.different) tables.broken;
+    land b open held
+      |> encoder.operation_number b words.add 0 rbx 1
+      |> encoder.compare_number b 0 rbx 3
+      |> branches.back b (branches.jump_if encoder.different) next
+  )
+
+// Write what answers a number. Its inputs come in rax, rcx and rdx, and its ranges are in
+// the memory.
+let {pub} serve : bytes -> copies.answer -> u32 -> u32 :=
+  | b it to -> match it with
+    | copies.swap_word  ->
+      is_word b to
+        |> copies.near b
+        |> encoder.exchange b 2 rcx (encoder.at (rax, shared))
+        |> encoder.move b 0 rax rcx
+        |> encoder.return b
+        |> copies.far b
+    | copies.read_word  ->
+      is_word b to
+        |> copies.near b
+        |> encoder.load b 0 rax (encoder.at (rax, shared))
+        |> encoder.return b
+        |> copies.far b
+    | copies.give_bytes ->
+      are_shared b to
+        |> encoder.sum_number b 1 rdi rax shared
+        |> encoder.sum_number b 1 rsi rcx layout.memory
+        |> copies.outward b rsi
+        |> transfer b
+    | copies.take_bytes ->
+      are_shared b to
+        |> encoder.sum_number b 1 rsi rax shared
+        |> encoder.sum_number b 1 rdi rcx layout.memory
+        |> copies.outward b rdi
+        |> transfer b
+    | copies.start  -> start b to
+    | copies.join   -> join b to
+    | copies.finish -> finish b to
+
+let trap_if : bytes -> u32 -> u32 -> u32 :=
+  | b condition to -> jumps.to_known b (branches.jump_if condition) tables.trap to
+
+// The place of a word in the shared memory is a multiple of four.
+let is_word : bytes -> u32 -> u32 :=
+  | b to ->
+    encoder.test_byte b (encoder.register rax) 3 to
+      |> trap_if b encoder.different
+      |> encoder.compare_number b 0 rax (shared_size - 4)
+      |> trap_if b encoder.above
+
+let are_shared : bytes -> u32 -> u32 :=
+  | b to ->
+    encoder.sum b 1 rsi rax rdx to
+      |> encoder.compare_number b 1 rsi shared_size
+      |> trap_if b encoder.above
+
+let transfer : bytes -> u32 -> u32 :=
+  | b to ->
+    encoder.move b 0 rcx rdx to
+      |> encoder.repeat_move b
+      |> zero b rax
+      |> encoder.return b
+
+// The first input is the number of a file plus one, or zero. The worker closes that file at
+// its end. The second one is how many bytes of the memory from the start on have been used,
+// so the others are zero. Both threads come back from here, the worker with zero, and the
+// first one with the lowest number that no worker has, or with an error.
+let start : bytes -> u32 -> u32 :=
+  | b to -> (
+    let other := is_first b to |> ahead b encoder.different;
+    let next  := copies.near b other
+      |> encoder.push b rbx
+      |> encoder.push b rbp
+      |> encoder.push b r12
+      |> encoder.move b 0 rbx rax
+      |> encoder.move b 0 r12 rcx
+      |> zero b rcx;
+    // cmp qword [rcx*8 + handles], 0
+    let free := texts.raw b "\x48\x83\x3c\xcd" next
+      |> encoder.word b layout.handles
+      |> encoder.byte b 0
+      |> ahead b encoder.equal;
+    // Without a free one the error is EAGAIN.
+    let full := encoder.operation_number b words.add 0 rcx 1 free
+      |> encoder.compare_number b 0 rcx most_workers
+      |> branches.back b (branches.jump_if encoder.different) next
+      |> encoder.literal b rax 4294967285 4294967295
+      |> leap b;
+    let failed := land b free full
+      |> encoder.push b rcx
+      |> reserve b
+      |> encoder.compare_number b 1 rax 4294963200
+      |> ahead b encoder.above;
+    let no_stack := encoder.sum_number b 1 rbp rax (0 - block_start) failed
+      |> encoder.load b 1 rax (encoder.fixed layout.lowest)
+      |> encoder.sum b 1 rdi rax rbp
+      |> encoder.literal b rsi layout.low_end 0
+      |> encoder.operation b words.sub 1 rsi rax
+      |> allow b;
+    let (low, high) := memory_size b;
+    let no_memory := encoder.sum_number b 1 rdi rbp layout.memory no_stack
+      |> encoder.literal b rsi low high
+      |> allow b;
+    let child     := copy b no_memory |> describe b |> clone b |> ahead b encoder.equal;
+    let no_thread := ahead b encoder.negative child;
+    // mov [rcx*8 + handles], rbp / lea eax, [rcx + 1]
+    let done := encoder.pop b rcx no_thread
+      |> texts.raw b "\x48\x89\x2c\xcd"
+      |> encoder.word b layout.handles
+      |> encoder.sum_number b 0 rax rcx 1
+      |> leap b;
+    let undone := land b no_stack done
+      |> land b no_memory
+      |> land b no_thread
+      |> encoder.push b rax
+      |> give_back b
+      |> encoder.pop b rax;
+    let last := land b failed undone
+      |> encoder.pop b rcx
+      |> land b full
+      |> land b done
+      |> encoder.pop b r12
+      |> encoder.pop b rbp
+      |> encoder.pop b rbx
+      |> encoder.return b;
+    land b child last
+      |> second_stack b
+      |> zero b rax
+      |> branches.back b branches.jump undone
+      |> land b other
+      |> refuse b
+      |> copies.far b
+  )
+
+// mmap for a block that nobody can use yet, anywhere.
+let reserve : bytes -> u32 -> u32 :=
+  | b to ->
+    zero b rdi to
+      |> encoder.literal b rsi block_low block_high
+      |> zero b rdx
+      |> encoder.literal b (linux.input_of 3) 16418 0
+      |> encoder.literal b (linux.input_of 4) 4294967295 4294967295
+      |> zero b (linux.input_of 5)
+      |> ask b 9
+
+// mprotect for the part of it that rdi and rsi name. Leave if that fails.
+let allow : bytes -> u32 -> u32 :=
+  | b to ->
+    encoder.literal b rdx 3 0 to
+      |> ask b 10
+      |> encoder.compare_zero b 0 rax
+      |> ahead b encoder.different
+
+let give_back : bytes -> u32 -> u32 :=
+  | b to ->
+    encoder.sum_number b 1 rdi rbp block_start to
+      |> encoder.literal b rsi block_low block_high
+      |> ask b 11
+
+// Copy the used part of the stack with the page of numbers behind it, and each page of the
+// used memory that is not all zero. The block is new, so the others are equal already, and
+// the system gives no page for them. A use that ends behind the memory faults here.
+let copy : bytes -> u32 -> u32 :=
+  | b to -> (
+    let none := encoder.move b 1 rsi encoder.stack to
+      |> encoder.sum b 1 rdi rsi rbp
+      |> encoder.literal b rcx (layout.numbers + 4096) 0
+      |> encoder.operation b words.sub 1 rcx rsi
+      |> encoder.repeat_move b
+      |> encoder.sum_number b 1 rdx r12 4095
+      |> encoder.shift_number b encoder.right 1 rdx 12
+      |> ahead b encoder.equal;
+    encoder.literal b rsi layout.memory 0 none
+      |> pages b
+      |> land b none
+  )
+
+// So many pages as rdx says, from the address in rsi on:
+//
+//   page: pxor xmm0, xmm0 / pxor xmm1, xmm1 / mov ecx, 64
+//   scan: por xmm0, [rsi] / por xmm1, [rsi + 16] / por xmm0, [rsi + 32]
+//         por xmm1, [rsi + 48] / add rsi, 64 / dec ecx / jnz scan
+//         por xmm0, xmm1 / packsswb xmm0, xmm0 / movq rax, xmm0 / test rax, rax / jz next
+//         sub rsi, 4096 / lea rdi, [rsi + rbp] / mov ch, 2 / rep movsq
+//   next: dec edx / jnz page
+let pages : bytes -> u32 -> u32 :=
+  | b to ->
+    texts.raw b "\x66\x0f\xef\xc0\x66\x0f\xef\xc9\xb9\x40\x00\x00\x00" to
+      |> texts.raw b "\x66\x0f\xeb\x06\x66\x0f\xeb\x4e\x10\x66\x0f\xeb\x46\x20"
+      |> texts.raw b "\x66\x0f\xeb\x4e\x30\x48\x83\xc6\x40\xff\xc9\x75\xe5"
+      |> texts.raw b "\x66\x0f\xeb\xc1\x66\x0f\x63\xc0\x66\x48\x0f\x7e\xc0"
+      |> texts.raw b "\x48\x85\xc0\x74\x10"
+      |> texts.raw b "\x48\x81\xee\x00\x10\x00\x00\x48\x8d\x3c\x2e"
+      |> texts.raw b "\xb5\x02\xf3\x48\xa5"
+      |> texts.raw b "\xff\xca\x75\xb2"
+
+// What the block says about its worker. It has no arguments, and has read nothing ahead.
+let describe : bytes -> u32 -> u32 :=
+  | b to ->
+    encoder.store b 1 rbp (encoder.at (rbp, layout.distance)) to
+      |> encoder.operation_number b words.sub 0 rbx 1
+      |> encoder.store b 0 rbx (encoder.at (rbp, layout.file))
+      |> encoder.store_number b 1 layout.nothing (encoder.at (rbp, layout.arguments))
+      |> encoder.store_number b 1 0 (encoder.at (rbp, layout.input_next))
+      |> encoder.store_number b 1 0 (encoder.at (rbp, layout.input_end))
+
+// The thread shares everything that the system has for the process. The system stores its
+// number, clears it at the end, and gives FS the distance.
+let clone : bytes -> u32 -> u32 :=
+  | b to ->
+    encoder.literal b rdi 4001536 0 to
+      |> encoder.sum b 1 rsi encoder.stack rbp
+      |> encoder.sum_number b 1 rdx rbp layout.thread
+      |> encoder.move b 1 (linux.input_of 3) rdx
+      |> encoder.move b 1 (linux.input_of 4) rbp
+      |> ask b 56
+      |> encoder.compare_zero b 0 rax
+
+// The handler for faults runs on a stack of the thread. The request is a place, no flags and
+// a size, which stand on its first stack for the call.
+let second_stack : bytes -> u32 -> u32 :=
+  | b to ->
+    encoder.literal b rax (layout.low_end - layout.own_stack) 0 to
+      |> encoder.push b rax
+      |> zero b rax
+      |> encoder.push b rax
+      |> encoder.sum_number b 1 rax rbp layout.own_stack
+      |> encoder.push b rax
+      |> encoder.move b 1 rdi encoder.stack
+      |> zero b rsi
+      |> ask b linux.second_stack
+      |> encoder.operation_number b words.add 1 encoder.stack 24
+
+// Wait until the worker of the block at rbp has ended. Whatever futex returns, only a
+// cleared number says so. The system wakes a shared futex, so wait on one.
+let settle : bytes -> u32 -> u32 :=
+  | b to -> (
+    let ended := encoder.load b 0 rdx (encoder.at (rbp, layout.thread)) to
+      |> encoder.compare_zero b 0 rdx
+      |> ahead b encoder.equal;
+    encoder.sum_number b 1 rdi rbp layout.thread ended
+      |> zero b rsi
+      |> zero b (linux.input_of 3)
+      |> ask b 202
+      |> branches.back b branches.jump to
+      |> land b ended
+  )
+
+// The inputs are the number of a worker and the range for its result. Wait for its end, copy
+// what fits, and give the block back. The answer has the status in its lower half and the
+// length of the whole result in the upper one. EINVAL is the status if nobody has that
+// number, and EPERM in a worker.
+let join : bytes -> u32 -> u32 :=
+  | b to -> (
+    let other   := is_first b to |> ahead b encoder.different;
+    let invalid := copies.near b other
+      |> encoder.push b rbx
+      |> encoder.push b rbp
+      |> encoder.operation_number b words.sub 0 rax 1
+      |> encoder.compare_number b 0 rax most_workers
+      |> ahead b encoder.not_below;
+    // xor ebp, ebp / xchg [rax*8 + handles], rbp
+    let idle := zero b rbp invalid
+      |> texts.raw b "\x48\x87\x2c\xc5"
+      |> encoder.word b layout.handles
+      |> encoder.compare_zero b 1 rbp
+      |> ahead b encoder.equal;
+    let short := encoder.push b rcx idle
+      |> encoder.push b rdx
+      |> settle b
+      |> encoder.pop b rcx
+      |> encoder.pop b rdi
+      |> encoder.load b 0 rbx (encoder.at (rbp, layout.length))
+      |> encoder.compare b 0 rcx rbx
+      |> ahead b encoder.below;
+    let done := encoder.move b 0 rcx rbx short
+      |> land b short
+      |> encoder.operation_number b words.add 1 rdi layout.memory
+      |> encoder.load b 0 rsi (encoder.at (rbp, layout.result))
+      |> encoder.sum_number b 1 rsi rsi layout.memory
+      |> encoder.operation b words.add 1 rsi rbp
+      |> encoder.repeat_move b
+      |> encoder.shift_number b encoder.left 1 rbx 32
+      |> encoder.load b 0 rax (encoder.at (rbp, layout.status))
+      |> encoder.operation b words.or 1 rbx rax
+      |> give_back b
+      |> encoder.move b 1 rax rbx
+      |> leap b;
+    land b invalid done
+      |> land b idle
+      |> encoder.literal b rax 4294967274 0
+      |> land b done
+      |> encoder.pop b rbp
+      |> encoder.pop b rbx
+      |> encoder.return b
+      |> land b other
+      |> encoder.literal b rax 4294967295 0
+      |> encoder.return b
+      |> copies.far b
+  )
+
+// A worker names its result, which stays in its block until the join, and ends with 0. The
+// first thread has nobody to finish for.
+let finish : bytes -> u32 -> u32 :=
+  | b to -> (
+    let first := is_first b to |> ahead b encoder.equal;
+    encoder.store b 0 rax (encoder.fixed layout.result) first
+      |> encoder.store b 0 rcx (encoder.fixed layout.length)
+      |> zero b rdi
+      |> jumps.to_known b branches.jump tables.leave
+      |> land b first
+      |> refuse b
+  )
+
+// Every end comes here with its status in edi. The first thread waits for all workers and
+// ends the process. A worker leaves its status in its block, closes its file and ends
+// alone. A pipe whose writing end closes here tells its reader.
+let {pub} leave : bytes -> u32 -> u32 :=
+  | b to -> (
+    let other := is_first b to |> ahead b encoder.different;
+    let next  := encoder.push b rdi other |> encoder.literal b rbx most_workers 0;
+    let idle  := block_of b "\x48\x8b\x2c\xdd" next;
+    let last  := copies.near b idle
+      |> settle b
+      |> land b idle
+      |> encoder.operation_number b words.sub 0 rbx 1
+      |> branches.back b (branches.jump_if encoder.different) next
+      |> encoder.pop b rdi
+      |> ask b linux.exit
+      |> copies.far b;
+    land b other last
+      |> encoder.store b 0 rdi (encoder.fixed layout.status)
+      |> encoder.load b 0 rdi (encoder.fixed layout.file)
+      |> ask b 3
+      |> ask b 60
+  )
+
+// `op [rbx*8 + handles - 8], rbp` with the distance of worker rbx, and a branch if there is
+// none.
+let block_of : bytes -> bytes -> u32 -> u32 :=
+  | b op to ->
+    texts.raw b op to
+      |> encoder.word b (layout.handles - 8)
+      |> encoder.compare_zero b 1 rbp
+      |> ahead b encoder.equal
+
+// The call that makes another process. That one has only the thread that asked, so it gives
+// its copies of the blocks back, and its end waits for nobody. A worker may not ask.
+let {pub} fork : bytes -> u32 -> u32 :=
+  | b to -> (
+    let other  := is_first b to |> ahead b encoder.different;
+    let parent := ask b 57 other
+      |> encoder.compare_zero b 1 rax
+      |> ahead b encoder.different;
+    let next := encoder.push b rbx parent
+      |> encoder.push b rbp
+      |> encoder.literal b rbx most_workers 0;
+    // xor ebp, ebp / xchg [rbx*8 + handles - 8], rbp
+    let idle := zero b rbp next |> block_of b "\x48\x87\x2c\xdd";
+    give_back b idle
+      |> land b idle
+      |> encoder.operation_number b words.sub 0 rbx 1
+      |> branches.back b (branches.jump_if encoder.different) next
+      |> encoder.pop b rbp
+      |> encoder.pop b rbx
+      |> zero b rax
+      |> land b parent
+      |> encoder.return b
+      |> land b other
+      |> refuse b
+  )

@@ -1,0 +1,45 @@
+worker_returns | workers | 1 ends 0 > 0 0 0 0 0 0 0  | 0
+worker_traps | workers | 1 ends 1 > 1 0 0 0 0 0 0  | 0
+worker_stops | workers | 1 ends 2 > 77 0 0 0 0 0 0  | 0
+worker_loads_behind_the_end | workers | 1 ends 3 > 1 0 0 0 0 0 0  | 0
+worker_stores_below | workers | 1 ends 4 > 1 0 0 0 0 0 0  | 0
+worker_divides_by_zero | workers | 1 ends 5 > 1 0 0 0 0 0 0  | 0
+worker_without_room | workers | 1 ends 6 > 2 0 0 0 0 0 0  | 0 started: Out of stack
+worker_finishes | workers | 1 ends 7 > 0 5 106 101 108 108 0  | 0
+worker_result_over_the_end | workers | 1 ends 8 > 1 0 0 0 0 0 0  | 0
+worker_starts_none | workers | 1 ends 9 > -1 0 0 0 0 0 0 0  | 0
+worker_joins_none | workers | 1 ends 10 > -1 0 0 0 0 0 0 0  | 0
+worker_makes_no_process | workers | 1 ends 11 > -1 0 0 0 0 0 0 0  | 0
+worker_copies_over_the_end | workers | 1 ends 13 > 1 0 0 0 0 0 0  | 0
+worker_fills_over_the_end | workers | 1 ends 14 > 1 0 0 0 0 0 0  | 0
+worker_writes | workers | 1 ends 15 > B0 0 0 0 0 0 0  | 0
+worker_sends | workers | 1 ends 16 > hello5 0 0 0 0 0 0 0  | 0
+worker_loads_the_last_byte | workers | 1 ends 17 > 0 0 0 0 0 0 0 0  | 0
+worker_outlives_the_return | workers | 1 leaves 0 > B | 0
+worker_outlives_a_trap | workers | 1 leaves 1 > B | 1
+worker_outlives_a_stop | workers | 1 leaves 2 > B | 9
+nobody_to_join | workers | 1 refuses > -1 -22 0 -22 0 -22 0 0 0 -22 0  | 0
+most_workers | workers | 1 many 2 > 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 -11 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 -11  | 0
+used_bytes | workers | 1 copies 40001 > 9 5 0 0 9  | 0
+used_bytes_to_a_page | workers | 1 copies 36864 > 0 5 0 0 9  | 0
+used_bytes_of_no_page | workers | 1 copies 0 > 0 5 0 0 9  | 0
+used_bytes_to_the_end | workers | 1 copies 65536 > 9 5 0 0 9  | 0
+used_bytes_over_the_end | workers | 1 copies 65537 | 1
+shared_bytes | workers | 1 shares 100 5 > 0 44 104 101 108 108 111 0 0 0 55 55 101 108 108 111  | 0
+shared_bytes_to_the_end | workers | 1 shares 8388603 5 > 0 44 104 101 108 108 111 0 0 0 55 55 101 108 108 111  | 0
+shared_bytes_over_the_end | workers | 1 shares 8388604 5 > 0  | 1
+shared_bytes_none | workers | 1 shares 0 0 > 0 44 0 0 0 55  | 0
+swap_the_last_word | workers | 1 swaps 8388604 > 0  | 0
+swap_behind_the_end | workers | 1 swaps 8388608 | 1
+swap_between_words | workers | 1 swaps 6 | 1
+swap_below | workers | 1 swaps -4 | 1
+read_the_last_word | workers | 1 words 8388604 > 0  | 0
+read_behind_the_end | workers | 1 words 8388608 | 1
+read_between_words | workers | 1 words 2 | 1
+take_from_below | workers | 1 takes -1 0 1 | 1
+take_nothing_at_both_ends | workers | 1 takes 8388608 65536 0 > 0  | 0
+take_nothing_behind | workers | 1 takes 8388609 0 0 | 1
+take_over_the_end | workers | 1 takes 0 65536 1 | 1
+workers_one_after_the_other | workers | 1 counts 100 > 100  | 0
+process_of_the_first_thread | workers | 1 forks > -22 0 1 6 0 7 5 0  | 0
+worker_reads | workers | 1 ends 12 < xy > 120 0 0 0 0 0 0 0  | 0

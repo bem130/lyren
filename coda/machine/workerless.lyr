@@ -1,0 +1,15 @@
+// The answers of a processor whose programs for Linux start no worker. Its module
+// `workers` passes these names on, and nobody asks for the end of one there. Linux itself
+// answers the numbers that x86-64 keeps for them, with an error.
+let env.core.bool.(bool, false)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+
+let {pub} are_there : bytes -> bool :=
+  | _ -> false
+
+let {pub} begin : bytes -> u32 -> u32 :=
+  | _ to -> to
+
+let {pub} leave : bytes -> u32 -> u32 :=
+  | _ to -> to

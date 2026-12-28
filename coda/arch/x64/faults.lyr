@@ -32,6 +32,8 @@ let env.package.system.relocations
 
 let env.package.arch.layout
 
+let env.package.arch.copies
+
 let env.package.arch.debts
 
 // Write the handler. The system comes here with rsi when an access leads to an address
@@ -44,7 +46,7 @@ let env.package.arch.debts
 let {pub} handler : bytes -> u32 -> u32 :=
   | b rows -> (
     let crash := debts.table b rows;
-    let to    := again b crash;
+    let to    := again b crash |> copies.near b;
     let _     := cells.store4 b tables.fault to;
     // The units that were left are in the context, where every register was kept.
     // mov rax, [rsi+16]
@@ -52,14 +54,17 @@ let {pub} handler : bytes -> u32 -> u32 :=
     let start := encoder.load b 1 bank.budget (encoder.at (encoder.rdx, 96)) to
       |> must_be_own b rows crash
       |> texts.raw b "\x48\x8b\x46\x10"
+      |> copies.inward b encoder.rax
       |> encoder.change_number b words.eq 1 (encoder.register encoder.rax) least
       |> jumps.to_known b (branches.jump_if encoder.below) tables.crowded
       |> encoder.literal b encoder.rcx (addresses.address_of rows - 8) 0
       |> relocations.address b;
     // next: add rcx, 8 / cmp eax, [rcx] / jb next / mov r11d, [rcx+4]
-    faulted b start
+    copies.near b start
+      |> faulted b
       |> texts.raw b "\x48\x83\xc1\x08\x3b\x01\x72\xf8\x44\x8b\x59\x04"
       |> jumps.to_known b branches.jump tables.owing
+      |> copies.far b
   )
 
 // The address of the instruction in rax, as if the code stood where addresses.lyr says.
@@ -97,6 +102,10 @@ let again : bytes -> u32 -> u32 :=
 
 // Tell the system about it when the program starts.
 let {pub} watch : bytes -> u32 -> u32 :=
-  | b to ->
-    signals.second_stack b layout.last_stack 65536 to
+  | b to -> (
+    let first := match copies.has_workers b with
+      | true  -> layout.own_stack
+      | false -> layout.last_stack;
+    signals.second_stack b first (layout.low_end - first) to
       |> signals.at_fault b (cells.load4 b tables.fault)
+  )

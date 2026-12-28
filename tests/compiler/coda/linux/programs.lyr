@@ -47,6 +47,8 @@
 //
 // Not every lowerer binds imports to system calls. A target that does runs imports.txt
 // and refuses the programs of unbound.txt. The others refuse those of bridgeless.txt.
+// One that starts the workers of a program itself has the runs of workers.txt and refuses
+// the programs of workers_refused.txt.
 // One whose programs can go to a linker has the runs of linked.lyr, and the others
 // refuse the programs of linkless.txt.
 let env.core.bool.(bool, false, true)
@@ -106,6 +108,9 @@ let main : u32 -> u32 :=
     let _ := match binds with
       | false -> 0
       | true  -> every_line dir (fixture "imports.txt") stated;
+    let _ := match has_workers with
+      | false -> 0
+      | true  -> with_workers dir;
     let _ := match links with
       | false -> 0
       | true  -> all_links dir;
@@ -148,6 +153,13 @@ let with_atomics : bytes -> u32 :=
     match binds with
       | false -> show "atomic forms did the same\n"
       | true  -> show "atomic forms did the same, also in two processes at a time\n"
+  )
+
+let with_workers : bytes -> u32 :=
+  | dir -> (
+    let rows := every_line dir (fixture "workers.txt") stated;
+    let _    := every_line dir (fixture "workers_refused.txt") refused;
+    report rows " programs with workers ended as stated\n"
   )
 
 let with_vectors : bytes -> u32 :=

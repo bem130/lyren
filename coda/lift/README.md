@@ -215,8 +215,8 @@ Three of them need no more than the module has or one call:
 | 15, `host_monotonic` | A call of `clock_gettime`, which the module [imports](../graph/imports.md) as `["linux",228]`, a `check` that it gave 0, and two `load32` |
 
 The others do what the [process linker](../../lyren/compiler/backends/native/linux_files.lyr)
-writes in machine code. The number is the place in the table of LRPD, the longest one
-without workers. An LRP6 table has the names of files behind the clock, so its 16 is 21:
+writes in machine code. The number is the place in the table of LRPE, the longest one. An
+LRP6 table has the names of files behind the clock, so its 16 is 21:
 
 | Import | Service or system call |
 | --- | --- |
@@ -241,6 +241,8 @@ without workers. An LRP6 table has the names of files behind the clock, so its 1
 | 36, `host_ring` | 425 and 426 of `io_uring`, and 25, `mremap`, for the address of a place |
 | 37, `host_socket` | The [twelve calls](../../lyren/compiler/backends/native/socket_process.lyr) that it lists, from 41 to 54 and 72. Any other number gets `ENOSYS` |
 | 38 to 40, below an open folder | 257, and 263 without and with `AT_REMOVEDIR` |
+| 41 to 43, a [worker](#workers), its join and its result | 2052 to 2054, which only the lowerer for x86-64 knows |
+| 44, `host_thread` | 186, `gettid` |
 
 Each call from 0 to 32 but `close` and `execve` starts again if a signal comes first.
 The others answer with that error, since the program knows how much of its time is left.
@@ -272,8 +274,8 @@ that no call uses costs nothing.
 The process linker asks the system for each single byte. Coda keeps those that a program
 writes until a call of the system, and [reads ahead](../system/README.md#imports). Another
 process or a slice would miss what has been read. So a program that reads single bytes and
-also has import 7, 9, 11, 12, 13, 17, 19 or one from 34 to 37 calls a function `take`, which
-reads one byte.
+also has import 7, 9, 11, 12, 13, 17, 19, 41 or one from 34 to 37 calls a function `take`,
+which reads one byte.
 [octets.lyr](../../tests/compiler/files/octets.lyr) shows that both ways agree.
 
 `io_uring` reads and writes at addresses that the program puts into its memory. The first
@@ -282,12 +284,27 @@ below 2 GiB, and an image has at most 1 GiB, so each address has one word, and t
 checks that. These imports say `"reach":"memory"`, and so do `accept` and `fcntl`, which can
 get an address too.
 
-What is left are the [workers](../../lyren/compiler/backends/native/workers.md), 41 to
-44. In a program with the table of LRPE import 37 stands for their common memory, too,
-so it is refused there. The lifter looks through all calls first and refuses a program
-that uses one of these. One that only has it in the table is fine, as each generated
-program has all of them there. [lyr build](../../lyren/generate/program.md#through-coda)
-sends such a program to the process linker.
+### Workers
+
+A program can start [workers](../../lyren/compiler/backends/native/workers.md), each on a
+thread with a copy of its memory. Linux has no such call, so
+[the lowerer for x86-64](../arch/x64/README.md#workers) answers the numbers from 2048 on itself.
+[workers.lyr](workers.lyr) writes what a program needs beside them:
+
+- Both threads come back from 2052. The new one gets a 0 and stores a 1 at address 60 of its
+  memory, which says from then on that the code runs in a worker.
+- A worker may not do all that its program may. So a test of that word stands in front of
+  each such import, for one with a file only if that is 0, 1 or 2. The answer is `EPERM`
+  then. A program that starts no worker has none of these tests.
+- A worker has no stream for single bytes, so `emit` and `take` end it with status 3 and the
+  line of the runtime.
+- The answer of a join has the status in its lower half and the length in the upper one.
+
+In a program with the table of LRPE import 37 also stands for the memory that all threads
+share, with the numbers 2048 to 2051 for both the call and the module.
+
+[lifted.lyr](../../tests/compiler/workers/lifted.lyr) runs the programs of the tests for
+workers on both ways.
 
 ### On macOS
 
@@ -345,8 +362,10 @@ Each import states a `stack` of 32 KiB. That is as much as the
 [lowerer](../system/stack.lyr) leaves for the functions that it calls itself, and a
 program [makes sure of it](../system/README.md#the-stack-of-c) when it starts.
 
-Any other import is `unsupported import N`. So a program that starts another one, or that
-makes, renames or removes files, goes to the process linker. So does one that reads
+Any other import is `unsupported import N`. The lifter looks through all calls first, so a
+program that only has one in its table is fine, as each generated program has all of them
+there. One that starts another program or a worker, or that makes, renames or removes
+files, goes to the [process linker](../../lyren/generate/program.md#through-coda). So does one that reads
 single bytes with `read` and also calls import 7 or 9, since the module has no `take`
 there. No program of the full dialect reads single bytes.
 
@@ -386,7 +405,7 @@ to them:
 | Answer | Meaning |
 | --- | --- |
 | `malformed image` | The letters in front stand in another order, the number behind `P` is not from 1 to 65536 or has no line feed, the header is wrong, a record is cut off or unknown, or a branch leaves the image |
-| `unsupported import N` | The program calls import N of the table of LRPD, which the lifter has no blocks for, or none for [macOS](#on-macos). A worker of LRP5 has the number from 41 on that it has in LRPE. This is the first line |
+| `unsupported import N` | The program calls import N of the table of LRPE, for which the lifter has no blocks for [macOS](#on-macos). A worker of LRP5 has the number from 41 on that it has in LRPE. This is the first line |
 | `unsupported record N` | C0 does not write record N there, or the lifter does not follow it, such as the 1,025th word of a function on the stack, or the 129th where two ways meet. For N = 0 the first 246 records are not the ones that it knows |
 | `unsupported size` | More than 458,752 records, which C0 never writes, or 4,000 functions, or a function with more than 4,000 joins, 4,095 blocks, 16,000 segments or 60,000 values. Also a table of more than 48 imports |
 
@@ -403,6 +422,7 @@ module can stand before it, but not in [Wire v2](#wire-v2).
 | [bodies.lyr](bodies.lyr), [calls.lyr](calls.lyr) | The blocks of each import, and the words for blocks that no walk finds |
 | [starts.lyr](starts.lyr) | The imports that start another program, and the functions for single bytes beside them |
 | [waits.lyr](waits.lyr), [sockets.lyr](sockets.lyr) | The imports that wait, and the one for sockets |
+| [workers.lyr](workers.lyr) | Those of [workers](#workers), and the tests in front of the others |
 | [runtime.lyr](runtime.lyr) | The 246 records of C0 and what a call of each routine costs |
 | [functions.lyr](functions.lyr) | Finds the functions, their inputs and their results |
 | [body.lyr](body.lyr) | Walks through a function, once to find joins and segments, and once to write |

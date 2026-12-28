@@ -90,11 +90,14 @@ let env.package.arch.streaks
 
 let env.package.arch.bursts
 
+let env.package.arch.copies
+
 // Decide before the first function what holds for all of them.
 let {pub} begin : bytes -> u32 -> u32 :=
   | b main -> (
     let _ := frame.must_fit b;
     let _ := prices.module b prices.choosing |> allowance.pay b;
+    let _ := copies.begin b;
     let _ := debts.begin b;
     let _ := debts.choose b main;
     rooms.choose b

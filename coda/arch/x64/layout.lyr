@@ -8,8 +8,9 @@
 //   the pages of the module, which may be 65,536
 //
 // Nothing is below the stack, and nothing but the pages for 4 GiB behind the start of the
-// memory and a few bytes more. So an access outside of the memory and a frame without room stop at an address that does
-// not exist, and the code needs no comparison for them. See linux.lyr.
+// memory and a few bytes more. So an access outside of the memory and a frame without room
+// stop at an address that does not exist, and the code needs no comparison for them. See
+// linux.lyr.
 //
 // All addresses are fixed, so an instruction can hold them.
 let env.package.system.addresses
@@ -71,4 +72,28 @@ let {pub} last_stack  := output + buffer_size
 
 let {pub} low_end     := last_stack + 65536
 
-let {pub} memory      := low_end + 65536
+// In a program with workers the first page of that stack has other contents, see
+// workers.lyr: how far the block of the thread is from here, its number, its status, where
+// its result starts and how long that is, the file that it closes, a zero, and the lowest
+// place of the stack. The first thread also has the distances of all its workers there.
+let {pub} distance  := last_stack
+
+let {pub} thread    := last_stack + 8
+
+let {pub} status    := last_stack + 12
+
+let {pub} result    := last_stack + 16
+
+let {pub} length    := last_stack + 20
+
+let {pub} file      := last_stack + 24
+
+let {pub} nothing   := last_stack + 28
+
+let {pub} lowest    := last_stack + 32
+
+let {pub} handles   := last_stack + 40
+
+let {pub} own_stack := last_stack + 4096
+
+let {pub} memory    := low_end + 65536

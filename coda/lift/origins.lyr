@@ -1,8 +1,9 @@
 // What a module imports for the imports of the image that its program calls. The
 // numbers are those of Linux on x86-64, for which the linker of the table writes its
 // bodies, too. One that asks for nothing but its output and its end imports nothing and
-// goes to any target. A module for macOS imports functions of C, also for its output,
-// since that system promises no numbers.
+// goes to any target. The numbers from 2048 on are none of Linux, see workers.lyr. A
+// module for macOS imports functions of C, also for its output, since that system promises
+// no numbers.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.io.(write)
@@ -140,7 +141,13 @@ let origin : bytes -> pass -> imports.import -> u32 -> u32 :=
       place_once b how n
         |> all_reaching b how names.io_uring_setup 425 "ia"
         |> all_reaching b how names.io_uring_enter 426 "iiiili"
-    | imports.talk  -> of_sockets b how n
+    | imports.talk  -> match imports.can_share b with
+      | false -> of_sockets b how n
+      | true  -> of_sockets b how n |> of_shared b how
+    | imports.start_worker -> all_reaching b how names.spawn 2052 "ii" n
+    | imports.join_worker  -> system b how names.join   2053 filled n
+    | imports.end_worker   -> system b how names.finish 2054 "1i"   n
+    | imports.name_thread  -> system b how names.gettid 186  ""     n
 
 // How an argument comes to the memory, unless another import has asked for that.
 let argument : bytes -> pass -> bool -> u32 -> u32 :=
@@ -182,6 +189,14 @@ let of_sockets : bytes -> pass -> u32 -> u32 :=
       |> system b how names.socketpair  53 "iiiv"
       |> system b how names.setsockopt  54 "iii4i"
       |> all_reaching b how names.fcntl 72 "iii"
+
+// The memory that all threads share.
+let of_shared : bytes -> pass -> u32 -> u32 :=
+  | b how n ->
+    system b how names.share_swap 2048 "ii" n
+      |> system b how names.share_in   2049 "i2i"
+      |> system b how names.share_word 2050 "i"
+      |> system b how names.share_out  2051 filled
 
 let variables : bytes -> pass -> u32 -> u32 :=
   | b how n -> (

@@ -29,7 +29,15 @@ let forms    := lib (name := "forms", deps := [machine "constants"])
 
 let layout   := lib (name := "layout")
 
-let debts    := lib (
+let copies   := lib (
+  name := "copies",
+  deps := [
+    graph "imports", machine "foreign", machine "tables", encoder, layout,
+    system "symbols",
+  ],
+)
+
+let debts := lib (
   name := "debts",
   deps := [
     graph "names", graph "imports", graph "check", machine "jumps", bank, branches,
@@ -92,7 +100,7 @@ let references := lib (
 
 let cpu := lib (
   name := "cpu",
-  deps := [graph "places", machine "texts", layout, values],
+  deps := [graph "places", machine "texts", copies, values],
 )
 
 let compute := lib (
@@ -119,7 +127,7 @@ let bursts := lib (name := "bursts", deps := [streaks, actions])
 
 let ranges := lib (
   name := "ranges",
-  deps := [machine "jumps", machine "widths", bank, branches, layout],
+  deps := [machine "jumps", machine "widths", bank, branches, copies],
 )
 
 let streams := lib (name := "streams", deps := [bank, ranges])
@@ -128,13 +136,13 @@ let lower   := lib (
   name := "lower",
   deps := [
     machine "spots", machine "passing", machine "tests", distances, scales, joins,
-    moves, atomics, bursts,
+    moves, atomics, bursts, copies,
   ],
 )
 
 let faults := lib (
   name := "faults",
-  deps := [machine "texts", debts, layout, linux "signals", linux "capacity"],
+  deps := [machine "texts", debts, copies, linux "signals", linux "capacity"],
 )
 
 let on_linux := lib (
@@ -147,11 +155,19 @@ let services := lib (
   deps := [machine "foreign", machine "jumps", on_linux],
 )
 
+let workers := lib (
+  name := "workers",
+  deps := [
+    machine "texts", machine "jumps", machine "widths", copies, on_linux, linux "calls",
+    linux "capacity",
+  ],
+)
+
 let bridges := lib (
   name := "bridges",
   deps := [
     graph "places", graph "cells", machine "foreign", machine "passing",
-    machine "jumps", frame, on_linux, services, linux "calls",
+    machine "jumps", frame, on_linux, services, workers, linux "calls",
   ],
 )
 
@@ -165,9 +181,9 @@ let linked := lib (
 
 let {pub} project := package (
   targets := [
-    vex, encoder, branches, bank, forms, layout, debts, rooms, frame, values, zeros,
-    packed, wides, shuffles, vectors, joins, distances, scales, moves, quotients,
+    vex, encoder, branches, bank, forms, layout, debts, rooms, frame, copies, values,
+    zeros, packed, wides, shuffles, vectors, joins, distances, scales, moves, quotients,
     floats, references, cpu, compute, actions, atomics, streaks, bursts, ranges,
-    streams, lower, faults, on_linux, services, bridges, linked,
+    streams, lower, faults, on_linux, services, workers, bridges, linked,
   ],
 )

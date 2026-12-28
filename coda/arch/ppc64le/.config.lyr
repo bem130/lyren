@@ -106,7 +106,9 @@ let bridges := lib (
   ],
 )
 
-let linked := lib (
+let workers := lib (name := "workers", deps := [machine "workerless"])
+
+let linked  := lib (
   name := "linked",
   deps := [
     graph "imports", machine "foreign", machine "frame", machine "widths", bank,
@@ -119,6 +121,6 @@ let {pub} project := package (
   targets := [
     bank, encoder, distances, branches, decide, steps, forms, frame, operations, access,
     ranges, charges, streams, layout, faults, scalars, wides, floats, references,
-    atomics, lower, on_linux, services, bridges, linked,
+    atomics, lower, on_linux, services, bridges, workers, linked,
   ],
 )

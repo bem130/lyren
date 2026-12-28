@@ -362,8 +362,8 @@ another, and one more is 3 with `Not completed: the call stack is full`. A funct
 calls itself last is a loop and waits for nothing.
 
 A loop without an end runs until somebody stops the program. Only one that
-[the process linker](../generate/program.md#through-coda) makes, since it has other workers
-or is too large for a pass, ends with 1 and `Out of fuel` after 1,280 billion
+[the process linker](../generate/program.md#through-coda) makes, since it is too large for a
+pass, ends with 1 and `Out of fuel` after 1,280 billion
 instructions of B0, which can be a few seconds.
 
 A program of the direct Coda way ends as any

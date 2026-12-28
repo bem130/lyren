@@ -27,6 +27,8 @@ let env.package.machine.widths.(memory_size)
 
 let env.package.arch.layout
 
+let env.package.arch.copies
+
 let {pub} routines : bytes -> u32 -> u32 :=
   | b to -> match cells.load4 b places.memory with
     | 0 -> to
@@ -51,7 +53,7 @@ let stray : bytes -> u32 -> u32 :=
 // starts inside of the source, the last bytes go first, and otherwise the first ones.
 let copy : bytes -> u32 -> u32 -> u32 :=
   | b outside to -> (
-    let one_down := finish b to;
+    let one_down := copies.near b to |> finish b;
     // One byte, and then the question whether there is another one.
     let rest := down b 1 one_down
       |> encoder.load_byte b rax (encoder.at (rsi, 0))
@@ -85,6 +87,7 @@ let copy : bytes -> u32 -> u32 -> u32 :=
       |> branches.back b branches.jump forward;
     let _ := cells.store4 b tables.copy entry;
     save b entry
+      |> copies.far b
       |> operand b rdi 0
       |> operand b rsi 4
       |> operand b rcx 8
@@ -92,6 +95,9 @@ let copy : bytes -> u32 -> u32 -> u32 :=
       |> inside b outside rsi
       |> number b words.add rdi layout.memory
       |> number b words.add rsi layout.memory
+      |> copies.outward b rdi
+      |> copies.outward b rsi
+      |> copies.near b
       |> number b words.eq rcx 8
       |> branches.back b (branches.jump_if encoder.below) few
       |> encoder.sum b 1 rax rsi rcx
@@ -108,6 +114,7 @@ let copy : bytes -> u32 -> u32 -> u32 :=
       |> branches.back b (branches.jump_if encoder.above) lines
       |> encoder.repeat_move b
       |> finish b
+      |> copies.far b
   )
 
 // The processor needs longer to start `rep movsb` than to copy so many bytes in lines of
@@ -181,6 +188,7 @@ let fill : bytes -> u32 -> u32 -> u32 :=
       |> operand b rcx 8
       |> inside b outside rdi
       |> number b words.add rdi layout.memory
+      |> copies.outward b rdi
       |> operand b rax 4
       |> encoder.repeat_store b
       |> finish b

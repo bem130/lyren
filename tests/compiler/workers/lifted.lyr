@@ -1,0 +1,146 @@
+// The rules for workers a second time through Coda, whose lifter writes the calls and whose
+// lowerer answers them, see coda/arch/x64/workers.lyr. A shell runs each script below twice,
+// where $0 is the program and $1 a directory with the empty file `file`. The program of the
+// linker and the one of Coda have to end with the same status and to leave the same bytes on
+// both streams and in the file. replay.lyr says what the first one has to do.
+//
+// A program of Coda does not count its fuel, so the modes about the end of the fuel are
+// missing here. So are those with a limit on the address space, of which it takes more.
+// Only a lowerer for Linux on x86-64 knows workers, so another system has no such run.
+let env.core.bool.(false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+
+let main : u32 -> u32 :=
+  | _ -> (
+    let _     := initialize_driver 0;
+    let tools := arg 1;
+    match has_lowerer tools with
+      | false -> out (literal "no lowerer for workers\n")
+      | true  -> (
+        let _ := both_ways tools "workers" "let env.memory := 1\n"  (rules 0);
+        let _ := both_ways tools "workers" "let env.memory := 15\n" (sizes 0);
+        let _ := both_ways tools "teams" "" (laws 0);
+        let _ := both_ways tools "primes" "" ["\"$0\" 1 6", "\"$0\" 4 6"];
+        let _ := both_ways tools "copy" "" (copies 0);
+        out (literal "the workers of programs kept their rules with Coda\n")
+      )
+  )
+
+let rules : u32 -> [bytes] :=
+  | _ -> [
+    "\"$0\"",
+    "\"$0\" repeat",
+    "\"$0\" bound",
+    "\"$0\" reuse",
+    "\"$0\" fail",
+    "\"$0\" stream",
+    "\"$0\" join",
+    "\"$0\" refuse",
+    "\"$0\" private",
+    "\"$0\" truncate",
+    "\"$0\" fork",
+    "\"$0\" exec",
+    "trap '' PIPE && exec \"$0\" unread",
+    "/usr/bin/env --default-signal=PIPE \"$0\" unread; exit $?",
+    "\"$0\" own    \"$1/file\"",
+    "\"$0\" return \"$1/file\"",
+    "\"$0\" exit   \"$1/file\"",
+    "\"$0\" trap   \"$1/file\"",
+    "\"$0\" error  \"$1/file\"",
+    "exec \"$0\" own \"$1/file\" 0<&-",
+    "exec \"$0\" own \"$1/file\" 1>&-",
+    "exec \"$0\" own \"$1/file\" 2>&-",
+    "exec \"$0\" own \"$1/file\" 0<&- 1>&- 2>&-",
+    "echo x | \"$0\" input",
+    "exec \"$0\" input 0<&-",
+    "exec \"$0\" 1>&-",
+  ]
+
+let sizes : u32 -> [bytes] :=
+  | _ -> ["\"$0\" reuse", "\"$0\" memory 7830528"]
+
+let laws : u32 -> [bytes] :=
+  | _ -> [
+    "\"$0\" mixed 0 24",
+    "\"$0\" mixed 1 24",
+    "\"$0\" mixed 2 24",
+    "\"$0\" mixed 5 24",
+    "\"$0\" mixed 16 24",
+    "\"$0\" mixed 4294967295 24",
+    "\"$0\" mixed 4 0",
+    "\"$0\" backward 16",
+    "\"$0\" marked 3 20",
+    "\"$0\" closed",
+    "\"$0\" crowded",
+    "\"$0\" nested",
+    "\"$0\" outside",
+  ]
+
+// The first source takes several buffers. Then one is missing, one is a directory, and one
+// has a target that exists.
+let copies : u32 -> [bytes] :=
+  | _ -> [
+    "seq 20000 > \"$1/file\"; \"$0\" 2 \"$1/file\" \"$1/a\" README.md \"$1/b\"",
+    "\"$0\" 4 none \"$1/a\" . \"$1/b\" README.md \"$1/file\" README.md \"$1/c\"",
+    "\"$0\" 4 a",
+  ]
+
+// The program of the linker and then the one of Coda. The binder wants all calls of a
+// program with workers, and some leave out those of the reports.
+let both_ways : u32 -> bytes -> bytes -> [bytes] -> u32 :=
+  | tools name memory scripts -> (
+    let report  := literal "lyren/compiler/backends/native/report_process.lyr\t";
+    let place   := literal "tests/compiler/workers/";
+    let source  := cat place (literal name) (literal ".lyr");
+    let command := cat (literal "bash\t.x/join.sh\t--tools\t") tools (literal "\t");
+    let unit    := must_run (cat command report source) 0 0 |> append (literal memory);
+    let bound   := run_filter (under tools "bind") unit;
+    let linked  := run_filter (under tools "link") bound |> installed "linked" name;
+    let program := through_coda tools bound;
+    match program with
+      | 0 -> fail "The lifter refuses a program with workers.\n"
+      | _ -> installed "lifted" name program |> every_script linked scripts
+  )
+
+// Both programs have the same name, since a line about an error starts with it.
+let installed : bytes -> bytes -> u32 -> u32 :=
+  | way name program -> (
+    let dir  := cat (arg 2) (literal "/") (literal way);
+    let _    := must_run (append (literal "/usr/bin/env\tmkdir\t-p\t") dir) 0 0;
+    let path := cat dir (literal "/") (literal name);
+    let _    := save_mode path program 448;
+    path
+  )
+
+let every_script : u32 -> [bytes] -> u32 -> u32 :=
+  | linked scripts lifted -> match scripts with
+    | [] -> 0
+    | [script, ..rest] -> (
+      let want := left_by script linked;
+      let told := left_by script lifted;
+      let _    := match same told want with
+        | true  -> 0
+        | false -> differs script want told;
+      every_script linked rest lifted
+    )
+
+let differs : bytes -> u32 -> u32 -> u32 :=
+  | script want told -> (
+    let _ := cat (literal script) (literal " leaves with the linker:\n") want |> log;
+    let _ := append (literal "\nand with Coda:\n") told |> log;
+    fail "A worker keeps another rule with Coda.\n"
+  )
+
+// The status, both streams and all files of the directory, which is new for each run.
+let left_by : bytes -> u32 -> u32 :=
+  | script program -> (
+    let dir    := append (arg 2) (literal "/files");
+    let fresh  := "rm -rf \"$1\" && mkdir \"$1\" && : > \"$1/file\" || exit 99\n";
+    let args   := cat (literal "\t") program (append (literal "\t") dir);
+    let text   := append (literal fresh) (literal script);
+    let status := capture_in (cat (literal "/bin/sh\t-c\t") text args) 0 0;
+    let said   := cat (stream 1) (literal "\n") (stream 2);
+    let files  := append (literal "/bin/sh\t-c\tcat \"$0\"/*\t") dir;
+    cat (digits status) (literal "\n") (append said (must_run files 0 0))
+  )

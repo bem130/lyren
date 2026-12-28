@@ -337,6 +337,46 @@ bytes on the same path. A function that calls nothing never changes r14.
 This takes for granted that every function gives back what it took. The programs of C0
 do. For a module with another function r14 follows each `enter` and `leave`.
 
+## Workers
+
+A module can import numbers from `linux` that no system has. The program answers them itself:
+
+| Number | Inputs | Answer |
+| --- | --- | --- |
+| 2048 | A place in the shared memory and a word | The word that stood there. The new one takes its place in one step |
+| 2049 | A place there, a range and its length | 0. The bytes of the range are there |
+| 2050 | A place there | The word |
+| 2051 | A place there, a range and its length | 0. The bytes from there are in the range |
+| 2052 | A file plus one or 0, and how many bytes of the memory are in use | 0 in the new worker, and its number from 1 to 16 or an error in the first thread |
+| 2053 | The number of a worker, a range and its length | The status, and in the upper half how long the whole result is |
+| 2054 | A range and its length | None in a worker, which ends with this result and status 0. An error in the first thread |
+
+All of them give an `i64`. A module with other inputs is an `unsupported imports`, and so is
+one with an import of C, since a linker starts and ends that program in another way. On another
+processor the number goes to Linux, which has no such call.
+
+A *worker* is a thread that goes on right behind the import, with a
+[copy](workers.lyr) of the stack, the numbers and the memory. The code is there once and names
+the addresses of the first copy. That of a worker is a fixed distance away, which FS holds,
+and FS is zero in the first thread. So each instruction with an address has one byte more in
+such a program, see [copies.lyr](copies.lyr), and any other program stays as it was.
+
+The block of a worker has 5 GB of addresses, from below its stack to behind the last address
+that an access can have. The system gives no memory for them, but `ulimit -v` counts them. Only the
+stack and the pages of the module are there, so an access outside of these faults as in the
+first thread, and ends the worker with status 1. The copy leaves out each page that is zero.
+
+The first thread waits for all workers before the process ends, however that comes. A worker
+closes its file at its end, whatever ends it. The number 57, `fork`, works in the first
+thread only, and its child has no worker. If one of the files 0 to 2 is closed when the program
+starts, `/dev/null` takes its place, so that no other file of a worker gets that number.
+
+The shared memory has 8 MiB, which the system gives when a thread uses them. A place outside
+of it traps, and so does a word that is not at a multiple of four. All that a thread wrote
+before it swapped a word is there for each thread that has read this word.
+
+A program of 15 MiB starts and joins a worker in [about 0.3 ms](../../../.x/bench/workers.md).
+
 ## Places of code
 
 Each function begins at a [multiple of 32](lower.lyr). The processor takes code from memory
@@ -402,6 +442,7 @@ the files of the unit.
 | [ranges.lyr](ranges.lyr) | The routines that copy and fill a range of the memory |
 | [streams.lyr](streams.lyr) | The buffers for input and output, and what sends bytes and stops. As long as the buffer has a next byte or room for one, no call is needed, see [actions.lyr](actions.lyr) |
 | [linux.lyr](linux.lyr) | What Linux has to know about the processor, and the handler for faults |
+| [copies.lyr](copies.lyr), [workers.lyr](workers.lyr) | The numbers of [workers](#workers), what they change for the code around them, and their routines |
 | [bridges.lyr](bridges.lyr), [services.lyr](services.lyr) | How a program calls an [import](../../system/README.md#imports), and what a service of the process does |
 | [linked.lyr](linked.lyr) | How a program that a linker completes starts, calls a [function of C](../../system/README.md#functions-of-c) and ends |
 

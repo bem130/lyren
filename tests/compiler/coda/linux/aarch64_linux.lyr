@@ -42,6 +42,9 @@ let shares := true
 // Whether its lowerer has registers for vectors.
 let has_vectors := true
 
+// Whether its lowerer starts the workers of a program itself.
+let has_workers := false
+
 // Whether its programs ask the processor for its features.
 let asks := false
 

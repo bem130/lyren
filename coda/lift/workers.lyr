@@ -1,0 +1,117 @@
+// What stands in the module for the imports of workers, and what other imports do in one.
+// workers.md of lyren/compiler/backends/native has the rules. The numbers behind 2048 are
+// no calls of Linux. A module that has some goes to a lowerer that answers them itself, see
+// coda/arch/x64/copies.lyr.
+//
+// A worker goes on where the program started it, with a copy of the memory. So a word there
+// says whether the code runs in one.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.mem.(bytes)
+let env.package.lift.imports
+
+let env.package.lift.names
+
+let env.package.lift.codes
+
+let env.package.lift.out
+
+let env.package.lift.calls
+
+// It lies behind the places of starts.lyr. The end of the used memory is at 8, and behind
+// that every byte is zero.
+let here := 60
+
+let used := 8
+
+// The descriptors of the first thread.
+let streams := 3
+
+// What an import does in a worker. A refused one only gives an error, EPERM in the place
+// of the first number, and nobody uses the descriptors of the first thread.
+let rule := (
+  | allowed
+  | refused
+  | refused_pair
+  | own_file
+)
+
+let rule_of : imports.import -> rule :=
+  | it -> match it with
+    | imports.choose_stream -> refused
+    | imports.split         -> refused
+    | imports.second_number -> refused
+    | imports.replace       -> refused
+    | imports.await_end     -> refused
+    | imports.memory_file   -> refused
+    | imports.run_command   -> refused
+    | imports.ring          -> refused
+    | imports.make_pipe     -> refused_pair
+    | imports.read_slice    -> own_file
+    | imports.write_slice   -> own_file
+    | imports.close_file    -> own_file
+    | _                     -> allowed
+
+// Write the test in front of an import, if the program starts workers.
+let {pub} guard : bytes -> imports.import -> u32 :=
+  | b it -> match imports.has_workers b with
+    | false -> 0
+    | true  -> match rule_of it with
+      | allowed      -> 0
+      | refused      -> is_one b |> refuse_if b false
+      | refused_pair -> is_one b |> refuse_if b true
+      | own_file -> (
+        let least := out.literal b streams;
+        let low   := calls.two b codes.lt_u 0 least;
+        is_one b |> calls.two b codes.and low |> refuse_if b false
+      )
+
+// 1 in a worker and 0 in the first thread.
+let {pub} is_one : bytes -> u32 :=
+  | b -> out.literal b here |> calls.one b codes.load32
+
+let refuse_if : bytes -> bool -> u32 -> u32 :=
+  | b pair x -> (
+    let next  := calls.coming b;
+    let _     := calls.choose b (next + 1) next x;
+    let _     := calls.block b;
+    let error := out.literal b 4294967295;
+    let _     := match pair with
+      | false -> calls.gives b error
+      | true  -> out.literal b 0 |> calls.gives_both b error;
+    calls.block b
+  )
+
+// The input is a descriptor plus one for the worker to close, or 0. The answer is 0 in the
+// worker, and its number or an error in the first thread.
+let {pub} start : bytes -> u32 :=
+  | b -> (
+    let count  := out.literal b used |> calls.one b codes.load32;
+    let answer := calls.call b names.spawn 2 (0, count, 0, 0) |> calls.one b codes.wrap;
+    let next   := calls.coming b;
+    let _      := calls.choose b next (next + 1) answer;
+    let _      := calls.block b;
+    let place  := out.literal b here;
+    let one    := out.literal b 1;
+    let _      := out.pair b codes.store32 place one;
+    let _      := calls.gives b answer;
+    let _      := calls.block b;
+    calls.gives b answer
+  )
+
+// The status is the lower half of the answer, and the length of the result the upper one.
+let {pub} join : bytes -> u32 :=
+  | b -> (
+    let answer := calls.call b names.join 3 (0, 1, 2, 0);
+    let half   := out.long_literal b 32;
+    let length := calls.two b codes.shr_u answer half |> calls.one b codes.wrap;
+    let status := calls.one b codes.wrap answer;
+    calls.gives_both b status length
+  )
+
+// Only the first thread comes back from this one, with an error.
+let {pub} end : bytes -> u32 :=
+  | b -> calls.call b names.finish 2 (0, 1, 0, 0) |> calls.narrow b
+
+let {pub} name : bytes -> u32 :=
+  | b -> calls.call b names.gettid 0 (0, 0, 0, 0) |> calls.narrow b

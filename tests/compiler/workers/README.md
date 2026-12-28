@@ -47,6 +47,15 @@ nothing of the blocks may remain. A Mac has no such limits. Root is free of the
 one on threads, which the suite says, and `qemu-x86_64` ignores the one on
 memory. So all rows need a user on a Linux kernel for x86-64.
 
+[lifted.lyr](lifted.lyr) runs the modes once more with the
+[packaged tools](../../../lyren/generate/program.md#packaged-tools), from the process linker
+and from [Coda](../../../coda/arch/x64/README.md#workers), and teams.lyr, primes.lyr and copy.lyr
+as well. A shell runs one script after the other with both programs. The status, the streams and the
+files that they leave have to be the same. The modes about fuel and those below a limit on the
+address space are missing, since a program of Coda
+[differs there](../../../lyren/compiler/backends/native/workers.md#programs-of-coda). It is a part of
+the job `fixtures` and says that there is no lowerer on another system.
+
 ## Teams
 
 [teams.lyr](teams.lyr) checks the laws of

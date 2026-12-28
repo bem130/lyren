@@ -61,8 +61,8 @@ signals, waits, queues, rings and sockets, with a closed file, a number that is 
 a part that ends behind its bytes. In [octets.lyr](octets.lyr) other calls and another
 process read and write between single bytes.
 
-[lifted.lyr](lifted.lyr) runs these four, calls.lyr and those from signals.lyr to
-sockets.lyr with the
+[lifted.lyr](lifted.lyr) runs these four, calls.lyr, trees.lyr, threads.lyr and those from
+signals.lyr to sockets.lyr with the
 [packaged tools](../../../lyren/generate/program.md#packaged-tools), once from the process
 linker and once from [Coda](../../../coda/lift/README.md#processes), whose lifter writes
 the same calls anew. Both have to say what the text of the same name has, such as

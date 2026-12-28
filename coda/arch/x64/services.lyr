@@ -17,6 +17,8 @@ let env.package.arch.branches
 
 let env.package.arch.layout
 
+let env.package.arch.copies
+
 let env.package.arch.linux
 
 // The system leaves the count of the arguments at the stack pointer. Keep that place before
@@ -78,6 +80,7 @@ let copy : bytes -> u32 -> u32 :=
       |> jumps.to_known b (branches.jump_if encoder.below) tables.trap
       |> encoder.move b 1 encoder.rdi encoder.rcx
       |> encoder.operation_number b words.add 1 encoder.rdi layout.memory
+      |> copies.outward b encoder.rdi
       |> encoder.move b 1 encoder.rsi from
       |> encoder.move b 0 encoder.rcx encoder.rdx
       |> encoder.repeat_move b

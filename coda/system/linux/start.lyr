@@ -50,6 +50,8 @@ let env.package.system.relocations
 
 let env.package.arch.linked
 
+let env.package.arch.workers
+
 let env.package.arch.faults
 
 let env.package.arch.streams
@@ -73,11 +75,13 @@ let {pub} exits : bytes -> u32 -> u32 :=
   )
 
 // The end of the process. The C runtime has its own work then, so a program with a
-// linker goes back to it.
+// linker goes back to it. One with workers waits for them, and each of them ends here too.
 let leave : bytes -> u32 -> u32 :=
   | b to -> match relocations.is_linked b with
     | true  -> linked.leave b to
-    | false -> calls.choose b calls.exit to |> calls.enter b calls.exit
+    | false -> match workers.are_there b with
+      | true  -> workers.leave b to
+      | false -> calls.choose b calls.exit to |> calls.enter b calls.exit
 
 let status : bytes -> u32 -> u32 -> u32 :=
   | b n to -> linux.input b 0 n to |> jumps.to_known b branches.jump tables.leave
@@ -165,6 +169,7 @@ let {pub} main : bytes -> u32 -> u32 -> (u32, u32) :=
       |> bring b from behind
       |> faults.watch b
       |> without_signal b
+      |> workers.begin b
       |> encoder.literal b bank.budget low high
       |> encoder.literal b bank.room (cells.load4 b places.room) 0
       |> jumps.to_function b branches.call f

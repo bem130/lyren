@@ -14,6 +14,8 @@ let env.package.arch.encoder
 
 let env.package.arch.layout
 
+let env.package.arch.copies
+
 let env.package.arch.values
 
 // Ask once, before anything else runs, if the module has a function for a feature. All
@@ -39,7 +41,9 @@ let {pub} begin : bytes -> u32 -> u32 :=
         |> texts.raw b "\x31\xc9\x0f\x01\xd0\x83\xe0\x06\x83\xf8\x06\x75\x16"
         |> texts.raw b "\xb8\x07\x00\x00\x00\x31\xc9\x0f\xa2"
         |> texts.raw b "\xc1\xeb\x05\x83\xe3\x01"
+        |> copies.near b
         |> encoder.store b 0 3 (encoder.fixed layout.features)
+        |> copies.far b
 
 // The answer for a feature.
 let {pub} feature : bytes -> u32 -> u32 -> u32 -> u32 :=

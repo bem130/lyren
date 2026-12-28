@@ -199,11 +199,9 @@ without the `2`. Any other refusal of the lifter holds for both formats. The `F`
 units](../../coda/lift/README.md#programs-of-c0-as-modules). The program does the same, has
 about a third of the bytes and is
 [2.2 to 5.8 times as fast](../../.x/bench/performance.md#generated-programs-through-coda--2026-12-25).
-A program that reads files, starts others or talks over a network has a module, too. One
-with [other workers](turns.md#tasks-on-other-workers) has none. The
-[lifter](../../coda/lift/README.md#processes) says so with `unsupported import N`, and
-`link` makes that program. A large unit can also be too much for a pass, with
-`unsupported size`, and takes the same way. If one of the filters has an error, `link`
+A program that reads files, starts others, talks over a network or has
+[other workers](turns.md#tasks-on-other-workers) goes this way, too. A large unit can be too
+much for a pass, with `unsupported size`, and then `link` makes the program. If one of the filters has an error, `link`
 makes the program too, and the build [says so](../build/next.md#native-programs). The
 report of the build does not tell the two apart, since `through Coda` stands for a unit
 that needs neither S0 nor B0. The size does.
@@ -212,7 +210,8 @@ On a Mac the lifter gets `2FM` and `FM` instead, and `aarch64_macos` writes the 
 program that reads its input, its arguments or the clock, opens files by name, lists a
 folder or asks for facts about a file has a
 [module there](../../coda/lift/README.md#on-macos). One that makes, removes or renames
-files, starts another program or waits goes to `link`.
+files, starts another program or a worker, or waits goes to `link`. The
+[lifter](../../coda/lift/README.md#on-macos) says so with `unsupported import N`.
 
 ## Speed
 

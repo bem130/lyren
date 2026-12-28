@@ -93,6 +93,22 @@ returns EPIPE. A program on Linux inherits from its parent what this signal does
 By default it ends the process with its workers. If the parent ignores it, the
 write returns EPIPE too.
 
+## Programs of Coda
+
+On Linux [lyr build](../../../generate/program.md#through-coda) makes a program with workers
+through [Coda](../../../../coda/arch/x64/README.md#workers), which keeps these rules but for the
+following. [lifted.lyr](../../../../tests/compiler/workers/lifted.lyr) compares both ways.
+
+- A program counts no fuel, and neither do its workers.
+- Each worker takes 5 GB of addresses, but no more memory than before. So a limit from `ulimit -v`
+  has to be larger, or a spawn returns ENOMEM.
+- The descriptors 0 to 2 are only held for a program that calls `host_spawn`, and not for one
+  that just has it in its table.
+- The shared memory is there for each program that asks for it, also without a worker. A
+  number of `host_socket` above those of that memory gives ENOSYS.
+
+## Routines
+
 The routines are in [darwin_threads.lyr](darwin_threads.lyr) for macOS, which
 uses POSIX threads, and in [linux_threads.lyr](linux_threads.lyr) for
 [Linux](README.md#worker-threads-on-linux-x86-64). Both process linkers take

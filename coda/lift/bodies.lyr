@@ -5,7 +5,8 @@
 // the library of macOS does what darwin_host.lyr and darwin_files.lyr there do. So only
 // an open, a read and a write start again there if a signal came first. The imports that
 // start other programs are in starts.lyr, those that wait in waits.lyr and those of
-// sockets in sockets.lyr.
+// sockets in sockets.lyr. workers.lyr has those of workers, and the test in front of each
+// import that a worker may not call.
 //
 // The inputs are the values from 0 on, bytes as their place and their length.
 let env.core.bool.(false, true)
@@ -29,10 +30,13 @@ let env.package.lift.waits
 
 let env.package.lift.sockets
 
+let env.package.lift.workers
+
 // Write the blocks of an import with so many inputs.
 let {pub} write_blocks : bytes -> u32 -> imports.import -> u32 :=
   | b inputs it -> (
     let _ := calls.begin b inputs;
+    let _ := workers.guard b it;
     match it with
       | imports.process_exit   -> leave b
       | imports.write_slice    -> give_slice b
@@ -74,6 +78,10 @@ let {pub} write_blocks : bytes -> u32 -> imports.import -> u32 :=
       | imports.queue          -> waits.queue       b
       | imports.ring           -> waits.ring        b
       | imports.talk           -> sockets.talk b
+      | imports.start_worker   -> workers.start b
+      | imports.join_worker    -> workers.join  b
+      | imports.end_worker     -> workers.end   b
+      | imports.name_thread    -> workers.name  b
   )
 
 let leave : bytes -> u32 :=
