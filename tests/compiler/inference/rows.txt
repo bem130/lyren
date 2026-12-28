@@ -83,8 +83,8 @@ prefix_head accepted; unsupported clauses at pick
 prefix_local accepted; unsupported clauses at pick
 passed_numeral accepted; rejected ambiguous at pick
 clause_numeral accepted; rejected ambiguous at pick
-told_numeral accepted; unsupported clauses at pick
-told_clause accepted; unsupported binder at n
+told_numeral accepted; accepted
+told_clause accepted; accepted
 last_letter accepted; accepted
 long_type_name accepted; rejected scope at item
 upper_letter accepted; rejected scope at T
