@@ -290,11 +290,11 @@ let offset_run :
 // Try a joint flip when it gives less drift, sharing the same
 // offsets. Scale the highest selected bit to the sign bit so u32
 // wrap measures movement modulo the period of the mask.
-let cycle_run : (u32, u32, u32, u32, u32) -> u32 -> u32 :=
-  | words step -> (
-    let (mask, _, dx, _, dy) := words;
+let cycle_run : (u32, u32, u32, u32, u32) -> u32 -> u32 -> u32 :=
+  | words step high -> (
+    let (_, _, dx, _, dy) := words;
     let spacing := visit_stride 3 step 0 1;
-    let scale   := 2147483648 / differing_bit mask 0 1 0;
+    let scale   := 2147483648 / high;
     let x       := dx * scale;
     let y       := dy * scale;
     let (p, direct) := cycle_spacing x y (9 - spacing) false;
@@ -310,21 +310,38 @@ let cycle_run : (u32, u32, u32, u32, u32) -> u32 -> u32 :=
     offset_run words 0 (spacing, 4294967295) regular shared
   )
 
+// Within one period a match can hide at most the sum of the missing
+// weights, period - 1 - mask. Modulo the period this rules out gaps
+// from period - mask through mask. Count steps inside that interval
+// in both directions. The subtractions also work for period 2^32,
+// represented by zero.
+let gap_run : u32 -> u32 -> u32 -> u32 -> u32 :=
+  | mask period gap step -> (
+    let low := period - mask;
+    match true with
+      | _ when gap < low  -> 0
+      | _ when mask < gap -> 0
+      | _ when step = 0   -> 4294967295
+      | _ -> longer_run ((mask - gap) / step) ((gap - low) / (period - step))
+  )
+
 // While the words match, respect both scalar bounds unless the
 // raw words and steps agree modulo the entire period. On a miss
-// the differing bit and the residues give independent bounds.
+// the gap, differing bit and residues give independent bounds.
 // Start the residue search at the next visit as this one failed.
 let masked_equality : u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> guard_run :=
   | mask x dx y dy span -> (
-    let left  := guard_intersection x mask 1 0;
-    let right := guard_intersection y mask 1 0;
-    let step  := dx - dy;
+    let left   := guard_intersection x mask 1 0;
+    let right  := guard_intersection y mask 1 0;
+    let step   := dx - dy;
+    let high   := differing_bit mask 0 1 0;
+    let period := 2 * high;
+    let (raw_gap, advance) := match period with
+      | 0 -> (x - y, step)
+      | _ -> ((x - y) % period, step % period);
     match differing_bit left right 1 0 with
       | 0   -> (
-        let full  := 2 * differing_bit mask 0 1 0 - 1;
-        let gap   := guard_intersection full (x - y) 1 0;
-        let delta := guard_intersection full step 1 0;
-        match fixed_series gap delta with
+        match fixed_series raw_gap advance with
           | true  -> steady_guard (true, span)
           | false -> (
             let first  := masked_run (x, dx, 0) mask;
@@ -352,9 +369,10 @@ let masked_equality : u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> guard_run :=
             let reduced := mask / scale;
             let run     := match true with
               | _ when dy = 0          -> residue_run words reduced relative gap 4
-              | _ when reduced % 8 = 0 -> cycle_run words relative
+              | _ when reduced % 8 = 0 -> cycle_run words relative high
               | _                      -> residue_run words reduced relative gap 2;
-            let more := longer_run bound run;
+            let distance := gap_run mask period raw_gap advance;
+            let more     := longer_run distance (longer_run bound run);
             steady_guard (false, shorter_run span more)
           )
       )

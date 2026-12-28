@@ -59,6 +59,10 @@ call_sparse_flip_even passed
 call_sparse_flip_inner rejected region at s
 call_sparse_flip_tie passed
 call_sparse_four passed
+call_sparse_gap passed
+call_sparse_gap_edge passed
+call_sparse_gap_inner rejected region at s
+call_sparse_gap_tie passed
 call_sparse_inner rejected region at s
 call_sparse_many passed
 call_sparse_offset passed

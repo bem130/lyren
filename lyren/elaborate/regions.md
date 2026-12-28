@@ -249,8 +249,23 @@ from the missing bits, modulo the period. Each contributes zero or its
 weight against a fixed target. With [two changing inputs](../../tests/soundness/ownership/arenas_turn_sparse_both.lyr)
 it can also contribute the negative of its weight. Try at most four
 missing bits in the first case and two in the second. If another gap
-remains, use only the bits below it for this calculation. Skip visits
-ruled out by either bound and test the whole guard again.
+remains, use only the bits below it for this calculation.
+
+Even without enumerating the missing bits, their sum bounds the
+[distance between the inputs](../.x/tests/ownership/allocation/sparse_gaps.lyr)
+within a period. Mask 960 leaves six low bits free. Modulo 1024,
+a difference from 64 through 960 rules out equality. Count how
+long the difference stays in that interval, in either direction.
+A [constant difference of 64](../../tests/soundness/ownership/arenas_turn_gap_fixed.lyr)
+rules out every visit.
+
+For `((146 * n) & 960) = ((147 * n) & 960)` counting down from 511,
+the difference first allows a match at 63. Test the whole guard again.
+It [first holds at 57](../../tests/compiler/placement/values/call_sparse_gap.lyr),
+after 454 exchanges. Adding 18 to both products makes it hold
+[at 63](../../tests/compiler/placement/values/call_sparse_gap_edge.lyr).
+An [earlier exit](../../tests/soundness/ownership/arenas_turn_gap_early.lyr)
+can still shorten the interval.
 
 Low bits that already agree can restrict the [possible visits](../.x/tests/ownership/allocation/sparse_visits.lyr).
 For each consecutive low bit, an odd difference between the steps
@@ -329,7 +344,7 @@ It also does so if there is
 [no exit before wrapping](../../tests/soundness/ownership/arenas_turn_unequal_skip.lyr).
 The search examines at most 64 intervals per function, even if
 [a square wraps many times](../../tests/soundness/ownership/arenas_turn_square_limit.lyr)
-or the [candidates for a sparse mask](../../tests/soundness/ownership/arenas_turn_flip_limit.lyr)
+or the [candidates for a sparse mask](../../tests/soundness/ownership/arenas_turn_gap_limit.lyr)
 come too often.
 If [either search runs out](../../tests/soundness/ownership/arenas_turn_limit.lyr),
 an earlier exit there could still change which box escapes.
