@@ -269,6 +269,10 @@ See [selection cases](../tests/inference/evidence/selection.lyr) and
 
 ## Interface contracts
 
+The [mathematical foundations](48-mathematical-foundations.md#tracking-and-checking-trust)
+record the target for exporting logical hypotheses and transitive admitted-axiom
+dependencies, including those of opaque definitions.
+
 Use typed products in the defining module's interface metadata. These
 records describe exported declarations by resolved identity. They cannot
 amend an imported declaration. The following values illustrate the fields

@@ -25,6 +25,10 @@ let larger := id (type 0)
 For small, a is type 0 and u is 1. For larger, a is type 1 and u is 2.
 Each use freshens the schema. No runtime argument carries either level.
 
+The [mathematical foundations](48-mathematical-foundations.md#predicative-propositions-and-resizing)
+keep these formation rules for propositions and use scoped resizing witnesses
+and [hypothesis schemas](48-mathematical-foundations.md#hypotheses-and-explicit-axioms).
+
 ## Level expressions
 
 The kernel accepts zero, schema variables, successor and binary maximum.

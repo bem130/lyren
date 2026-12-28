@@ -25,6 +25,10 @@ parameters of `result` and to the element type of `array`, whose values own
 what they hold of it, and to that of `future` and `lazy`, whose values
 compute it. `ref`, `mut`, `cell` and the pointer types have none.
 
+The [nested inductive design](48-mathematical-foundations.md#nested-inductive-types)
+records the target support and proof obligations for elaborating regular
+nested declarations into checked mutually inductive families.
+
 ## Inductive computation
 
 Track strict subterms introduced by positive constructor decomposition.

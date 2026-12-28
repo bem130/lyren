@@ -48,6 +48,14 @@ The instructions live in the repository under `.agents/skills/`.
 
 ## Current handoff
 
+On 28 December the owner adopted the [mathematical foundations direction](../lyren/.x/spec/48-mathematical-foundations.md):
+keep predicative Cubical Type Theory, use scoped resizing and explicit axiom
+admissions, automate subtype proofs and support checked nested induction.
+The document gives target observations and priorities. The first steps are
+homotopy-level library evidence, subtype extensionality and schema-aware
+assumptions and trust metadata, alongside kernel mechanization. No new
+executable behavior or new kernel equation is claimed by this decision.
+
 Observed on 25 December 2026 at `0a8ec7748`. Main moves every few minutes, so
 repeat an observation before you build on it. Each guide lists its gaps,
 usually under *Not yet*. The last column names steps that no pull request

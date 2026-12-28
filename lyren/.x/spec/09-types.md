@@ -72,6 +72,10 @@ A quoted description can carry names and locations. An arbitrary mathematical ty
 
 ## Propositions and equality
 
+The [mathematical foundations](48-mathematical-foundations.md) record the
+adopted direction for proposition libraries, resizing, scoped assumptions
+and subtype proof automation without changing the Cubical core.
+
 A single `=` [forms a path type](10-elaboration.md#binding-update-and-equality).
 Comparing two values at run time is a decision about that type. See
 [decidable guards and relation laws](10-elaboration.md#decidable-guards-and-relation-laws).
