@@ -230,6 +230,10 @@ Each function gives a box of the arena `r` and one of `s`. One box leaves
 | call_arithmetic | The computed bound is 2. The call stops at 1. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_arithmetic_inner | The first box still needs `s` at 1. | rejected region at the arena `s` |
 | call_arithmetic_wrap | Adding one to the largest word meets the guard immediately. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_bits | At 6 the masked complement and XOR sum to 5. The fallback swaps the providers. | `s+1 r+2 s-1 r-2`, then `value 2` |
+| call_bits_inner | The low bit changes on the first step from 6. | rejected region at the arena `s` |
+| call_bits_shift | From 9 the right shift first gives 1 at 7. | `r+1 s+2 s-2 r-1`, then `value 1` |
+| call_bits_xor | From 7 the XOR first gives 7 at 4, after three exchanges. | `s+1 r+2 s-1 r-2`, then `value 2` |
 | call_changing | Two exchanges restore the order of the inputs. | `r+1 s+2 s-2 r-1`, then `value 1` |
 | call_changing_odd | Three exchanges put the first box in `s`. | rejected region at the arena `s` |
 | call_changing_second | The second box after three exchanges belongs to `r`. | `s+1 r+2 s-1 r-2`, then `value 2` |

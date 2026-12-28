@@ -115,6 +115,7 @@ lyren/elaborate/writes.lyr
 lyren/elaborate/arenas.lyr
 lyren/elaborate/owners.lyr
 lyren/elaborate/literal_arms.lyr
+lyren/elaborate/guard_bits.lyr
 lyren/elaborate/product_regions.lyr
 lyren/elaborate/raises.lyr
 lyren/elaborate/caught_loans.lyr

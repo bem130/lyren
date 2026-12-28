@@ -129,40 +129,49 @@ let countdown_call :
     )
 
 // Keep the current word, the change to the next visit and the change
-// in that difference, all modulo 2^32. The flag records a use of the
+// in that difference, all modulo 2^32. The last field bounds the
+// additional visits for which these differences hold, since a bit
+// operation can change the series. The flag records a use of the
 // subject even when both differences vanish. A different name,
 // possibly signed, is never evidence about this u32 counter.
 let guard_term := (
   | unavailable_word
-  | guard_series (bool, u32, u32, u32)
+  | guard_series (bool, (u32, u32, u32), u32)
 )
 
 let guard_operand : bytes -> bytes -> u32 -> u32 -> (u32, u32) -> guard_term :=
   | b state subject expr count -> (
-    let node := unwrapped b expr;
-    let at   := node_start b node;
-    let kind := node_kind  b node;
+    let node    := unwrapped b expr;
+    let at      := node_start b node;
+    let kind    := node_kind  b node;
+    let combine := guard_either (kind = tree_infix) (node_with b node tree_prefix 126);
     match true with
       | _ when opposite (selector_step state at) -> unavailable_word
-      | _ when kind = tree_name  -> (
+      | _ when kind = tree_name -> (
         let (value, stride) := count;
         match same_selector b state subject node with
-          | true  -> guard_series (true, value, 0 - stride, 0)
+          | true  -> guard_series (true, (value, 0 - stride, 0), 4294967295)
           | false -> unavailable_word
       )
-      | _ when kind = tree_infix -> match selector_descend state at with
+      | _ when combine -> match selector_descend state at with
         | false -> unavailable_word
         | true  -> (
-          let first := first_child b node;
-          let x     := guard_operand b state subject first count;
-          let y     := guard_operand b state subject (next_sibling b first) count;
-          let _     := selector_ascend state;
-          guard_binary (node_detail b node) x y
+          let first  := first_child b node;
+          let x      := guard_operand b state subject first count;
+          let op     := node_detail b node;
+          let right  := next_sibling b first;
+          let result := match true with
+            | _ when kind = tree_prefix -> guard_complement x
+            | _ when guard_either (op = 20) (op = 21) ->
+              guard_shift op x (selector_word b (unwrapped b right))
+            | _ -> guard_binary op x (guard_operand b state subject right count);
+          let _ := selector_ascend state;
+          result
         )
       | _ -> (
         let (known, n) := selector_word b node;
         match known with
-          | true  -> guard_series (false, n, 0, 0)
+          | true  -> guard_series (false, (n, 0, 0), 4294967295)
           | false -> unavailable_word
       )
   )
@@ -175,31 +184,42 @@ let guard_either : bool -> bool -> bool :=
 let guard_binary : u32 -> guard_term -> guard_term -> guard_term :=
   | op left right -> match left with
     | unavailable_word -> unavailable_word
-    | guard_series (a, x, dx, ddx) -> match right with
+    | guard_series (a, first, nx) -> match right with
       | unavailable_word -> unavailable_word
-      | guard_series (c, y, dy, ddy) -> (
+      | guard_series (c, second, ny) -> (
+        let (x, dx, ddx) := first;
+        let (y, dy, ddy) := second;
         let uses_input := guard_either a c;
+        let span       := shorter_run nx ny;
         match op with
-          | 43 -> guard_series (uses_input, x + y, dx + dy, ddx + ddy)
-          | 45 -> guard_series (uses_input, x - y, dx - dy, ddx - ddy)
-          | 42 -> guard_product uses_input (x, dx, ddx) (y, dy, ddy)
-          | _  -> unavailable_word
+          | 43  -> guard_series (uses_input, (x + y, dx + dy, ddx + ddy), span)
+          | 45  -> guard_series (uses_input, (x - y, dx - dy, ddx - ddy), span)
+          | 42  -> guard_product uses_input first second span
+          | 38  -> guard_bits op uses_input first second span
+          | 124 -> guard_bits op uses_input first second span
+          | 94  -> guard_bits op uses_input first second span
+          | _   -> unavailable_word
       )
 
 // A constant can scale either series. For two linear factors, the
 // next product is (x + dx) * (y + dy). Its difference changes by
 // 2 * dx * dy per visit. Higher degrees need more differences.
-let guard_product : bool -> (u32, u32, u32) -> (u32, u32, u32) -> guard_term :=
-  | uses_input left right -> (
+let guard_product : bool -> (u32, u32, u32) -> (u32, u32, u32) -> u32 -> guard_term :=
+  | uses_input left right span -> (
     let (x, dx, ddx) := left;
     let (y, dy, ddy) := right;
     let value := x * y;
     match true with
-      | _ when fixed_series dx ddx -> guard_series (uses_input, value, x * dy, x * ddy)
-      | _ when fixed_series dy ddy -> guard_series (uses_input, value, dx * y, ddx * y)
-      | _ when 0 < ddx             -> unavailable_word
-      | _ when 0 < ddy             -> unavailable_word
-      | _ -> guard_series (uses_input, value, (x + dx) * (y + dy) - value, 2 * dx * dy)
+      | _ when fixed_series dx ddx ->
+        guard_series (uses_input, (value, x * dy, x * ddy), span)
+      | _ when fixed_series dy ddy ->
+        guard_series (uses_input, (value, dx * y, ddx * y), span)
+      | _ when 0 < ddx -> unavailable_word
+      | _ when 0 < ddy -> unavailable_word
+      | _ -> (
+        let delta := (x + dx) * (y + dy) - value;
+        guard_series (uses_input, (value, delta, 2 * dx * dy), span)
+      )
   )
 
 let fixed_series : u32 -> u32 -> bool :=
@@ -280,10 +300,12 @@ let comparison_run : (u32, u32, u32) -> (u32, u32, u32) -> u32 :=
 let guard_compare : u32 -> guard_term -> guard_term -> guard_run :=
   | op left right -> match left with
     | unavailable_word -> unknown_guard
-    | guard_series (a, x, dx, ddx) -> match right with
+    | guard_series (a, first, nx) -> match right with
       | unavailable_word -> unknown_guard
-      | guard_series (c, y, dy, ddy) -> (
-        let span := comparison_run (x, dx, ddx) (y, dy, ddy);
+      | guard_series (c, second, ny) -> (
+        let (x, _, _) := first;
+        let (y, _, _) := second;
+        let span := shorter_run (shorter_run nx ny) (comparison_run first second);
         match op with
           | _ when opposite (guard_either a c) -> unknown_guard
           | 60 -> steady_guard (x < y, span)

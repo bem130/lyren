@@ -2,6 +2,10 @@ call_arithmetic passed
 call_arithmetic_inner rejected region at s
 call_arithmetic_wrap passed
 call_arms passed
+call_bits passed
+call_bits_inner rejected region at s
+call_bits_shift passed
+call_bits_xor passed
 call_chain passed
 call_changing passed
 call_changing_odd rejected region at s

@@ -567,6 +567,10 @@ value. Status 1 means it failed and already dropped what it held.
   rules out the arm even if the other conjunct depends on another input.
   [Negation](../../tests/compiler/placement/values/call_negated_range.lyr)
   reverses the answer and preserves the number of visits it covers.
+  For [a right shift](../../tests/compiler/placement/values/call_bits_shift.lyr),
+  the generator skips visits only while the retained bits stay fixed.
+  It checks a [changing XOR](../../tests/compiler/placement/values/call_bits_xor.lyr)
+  at every visit.
   A [product of two changing words](../../tests/compiler/placement/values/call_square.lyr)
   can change by a different amount at each visit. Use the bounds on
   those changes even when the first two products are equal.

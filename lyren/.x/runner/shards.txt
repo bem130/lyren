@@ -326,6 +326,7 @@ operations/unicode/ranges.lyr
 operations/unicode/units.lyr
 ownership/allocation/arm_calls.lyr
 ownership/allocation/arm_guards.lyr
+ownership/allocation/bits.lyr
 ownership/allocation/callbacks.lyr
 ownership/allocation/conditions.lyr
 ownership/allocation/decisive.lyr

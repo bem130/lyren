@@ -169,6 +169,15 @@ answer over the same interval. Counting down from 4, `¬((n < 1) ∨ (n ≥ 3))`
 is false at 4 and 3. It first holds at 2, after two provider exchanges.
 If the checker cannot decide `m < 0`, it cannot decide `¬(m < 0)` either.
 
+A [bit operation](../.x/tests/ownership/allocation/bits.lyr) on the counter
+can use `&`, `|`, `^`, `~` or a shift by a literal from 0 through 31.
+[The checker and generator](guard_bits.lyr) track how long the selected
+bits stay fixed. For example, `n >> 2` is 2 at 9 and 8, then 1 at 7.
+Subtracting two preserves `n & 1` throughout a countdown. With two
+changing operands, test the result again on the next visit. A surrounding
+[product](../../tests/soundness/ownership/arenas_turn_bits.lyr) can use
+the masked value only for the visits it covers.
+
 Two functions can [call each other](../.x/tests/ownership/allocation/mutual.lyr).
 The first sees only exits an even number of steps away, the second
 only those an odd number away. Each step can exchange the providers or
@@ -193,7 +202,8 @@ or [a varying second difference](../../tests/soundness/ownership/arenas_turn_cub
 It also does so if there is
 [no exit before wrapping](../../tests/soundness/ownership/arenas_turn_unequal_skip.lyr).
 The search examines at most 64 intervals per function, even if
-[a square wraps many times](../../tests/soundness/ownership/arenas_turn_square_limit.lyr).
+[a square wraps many times](../../tests/soundness/ownership/arenas_turn_square_limit.lyr)
+or [a mask changes on every visit](../../tests/soundness/ownership/arenas_turn_bits_limit.lyr).
 If [either search runs out](../../tests/soundness/ownership/arenas_turn_limit.lyr),
 an earlier exit there could still change which box escapes.
 An unknown count suffices only for a

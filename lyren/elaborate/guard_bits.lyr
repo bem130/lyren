@@ -1,0 +1,106 @@
+// Bit operations on the u32 counter of a literal arm. Both the
+// checker and the generator use these bounds when skipping visits.
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+
+// C0 has no bit operators. Sum the weights of the bits in both words.
+// These loops take at most 32 tail calls, even for the top bit.
+let guard_intersection : u32 -> u32 -> u32 -> u32 -> u32 :=
+  | x y weight total -> match true with
+    | _ when x = 0 -> total
+    | _ when y = 0 -> total
+    | _ -> (
+      let shared := x % 2 * (y % 2) * weight;
+      guard_intersection (x / 2) (y / 2) (weight * 2) (total + shared)
+    )
+
+// When both differences are multiples of 2^k, the low k bits never
+// change. Find the weight of the first selected bit above those bits.
+// Zero means that no selected bit can change.
+let guard_block : u32 -> u32 -> u32 -> u32 -> u32 :=
+  | mask dx ddx weight -> match true with
+    | _ when mask = 0            -> 0
+    | _ when fixed_series dx ddx -> 0
+    | _ when dx % 2 + ddx % 2 = 0 ->
+      guard_block (mask / 2) (dx / 2) (ddx / 2) (weight * 2)
+    | _ when mask % 2 = 0 -> guard_block (mask / 2) 1 0 (weight * 2)
+    | _                   -> weight
+
+// Keep the upper bits while the word stays in the same aligned
+// block. Move its lower edge to zero for the smallest step and
+// its upper edge to the last word for the largest step.
+let masked_run : (u32, u32, u32) -> u32 -> u32 :=
+  | series mask -> (
+    let (x, dx, ddx) := series;
+    let block := guard_block mask dx ddx 1;
+    match block with
+      | 0 -> 4294967295
+      | _ -> (
+        let offset := x % block;
+        let (low, high, span) := step_bounds dx ddx;
+        let down := before_wrap offset low;
+        let up   := before_wrap (offset - block) high;
+        shorter_run span (shorter_run down up)
+      )
+  )
+
+// A fixed partner selects the bits that matter. With two changing
+// words, use just this visit. An enclosing expression must respect
+// the end of the run even when the masked word looks constant.
+let guard_bits :
+  u32 -> bool -> (u32, u32, u32) -> (u32, u32, u32) -> u32 -> guard_term :=
+  | op uses_input left right span -> (
+    let (x, dx, ddx) := left;
+    let (y, dy, ddy) := right;
+    // The sum counts shared bits twice. Subtract once for OR and twice for XOR.
+    let both := guard_intersection x y 1 0;
+    let (value, mask_x, mask_y) := match op with
+      | 38  -> (both, y, x)
+      | 124 -> (x + y - both, 4294967295 - y, 4294967295 - x)
+      | _   -> (x + y - 2 * both, 4294967295, 4294967295);
+    let run := match true with
+      | _ when fixed_series dy ddy -> masked_run left  mask_x
+      | _ when fixed_series dx ddx -> masked_run right mask_y
+      | _                          -> 0;
+    guard_series (uses_input, (value, 0, 0), shorter_run span run)
+  )
+
+let guard_scale : u32 -> u32 -> u32 :=
+  | count scale -> match count with
+    | 0 -> scale
+    | _ -> guard_scale (count - 1) (scale * 2)
+
+// Complement changes the sign of both differences.
+let guard_complement : guard_term -> guard_term :=
+  | term -> match term with
+    | unavailable_word -> unavailable_word
+    | guard_series (uses_input, series, span) -> (
+      let (x, dx, ddx) := series;
+      match uses_input with
+        | false -> unavailable_word
+        | true  -> guard_series (true, (4294967295 - x, 0 - dx, 0 - ddx), span)
+    )
+
+// Only a literal shift count below the width supplies a scale.
+// A right shift keeps its value until a retained bit changes.
+let guard_shift : u32 -> guard_term -> (bool, u32) -> guard_term :=
+  | op term amount -> match term with
+    | unavailable_word -> unavailable_word
+    | guard_series (uses_input, series, span) -> (
+      let (literal, count) := amount;
+      let (x, dx, ddx) := series;
+      match true with
+        | _ when opposite uses_input -> unavailable_word
+        | _ when opposite literal    -> unavailable_word
+        | _ when 31 < count          -> unavailable_word
+        | _ when count = 0           -> term
+        | _ -> (
+          let scale := guard_scale count 1;
+          match op with
+            | 20 -> guard_series (true, (x * scale, dx * scale, ddx * scale), span)
+            | _  -> (
+              let run := masked_run series (0 - scale);
+              guard_series (true, (x / scale, 0, 0), shorter_run span run)
+            )
+        )
+    )
