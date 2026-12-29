@@ -1,0 +1,296 @@
+// MEM.RES - chapter 31, Depth and effects. Cases 049 through 052 adapt
+// wogikaze's examples in PR #5463. The profile for the source cases admits
+// 255 retained countdown steps but not a full u64 countdown. The next
+// checker observes acceptance, not the bound or erasure of its checks.
+
+// The two calls are siblings. n is at most 31 and the recursion ends
+// at one or zero, so the longest path from 31 has 30 transfers.
+let proved := (
+  id := "MEM.RES.049",
+  source := raw """
+    let env.core.num.(u32)
+
+    let fib :=
+      | (n : u32) {h @ 0 : n < 32} : u32 -> match n with
+        | 0 -> 0
+        | 1 -> 1
+        | m -> fib (m - 1) + fib (m - 2)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+)
+
+// The type supplies the bound without a proof input.
+let typed := (
+  id := "MEM.RES.050",
+  source := raw """
+    let env.core.num.(u8, u32)
+
+    let deep : u8 -> u32 :=
+      | 0 -> 0
+      | n -> 1 + deep (n - 1)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+)
+
+// TYP.REC.251 checks descent alone. The row here also has to cover
+// refusal of growth when the maximum distance does not fit.
+let terminating := (
+  id := "MEM.RES.051",
+  source := raw """
+    let env.core.num.(u64)
+
+    let factorial : u64 -> u64 :=
+      | 0 -> 1
+      | n -> n * factorial (n - 1)
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := stack_bound,
+    at := (line := 5, text := "factorial"),
+    message := "The u64 countdown may exceed the allowance. Allow fail stack_full.",
+  ),
+)
+
+// The children shrink, but there is no height bound at entry.
+let over_data := (
+  id := "MEM.RES.052",
+  source := raw """
+    let env.core.(mem.(ref), num.(u32))
+
+    let tree := (
+      | leaf u32
+      | node (tree, tree)
+    )
+
+    let count : ref tree -> u32 :=
+      | (leaf _)      -> 1
+      | (node (l, r)) -> count l + count r
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := stack_bound,
+    at := (line := 10, text := "count l"),
+    message := "Bound the height at entry or allow fail stack_full.",
+  ),
+)
+
+// The same descent as 051 with an inferred row.
+let inferred := (
+  id := "MEM.RES.053",
+  source := raw """
+    let env.core.num.(u64)
+
+    let target :=
+      | (n : u64) : u64 -> match n with
+        | 0 -> 1
+        | m -> m * target (m - 1)
+    """,
+  check := (
+    status := pending,
+    context := "",
+    verdict := accept,
+    inferred := "u64 -> u64 / fail stack_full",
+  ),
+)
+
+let diverge_alone := (
+  id := "MEM.RES.054",
+  source := raw """
+    let env.core.(effect.(diverge), num.(u64))
+
+    let deep : u64 -> u64 / diverge :=
+      | 0 -> 0
+      | n -> 1 + deep (n - 1)
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := stack_bound,
+    at := (line := 5, text := "deep"),
+    message := "The diverge effect leaves fail stack_full uncovered.",
+  ),
+)
+
+// A selector for oom leaves the stack failure in the row.
+let different_failure := (
+  id := "MEM.RES.055",
+  source := raw """
+    let env.core.(
+      effect.(attempt, fail),
+      failure.(oom, stack_full),
+      num.(u64),
+      result.(result),
+    )
+
+    let deep : u64 -> u64 / fail stack_full :=
+      | 0 -> 0
+      | n -> 1 + deep (n - 1)
+
+    let outer : u64 -> result u64 oom :=
+      | n -> with attempt oom
+        deep n
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := effect,
+    at := (line := 14, text := "deep n"),
+    message := "Handling oom still leaves fail stack_full.",
+  ),
+)
+
+// In both profiles the public countdown spends 16 logical bytes on
+// each retained recursive transfer with eight bytes held in reserve.
+// Capacity at entry to deep is 56 or 55 respectively. No stage yet
+// supplies these profiles. The small call must keep the published checks
+// or demonstrate the same outcome, including on specialization.
+let exactly_three := (
+  id := "MEM.RES.056",
+  environment := room_56,
+  source := raw """
+    let env.core.(
+      effect.(attempt, fail),
+      failure.(stack_full),
+      num.(u64),
+    )
+
+    let {pub} deep : u64 -> u64 / fail stack_full :=
+      | 0 -> 0
+      | n -> 1 + deep (n - 1)
+
+    let main :=
+      | () -> with attempt stack_full
+        deep 3
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+  ),
+  execute := (status := pending, value := "ok 3", native := pending),
+)
+
+let one_byte_short := (
+  id := "MEM.RES.057",
+  environment := room_55,
+  source := raw """
+    let env.core.(
+      effect.(attempt, fail),
+      failure.(stack_full),
+      num.(u64),
+    )
+
+    let {pub} deep : u64 -> u64 / fail stack_full :=
+      | 0 -> 0
+      | n -> 1 + deep (n - 1)
+
+    let main :=
+      | () -> with attempt stack_full
+        deep 3
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+  ),
+  execute := (status := pending, value := "err stack_full", native := pending),
+)
+
+// With room 24 only one transfer fits. The argument of the next call
+// already exists, but no part of that callee runs. All three tokens
+// end before the handler runs, in reverse order of acquisition.
+let unwind := (
+  id := "MEM.RES.058",
+  environment := room_24,
+  source := raw """
+    let env.core.(
+      effect.(attempt, fail, log),
+      failure.(stack_full),
+      num.(u64),
+      result.(err, ok),
+    )
+
+    let {pub} token := new u64
+
+    let drop : token -> () / log :=
+      | (token 0) -> log "argument"
+      | (token 1) -> log "child"
+      | (token _) -> log "root"
+
+    let {pub} deep : u64 -> token -> u64 / log, fail stack_full :=
+      | 0 _ -> (
+        log "entered";
+        0
+      )
+      | n t -> 1 + deep (n - 1) (token (n - 1))
+
+    let main :=
+      | () -> (
+        let saved := with attempt stack_full
+          deep 2 (token 2);
+        match saved with
+          | ok _  -> log "unexpected"
+          | err _ -> log "caught"
+      )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+  ),
+  execute := (
+    status := pending,
+    trace := ("argument", "child", "root", "caught"),
+    native := pending,
+  ),
+)
+
+// Apply the stack model to the longest path of 049 with eight bytes per
+// level, including the leaf. These are peak checks only. No model checks
+// whether the compiler can derive the depth from the source.
+let siblings_fit := (
+  id := "MEM.RES.059",
+  source := raw """
+    let target := (
+      model     := stack,
+      depth     := 30,
+      keep      := 8,
+      local     := 8,
+      cleanup   := 0,
+      leaf      := 8,
+      interrupt := 0,
+      limit     := 248,
+    )
+    """,
+  model := (
+    status := pass,
+    value := "248+",
+  ),
+)
+
+let siblings_over := (
+  id := "MEM.RES.060",
+  source := raw """
+    let target := (
+      model     := stack,
+      depth     := 30,
+      keep      := 8,
+      local     := 8,
+      cleanup   := 0,
+      leaf      := 8,
+      interrupt := 0,
+      limit     := 247,
+    )
+    """,
+  model := (
+    status := pass,
+    value := "248-",
+  ),
+)

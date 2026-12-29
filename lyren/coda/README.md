@@ -58,23 +58,16 @@ Behind the `P` the input may have an `M` for a program that runs on
 [macOS](host.md#what-a-failed-write-reports), or an `I` or a `J` for a [command of
 WASI](command.md), and then one byte from 1 to 64, the pages of the memory; without it a
 program with such a heap has 4096, and one for WASI 1,023.
-The drop of a type
-that holds itself, such as a list of boxes, would call itself for each link and need any
-amount of stack. So a program with such a box or vec refuses, and a library never
-frees one, see [owner_cycles.lyr](owner_cycles.lyr). A program that needs the
-bump heap, which never frees (a recursive sum, an atomic or a closure that escapes), still
-refuses with `unsupported memory@<offset>`, and so does a recursion that is no tail call
-and has a frame: how much room it may take is a question of
-[issue 3575](https://github.com/ubugeeei-prod/lyren/issues/3575). A command has neither limit.
+Recursive drop can use unbounded stack. Programs refuse recursive boxes and vecs.
+Libraries never free them. See [owner cycles](owner_cycles.lyr). Programs refuse
+both the bump heap (recursive sums, atomics, escaping closures) and non-tail
+recursion needing a frame with `unsupported memory@<offset>`. Commands have
+neither limit. See [stack capacity](../.x/spec/31-cost.md#depth-and-effects).
 
-The allocator of flat memory only moves a cursor through 1 MiB and never frees. The
-program traps at the end of that memory, without a word, after 262,143 cells of one
-word in all, also when only one of them is in use at a time. Program mode may take
-these units once
-
-1. a call that ends gives back what it allocated, as in the S0 generator, and
-2. the end of the memory has a name: `fail oom` where the row has it, and a line on
-   standard error with a status of its own where it does not, as for a full stack.
+The flat 1 MiB bump heap traps silently after 262,143 one-word cells even if only
+one stays live. Program mode needs reclamation on return as in the S0 generator
+and [typed refusal](../.x/spec/25-placement.md#backing-storage). Only the
+[host entry](../.x/spec/30-execution.md#program-entry) maps failure to exit.
 
 ## Wire v2
 

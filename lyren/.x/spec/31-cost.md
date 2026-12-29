@@ -149,17 +149,114 @@ adaptation and retained borrows permit the claimed reuse. A zero-growth
 cycle still charges its largest local peak. Constant stack says nothing
 about termination, work or heap use.
 
-A [capacity protocol](30-execution.md#panic-free-safe-code) must decide
-before growth, including before touching a new frame. Reserve enough
-capacity to report failure and complete already owed cleanup under the
-same interrupt assumptions. If remaining capacity equals the checked
-requirement, admit the request. Use subtraction after checking the reserve
-fits, or equivalent overflow-safe arithmetic. A failed request creates
-no callee frame or callee-owned obligation. Effects of already evaluated
-arguments stand. Clean them up according to the actual transfer point.
-Never use a second fallible growth request as the only failure path.
-Without a proved bound or sufficient protocol reject the call. A dynamic
+#### Depth and effects
+
+Check each recursive component on the typed program, including implicit
+calls, indirect targets and reentry through handlers. At each entry seek
+a bound on **simultaneously retained** transfers along any one path.
+That is n in the recurrence, independent of the total number of calls.
+The two children of `fib n` run in sequence. Only the deeper path counts
+for depth, and any result kept for the second call counts in its live K.
+
+* Use a checked ceiling on a [decreasing distance](08-recursion.md#recursion-on-numbers),
+  a structural height or another verified recurrence. A decrease by at
+  least one on every edge bounds transfers by the initial distance. With
+  `{h @ 0 : n < 32}`, at most 31 decrements reach zero. A `u8` gives
+  255 without a proof argument. Descent through an input tree alone
+  supplies no uniform height.
+* In a mutual group count **all** retained edges between decreases. If
+  f calls g at n and g calls f at n − 1, stopping at f 0, entry at f n
+  allows 2n transfers when both edges retain frames. A path that bypasses
+  the decrease needs its own argument. A certified tail transfer, including
+  a mutual one, adds zero. Prove that no pending work or borrowed storage
+  requires the old frame and that the convention guarantees reuse (R044).
+* Apply the target profile's schedule to the bound. If the resulting peak
+  fits the published allowance at entry, include it in the caller's peak,
+  erase the proof and omit the dynamic check. A finite integer domain
+  alone need not suffice. A `u64` countdown can retain 2^64 − 1 frames
+  and exceed the allowance.
+
+At each remaining growth point infer `fail stack_full`. Compute the
+[least row](28-computation.md#effects) through all callers and handlers.
+An explicit closed row that omits the residual failure rejects the
+definition. Name the growth site and the missing bound. The selector
+`with attempt stack_full` catches exactly this instance, returning
+`err (stack_full ())` on refusal. Neither `diverge` nor `fail oom`
+covers it. After publication, eliminating a check for a known input
+requires evidence that it succeeds in the remaining room. It leaves the
+[published row](42-inference.md#producer-owned-public-inference) intact.
+
+Use the same judgment for work retained after invoking a
+[continuation](28-computation.md#handlers-by-clauses) and for a
+[runtime-sized place](10-elaboration.md#runtime-indices) assigned to the
+stack. Count all live captures until completion or abandonment. A bounded
+destination supplied by the caller needs no second reservation. Explicit
+provider storage follows its [allocation contract](25-placement.md).
+An unknown size authorizes neither placement nor a hidden heap fallback.
+
+For a plain operation with work waiting after `k`, reserve room for
+that work before committing to the request, or prove a fit. Refusal
+at this point occurs on the requesting side. Once the clause has the
+continuation it must still resume it exactly once. Any fallible growth
+inside the clause before resumption must be handled there on a path
+that reaches `k`.
+
+#### Logical stack charges
+
+Each target profile must publish a default capacity per stack and a
+deterministic schedule in logical bytes. State the allowance for bounded
+regions, the charge for each kind of retained transfer, the size and
+alignment rules for live places, and the reserve for reporting and cleanup.
+Fix the profile, entry capacity and charge sites before optional optimization.
+Record them in interface summaries, artifact identity and replays. A missing
+schedule or incompatible profile blocks execution. Never derive a default
+from available host memory, backend choice or a process stack pointer.
+
+Use this [capacity protocol](30-execution.md#panic-free-safe-code).
+
+1. Decide before growth, including before touching a new frame. Every
+   growing cycle without a static bound must incur a positive charge.
+   Reentry on the same stack inherits the remaining capacity, including
+   across a module or callback boundary.
+2. For remaining room B, charge Q and reserve R, admit exactly when
+   R ≤ B and Q ≤ B − R. Check that the reserve fits before subtracting.
+   Use overflow-safe arithmetic for sizes and alignment too. R covers
+   reporting and all outstanding cleanup under the same interrupt assumptions.
+   Before acquiring a duty prove it can be discharged even on refusal,
+   without depending on a second fallible growth request.
+3. On success charge Q while the state lives. Release it once on each
+   exit. On refusal charge nothing and request `fail (stack_full ())`.
+   Create no callee frame or callee-owned obligation. Effects of already
+   evaluated arguments stand. Clean them up at the actual transfer point.
+
+Without a bound or sufficient reserve reject the operation. A dynamic
 check cannot establish a promise to complete within a fixed budget.
+Preserve the first refusal and earlier effects across interpretation,
+inlining, specialization, separate compilation and native execution.
+Combine checks only when all those observations agree.
+
+For a schedule with Q = 16 and R = 8 held in common for sequential
+cleanup, 56 bytes admit three transfers and refuse a fourth. With 55
+bytes the third fails. Returning from the second restores its 16 bytes
+for a sibling. The [depth cases](../tests/ownership/resources/depth.lyr)
+use this example and the bounds above.
+
+#### Physical validation
+
+For a charged call in [Coda](../../../coda/.x/spec/memory.md#10-stack-capacity),
+compare `room` before `enter` and balance it with `leave`. A failing `enter`
+traps and cannot implement a source failure. Keep the published schedule
+under the [charge rules](../../../coda/.x/spec/semantics.md#charges).
+Prove the image can hold every admitted path, including uncharged stretches,
+spills, foreign calls, interrupts and the way out. If the target cannot
+provide that space, reject the image. A physical stack stop reported as
+inconclusive by a stage cannot satisfy this obligation.
+
+[`--stack KIB`](../../build/next.md#native-programs) additionally requires
+the proven physical peak including the exit reserve to fit KIB × 1024 bytes.
+An excess or unknown bound fails the build. This option neither changes
+the logical capacity nor adds a failure to the row. Never shrink the
+schedule to make an image fit.
 
 [Reference observations](../tests/models.md#resource-models) distinguish
 counted retention and discharge, peak composition and exact capacity.

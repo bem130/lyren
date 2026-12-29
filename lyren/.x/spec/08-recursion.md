@@ -105,6 +105,12 @@ allowed. It cannot reduce during conversion or discharge a proof goal.
 Reject a requested total signature that cannot be justified. A tail call
 and a finite stack estimate are independent of termination.
 
+For a runtime call check [depth and effects](31-cost.md#depth-and-effects)
+separately. Descent through a tree proves termination but leaves its height
+open. A height index with a checked ceiling can bound the same traversal.
+Conversely, verified frame reuse can bound an infinite loop. A kernel
+reduction never requests a runtime stack failure.
+
 ## Recursion on numbers
 
 A call may also bring a number closer to a bound. Take an input `n` of an
@@ -123,9 +129,13 @@ well-founded argument. These arguments in the place of
 | `rem m n` or `mod m n` for any `m` | `0 < n` | 0 |
 
 ```lyren
-let env.core.num.(u32, u64)
+let env.core.(
+  effect.(fail),
+  failure.(stack_full),
+  num.(u32, u64),
+)
 
-let factorial : u64 -> u64 :=
+let factorial : u64 -> u64 / fail stack_full :=
   | 0 -> 1
   | n -> n * factorial (n - 1)
 
@@ -141,6 +151,13 @@ that took a numeral, a guard that holds and what a failed guard leaves. A possib
 slice supplies no stable bound. See [stable projections](#stable-projections). Without
 the fact the call has no relation, since `n - 1` at 0 is the largest number of
 an unsigned type.
+
+The multiplication in `factorial` waits for the recursive result. The type
+alone permits up to 2^64 − 1 such transfers. The example allows the
+[capacity check](31-cost.md#logical-stack-charges) to fail. The
+[termination case](../tests/types/recursion/numbers.lyr) TYP.REC.251 asks
+only about descent. [MEM.RES.051](../tests/ownership/resources/depth.lyr)
+also asks whether a closed pure row suffices to run it.
 
 A distance takes part in size-change termination like any other argument. A
 number that is read again through a loan or a cell gives no relation, since a

@@ -454,6 +454,10 @@ The `u32` read bounds both uses of n by the
 not then move again into the pair without a separate copy.
 The example specifies successful shape and sequencing. A concrete reader
 must also expose any short-read, allocation or other failure policy.
+A result supplied in its final place can move out without another request.
+For a dynamic local stack reservation, prove a fit or account for
+[`fail stack_full`](31-cost.md#depth-and-effects) before growth. A pointer
+to a local frame cannot escape through the pair.
 See [the test pairs](../tests/types/indices/reads.lyr).
 
 ## Proof boundary
