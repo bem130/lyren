@@ -352,6 +352,7 @@ let shared_import := (
     )
 
     let add : u32 -> u32 -> u32 := foreign (symbol := "ly_add", ..sysv)
+
     let sub : u32 -> u32 -> u32 := foreign (symbol := "ly_sub", ..sysv)
     """,
   check := (status := pending, verdict := accept),
@@ -366,7 +367,8 @@ let shared_export := (
       failure    := "infallible",
     )
 
-    let add : u32 -> u32 -> u32 := | x y -> x
+    let add : u32 -> u32 -> u32 :=
+      | x y -> x
 
     let add_export := (
       subject   := add,
@@ -481,7 +483,8 @@ let status_export := (
   source := raw """
     let env.core.abi.(status)
 
-    let lookup : u32 -> result u32 status := | key -> ok key
+    let lookup : u32 -> result u32 status :=
+      | key -> ok key
 
     let lookup_export := (
       subject    := lookup,

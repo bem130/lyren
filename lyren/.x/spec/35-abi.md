@@ -103,7 +103,11 @@ foreign address came from. Resolve the loan relation in the signature
 before erasing regions. No lifetime string or extra C argument is needed.
 
 ```lyren
-let env.core.(array.(slice), mem.(ref), num.(u8))
+let env.core.(
+  array.(slice),
+  mem.(ref),
+  num.(u8),
+)
 
 let tail : ref {r} (slice u8) -> ref {r} (slice u8) := foreign (
   symbol     := "ly_tail",
@@ -178,7 +182,11 @@ separate explicit close protocol. There is no implicit conversion from
 a vector or an arena.
 
 ```lyren
-let env.core.(abi.(owned, status), num.(u8), result.(result))
+let env.core.(
+  abi.(owned, status),
+  num.(u8),
+  result.(result),
+)
 
 let submit : owned u8 -> result () (status, owned u8) := foreign (
   symbol     := "ly_submit",
@@ -388,6 +396,7 @@ let sysv := (
 )
 
 let add : u32 -> u32 -> u32 := foreign (symbol := "ly_add", ..sysv)
+
 let sub : u32 -> u32 -> u32 := foreign (symbol := "ly_sub", ..sysv)
 ```
 
@@ -426,7 +435,11 @@ allocator or host. A transparent alias preserves the identity of status.
 An arbitrary i32 or a user type with the same layout does not.
 
 ```lyren
-let env.core.(abi.(status), num.(u32), result.(result))
+let env.core.(
+  abi.(status),
+  num.(u32),
+  result.(result),
+)
 
 let lookup : u32 -> result u32 status := foreign (
   symbol     := "ly_lookup",

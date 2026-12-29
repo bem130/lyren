@@ -120,13 +120,13 @@ let wrong_element := (
 let either_source := (
   id := "ABI.LINK.118",
   source := raw """
-    let part : ref {r} (slice u8) ->
-      ref {r} (slice u8) -> ref {r} (slice u8) := foreign (
-      symbol     := "ly_part",
-      target     := "x86_64-linux-none",
-      convention := "sysv64",
-      failure    := "infallible",
-    )
+    let part : ref {r} (slice u8) -> ref {r} (slice u8) -> ref {r} (slice u8) :=
+      foreign (
+        symbol     := "ly_part",
+        target     := "x86_64-linux-none",
+        convention := "sysv64",
+        failure    := "infallible",
+      )
     """,
   check := (status := pending, verdict := accept),
 )
@@ -134,13 +134,13 @@ let either_source := (
 let exclusive_choice := (
   id := "ABI.LINK.119",
   source := raw """
-    let part : mut {r} (slice u8) ->
-      mut {r} (slice u8) -> mut {r} (slice u8) := foreign (
-      symbol     := "ly_part",
-      target     := "x86_64-linux-none",
-      convention := "sysv64",
-      failure    := "infallible",
-    )
+    let part : mut {r} (slice u8) -> mut {r} (slice u8) -> mut {r} (slice u8) :=
+      foreign (
+        symbol     := "ly_part",
+        target     := "x86_64-linux-none",
+        convention := "sysv64",
+        failure    := "infallible",
+      )
     """,
   check := (
     status := pending,
@@ -211,13 +211,13 @@ let renamed_regions := (
       failure    := "infallible",
     )
 
-    let part : ref {r} (slice u8) ->
-      ref {s} (slice u8) -> ref {r} (slice u8) := foreign (
-      symbol     := "ly_part",
-      target     := "x86_64-linux-none",
-      convention := "sysv64",
-      failure    := "infallible",
-    )
+    let part : ref {r} (slice u8) -> ref {s} (slice u8) -> ref {r} (slice u8) :=
+      foreign (
+        symbol     := "ly_part",
+        target     := "x86_64-linux-none",
+        convention := "sysv64",
+        failure    := "infallible",
+      )
     """,
   check := (status := pending, verdict := accept),
 )
@@ -237,13 +237,13 @@ let different_source := (
       failure    := "infallible",
     )
 
-    let part : ref {r} (slice u8) ->
-      ref {s} (slice u8) -> ref {s} (slice u8) := foreign (
-      symbol     := "ly_part",
-      target     := "x86_64-linux-none",
-      convention := "sysv64",
-      failure    := "infallible",
-    )
+    let part : ref {r} (slice u8) -> ref {s} (slice u8) -> ref {s} (slice u8) :=
+      foreign (
+        symbol     := "ly_part",
+        target     := "x86_64-linux-none",
+        convention := "sysv64",
+        failure    := "infallible",
+      )
     """,
   check := (
     status := pending,

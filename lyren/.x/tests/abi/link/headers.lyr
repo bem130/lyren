@@ -1,0 +1,283 @@
+// ABI.LINK, chapter 36, Header import and peer generation.
+// The c_header environment takes the value of header as a preprocessed
+// C17 declaration snapshot for x86_64-linux-none with sysv64 and the
+// target stdint typedefs. Select ly_f. No sidecar or provider is given.
+// Check the projected raw binding. Negative anchors name the offending
+// token inside the text. No C text is executed. These observations await
+// a header adapter, independently of the executable peer fixtures.
+
+let unit := (
+  id := "ABI.LINK.131",
+  environment := c_header,
+  source := raw """
+    let header := "void ly_f(void);"
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "() -> () / unsafe with no arguments at the C boundary.",
+  ),
+)
+
+let unspecified := (
+  id := "ABI.LINK.132",
+  environment := c_header,
+  source := raw """
+    let header := "void ly_f();"
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 1, text := "()"),
+    message := "C17 gives no parameter prototype here.",
+  ),
+)
+
+let number := (
+  id := "ABI.LINK.133",
+  environment := c_header,
+  source := raw """
+    let header := "uint32_t ly_f(uint32_t x);"
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "u32 -> u32 / unsafe, even with no pointers.",
+  ),
+)
+
+let read_only := (
+  id := "ABI.LINK.134",
+  environment := c_header,
+  source := raw """
+    let header := "uint32_t ly_f(const uint8_t *p, uint64_t n);"
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "ptr u8 -> u64 -> u32 / unsafe, no inferred loan.",
+  ),
+)
+
+let writable := (
+  id := "ABI.LINK.135",
+  environment := c_header,
+  source := raw """
+    let header := "uint32_t ly_f(uint8_t *p, uint64_t n);"
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "ptr_mut u8 -> u64 -> u32 / unsafe.",
+  ),
+)
+
+let array_parameter := (
+  id := "ABI.LINK.136",
+  environment := c_header,
+  source := raw """
+    let header := "void ly_f(uint8_t p[8]);"
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "One writable pointer, no length slot.",
+  ),
+)
+
+let direct_code := (
+  id := "ABI.LINK.137",
+  environment := c_header,
+  source := raw """
+    let header := "int32_t ly_f(uint32_t key, uint32_t *out);"
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Direct i32 with a writable pointer, no status inference.",
+  ),
+)
+
+let incomplete := (
+  id := "ABI.LINK.138",
+  environment := c_header,
+  source := raw """
+    let header := "struct data; void ly_f(struct data *p);"
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "A pointer to an opaque data identity.",
+  ),
+)
+
+let incomplete_value := (
+  id := "ABI.LINK.139",
+  environment := c_header,
+  source := raw """
+    let header := "struct data; void ly_f(struct data p);"
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 1, text := "struct data p"),
+    message := "An incomplete record has no by-value layout.",
+  ),
+)
+
+let record := (
+  id := "ABI.LINK.140",
+  environment := c_header,
+  source := raw """
+    let header := "typedef struct { uint8_t x; uint32_t y; } P; P ly_f(P);"
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Both P slots have offsets 0 and 4, size 8, alignment 4.",
+  ),
+)
+
+let bitfield := (
+  id := "ABI.LINK.141",
+  environment := c_header,
+  source := raw """
+    let header := "typedef struct { unsigned x:1; } P; P ly_f(P);"
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 1, text := "x:1"),
+    message := "A bitfield has no portable C record slot.",
+  ),
+)
+
+let variadic := (
+  id := "ABI.LINK.142",
+  environment := c_header,
+  source := raw """
+    let header := "int32_t ly_f(uint32_t x, ...);"
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 1, text := "..."),
+    message := "The calling sequence is open.",
+  ),
+)
+
+let same := (
+  id := "ABI.LINK.143",
+  environment := c_header,
+  source := raw """
+    let header := "void ly_f(uint32_t x); void ly_f(uint32_t y);"
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "One symbol. Parameter names do not enter contract identity.",
+  ),
+)
+
+let conflict := (
+  id := "ABI.LINK.144",
+  environment := c_header,
+  source := raw """
+    let header := "void ly_f(uint32_t x); void ly_f(int32_t y);"
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 1, text := "int32_t y"),
+    message := "The second declaration changes signedness.",
+  ),
+)
+
+let unselected := (
+  id := "ABI.LINK.145",
+  environment := c_header,
+  source := raw """
+    let header := "void other(int x, ...); void ly_f(void);"
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "An unrelated prototype requires no binding.",
+  ),
+)
+
+let missing := (
+  id := "ABI.LINK.146",
+  environment := c_header,
+  source := raw """
+    let header := "void other(void);"
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_symbol,
+    at := (line := 1, text := "other"),
+    message := "The requested symbol is missing.",
+  ),
+)
+
+let volatile_input := (
+  id := "ABI.LINK.147",
+  environment := c_header,
+  source := raw """
+    let header := "void ly_f(volatile uint8_t *p);"
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 1, text := "volatile"),
+    message := "Volatile access requires an adapter.",
+  ),
+)
+
+let flexible := (
+  id := "ABI.LINK.148",
+  environment := c_header,
+  source := raw """
+    let header := "typedef struct { int n; int a[]; } P; void ly_f(P);"
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 1, text := "a[]"),
+    message := "A flexible member has no fixed extent.",
+  ),
+)
+
+let qualified := (
+  id := "ABI.LINK.149",
+  environment := c_header,
+  source := raw """
+    let header := "void ly_f(uint32_t x); void ly_f(const uint32_t x);"
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "One prototype after top-level qualifier adjustment.",
+  ),
+)
+
+let callback := (
+  id := "ABI.LINK.150",
+  environment := c_header,
+  source := raw """
+    let header := "void ly_f(void (*f)(uint32_t));"
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "One code pointer, no inferred context or registration.",
+  ),
+)

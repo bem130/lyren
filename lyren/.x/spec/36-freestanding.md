@@ -47,6 +47,150 @@ Require both directions for each supported compiler/target combination.
 Test the peer against a reference peer before trusting a Lyren failure.
 Do not assume native C++ or Rust ABI compatibility across compilers.
 
+## Header import and peer generation
+
+Profile 1 uses a C17 declaration surface in either direction. Generate
+a raw interface first. Attach safety claims only from a checked Lyren
+declaration and its reviewed foreign assumptions. A matching header proves
+neither the implementation nor its memory behavior. These are requirements
+for the generator. The current peer fixtures are independent reference code.
+
+### Build inputs
+
+Use ordinary [build actions](33-build.md) for two operations. Import
+takes a declaration snapshot, a named target profile, a selection of C
+symbols and optional checked bindings. It produces a Lyren module and a
+manifest. Generation takes checked bindings, a profile and a set of peer
+languages and produces declarations, layout checks and the same manifest.
+No source directive, global search path or automatic scan of public
+declarations selects foreign code.
+
+A snapshot contains declarations after preprocessing, the target data
+model, active layout options and resolved typedef definitions. Treat a
+trusted target's fixed-width typedefs as predefined only when the snapshot
+records that choice. If preprocessing is needed, use a separate explicit
+action with a pinned tool, target, language mode, ordered include paths,
+macro definitions and undefinitions, and all transitive file contents.
+The importer never runs a compiler, loads a library or probes the host.
+Reject a remaining directive or an unknown packing state. Do not drop
+an attribute just because it changes no size on the build machine.
+
+### C declaration subset
+
+Parse declarations before selecting symbols. Follow typedefs and the
+transitive closure of selected prototypes. Reject malformed input and
+conflicting redeclarations. Require exactly one compatible declaration
+identity per selected name. Report unsupported reachable declarations
+at the originating token with the selection path. An unrelated valid
+declaration outside the closure requires no binding. A missing requested
+symbol or a refused dependency fails the whole action.
+
+| C declaration | Raw Lyren surface |
+| --- | --- |
+| Prototype with (void), void return | Unit input, unit result respectively |
+| Exact 8, 16, 32 or 64 bit integer | Same width and signedness on that target |
+| float or double | f32 or f64 only with the required format and calling class |
+| Pointer to const T, pointer to writable T | ptr T, ptr_mut T respectively |
+| Pointer to an incomplete record | Pointer to an opaque identity scoped to the header family |
+| Complete tagged or typedef-named struct | Explicit layout c with certified field offsets, size and alignment |
+| Function pointer | Matching code entry when representable with that convention |
+
+Resolve C parameter adjustments before lowering. A parameter written as
+an array gives a pointer, never an inferred length. Ignore top-level
+parameter const for prototype identity. Preserve pointee qualifiers at
+each depth. Reject unrepresentable qualifications and address spaces.
+A pointer to void uses an opaque data identity, with no inferred stride.
+Recursive records may recur through pointers. Reject incomplete by-value
+fields, variadics, unspecified parameter lists such as C17 f(), bitfields,
+unions, flexible arrays, unsupported field arrays, vector extensions,
+volatile or atomic access, and unsupported scalar representations.
+Use a separate C adapter for these. A function-like macro or inline body
+is not a linkable declaration. No default enum width or plain char
+signedness is guessed.
+
+For example, given the native profile and fixed-width typedefs,
+
+```c
+uint32_t ly_scan(const uint8_t *data, uint64_t len);
+```
+
+the raw declaration has the following form.
+
+```lyren
+let env.core.(num.(u8, u32, u64), ptr.(ptr, unsafe))
+
+let ly_scan : ptr u8 -> u64 -> u32 / unsafe := foreign (
+  symbol     := "ly_scan",
+  target     := "x86_64-linux-none",
+  convention := "sysv64",
+  failure    := "infallible",
+)
+```
+
+All header-only imports require unsafe, even those taking only numbers.
+The direct result policy describes the wire return. It says nothing about
+whether the number encodes a domain error. Never infer purity, absence
+of retention, disjointness, null termination, ownership, element count,
+callback lifetime or a status protocol from names, const or adjacent
+arguments. In particular, C restrict is an obligation, not evidence.
+Require an explicit adapter for obligations the raw type cannot express.
+An unknown calling convention or layout cannot be rescued by unsafe.
+
+### Checked adapters
+
+Use the [native contract](35-abi.md#native-signature-agreement) as the
+only source for richer bindings. For ly_scan, a shared byte span is
+possible when the peer borrows exactly that range for the call, retains
+nothing and honors the remaining contract. Check the expanded prototype
+against the declaration and keep the assumptions in the trust report.
+Emit one binding for the symbol, never a conflicting raw second import.
+Changing length units, loan origins, release duties or callback admission
+requires a new contract check even for an unchanged object file.
+
+For each Lyren export emit a peer import. For each Lyren import emit a
+provider declaration or a typed wrapper calling an explicitly supplied
+implementation. Never synthesize a successful stub or export an empty
+body. Keep the spelling of every external symbol. Require an explicit
+local rename for an unrepresentable or colliding source identifier.
+Check every public record's size, alignment and each field offset.
+Use the [peer fixtures](../tests/interop/README.md) for the language versions.
+The [header cases](../tests/abi/link/headers.lyr) specify raw import results.
+The [status and view pairs](../tests/interop/status.md) check the wire surface.
+
+| Peer | Consumer and provider rules |
+| --- | --- |
+| C17 | Emit guarded prototypes and definitions in separate units. Use exact target types. |
+| C++20 | Share the C header under C linkage. Use noexcept adapters. Refuse a throwing path without a specified local translation. |
+| Rust 2024 | Use unsafe extern C imports, explicit export names, raw pointers and repr(C) records. Keep unsafe calls inside explicit unsafe blocks. |
+| Zig 0.15.2 | Use extern declarations, exported C entry points and extern structs. Preserve nullable addresses. |
+
+Preserve C null on an empty span until the checked conversion. Never
+construct a Rust reference or Zig nonnull pointer from it. Keep outputs
+uninitialized until success. Pass a status code through unchanged.
+A returned loan requires a representable lifetime and the owner's
+continued validity. An owning wrapper must prevent copies and run the
+matching release exactly once. If a peer cannot enforce a duty, expose
+only the raw boundary and document the duty. Refuse a requested safe
+wrapper that cannot establish it. Do not silently allocate, copy a buffer,
+add an exception runtime or require libc.
+
+### Determinism and round trips
+
+Emit declarations by dependency order, forward-declaring opaque tags.
+Break independent ties by unsigned external name bytes. Preserve field
+order and parameter order. Use stable local names for unnamed parameters.
+Separate source locations and build keys from interface identity. Include
+the snapshot, tool identities, selection, checked contracts and generation
+options in the build key. Publish outputs atomically after validation.
+A failed regeneration cannot leave a mixture of old and new files.
+
+Reimporting a generated C header under the same target must reproduce
+the call layout. Recover the full contract only with matching reviewed
+evidence. A header alone always returns to the raw surface. Compare the
+resolved contract per symbol, independent of import direction. Reject
+stale evidence before linking. Neither a matching fingerprint nor a round
+trip can prove a foreign implementation safe.
+
 ## Registered callbacks
 
 Use an ordinary linear owner for a live registration. A synchronous

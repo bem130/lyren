@@ -1,5 +1,7 @@
 # Foreign peer fixtures
 
+See also the [status and borrowed result pairs](status.md).
+
 Only test clients use foreign toolchains. All four implement the same
 two-way handshake. A provider exports ly_add and ly_change. A caller
 exports peer_run, calls both by value, and returns 42 for success.
