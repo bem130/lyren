@@ -332,6 +332,15 @@ moment, so a vec of words grows to 4,096 elements. For a user it grows to 33,554
 or to half of that if its buffer is not the last block. Three words for each element let
 it grow to 8,388,608, and one byte to 134,217,728.
 
+Ending a program here is a gap in this generator. Under
+[chapter 25](../.x/spec/25-placement.md#backing-storage) the push must
+return its element and `oom` even when the arena has slots
+left. The [one-page test](../../tests/compiler/coda/next/frames.lyr)
+`stress_heap_oom` for the direct Coda path expects `(1, 42, 1)`. A box
+failure was caught, a fresh box held 42 and a refused push left a nonempty
+vec. The [backing cases](../.x/tests/evaluation/units/backing.lyr) also
+ask whether a later retry can use the whole remaining quota.
+
 A test prints an event for each buffer: `r+[4]` for four slots that `r` granted,
 `r![8]` for eight that it refused and `r-[4]` for a buffer that went. The end of a
 local provider is a fault while a vec that it serves lives, see

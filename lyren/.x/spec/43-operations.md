@@ -559,8 +559,8 @@ including byte and pointer-offset limits. For zero stride M is the index limit. 
    bytes at the element alignment. Compute doubling with saturation at M. The requested
    slot count becomes the visible capacity even if the provider rounds up. No implicit
    retry, provider change or hidden fallback to a smaller request.
-4. Perform one logical growth transaction. A provider may renew the block or supply a
-   replacement. On refusal retain the old origin, capacity, length, values and release
+4. Renew or replace the block in [one transaction](25-placement.md#backing-storage).
+   On refusal retain the old origin, capacity, length, values and release
    duty. Provider effects already performed remain observable. A provider that destroys
    the old block on refusal cannot implement renewal directly.
 5. Preflight relocation and release before committing. Transfer each live value once, in

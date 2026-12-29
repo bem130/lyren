@@ -73,7 +73,8 @@ an explicit traversal or another checked transfer contract.
 
 Compute size dependencies after substitution and alias expansion. Follow
 inline fields through products, options, sums and nonempty arrays. Stop at
-a reference, a function signature or an existing handle such as a `box`.
+a reference, a function signature or an existing indirection such as a
+`box` or the buffer of a growable `vec`. Follow a fixed owner's inline slots.
 The size of a callable does not depend on the size of its answer.
 Compute its captured environment separately, checking actual stored
 fields, escape, loans and effects.
@@ -109,7 +110,7 @@ A nullary constructor with no stored payload can use an immediate tag.
 An explicit box around a handle is a distinct storage request.
 
 An arena can discharge the heap requirement but still consumes capacity.
-A full arena reports `fail oom`. Never retry using the heap. Under no_alloc
+For [refusal](#backing-storage) use the operation's contract. Under no_alloc
 reject a reachable dynamic slot request even in a fixed arena. Track node
 storage, call frames and destruction depth separately. Recursive destruction
 is not a constant-stack guarantee. A [hard stack bound](31-cost.md#stack-capacity) requires evidence.
@@ -141,6 +142,64 @@ let one : u32 -> list / alloc, fail oom :=
 `with attempt` takes the failure and `with alloc r` chooses who serves the request.
 Neither takes `alloc` out of the row, since an arena is storage too. A guard has no
 row, so it constructs no such value.
+
+## Backing storage
+
+An arena quota limits what the arena may grant. A remaining count alone
+does not promise that the bytes exist. A grant commits the quota, usable
+storage and the means to honor the [release duty](26-destruction.md#storage-obligations)
+together. A provider that promises a fit in a preallocated region must secure
+all three for the promised range.
+
+1. Validate the layout and capacity arithmetic first. Preserve an operation's
+   distinct overflow result. An operation that requests no storage, such as
+   a reserve within existing capacity, cannot fail for lack of backing.
+2. If the provider runs out of quota, bytes or records needed to serve the
+   request, refuse with `oom` even with quota left
+   ([#3567](https://github.com/ubugeeei-prod/lyren/issues/3567)).
+   Restore any tentative debit before reporting refusal. No new origin or
+   release duty escapes. Keep earlier grants and observable effects, including
+   the attempted request. Never abort, switch providers or retry implicitly.
+3. Use the existing channel. A box or implicit handle requests `fail oom`.
+   A [vec](43-operations.md#reserve-and-relocation) returns `err oom` for
+   reserve and `err (x, oom)` for push, with the original x. A failed
+   reservation skips a direct initializer. Apply [ordinary cleanup](#destination-passing)
+   to evaluated inputs still owned here. The caller now owns any input
+   returned in the error. Failure *after* a grant can require destruction
+   and release. It need not refund a bump allocation.
+
+For example, after growing a vec from zero to one in a three-slot bump
+arena, two slots remain. If the next two-slot request lacks backing, the
+old element stays live and both slots remain available. An explicit retry
+can use them once backing is available. Count two attempts and one grant
+before the retry.
+
+### What the provider observes
+
+The provider sees exactly the operation's layout and request sequence.
+For a vec of stride eight and alignment four, growth from two full slots
+to four asks once for 32 bytes aligned to four. A private header
+([#3598](https://github.com/ubugeeei-prod/lyren/issues/3598)) cannot enlarge
+that request, raise its alignment, add a second request or change
+[type layout](24-layout.md#a-checked-domain-per-type). The provider
+can round up internally. No caller gains access to the extra bytes.
+
+Before a grant, account for the original provider instance, release layout
+and any state needed to finish destruction, including the path back from
+a child in a recursive container. Keep that information through moves and
+until the last use of each duty. A known provider may need no stored identity.
+Dead fields, an owner or the provider's own records can supply space where
+their contracts permit. No header or side table is required.
+
+Charge private storage to the [physical budget](31-cost.md#composition).
+Secure any compiler bookkeeping outside a user provider before invoking it.
+It cannot suppress an observable call, turn a grant into refusal or require
+a new fallible reservation during cleanup. A lowering that cannot meet
+these obligations must refuse the target before execution. This rule adds
+no effect or hidden heap permission to the source.
+
+[Backing cases](../tests/evaluation/units/backing.lyr) distinguish quota,
+physical refusal, publication and the layout observed across a move.
 
 ## Destination passing
 

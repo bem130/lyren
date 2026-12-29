@@ -1,0 +1,368 @@
+// RUN.STORE - 25, Backing storage. The first three run the same program.
+// The second push needs two new slots and the third one needs four if
+// the second succeeded, two if it failed. The quota counts granted slots.
+// short_second denies the second backing request only, after the quota
+// check. A third request of two slots must still fit. No adapter injects
+// that refusal yet.
+
+let exact_quota := (
+  id := "RUN.STORE.134",
+  source := raw """
+    let env.core.(
+      array.(vec),
+      mem.(arena, mut),
+      num.(u32),
+    )
+
+    let r := arena 3
+
+    let main :=
+      | () -> (
+        let xs : vec u32 := mut (vec.empty_in r ());
+        vec.push 7 xs;
+        let second := vec.push 9 xs;
+        let n      := vec.len xs;
+        let c      := vec.capacity xs;
+        vec.push 11 xs;
+        (second, n, c, vec.pop xs, vec.pop xs)
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(ok (), 2, 2, some 9, some 7)",
+    native := pass,
+    heap := "0",
+  ),
+)
+
+let short_quota := (
+  id := "RUN.STORE.135",
+  source := raw """
+    let env.core.(
+      array.(vec),
+      mem.(arena, mut),
+      num.(u32),
+    )
+
+    let r := arena 2
+
+    let main :=
+      | () -> (
+        let xs : vec u32 := mut (vec.empty_in r ());
+        vec.push 7 xs;
+        let second := vec.push 9 xs;
+        let n      := vec.len xs;
+        let c      := vec.capacity xs;
+        vec.push 11 xs;
+        (second, n, c, vec.pop xs, vec.pop xs)
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(err (9, oom), 1, 1, some 7, none)",
+    native := pass,
+    heap := "0",
+  ),
+)
+
+let short_backing := (
+  id := "RUN.STORE.136",
+  environment := short_second,
+  source := raw """
+    let env.core.(
+      array.(vec),
+      mem.(arena, mut),
+      num.(u32),
+    )
+
+    let r := arena 3
+
+    let main :=
+      | () -> (
+        let xs : vec u32 := mut (vec.empty_in r ());
+        vec.push 7 xs;
+        let second := vec.push 9 xs;
+        let n      := vec.len xs;
+        let c      := vec.capacity xs;
+        vec.push 11 xs;
+        (second, n, c, vec.pop xs, vec.pop xs)
+      )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+  ),
+  execute := (
+    status := pending,
+    value := "(err (9, oom), 1, 1, some 11, some 7)",
+    native := pending,
+    heap := "0",
+  ),
+)
+
+// short_record provides bytes for both boxes. Its first attempt lacks
+// a bookkeeping slot and its second has one. The sole quota slot must
+// still be available. The first initializer cannot have run.
+let missing_record := (
+  id := "RUN.STORE.137",
+  environment := short_record,
+  source := raw """
+    let env.core.(
+      effect.(attempt, log),
+      failure.(oom),
+      mem.(alloc, arena, box),
+      num.(u32),
+      result.(ok, err),
+    )
+
+    let r := arena 1
+
+    let main :=
+      | () -> with alloc r
+        let first := with attempt oom
+          box.init (
+            log "started";
+            u32 7
+          )
+        match first with
+          | ok _  -> log "unexpected"
+          | err _ -> log "caught"
+        let box n := box (u32 42)
+        log "retried"
+        n
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+  ),
+  execute := (
+    status := pending,
+    trace := ("caught", "retried"),
+    native := pending,
+    heap := "0",
+  ),
+)
+
+// short_parent grants both leaves and refuses the third backing request.
+// The arguments of the parent must go in reverse construction order.
+let missing_parent := (
+  id := "RUN.STORE.138",
+  environment := short_parent,
+  source := raw """
+    let env.core.(
+      effect.(attempt, log),
+      failure.(oom),
+      mem.(alloc, arena),
+      num.(u32),
+      result.(ok, err),
+    )
+
+    let item := new u32
+
+    let drop : item -> () / log :=
+      | (item 1) -> log "left"
+      | (item _) -> log "right"
+
+    let tree := (
+      | leaf item
+      | node (tree, tree)
+    )
+
+    let r := arena 3
+
+    let main :=
+      | () -> (
+        let built := with attempt oom
+          with alloc r
+            node (leaf (item 1), leaf (item 2));
+        match built with
+          | ok _  -> log "unexpected"
+          | err _ -> log "caught"
+      )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+  ),
+  execute := (
+    status := pending,
+    trace := ("right", "left", "caught"),
+    native := pending,
+    heap := "0",
+  ),
+)
+
+// The next two cases use replacement blocks. Each pair occupies eight bytes,
+// alignment four. The fourth push fits. The final move to finish takes the
+// duty along, even with s selected. The first run checks slots with built-in
+// arenas. Only the second observes layouts in bytes at a user provider.
+let moved_owner := (
+  id := "RUN.STORE.139",
+  source := raw """
+    let env.core.(
+      array.(vec),
+      effect.(log),
+      mem.(alloc, arena, mut),
+      num.(u32),
+    )
+
+    let r := arena 7
+
+    let s := arena 7
+
+    let finish : vec (u32, u32) -> () / log :=
+      | xs -> log "end"
+
+    let main :=
+      | () -> (
+        let xs : vec (u32, u32) := mut (vec.empty_in r ());
+        vec.push (1, 2) xs;
+        vec.push (3, 4) xs;
+        vec.push (5, 6) xs;
+        vec.push (7, 8) xs;
+        with alloc s
+          finish xs
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    trace := ("end",),
+    native := pass,
+    buffers := "r+[1] r+[2] r-[1] r+[4] r-[2] r-[4]",
+    heap := "0",
+  ),
+)
+
+// audit_layout supplies r and s of one provider type, each of which logs
+// NAME+size/alignment on reserve and NAME-size/alignment on release.
+// Give each 56 payload bytes in all. Reserve all private state in advance.
+let exact_layout := (
+  id := "RUN.STORE.140",
+  environment := audit_layout,
+  source := raw """
+    let env.core.(
+      array.(vec),
+      effect.(log),
+      mem.(alloc, mut),
+      num.(u32),
+    )
+
+    let finish : vec (u32, u32) -> () / log :=
+      | xs -> log "end"
+
+    let main :=
+      | () -> (
+        let xs : vec (u32, u32) := mut (vec.empty_in r ());
+        vec.push (1, 2) xs;
+        vec.push (3, 4) xs;
+        vec.push (5, 6) xs;
+        vec.push (7, 8) xs;
+        with alloc s
+          finish xs
+      )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+  ),
+  execute := (
+    status := pending,
+    trace := ("r+8/4", "r+16/4", "r-8/4", "r+32/4", "r-16/4", "end", "r-32/4"),
+    native := pending,
+    heap := "0",
+  ),
+)
+
+// audit_tree uses the log of audit_layout on a profile with a 16-byte vec
+// aligned to four and no niche. A tag and padding add four bytes. Each
+// provider has exactly 20 payload bytes. All bookkeeping fits separately.
+// The parent must survive the child's cleanup without another reservation.
+let nested_cleanup := (
+  id := "RUN.STORE.141",
+  environment := audit_tree,
+  source := raw """
+    let env.core.(
+      array.(vec),
+      effect.(log),
+      mem.(mut),
+    )
+
+    let tree := (
+      | leaf
+      | node (vec tree)
+    )
+
+    let main :=
+      | () -> (
+        let children : vec tree := mut (vec.empty_in r ());
+        let roots    : vec tree := mut (vec.empty_in s ());
+        vec.push leaf children;
+        vec.push (node children) roots;
+        log "end"
+      )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+  ),
+  execute := (
+    status := pending,
+    trace := ("r+20/4", "s+20/4", "end", "r-20/4", "s-20/4"),
+    native := pending,
+    heap := "0",
+  ),
+)
+
+// short_tree changes only s to 19 bytes. It logs a request even on refusal.
+// The child comes back in the error and must end before the next statement.
+// With no new grant there is no release at s.
+let nested_refusal := (
+  id := "RUN.STORE.142",
+  environment := short_tree,
+  source := raw """
+    let env.core.(
+      array.(vec),
+      effect.(log),
+      mem.(mut),
+    )
+
+    let tree := (
+      | leaf
+      | node (vec tree)
+    )
+
+    let main :=
+      | () -> (
+        let children : vec tree := mut (vec.empty_in r ());
+        let roots    : vec tree := mut (vec.empty_in s ());
+        vec.push leaf children;
+        vec.push (node children) roots;
+        log "end"
+      )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+  ),
+  execute := (
+    status := pending,
+    trace := ("r+20/4", "s+20/4", "r-20/4", "end"),
+    native := pending,
+    heap := "0",
+  ),
+)

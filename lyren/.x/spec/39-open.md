@@ -42,6 +42,7 @@ keep it open until that evidence is available.
 | [#69](https://github.com/ubugeeei-prod/lyren/issues/69) | [Size dependencies](25-placement.md#finite-representation-and-costs) | [Functions](../tests/types/layout/functions.lyr) |
 | [#3298](https://github.com/ubugeeei-prod/lyren/issues/3298) | [Relevance](10-elaboration.md#inferred-erasure-and-explicit-zero) | [Erasure](../tests/types/erasure/evidence.lyr) |
 | [#3297](https://github.com/ubugeeei-prod/lyren/issues/3297) | [Owned state](../../../coda/.x/spec/ownership.md) | [Verifier scenarios](../../../coda/.x/tests/ownership.md) |
+| [#3567](https://github.com/ubugeeei-prod/lyren/issues/3567) [#3598](https://github.com/ubugeeei-prod/lyren/issues/3598) | [Backing storage](25-placement.md#backing-storage) and [provider observations](25-placement.md#what-the-provider-observes) | [Backing cases](../tests/evaluation/units/backing.lyr) |
 | [#3566](https://github.com/ubugeeei-prod/lyren/issues/3566) | [Construction effects](14-data.md#literal-ownership) | [Owned text](../tests/ownership/text/construction.lyr) |
 | [#4502](https://github.com/ubugeeei-prod/lyren/issues/4502) [#4869](https://github.com/ubugeeei-prod/lyren/issues/4869) | [Text views](14-data.md#text-operations) and [positions](49-unicode.md#positions-belong-to-a-view) | [Text operations](../tests/operations/README.md#text-operations) |
 
