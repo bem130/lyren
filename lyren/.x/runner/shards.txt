@@ -397,6 +397,7 @@ operations/unicode/emoji.lyr
 operations/unicode/flags.lyr
 operations/unicode/hangul.lyr
 operations/unicode/joining.lyr
+operations/unicode/matching.lyr
 operations/unicode/proofs.lyr
 operations/unicode/ranges.lyr
 operations/unicode/units.lyr

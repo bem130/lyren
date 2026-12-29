@@ -110,6 +110,32 @@ under every partition, including one byte per feed. A consumer that stops
 does not request the rest. Whole-input validation is a different operation.
 Never join discontiguous storage into one borrowed view by changing its length.
 
+### Lossless input and foreign text
+
+Tools that must reproduce arbitrary input can scan a sum of `char` and
+one original `u8`. Take the next valid scalar if present. Otherwise
+emit the first damaged byte and resume at its successor. For streaming
+input wait for a possible scalar as above. In `E2 82 42` the first two
+items are separate bytes, followed by the scalar B. The lossy decoder
+instead gives one replacement followed by B. UTF-8 encoding each scalar
+and copying each raw byte restores the exact input, including a genuine
+encoded U+FFFD. Keep the tags even when rendering both as the same mark.
+The [glob scanner](../../std/next/text.md#globs) represents byte tags
+by integers above U+10FFFF. These are private to that domain. A program
+cannot convert such a tag to `char` or insert it into a valid text.
+
+At a [foreign call](35-abi.md#borrowed-results), establish the unit,
+readable extent, initialization and lifetime before looking at contents.
+Validation needs a stable region for the entire loan. A foreign writer
+that can change the input after the check requires synchronization or
+an independent snapshot. A zero terminator proves neither an extent
+nor an encoding. For a bounded C input find the first zero within the
+readable extent, refuse if absent, then validate the prefix. For output
+reject an interior zero and account for the extra byte before writing.
+A length-delimited span keeps every zero. For serialized UTF-16, select
+byte order in the protocol and handle an odd trailing byte as a framing
+error before interpreting it as a code unit.
+
 ## Segmentation, edits and parallel work
 
 A fresh view starts a new [default extended traversal](14-data.md#traversal-and-chunking).
@@ -187,6 +213,61 @@ scratch is bounded, expose refusal before losing pending input. Inserting a
 joiner to enforce a length bound changes the text and requires an explicit
 transformation. A source map across a rewrite records contributing spans,
 which may be disjoint, reordered or shared by several outputs.
+
+## Searching the original text
+
+The [text operations](14-data.md#text-operations) use exact matching.
+In a view of n bytes and a needle of m bytes, a hit at i requires
+i ≤ n, m ≤ n − i and equal octets in the range [i, i + m). For an
+empty needle restrict i to scalar boundaries. For a nonempty needle
+the first byte of a valid encoding cannot be a continuation. Matching
+all its bytes also ends at a scalar boundary. The search therefore
+supplies range evidence without rescanning either prefix. It supplies
+no cluster evidence. In `"か\u{3099}が"`, the mark occurs at 3 and
+`"が"` first occurs at 6.
+
+| Operation under `env.std.str` | Selection | Empty needle |
+| --- | --- | --- |
+| `find`, `find_last` | Least or greatest hit as `option index` | `some 0`, `some n` |
+| `cut`, `cut_last` | Prefix and suffix around that hit | Split at 0 or n |
+| `count` | Number of non-overlapping hits as `nat` | Zero |
+| `split` | Iterator of borrowed fields between non-overlapping hits | One field, the whole view |
+| `replace` | Owned text with each selected hit replaced once | An independent copy |
+
+Take the needle first, then the replacement for `replace`, then the
+source. All inputs are shared text loans. Start repeated matching at
+zero, choose the least remaining hit and resume at its end. Never
+search the replacement. Preserve empty fields, including both ends.
+Thus `cut_last "aa" "aaa"` splits after the first a, whereas `split`
+gives an empty field then a. A suspended search keeps both inputs live.
+A yielded field borrows only the source. Closing early needs no scan of
+the remaining fields.
+
+There are at most n selected hits. The count needs no dynamic digits.
+The field count can be n + 1 even when this exceeds `index`. Represent
+the final pending field separately or use wider arithmetic. Never
+increment the endpoint past n. The [owner rule](14-data.md#literal-ownership)
+applies to `replace`, including a checked output size, one request for
+a nonempty result and `alloc, fail oom`. A sizing pass over stable
+inputs is allowed. A streaming writer has its own partial-output contract.
+
+For contiguous views require worst-case O(n + m) work and constant
+auxiliary words for a first or last hit and for a complete scan of
+non-overlapping hits, excluding output and consumer work. Reuse needle
+preparation across steps. [Two-way matching](https://igm.univ-mlv.fr/~mac/Articles-PDF/CP-1991-jacm.pdf)
+is one implementation. Vectorized filters must bound the work spent
+verifying candidates even on long periodic prefixes. No allocation or
+Unicode table is needed for these searches. The [stage implementation](../../std/next/text.lyr)
+can still do quadratic work. The [matching cases](../tests/operations/unicode/matching.lyr)
+check answers independently of this cost bound.
+
+A transformed match lives in the transformed sequence. For example,
+full folding expands ß to two s scalars. Selecting only one of those
+scalars does not select half of ß in the original. A replacement in
+the source needs checked original boundaries and a complete contiguous
+selection of contributions, with no contribution shared with an
+unselected output. Otherwise report an inexact mapping. A highlighting
+operation may instead return all contributing spans.
 
 ## Layout and cost
 

@@ -93,6 +93,10 @@ pending, since they expect the type `index` where the checker says `u32`, as for
 
 ## Signatures and laws
 
+For the full profile see [exact search](../../.x/spec/49-unicode.md#searching-the-original-text).
+The stage uses a callback for `split` and returns its counts at `u32`.
+The full profile uses the shared pull protocol and exact counts.
+
 These are the operations of env.std.text. x and t are any texts, "" is the empty one
 and + puts one text behind another. An offset counts bytes. A blank is the byte 32 or
 one from 9 to 13.

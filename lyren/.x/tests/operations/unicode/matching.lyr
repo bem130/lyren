@@ -1,0 +1,108 @@
+// RUN.UTF - chapter 49. The stage exposes u32 offsets and numeric tags.
+// These cases check answers on small inputs, independently of index width.
+
+// A valid replacement character precedes a broken sequence and B.
+// The lossless scanner keeps each damaged byte apart.
+let distinct := (
+  id := "RUN.UTF.010",
+  source := raw """
+    let env.core.text.(bytes)
+    let env.std.text.characters.(decode)
+
+    let main :=
+      | () -> (
+        let b := bytes "\xef\xbf\xbd\xe2\x82B";
+        (decode 0 b, decode 3 b, decode 4 b, decode 5 b)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(some (65533, 3), some (1114338, 4), some (1114242, 5), some (66, 6))",
+    native := pass,
+  ),
+)
+
+// The mark has its own byte range in the decomposed spelling. Exact
+// search must never take coordinates from a normalized copy.
+let original := (
+  id := "RUN.UTF.011",
+  source := raw """
+    let env.std.text.(find, find_last)
+
+    let main :=
+      | () -> (
+        let s := "か\u{3099}が";
+        (find "\u{3099}" s, find "が" s, find_last "か" s, find "\u{3099}" "が")
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(some 3, some 6, some 0, none)",
+    native := pass,
+  ),
+)
+
+// The last match can cross the end of the first one. Repeated search
+// skips all bytes consumed by an earlier match.
+let overlap := (
+  id := "RUN.UTF.012",
+  source := raw """
+    let env.std.text.(count, cut, cut_last)
+
+    let main :=
+      | () -> (cut "éé" "ééé", cut_last "éé" "ééé", count "éé" "ééé")
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(some (\"\", \"é\"), some (\"é\", \"\"), 1)",
+    native := pass,
+  ),
+)
+
+// Selecting one gap works at either end. Consuming zero bytes cannot
+// drive a repeated search, even on empty input.
+let empty := (
+  id := "RUN.UTF.013",
+  source := raw """
+    let env.std.text.(count, find, find_last)
+
+    let main :=
+      | () -> (
+        let s := "🍵";
+        (find "" s, find_last "" s, count "" s, find "" "", count "" "")
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(some 0, some 4, 0, some 0, 0)",
+    native := pass,
+  ),
+)
+
+// NUL is ordinary input. A periodic prefix has many partial hits.
+// The successful hit begins one byte after the start of the subview.
+let relative := (
+  id := "RUN.UTF.014",
+  source := raw """
+    let env.core.(result.(err, ok), text.(str))
+    let env.std.text.(find, find_last)
+
+    let main :=
+      | () -> (
+        let s := match str.slice 4 14 "🍵aaaaaaaaa\u{0}a" with
+          | ok v  -> v
+          | err _ -> "";
+        (find "aaaaaaaa\u{0}" s, find_last "aa" s, find "\u{0}a" s)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(some 1, some 7, none)",
+    native := pass,
+  ),
+)

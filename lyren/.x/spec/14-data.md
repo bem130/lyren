@@ -138,6 +138,8 @@ Both return `none` when absent. For an empty separator the split is at
 zero or the byte length respectively. Both parts borrow s alone.
 Thus `cut "=" "x=y=z"` gives `some ("x", "y=z")`. Only a range projection
 uses two offsets. See the [separator laws](../../std/next/text.md#signatures-and-laws).
+[Exact search](49-unicode.md#searching-the-original-text) also specifies repeated
+matches, borrowed fields, replacement and cost bounds.
 
 ### Views and evidence
 
