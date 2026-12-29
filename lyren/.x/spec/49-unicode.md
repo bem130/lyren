@@ -64,9 +64,12 @@ Use the [UTF-16 projection](../../std/next/text/utf16.lyr) with target-sized
 indices. `place_of 2` here gives `inside 1`, `place_of 3` gives `at_offset 5`
 and `place_of 6` gives `past_end`. An exact conversion back from byte 5 gives
 3. The first byte of a split scalar is a diagnostic location only. Reject
-an edit there if its requested coordinate was inside a scalar. At the editor
-boundary apply the [file revision and line rules](03-syntax.md#tokens-and-source-spans)
-before conversion. No rounding, clamping or implicit unit change.
+an edit there if its requested coordinate was inside a scalar. This projection
+never rounds, clamps or changes units implicitly. An
+[incoming document change](32-toolchain.md#incremental-document-changes)
+first resolves a line and a column under its protocol. It then needs an
+exact position in the [source revision](03-syntax.md#tokens-and-source-spans)
+to which that change applies.
 
 ## Decoding and recovery
 
@@ -213,6 +216,41 @@ scratch is bounded, expose refusal before losing pending input. Inserting a
 joiner to enforce a length bound changes the text and requires an explicit
 transformation. A source map across a rewrite records contributing spans,
 which may be disjoint, reordered or shared by several outputs.
+
+## Normalized views
+
+For a successful [`nfc` or `nfc_in`](14-data.md#comparison-and-normalization)
+on s, let t be the bytes shown by `as_str` on its result. Under the same
+Unicode profile, `is_nfc t` and `canonical_equal s t` must both hold.
+The first alone admits an unrelated text. The second alone admits the
+original decomposed spelling. Together they determine the output bytes.
+Normalizing t again borrows it and requests no storage.
+
+In the full profile `normalized` has a [public identity and private
+construction](18-interfaces.md#loading-and-coherence). Only a checked
+operation of the defining module may package either representation.
+An import of the type gives no client access to the constructors, even
+through an alias. A borrowed value such as `"か\u{3099}"` is valid UTF-8.
+Copying it into an owner still gives no evidence of NFC.
+
+* The borrowed alternative keeps the original loan. The rewritten
+  alternative owns its result and keeps the provider's release duty.
+  Moving the result transfers those obligations. Until the alternative
+  is known, allow for both. A possible source loan prevents escape past
+  the source, and a possible owner prevents implicit copying.
+* `as_str` borrows the result. Its view can live only as long as that
+  loan and the backing it uses. To keep independent bytes, use
+  [`str.of`](14-data.md#literal-ownership) while the loan is live.
+* Evidence concerns exactly those bytes under that profile. Preserve it
+  through a checked move. Recheck after an edit or profile change unless
+  a proof establishes the new fact. Erase the proof after checking.
+  No second scan is required to project a trusted value.
+
+The [current library](../../std/next/text.md#one-spelling-for-each-text)
+exposes `unchanged` and `rewritten`. Neither tag certifies input from
+an arbitrary stage caller. Validate such input before relying on NFC.
+The [cases](../tests/types/text/normalized.lyr) separate the observed
+tags and lifetimes from the required refusals of direct construction.
 
 ## Searching the original text
 

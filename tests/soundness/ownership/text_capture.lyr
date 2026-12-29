@@ -1,0 +1,15 @@
+// attack: the last capture in "key=${value}" escapes the owner of the subject
+// source: own
+// expect: rejected ownership
+// Use the projection after the fixed prefix has matched, see TYP.STR.040.
+let env.core.(result.(err, ok), text.(str, string))
+
+let main :=
+  | () ->
+    let value :=
+      let s    := "key=${42}"
+      let view := string.view s
+      str.slice 4 (str.len view) view
+    match value with
+      | ok v  -> str.len v
+      | err _ -> 0

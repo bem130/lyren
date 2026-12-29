@@ -401,6 +401,8 @@ value ()
   `rewritten text` has the new one. The checker does not hide the constructors of a public
   type yet, so a program can write `unchanged` around any text. Take a `normalized` from `nfc`
   alone, or ask `is_nfc` again where a wrong one would do harm.
+  The [full profile](../../.x/spec/49-unicode.md#normalized-views) makes construction
+  private and ties the evidence to the bytes and the Unicode profile.
 - The `nfc_in` of [chapter 14](../../.x/spec/14-data.md#text-operations), which takes its
   memory from a provider of the caller, is not here yet.
 

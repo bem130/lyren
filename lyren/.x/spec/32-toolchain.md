@@ -124,6 +124,38 @@ An edit of a grammar reaches the source that uses it and nothing else. So a pars
 
 For human and AI changes record the stage, rule, old observation, new observation and smallest reproducer. Add a nearby success, failure and boundary case. Keep an independent oracle. Compare semantic observations under the [test protocol](../../../tests/README.md). Separate rejection from traps, crashes, timeouts and unsupported inputs. Require deterministic replay from distinct paths and environments. [Edit scenarios](../../../tests/edits.jsonl) and [compatibility scenarios](../../../tests/compat.jsonl) constrain policy models. Passing those models alone cannot certify the compiler.
 
+### Incremental document changes
+
+For a [document change][change] in Lyren's UTF-16 language server, start
+from the open document. Require a newer version. Apply the changes in
+order, keeping intermediate revisions private. A full replacement sets
+the entire text for the next change. For a ranged change use these rules.
+
+1. Compare the original zero-based (line, column) pairs in document order.
+   Reject a missing line or a reversed range, even if both columns would
+   reach the same line end. Both endpoints refer to the same snapshot.
+2. Count UTF-16 units from the start of each line. CR, LF and CRLF each
+   end one line. A final terminator leaves an empty line. An empty
+   document has line zero. Exclude the terminator from the line length.
+   Under the [LSP position rule][position], a column beyond the line
+   means its end, before any terminator. Require an
+   [exact scalar boundary](49-unicode.md#positions-belong-to-a-view)
+   there or at the requested column. Reject a split surrogate pair.
+3. Replace the half-open byte range. Resolve subsequent changes against
+   the resulting text, including a CR and LF newly joined at either edge.
+   Reuse a cached position only if it still agrees with a fresh traversal.
+
+Publish the new text and version together. A stale version or one invalid
+change leaves both untouched. A valid edit may produce invalid Lyren syntax.
+On `"ab\r\ncd"`, inserting at (0, 9) puts the text after b. A range
+from (0, 9) to (0, 8) fails. These are rules for applying changes.
+The current [point lookup](../../lsp/position.lyr) gives no hit beyond a
+line. See the [edit cases](../../../tests/compiler/lsp/edits.lyr) and
+[version and rollback cases](../../../tests/compiler/lsp/documents.lyr).
+
+[position]: https://github.com/microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.17/types/position.md
+[change]: https://github.com/microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.17/textDocument/didChange.md
+
 ### Inferred input hints
 
 Use the same revision, resolved binder identity and inferred domain as

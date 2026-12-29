@@ -42,6 +42,7 @@ keep it open until that evidence is available.
 | [#69](https://github.com/ubugeeei-prod/lyren/issues/69) | [Size dependencies](25-placement.md#finite-representation-and-costs) | [Functions](../tests/types/layout/functions.lyr) |
 | [#3298](https://github.com/ubugeeei-prod/lyren/issues/3298) | [Relevance](10-elaboration.md#inferred-erasure-and-explicit-zero) | [Erasure](../tests/types/erasure/evidence.lyr) |
 | [#3297](https://github.com/ubugeeei-prod/lyren/issues/3297) | [Owned state](../../../coda/.x/spec/ownership.md) | [Verifier scenarios](../../../coda/.x/tests/ownership.md) |
+| [#4555](https://github.com/ubugeeei-prod/lyren/issues/4555) | [Text patterns](14-data.md#text-patterns) and [extractors](06-guards.md#extractor-patterns) | [Captures](../tests/types/text/patterns.lyr) and [decomposition](../tests/operations/unicode/decomposition.lyr) |
 | [#3575](https://github.com/ubugeeei-prod/lyren/issues/3575) | [Stack depth and effects](31-cost.md#depth-and-effects) | [Capacity and cleanup](../tests/ownership/resources/depth.lyr) |
 | [#3597](https://github.com/ubugeeei-prod/lyren/issues/3597) | [Ownership of digits](15-numeric.md#ownership-of-digits) | [Independent owners](../tests/types/arithmetic/digits.lyr) |
 | [#3650](https://github.com/ubugeeei-prod/lyren/issues/3650) | [Values behind a loan](26-destruction.md#values-behind-a-loan) | [Operators and interpolation](../tests/inference/operators/shown.lyr) |

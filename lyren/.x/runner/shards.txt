@@ -391,6 +391,7 @@ operations/unicode/clusters.lyr
 operations/unicode/comparison.lyr
 operations/unicode/contexts.lyr
 operations/unicode/coordinates.lyr
+operations/unicode/decomposition.lyr
 operations/unicode/domains.lyr
 operations/unicode/edges.lyr
 operations/unicode/emoji.lyr

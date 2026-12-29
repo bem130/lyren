@@ -1,0 +1,240 @@
+// RUN.UTF - chapter 14, Text patterns. These programs run the decomposition
+// primitives of the current stage, where str is the borrowed view. They
+// exercise neither the parser for holes in patterns nor its loan checks.
+
+// The prefix and suffix of aba${x}aba can both occur in ababa, but they
+// need disjoint bytes. The next input has just enough room for an empty x.
+let anchors := (
+  id := "RUN.UTF.015",
+  source := raw """
+    let env.core.(option.(none, option, some), text.(str))
+    let env.std.text.(drop_end, drop_start)
+
+    let inside : str -> option str :=
+      | s -> match drop_start "aba" s with
+        | none      -> none
+        | some rest -> drop_end "aba" rest
+
+    let main :=
+      | () -> (
+        inside "ababa",
+        inside "abaaba",
+        inside "aba🍵aba",
+        inside "xabaaba",
+        inside "abaabax",
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(none, some \"\", some \"🍵\", none, none)",
+    native := pass,
+    heap := "0",
+  ),
+)
+
+// Reserve the final aa before finding the first aa of ${x}aa${y}aa.
+// With five a's the first two belong to the separator and the third to y.
+let reserved := (
+  id := "RUN.UTF.016",
+  source := raw """
+    let env.core.(option.(none, option, some), text.(str))
+    let env.std.text.(cut, drop_end)
+
+    let parts : str -> option (str, str) :=
+      | s -> match drop_end "aa" s with
+        | none        -> none
+        | some middle -> cut "aa" middle
+
+    let main :=
+      | () -> (parts "aaa", parts "aaaa", parts "aaaaa", parts "aabaa")
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(none, some (\"\", \"\"), some (\"\", \"a\"), some (\"\", \"b\"))",
+    native := pass,
+    heap := "0",
+  ),
+)
+
+// No search resumes inside an earlier separator. A later missing one
+// invalidates the whole decomposition. The last hole takes any further :.
+let successive := (
+  id := "RUN.UTF.017",
+  source := raw """
+    let env.core.(option.(none, option, some), text.(str))
+    let env.std.text.(cut)
+
+    let fields : str -> option (str, str, str) :=
+      | s -> match cut "::" s with
+        | none -> none
+        | some (x, rest) -> match cut ":" rest with
+          | none        -> none
+          | some (y, z) -> some (x, y, z)
+
+    let main :=
+      | () -> (fields "x::y", fields ":::", fields "a::b:c:d")
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(none, some (\"\", \"\", \"\"), some (\"a\", \"b\", \"c:d\"))",
+    native := pass,
+    heap := "0",
+  ),
+)
+
+// A combining mark can serve as a separator even inside one cluster.
+// The same visible text in NFC has no such separator.
+let mark := (
+  id := "RUN.UTF.018",
+  source := raw """
+    let env.core.(option.(none, option, some), text.(str))
+    let env.std.text.(cut, drop_end, drop_start)
+
+    let parts : str -> option (str, str) :=
+      | s -> match drop_start "🍵" s with
+        | none -> none
+        | some rest -> match drop_end "月" rest with
+          | none        -> none
+          | some middle -> cut "\u{3099}" middle
+
+    let main :=
+      | () -> (parts "🍵か\u{3099}花月", parts "🍵が花月", parts "🍵か月")
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(some (\"か\", \"花\"), none, none)",
+    native := pass,
+    heap := "0",
+  ),
+)
+
+// A slash belongs to the captured text. NUL separates two parts and
+// does not end the input.
+let zero := (
+  id := "RUN.UTF.019",
+  source := raw """
+    let env.core.(option.(none, option, some), text.(str))
+    let env.std.text.(cut, drop_start)
+
+    let parts : str -> option (str, str) :=
+      | s -> match drop_start "/notes/" s with
+        | none      -> none
+        | some rest -> cut "\u{0}" rest
+
+    let main :=
+      | () -> (parts "/notes/7/edit\u{0}ok", parts "/notes/\u{0}", parts "/notes/7")
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(some (\"7/edit\", \"ok\"), some (\"\", \"\"), none)",
+    native := pass,
+    heap := "0",
+  ),
+)
+
+// Every pair of texts with at most two letters from {a, :}. Reconstructing
+// the subject must work in all 49 cases. The captures give back the input
+// pair exactly when the first part has no colon, so only 3 * 7 times.
+// The two interpolations build owners here.
+let reconstruction := (
+  id := "RUN.UTF.020",
+  source := raw """
+    let env.core.(
+      arith.(div, mod),
+      bool.(true, false),
+      effect.(fail),
+      failure.(oom),
+      mem.(alloc),
+      num.(u32),
+      option.(none, option, some),
+      text.(str, string),
+    )
+    let env.std.text.(cut, drop_end, drop_start, equal)
+
+    let main :=
+      | () -> pairs 49 0 0
+
+    let pairs : u32 -> u32 -> u32 -> (u32, u32) / alloc, fail oom :=
+      | 0 same original -> (same, original)
+      | n same original -> (
+        let (a, b) := check (sample (div (n - 1) 7)) (sample (mod (n - 1) 7));
+        pairs (n - 1) (same + a) (original + b)
+      )
+
+    let check : str -> str -> (u32, u32) / alloc, fail oom :=
+      | x y -> (
+        let subject := "<${x}:${y}>";
+        let s       := string.view subject;
+        match parts s with
+          | none -> (0, 0)
+          | some (a, b) -> (
+            let written := "<${a}:${b}>";
+            let same    := match equal (string.view written) s with
+              | true  -> 1
+              | false -> 0;
+            match equal x a ∧ equal y b with
+              | true  -> (same, 1)
+              | false -> (same, 0)
+          )
+      )
+
+    let parts : str -> option (str, str) :=
+      | s -> match drop_start "<" s with
+        | none -> none
+        | some rest -> match drop_end ">" rest with
+          | none        -> none
+          | some middle -> cut ":" middle
+
+    let sample : u32 -> str :=
+      | 0 -> ""
+      | 1 -> "a"
+      | 2 -> ":"
+      | 3 -> "aa"
+      | 4 -> "a:"
+      | 5 -> ":a"
+      | _ -> "::"
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(49, 21)", native := pass),
+)
+
+// The segment extractor tests only the bytes presented to it.
+// It neither splits the tail again nor decodes a percent escape.
+let route := (
+  id := "RUN.UTF.021",
+  source := raw """
+    let env.core.(option.(none, option, some), text.(str))
+    let env.std.text.(drop_start, has)
+
+    let segment : str -> option str :=
+      | ""               -> none
+      | s when has "/" s -> none
+      | s                -> some s
+
+    let route : str -> option str :=
+      | s -> match drop_start "/notes/" s with
+        | none      -> none
+        | some tail -> segment tail
+
+    let main :=
+      | () -> (
+        route "/notes/7",
+        route "/notes/",
+        route "/notes/7/edit",
+        route "/notes/a%2Fb",
+        route "/notes/a/b",
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(some \"7\", none, none, some \"a%2Fb\", none)",
+    native := pass,
+    heap := "0",
+  ),
+)

@@ -265,3 +265,15 @@ for suite in spec cluster_spec normal_spec case_spec; do
   "$lyr" test "//std/text/unicode:$suite" || exit 1
 done
 ```
+
+### Text patterns
+
+[Decomposition](unicode/decomposition.lyr) runs the prefix, suffix and
+delimiter checks behind [text patterns](../../spec/14-data.md#text-patterns).
+It also checks reconstruction for all pairs over `a` and `:` up to two
+bytes each. The [capture cases](../types/text/patterns.lyr) require the
+pattern itself, including calls to [extractors](../types/matches/decisions.lyr).
+Keep the two observations separate. The
+[escaping slice](../../../../tests/soundness/ownership/text_capture.lyr)
+and its [live twin](../../../../tests/soundness/ownership/text_capture_twin.lyr)
+exercise the loan check independently of the new syntax.

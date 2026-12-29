@@ -1,0 +1,354 @@
+// TYP.STR - chapter 14, Text patterns. A hole reads a view. No
+// unsupported pattern, missing import or different diagnostic counts
+// as the rejection requested below. The primitive controls are RUN.UTF.
+
+// The same spelling after decoding, two different scalar sequences,
+// and literal interpolation markers. None of these patterns binds x.
+let fixed := (
+  id := "TYP.STR.025",
+  source := raw """
+    let main :=
+      | () -> (read "が", read "か\u{3099}", read raw "${x}")
+
+    let read : str -> u32 :=
+      | "\u{304c}" -> 1
+      | "\${x}"    -> 2
+      | _          -> 0
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(1, 0, 2)", native := pass),
+)
+
+// No interpretation of path components. The empty capture succeeds.
+let tail := (
+  id := "TYP.STR.026",
+  source := raw """
+    let read : ref str -> option (ref str) :=
+      | "/notes/${id}" -> some id
+      | _              -> none
+
+    let main :=
+      | () -> (read "/notes/7/edit", read "/notes/", read "/notes")
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (
+    status := pending,
+    value := "(some \"7/edit\", some \"\", none)",
+    native := pending,
+  ),
+)
+
+// A suffix matches only at the end. It cannot share the b of the prefix.
+let anchored := (
+  id := "TYP.STR.027",
+  source := raw """
+    let read : ref str -> option (ref str) :=
+      | "ab${x}bc" -> some x
+      | _          -> none
+
+    let main :=
+      | () -> (read "abc", read "abbc", read "abbcbcbc", read "abbca")
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (
+    status := pending,
+    value := "(none, some \"\", some \"bcbc\", none)",
+    native := pending,
+  ),
+)
+
+// With two occurrences, the leftmost one wins, including overlaps.
+let first := (
+  id := "TYP.STR.028",
+  source := raw """
+    let read : ref str -> option (ref str, ref str) :=
+      | "${x}aa${y}" -> some (x, y)
+      | _            -> none
+
+    let main :=
+      | () -> (read "aaa", read "aa", read "a")
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (
+    status := pending,
+    value := "(some (\"\", \"a\"), some (\"\", \"\"), none)",
+    native := pending,
+  ),
+)
+
+// A later split could satisfy the guard. The fallback must win.
+let no_retry := (
+  id := "TYP.STR.029",
+  source := raw """
+    let read : ref str -> u32 :=
+      | "${x}-${_}" when x = "a-b" -> 1
+      | "${_}-${_}"                -> 2
+      | _                          -> 3
+
+    let main :=
+      | () -> (read "a-b-c", read "-b", read "")
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(2, 2, 3)", native := pending),
+)
+
+// A successful match partitions the exact input even inside one cluster.
+let mark := (
+  id := "TYP.STR.030",
+  source := raw """
+    let read : ref str -> option (ref str, ref str) :=
+      | "${x}\u{3099}${y}" -> some (x, y)
+      | _                  -> none
+
+    let main :=
+      | () -> (read "か\u{3099}が", read "がが")
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (
+    status := pending,
+    value := "(some (\"か\", \"が\"), none)",
+    native := pending,
+  ),
+)
+
+// This time the separator is a zero byte. Writing the captures is
+// a separate owner construction.
+let round_trip := (
+  id := "TYP.STR.031",
+  source := raw """
+    let rebuild : ref str -> str / alloc, fail oom :=
+      | "${a}\0${b}" -> "${a}\0${b}"
+      | t            -> str.of t
+
+    let main :=
+      | () -> decide_bool (rebuild "a\0b\0c" = "a\0b\0c")
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "true", native := pending),
+)
+
+// Report the boundary that has no separator, even beside a wildcard.
+let adjacent := (
+  id := "TYP.STR.032",
+  source := raw """
+    let read : ref str -> u32 :=
+      | "${a}${_}" -> 1
+      | _          -> 0
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := adjacent_holes,
+    at := (line := 2, text := "\${_}"),
+    message := "Put a nonempty fixed piece between the two captures.",
+  ),
+)
+
+let repeated_binder := (
+  id := "TYP.STR.033",
+  source := raw """
+    let read : ref str -> u32 :=
+      | "${x}:${x}" -> 1
+      | _           -> 0
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := duplicate_name,
+    at := (line := 2, text := ":\${x}"),
+    message := "x already binds the first capture. Use two names and a guard.",
+  ),
+)
+
+// Binding another name and comparing it is well typed.
+let same := (
+  id := "TYP.STR.034",
+  source := raw """
+    let read : ref str -> u32 :=
+      | "${x}:${y}" when x = y -> 1
+      | _                      -> 0
+
+    let main :=
+      | () -> (read ":", read "a:a", read "a:b", read "é:e\u{301}")
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(1, 1, 0, 0)", native := pending),
+)
+
+let expression := (
+  id := "TYP.STR.035",
+  source := raw """
+    let read : u32 -> ref str -> u32 :=
+      | n "${n + 1}" -> 1
+      | _ _          -> 0
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := invalid_pattern,
+    at := (line := 2, text := "n + 1"),
+    message := "A text pattern needs a binder, a wildcard or an extractor.",
+  ),
+)
+
+let uncovered := (
+  id := "TYP.STR.036",
+  source := raw """
+    let read : ref str -> u32 :=
+      | "${x}" -> 1
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := missing_case,
+    at := (line := 2, text := "\"\${x}\""),
+    message := "A text pattern supplies no coverage. Add a fallback.",
+  ),
+)
+
+// No earlier extractor runs before the last separator has been found.
+// A failed extractor skips the later one and keeps its own effect.
+let order := (
+  id := "TYP.STR.037",
+  source := raw """
+    let seen : ref str -> option u32 / log :=
+      | "ok" -> (
+        log "hit";
+        some 1
+      )
+      | _    -> (
+        log "miss";
+        none
+      )
+
+    let read : ref str -> u32 / log :=
+      | "<${seen x}:${seen y}:${_}>" -> x + y
+      | _                            -> 0
+
+    let main :=
+      | () -> (
+        let _ := read "<ok:ok>";
+        let _ := read "<bad:ok:ok>";
+        read "<ok:ok:>"
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (
+    status := pending,
+    trace := ("miss", "hit", "hit"),
+    native := pending,
+  ),
+)
+
+// Taking the second dash would permit a match. The extractor is
+// asked once and the second clause receives the original payload.
+let nested := (
+  id := "TYP.STR.038",
+  source := raw """
+    let request := (
+      | get str
+      | empty
+    )
+
+    let pair : ref str -> option u32 :=
+      | "a-b" -> some 7
+      | _     -> none
+
+    let read : request -> u32 :=
+      | get "${pair x}-${_}" -> x
+      | get "a-b-c"          -> 1
+      | _                    -> 0
+
+    let main :=
+      | () -> read (get "a-b-c")
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "1", native := pending),
+)
+
+// An effect in an extractor still belongs in the enclosing row.
+let hidden_log := (
+  id := "TYP.STR.039",
+  source := raw """
+    let seen : ref str -> option u32 / log :=
+      | _ -> (
+        log "called";
+        some 1
+      )
+
+    let read : ref str -> u32 :=
+      | "${seen x}" -> x
+      | _           -> 0
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := effect_mismatch,
+    at := (line := 8, text := "seen x"),
+    message := "Matching this hole can log.",
+  ),
+)
+
+// The owner ends before value is used, even when it lends an empty suffix.
+// tests/soundness/ownership/text_capture.lyr checks the underlying slice.
+let escaped := (
+  id := "TYP.STR.040",
+  source := raw """
+    let main :=
+      | () ->
+        let value :=
+          let s := "key=${42}"
+          match s with
+            | "key=${v}" -> v
+            | _          -> ""
+        str.len value
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := escaping_loan,
+    at := (line := 6, text := "-> v"),
+    message := "The view of s cannot escape its owner.",
+  ),
+)
+
+let live := (
+  id := "TYP.STR.041",
+  source := raw """
+    let main :=
+      | () ->
+        let s     := "key=${42}"
+        let value := match s with
+          | "key=${v}" -> v
+          | _          -> ""
+        str.len value
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "2", native := pending),
+)
+
+// Construct the requests directly. A client may already have decoded
+// one layer before the route sees them.
+let route := (
+  id := "TYP.STR.042",
+  source := raw """
+    let env.core.num.(u32)
+    let env.std.http.(get, request, segment)
+
+    let note : request -> u32 :=
+      | (get "/notes/${segment id}") -> 1
+      | (get "/notes/${_}")          -> 2
+      | _                            -> 0
+
+    let main :=
+      | () -> (
+        note (get "/notes/7"),
+        note (get "/notes/"),
+        note (get "/notes/7/edit"),
+        note (get "/notes/a%2Fb"),
+        note (get "/notes"),
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(1, 2, 2, 1, 0)", native := pending),
+)

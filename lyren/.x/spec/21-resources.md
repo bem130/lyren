@@ -9,7 +9,7 @@ See the [memory model](22-memory.md) for atomic operations and the
 
 ## Effects and handlers
 
-A slash on a function result describes operations that invocation can request. `path -> result string io_error / fs.read, alloc, fail oom` separates returned I/O failures from effectful reading, possible allocation and allocator failure. Preserve latent effects through higher-order calls. An explicitly pure function fits a wider allowed effect set. An ambient allowance does not force the function to perform the operation.
+A slash on a function result describes operations that invocation can request. `path -> result str io_error / fs.read, alloc, fail oom` separates returned I/O failures from effectful reading, possible allocation and allocator failure. Preserve latent effects through higher-order calls. An explicitly pure function fits a wider allowed effect set. An ambient allowance does not force the function to perform the operation.
 
 Sequence combines the effects of reachable computations. A match includes all reachable alternatives even though only one runs. Resolve unhandled operations at invocation, including operations in closures. The nearest handler handles a request or delegates to an outer implementation. Default resumption re-enters the same handler. The implementation can receive the remaining computation, decline to resume it where permitted, or consume it once. Do not duplicate a captured frame by default. Retry constructs another computation.
 

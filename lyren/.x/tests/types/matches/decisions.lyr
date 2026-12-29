@@ -1,0 +1,373 @@
+// TYP.MATCH - chapter 6, Extractor patterns. The calls made while trying
+// a pattern have their own effects. A guard runs after those calls.
+
+// The first arm sees some 5 but its guard fails. The next attempt has a
+// fresh call, using the same subject. The third arm must never ask.
+let attempted := (
+  id := "TYP.MATCH.344",
+  law := "R067",
+  source := raw """
+    let subject : () -> u32 / log :=
+      | () -> (
+        log "subject";
+        5
+      )
+
+    let see : u32 -> option u32 / log :=
+      | n -> (
+        log "see";
+        some n
+      )
+
+    let main :=
+      | () -> match subject () with
+        | see n when n < 5 -> log "early"
+        | see 5            -> log "five"
+        | see _            -> log "late"
+        | _                -> log "miss"
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("subject", "see", "see", "five"),
+    native := pass,
+  ),
+)
+
+// Refusal alone is observable. No effect of the guard or body accounts
+// for the missing log in read.
+let log_required := (
+  id := "TYP.MATCH.345",
+  law := "R067",
+  source := raw """
+    let see : u32 -> option u32 / log :=
+      | _ -> (
+        log "see";
+        none
+      )
+
+    let read : u32 -> u32 :=
+      | x -> match x with
+        | see n -> n
+        | _     -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect_mismatch,
+    at := (line := 7, text := ": u32 -> u32"),
+    message := "The call of see requires log even on a miss.",
+  ),
+)
+
+// Raising a typed failure leaves the match. Only none selects 99.
+let raised := (
+  id := "TYP.MATCH.346",
+  law := "R067",
+  source := raw """
+    let see : u32 -> option u32 / fail u32 :=
+      | 0 -> fail (u32 7)
+      | 1 -> none
+      | n -> some n
+
+    let read : u32 -> u32 / fail u32 :=
+      | x -> match x with
+        | see n -> n
+        | _     -> 99
+
+    let main :=
+      | () -> (with attempt (read 0), with attempt (read 1), with attempt (read 2))
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(err 7, ok 99, ok 2)",
+    native := pass,
+  ),
+)
+
+// The head has one input. Its two patterns test the returned product.
+// If the first component is 3, the fallback gets the original input.
+let fields := (
+  id := "TYP.MATCH.347",
+  law := "R067",
+  source := raw """
+    let parts :=
+      | (x : u32) -> some (x, x + 10)
+
+    let read : u32 -> u32 :=
+      | x -> match x with
+        | parts 2 b -> b
+        | a         -> a
+
+    let main :=
+      | () -> (read 2, read 3)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(12, 3)", native := pass),
+)
+
+// A successful inner extractor can reject by its payload. Only the
+// selected pair of constructors reaches it.
+let deeper := (
+  id := "TYP.MATCH.348",
+  law := "R067",
+  source := raw """
+    let see : u32 -> option u32 / log :=
+      | n -> (
+        log "see";
+        some n
+      )
+
+    let read : option (option u32) -> () / log :=
+      | (some (some (see 2))) -> log "two"
+      | _                     -> log "miss"
+
+    let main :=
+      | () -> (
+        read none;
+        read (some none);
+        read (some (some 2));
+        read (some (some 3))
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (
+    status := pending,
+    trace := ("miss", "miss", "see", "two", "see", "miss"),
+    native := pending,
+  ),
+)
+
+// The extracted owner on the false edge drops before entering the next
+// arm. On success, the owner named by the arm lasts through its body.
+let released := (
+  id := "TYP.MATCH.349",
+  law := "R067",
+  source := raw """
+    let token := new u32
+
+    let drop : token -> () / log :=
+      | _ -> log "drop"
+
+    let see : u32 -> option token :=
+      | n -> some (token n)
+
+    let read : u32 -> () / log :=
+      | n -> match n with
+        | see t when n < 2 -> log "hit"
+        | _                -> log "miss"
+
+    let main :=
+      | () -> (
+        read 2;
+        read 1
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (
+    status := pending,
+    trace := ("drop", "miss", "hit", "drop"),
+    native := pending,
+  ),
+)
+
+// The first arm lends the local owner. Returning the caller's loan in
+// the second arm cannot extend the lifetime of the local one.
+let escaping := (
+  id := "TYP.MATCH.350",
+  law := "R067",
+  source := raw """
+    let token := new u32
+
+    let see : ref token -> option (ref token) :=
+      | x -> some x
+
+    let read : ref token -> ref token :=
+      | other -> (
+        let t := token 7;
+        match t with
+          | see v -> v
+          | _     -> other
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := escaping_loan,
+    at := (line := 9, text := "match t"),
+    message := "This result points into the local t.",
+  ),
+)
+
+// The caller here can use the loan returned in either arm.
+let borrowed := (
+  id := "TYP.MATCH.351",
+  law := "R067",
+  source := raw """
+    let token := new u32
+
+    let see : ref token -> option (ref token) :=
+      | x -> some x
+
+    let read : ref token -> ref token :=
+      | other -> (
+        let t := token 7;
+        match other with
+          | see v -> v
+          | _     -> other
+      )
+
+    let main :=
+      | () -> (
+        let t := token 9;
+        match read t with
+          | token n -> n
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "9", native := pass),
+)
+
+// This definition always succeeds. Its type still permits none.
+let uncovered := (
+  id := "TYP.MATCH.352",
+  law := "R067",
+  source := raw """
+    let see : u32 -> option u32 :=
+      | x -> some x
+
+    let read : u32 -> u32 :=
+      | x -> match x with
+        | see n -> n
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := missing_case,
+    at := (line := 5, text := "match"),
+    message := "No arm takes the original input if see gives none.",
+  ),
+)
+
+// An earlier miss skips all later pattern work in this arm. The call
+// on the left stands before the one on the right.
+let siblings := (
+  id := "TYP.MATCH.353",
+  law := "R067",
+  source := raw """
+    let first : u32 -> option u32 / log :=
+      | 0 -> (
+        log "left";
+        none
+      )
+      | n -> (
+        log "left";
+        some n
+      )
+
+    let second : u32 -> option u32 / log :=
+      | n -> (
+        log "right";
+        some n
+      )
+
+    let read : (u32, u32) -> () / log :=
+      | p -> match p with
+        | (first x, second y) when x < y -> log "hit"
+        | _                              -> log "miss"
+
+    let main :=
+      | () -> (
+        read (0, 4);
+        read (2, 4)
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (
+    status := pending,
+    trace := ("left", "miss", "left", "right", "hit"),
+    native := pending,
+  ),
+)
+
+// A product supplied by the extractor has a Boolean in its first place.
+let bad_piece := (
+  id := "TYP.MATCH.354",
+  law := "R067",
+  source := raw """
+    let parts : u32 -> option (bool, u32) :=
+      | x -> some (true, x)
+
+    let read : u32 -> u32 :=
+      | x -> match x with
+        | parts 2 b -> b
+        | a         -> a
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := pattern_domain,
+    at := (line := 6, text := "2"),
+    message := "The first component of the result is a bool.",
+  ),
+)
+
+// Expose the same type through another function. The declaration of
+// see no longer contains a constructor or a written result type.
+let indirect := (
+  id := "TYP.MATCH.355",
+  law := "R067",
+  source := raw """
+    let answer : u32 -> option u32 :=
+      | 0 -> none
+      | n -> some (n + 4)
+
+    let see :=
+      | (n : u32) -> answer n
+
+    let read : u32 -> u32 :=
+      | x -> match x with
+        | see n -> n
+        | _     -> 10
+
+    let main :=
+      | () -> (read 0, read 1)
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(10, 5)", native := pending),
+)
+
+// The row permits the extractor to log. A guard cannot use that permission.
+let guard := (
+  id := "TYP.MATCH.356",
+  source := raw """
+    let see : u32 -> option u32 / log :=
+      | n -> (
+        log "see";
+        some n
+      )
+
+    let test : u32 -> bool / log :=
+      | n -> (
+        log "test";
+        n < 5
+      )
+
+    let read : u32 -> u32 / log :=
+      | x -> match x with
+        | see n when test n -> n
+        | _                 -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 15, text := "test n"),
+    message := "Only the extractor and the body may log here.",
+  ),
+)

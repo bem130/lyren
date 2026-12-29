@@ -53,6 +53,11 @@ stands in the [transcript](../../../tests/next/http/transcript.txt).
 | `get path`, `delete path` | A path without its query, with the characters that its `%` stand for |
 | `post (path, body)`, `put (path, body)`, `patch (path, body)` | The same with a body, a text in UTF-8 |
 
+For example, `/notes/a%2Fb` gives `get "/notes/a/b"`. The original
+boundary is lost. The [URL parser](url.md#the-parts) retains the escapes.
+The [text patterns and segment extractor](../../.x/spec/14-data.md#matching-path-segments)
+in the language specification are not available at this stage.
+
 Two effects tell the rest, so only a handler that needs it says so. `query "cup"` is the
 first value of a name behind the `?`, and `field "Accept"` is a header field, whose name
 may have any case. Both give an `option`.

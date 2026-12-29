@@ -70,8 +70,8 @@ What follows from that:
 - An arm that repeats a text which an earlier arm takes without a guard is unsupported,
   as with a numeral, if both have the same spelling. Of two spellings of one text the
   second arm never runs.
-- Unsupported are a literal with holes, one of `bytes` and more than 27 texts in one
-  pattern.
+- This stage does not yet handle [literals with holes](../.x/spec/14-data.md#text-patterns),
+  `bytes` literals or more than 27 texts in one pattern.
 
 [chosen.lyr](../../tests/next/text/chosen.lyr) shows them.
 

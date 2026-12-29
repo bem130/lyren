@@ -1,0 +1,14 @@
+// attack: the twin of text_capture: the owner stays live through the read
+// source: own
+// expect: value 2
+let env.core.(result.(err, ok), text.(str, string))
+
+let main :=
+  | () ->
+    let s     := "key=${42}"
+    let value :=
+      let view := string.view s
+      str.slice 4 (str.len view) view
+    match value with
+      | ok v  -> str.len v
+      | err _ -> 0

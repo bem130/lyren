@@ -69,9 +69,11 @@ For an embedded raw quote use a longer multiline delimiter.
 Ordinary escapes are backslash, either quote, dollar, n, r, t, 0 and
 u{H} with one to six hex digits naming a scalar. In bytes also permit
 xHH for one octet. Encode scalar escapes in bytes as UTF-8. A character
-literal contains one decoded scalar. For interpolation push expression
-mode at `${`, track brace nesting, comments and embedded literals, then
-resume the enclosing literal after the matching brace. An unmatched
+literal contains one decoded scalar. At `${` switch to scanning
+the hole. Track brace nesting, comments and embedded literals, then
+resume the enclosing literal after the matching brace. Parse a hole
+as an expression in a value or as a [pattern](14-data.md#text-patterns)
+in a pattern. An unmatched
 delimiter creates an error node. Never synthesize a valid expansion from
 a recovered expression.
 

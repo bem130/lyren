@@ -295,6 +295,7 @@ types/layout/places.lyr
 types/layout/queries.lyr
 types/matches/alternatives.lyr
 types/matches/booleans.lyr
+types/matches/decisions.lyr
 types/matches/extractors.lyr
 types/matches/families.lyr
 types/matches/fields.lyr
@@ -338,7 +339,9 @@ types/terms/returned_free.lyr
 types/terms/steps.lyr
 types/text/bytes.lyr
 types/text/literals.lyr
+types/text/normalized.lyr
 types/text/parts.lyr
+types/text/patterns.lyr
 types/usage/annotations.lyr
 types/usage/counted.lyr
 types/usage/inline.lyr

@@ -1,0 +1,243 @@
+// TYP.STR - chapter 49, Normalized views. Use the current text module
+// to observe the spelling and lifetime separately from the inferred
+// signature in INF.TEXT.049–054. The first two use stage-only tags
+// to inspect which alternative nfc chose.
+
+// An input in NFC uses the borrowed alternative. Neither its fullwidth
+// letter nor its ligature changes under canonical normalization.
+let already := (
+  id := "TYP.STR.050",
+  source := raw """
+    let env.std.(text.(as_str, equal, is_nfc, nfc), text.normal.(unchanged, rewritten))
+
+    let main :=
+      | () -> (
+        let s     := "Ａﬁ";
+        let v     := nfc s;
+        let facts := (is_nfc (as_str v), equal s (as_str v));
+        match v with
+          | unchanged _ -> (0, facts)
+          | rewritten _ -> (1, facts)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(0, (true, true))",
+    native := pass,
+    heap := "0",
+  ),
+)
+
+// The first normalization must own a rewrite. The second borrows
+// those same bytes. The original remains a distinct spelling.
+let canonical := (
+  id := "TYP.STR.051",
+  source := raw """
+    let env.std.(
+      text.(as_str, canonical_equal, equal, nfc),
+      text.normal.(unchanged, rewritten),
+    )
+
+    let main :=
+      | () -> (
+        let s     := "か\u{3099}";
+        let made  := nfc s;
+        let t     := as_str made;
+        let again := nfc t;
+        let facts := (equal t "が", equal s t, canonical_equal s t);
+        let kept  := match again with
+          | unchanged _ -> 0
+          | rewritten _ -> 1;
+        match made with
+          | unchanged _ -> (0, kept, facts)
+          | rewritten _ -> (1, kept, facts)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(1, 0, (true, false, true))",
+    native := pass,
+  ),
+)
+
+// U+0958 decomposes to U+0915 U+093C. The two UTF-8 lengths
+// differ even though each normalized spelling denotes the same text.
+let expanded := (
+  id := "TYP.STR.052",
+  source := raw """
+    let env.core.text.(str)
+    let env.std.text.(as_str, equal, is_nfc, nfc)
+
+    let main :=
+      | () -> (
+        let s    := "\u{958}";
+        let made := nfc s;
+        let t    := as_str made;
+        (str.len s, str.len t, is_nfc s, is_nfc t, equal t "\u{915}\u{93c}")
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(3, 6, false, true, true)",
+    native := pass,
+  ),
+)
+
+// Read through the result while the owner and its loan are still live.
+let inside := (
+  id := "TYP.STR.053",
+  source := raw """
+    let env.core.text.(str, string)
+    let env.std.text.(as_str, nfc)
+
+    let main :=
+      | () -> (
+        let s := string.copy "é";
+        let v := nfc (string.view s);
+        str.len (as_str v)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "2", native := pass),
+)
+
+// The result may borrow s, so the result cannot leave s behind.
+let source_ends := (
+  id := "TYP.STR.054",
+  source := raw """
+    let env.core.text.(str, string)
+    let env.std.text.(as_str, nfc)
+
+    let main :=
+      | () -> (
+        let v := (
+          let s := string.copy "é";
+          nfc (string.view s)
+        );
+        str.len (as_str v)
+      )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := escaping_loan,
+    at := (line := 8, text := "nfc (string.view s)"),
+    message := "The borrowed result would outlive s.",
+  ),
+)
+
+// Even a permanent input cannot keep the result of a rewrite alive.
+let result_ends := (
+  id := "TYP.STR.055",
+  source := raw """
+    let env.core.text.(str)
+    let env.std.text.(as_str, nfc)
+
+    let main :=
+      | () -> (
+        let t := (
+          let v := nfc "e\u{301}";
+          as_str v
+        );
+        str.len t
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := escaping_loan,
+    at := (line := 8, text := "as_str v"),
+    message := "The view would outlive the normalized result v.",
+  ),
+)
+
+// Taking an independent copy inside the block makes the escape valid.
+let independent := (
+  id := "TYP.STR.056",
+  source := raw """
+    let env.core.text.(string)
+    let env.std.text.(as_str, nfc)
+
+    let main :=
+      | () -> (
+        let v := nfc "e\u{301}";
+        string.copy (as_str v)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "\"é\"", native := pass),
+)
+
+// Full profile refusal. The current stage exposes both constructors,
+// so the is_nfc check actually gives false with either tag. A missing
+// module or an unresolved spelling cannot discharge these claims.
+let forged_loan := (
+  id := "TYP.STR.057",
+  source := raw """
+    let env.std.(text.(as_str, is_nfc), text.normal.(unchanged))
+
+    let main :=
+      | () -> (
+        let fake := unchanged "か\u{3099}";
+        is_nfc (as_str fake)
+      )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := private_name,
+    at := (line := 1, text := "unchanged"),
+    message := "The constructor cannot certify a borrowed text for a client.",
+  ),
+)
+
+let forged_owner := (
+  id := "TYP.STR.058",
+  source := raw """
+    let env.core.text.(string)
+    let env.std.(text.(as_str, is_nfc), text.normal.(rewritten))
+
+    let main :=
+      | () -> (
+        let fake := rewritten (string.copy "か\u{3099}");
+        is_nfc (as_str fake)
+      )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := private_name,
+    at := (line := 2, text := "rewritten"),
+    message := "Owning the bytes cannot certify their spelling.",
+  ),
+)
+
+// Two checked parts can join at a composition. Only the new check
+// refers to the combined sequence.
+let new_join := (
+  id := "TYP.STR.059",
+  source := raw """
+    let env.core.text.(string)
+    let env.std.text.(as_str, equal, is_nfc, nfc)
+
+    let main :=
+      | () -> (
+        let x       := nfc "か";
+        let y       := nfc "\u{3099}";
+        let joined  := "${as_str x}${as_str y}";
+        let s       := string.view joined;
+        let checked := nfc s;
+        (is_nfc s, equal (as_str checked) "が")
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(false, true)",
+    native := pass,
+  ),
+)

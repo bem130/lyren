@@ -68,6 +68,7 @@ Library constructions carry their own laws. Complex numbers use the component ar
   copies. Every rule on [slices](30-execution.md#indexing) applies to it.
 - Project UTF-8 to bytes without re-encoding. Validate the complete sequence before constructing a text view. Distinguish malformed source, invalid escapes and failed runtime decoding. Reject interior zeros when constructing a zero-terminated C string. Use separate OS path and native string boundaries.
 - A literal without holes is a pattern. It matches a text with the same bytes, so `"é"` and `"\u{e9}"` are one pattern, and `"e\u{301}"` is another. It borrows the text to compare it, and a value beside it moves only if the whole pattern matches and its [guard](06-guards.md) holds. No list of literals takes every text, so a match on one needs a name or `_`.
+- A [text pattern with holes](#text-patterns) binds parts of the same view.
 - Reject `s[i]`. A byte range `s[i..j]` requires ordered in-bounds endpoints at scalar boundaries. Choose `byte_len`, `chars` or `graphemes` explicitly. Precomposed é has two bytes and one scalar. An e followed by combining acute has three bytes and two scalars. Both have one grapheme. Ordinary text comparison distinguishes them. Explicit `nfc` makes them equal. Identifier resolution applies NFC while retaining original spelling.
 
 **Stage spellings.** This chapter uses the [agreed text type][loans].
@@ -301,8 +302,9 @@ Allocation-free tests may revisit immutable input to handle unbounded
 combining sequences. Do not promise a constant buffer and a single pass
 for arbitrary normalization. Never insert separators or truncate marks.
 
-A normalized result carries NFC evidence and either a source loan or an
-owned string. If already NFC, return the original view without a provider
+A [normalized result](49-unicode.md#normalized-views) carries NFC evidence
+and either a source loan or an owned `str`. Only the defining module may
+construct one. If already NFC, return the original view without a provider
 request. Otherwise construct a complete owned result, discharging scratch
 and partial output on failure. The caller retains its input. The joined
 result type conservatively retains the loan until the owned alternative
@@ -320,6 +322,157 @@ and [break vectors](https://www.unicode.org/Public/17.0.0/ucd/auxiliary/Grapheme
 The [bounded model](../tests/models.md#grapheme-model) covers a smaller
 alphabet and makes no claim of complete Unicode conformance.
 
+## Text patterns
+
+In a clause or a `match` arm the fixed parts of a text literal test
+the subject and the holes observe parts of it. For example, reading an
+assignment only needs a loan of the line.
+
+```lyren
+let env.core.(
+  mem.(ref),
+  option.(none, option, some),
+  text.(str),
+)
+
+let value : ref {r} str -> option (ref {r} str) :=
+  | "${key}=${v}" when key = "tea" -> some v
+  | _                              -> none
+```
+
+On `"tea=a=b"` this returns a view of `"a=b"`. On `"tea="` the answer
+is a view of the empty suffix. On `"coffee=tea=b"` the guard fails.
+Trying another split is never an alternative to trying the next clause.
+
+### Reading holes
+
+Apply the [literal rules](03-syntax.md#literals) once to the entire
+literal. Retain the source span of each hole and each fixed piece.
+Raw text and an escaped dollar keep their literal meaning. The same
+braces can enclose an expression in a value and a **pattern** here.
+The expected subject is text, read through a shared loan. A text
+pattern cannot choose ownership, convert `bytes` or call a template's
+`hole` operation. Resolve it without searching for a function named
+`cut` in the caller's scope.
+
+A hole takes a fresh name, `_`, or an
+[extractor pattern](06-guards.md#extractor-patterns) with its payload
+pattern. A single name always binds the entire captured view. Apply
+ordinary lexical scope and [binder identity](03-syntax.md#tokens-and-source-spans)
+to the whole clause. Reusing a binder is an error. For an equality
+test bind two names and write `when left = right`. Reject an empty
+hole, an expression such as `${n + 1}` or adjacent holes. Diagnose the
+second hole when the decoded separator is empty, including next to
+`_`. Adjacency is still valid in a [value](#quotation-and-interpolation).
+
+### Deterministic decomposition
+
+For k ≥ 1 holes, write the decoded pieces in order as P₀ through Pₖ.
+P₀ and Pₖ may be empty. Each interior piece must contain at least one
+byte. Match the whole current view, using [exact search](49-unicode.md#searching-the-original-text).
+
+1. Require P₀ as a prefix. In the remainder require Pₖ as a suffix.
+   Reserve both spans. They cannot overlap. Any missing piece fails
+   this pattern without invoking a hole.
+2. For each interior piece in order take its first occurrence wholly
+   inside the remaining middle. The bytes before it form the next
+   capture. Continue just after it. A miss fails the entire decomposition.
+   The final capture is everything left in the middle.
+3. Only after all spans are known, visit the holes left to right.
+   Bind names provisionally, skip `_` and apply each extractor once to
+   its **entire** view. A payload mismatch or `none` ends the attempt.
+   Skip subsequent holes. Preserve effects already performed. A failure
+   effect propagates through the ordinary handler rules.
+4. Continue the surrounding pattern and then its [guard](06-guards.md).
+   On mismatch or false, release the provisional results and try the
+   next arm with the original subject. Never revise an earlier split.
+   Only success commits moves. A text pattern contributes no coverage,
+   even `"${x}"`. Supply an exhaustive alternative.
+
+Every capture may be empty. A slash, NUL, line break or combining
+mark has no special status. A fixed piece can separate two scalars of
+one grapheme. Exact UTF-8 matches preserve scalar boundaries. No
+normalization, collation or repair occurs. The rule applies inside
+constructors and in any input column with the same evaluation order.
+
+| Pattern | Subject | Result |
+| --- | --- | --- |
+| `"${x}ab"` | `"abab"` | `x` is `"ab"` |
+| `"ab${x}bc"` | `"abc"` | Miss, the two pieces would share b |
+| `"${x}aa${y}"` | `"aaa"` | `x` is empty and `y` is `"a"` |
+| `"${x}-${y}-${z}"` | `"a--b-c"` | `"a"`, `""`, `"b-c"` |
+| `"${x}\u{3099}${y}"` | `"か\u{3099}が"` | `"か"` and `"が"` |
+
+For unconstrained holes, taking the earliest delimiter leaves at
+least as much suffix available as any successful decomposition. Apply
+this argument at each step. It proves completeness for the fixed
+pieces alone. An extractor or guard that would have succeeded with a
+later delimiter still gets just the chosen decomposition.
+
+### Evidence and cost
+
+A capture is a shared subview, even of a mutable subject. Its endpoints
+supply the [range evidence](#views-and-evidence) for that subject and
+revision. A name can return the loan of an input as `value` does.
+A projection through a local owner cannot escape, even when empty.
+To keep it, construct an independent owner with `str.of` before the
+loan ends. Apply [result loans](26-destruction.md#loans-of-results-callbacks-and-failures)
+to extractor results, including closures and failures. A suspended
+extractor must retain every still-needed view.
+
+On success the alternating sequence of pieces and **original spans**
+partitions the subject. Its byte lengths sum exactly to the subject
+length. This is checked evidence, available before running user code.
+A recursive call on a capture can use strict decrease in byte length
+when a fixed piece is nonempty. A capture alone gives no strict bound.
+Erase verified range and length proofs. They imply no new Path between
+owners and no right to mutate a subview.
+
+Reinsert the captured texts into the same literal and successful
+construction reproduces the exact subject. The converse need not hold.
+Writing `"${x}:${y}"` with `x = "a:b"` and `y = "c"` and reading it
+gives `"a"` and `"b:c"`. Neither the spelling of an extractor result nor
+its invertibility is assumed. Interpolation retains its
+[construction effects](#literal-ownership).
+
+For n subject bytes and m fixed bytes in one arm, structural matching
+takes O(n + m + k) worst-case work. Stop each forward search at the
+first hit and charge it only for bytes through that hit and preparation
+of its piece. No search restarts from the beginning. Capture offsets
+need at most O(k) words fixed by the pattern, with no provider request,
+substring copies or Unicode tables. Preserve the order and number of
+observable calls across arms, even when sharing prefix tests.
+
+### Matching path segments
+
+In `env.std.http` the extractor
+`segment : ref {r} str -> option (ref {r} str)` accepts a **nonempty**
+view containing no U+002F. It returns `some` of that very view on
+success and `none` on failure. It is pure, takes at most linear time
+and needs constant space. For example, given `get` and `segment` from
+this module, `(get "/notes/${segment id}")` takes `/notes/7` and
+passes over both `/notes/` and `/notes/7/edit`. Write `${id}` to take
+the whole tail instead. A route for an empty component can use an
+exact literal.
+
+The extractor sees exactly the input supplied. The
+[URL parser](../../std/next/url.md#the-parts) retains `%2F`, so
+`segment "a%2Fb"` succeeds with all five bytes. The current
+[HTTP reader](../../std/next/http.md#requests) already decodes the
+path. It gives `get` the path `/notes/a/b` for `/notes/a%2Fb`, so
+the single-segment arm misses. Decoding again could change the meaning
+of `%252F`. When encoded delimiters must remain data, separate the raw
+components **before** decoding each one once, as in
+[RFC 3986 section 2.4](https://www.rfc-editor.org/rfc/rfc3986#section-2.4)
+and [section 3.3](https://www.rfc-editor.org/rfc/rfc3986#section-3.3).
+A segment match grants no permission to use the result as a file path.
+
+See [#4555](https://github.com/ubugeeei-prod/lyren/issues/4555),
+[pattern cases](../tests/types/text/patterns.lyr) and the
+[decomposition checks](../tests/operations/unicode/decomposition.lyr).
+The [current stage](../../elaborate/guards.md#text-patterns) can run
+the primitive checks before it supports the pattern syntax.
+
 ## Quotation and interpolation
 
 Decode `\u{1f600}` as a scalar and `\xff` in bytes as one octet. Reject unknown ordinary escapes. Empty quotes produce empty text. `raw` preserves backslashes and interpolation markers. Multiline quotes preserve interior line breaks and strip the closing delimiter's indentation, retaining relative indentation. Four quotes can enclose three consecutive quotes. Retain source spans through decoding.
@@ -330,7 +483,7 @@ let price := "x=${1.5 |> fixed 2}"
 let query := sql "select ${id}"
 ```
 
-Parse holes as expressions with ordinary inference, including nested strings. Preserve fragment order and separators. Combine static fragments at compile time. A writer may render into bounded storage without creating an intermediate owned string. SQL interpolation carries values as parameters separate from syntax, by the rule for [templates](#templates). See [lexical profiles and expansion contracts][lex].
+In a value, parse holes as expressions with ordinary inference, including nested strings. Preserve fragment order and separators. Combine static fragments at compile time. A writer may render into bounded storage without creating an intermediate owned string. SQL interpolation carries values as parameters separate from syntax, by the rule for [templates](#templates). See [lexical profiles and expansion contracts][lex].
 
 ### Templates
 

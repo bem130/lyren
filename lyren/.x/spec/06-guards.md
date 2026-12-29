@@ -42,7 +42,7 @@ mask exists.
 2. On a match expose provisional bindings. Evaluate the guard once in
    source order. Release guard-only loans on either outcome.
 3. On false discard provisional bindings and try the next pattern with
-   the original owner intact. Never destroy a provisional payload.
+   the original owner intact. Never destroy a part of the subject on this edge.
 4. On true commit the pattern moves and enter the body. Keep normal
    ownership and drop obligations. The body may have effects.
 
@@ -52,6 +52,89 @@ later read after mutation. Do not infer a negative fact at a join that
 also admits pattern mismatch. Guards do not establish exhaustiveness by
 themselves. Optimizations must preserve observable behavior and proof
 validity. Reference evaluation counts need not survive optimization.
+
+## Extractor patterns
+
+A pattern can test the result of a function on its input. In this example
+`short` asks `half` once. On 8 it returns 4. On 5 the extractor gives
+`none`. On 20 it gives `some 10` but the guard fails. Both misses go on
+with the original number.
+
+```lyren
+let env.core.(
+  arith.(div, mod),
+  num.(u32),
+  option.(none, option, some),
+)
+
+let half : u32 -> option u32 :=
+  | n -> match mod n 2 with
+    | 0 -> some (div n 2)
+    | _ -> none
+
+let short : u32 -> u32 :=
+  | (half n) when n < 10 -> n
+  | x -> x
+```
+
+### Choosing the function
+
+The same rule applies in `match`, in a clause and inside a larger pattern.
+In a [text pattern](14-data.md#text-patterns) the input is the whole
+captured view, determined before any extractor in that literal runs.
+Group an application that fills one column as in `(half n)` above. A
+bare binder still binds. Resolve an applied head in the [lexical
+scope](17-library.md#discovery-and-scope) of the pattern. A constructor
+or record pattern keeps its meaning, including through an import alias.
+An error in its arguments cannot turn it into a call.
+
+For a function, type the application to the subject at this position,
+using the ordinary [input selection](42-inference.md#decision-procedure)
+and implicit arguments. Require the result of that call to be `option b`
+after conversion. Use the declared or inferred type, also across modules.
+Resolve the head without inspecting the function body or selecting by
+result type. An ambiguous call remains an error. In `f p`, check
+p against b. In `f p q`, check `(p, q)` against b, likewise for longer
+products. The call still has one explicit input.
+
+### Trying an arm
+
+1. Evaluate the subject once. Visit pattern columns and nested components
+   from left to right in source order. Test an enclosing constructor
+   before its payload. At an extractor, make the call once. Supply a
+   shared loan, including a reborrow, or pass a value that
+   [copies](21-resources.md#copying). A call cannot take the subject
+   exclusively or move a noncopyable part before commitment. Check
+   captured accesses against these same loans and obligations.
+2. `none` ends this attempt. With `some v`, match its payload pattern
+   against v using [loan rules](26-destruction.md#patterns-through-a-loan).
+   A mismatch skips the rest of this arm. Only after all patterns succeed
+   may the [pure guard](#check) run. Its bindings are provisional.
+3. On mismatch or a false guard, release provisional loans and clean up
+   owned extractor results in [reverse order](26-destruction.md#exit-paths)
+   before trying the next arm. Keep any loans needed by cleanup until
+   their last use. The subject still owns its parts. A fresh occurrence
+   of the same extractor in another arm makes a fresh call.
+4. On success commit the moves and enter the body. A result loan keeps
+   its original source and region. A loan into a temporary payload cannot
+   escape it. Drop any residual owners on the paths that leave the arm.
+   Reject a linear duty that any path would silently discard.
+
+Extractor calls have ordinary [effects](28-computation.md#effects).
+Include them and their cleanup in the enclosing computation. A miss
+keeps earlier effects. A raised failure takes its handler path, never
+the next arm. Do not speculate a call across a test or share calls
+unless their effects, cleanup and results are preserved.
+
+Only this arm gains the bindings and refinements of a successful payload
+pattern. An optional result alone supplies no proof about the original
+subject. An extractor contributes no coverage, even if its implementation
+always succeeds. Require coverage by the remaining patterns.
+
+See [R067](../tests/types/matches/decisions.lyr) and
+[payload loans](../tests/types/matches/extractors.lyr). The
+[current stage](../../elaborate/guards.md#extractors) recognizes only
+some local forms and nesting depths.
 
 ## Tests
 
