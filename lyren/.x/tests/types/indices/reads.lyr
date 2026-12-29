@@ -11,6 +11,8 @@
 // three and a provider of three bytes must give one read, one call with
 // three and a pair of that length and those bytes. A check alone does not
 // cover that run.
+// This is a stage check of shape. Under the full digit ownership rule,
+// the two uses of n also need a bound, as in the chapter’s u32 reader.
 let packet := (
   id := "TYP.INDEX.001",
   legacy := "runtime_packet",

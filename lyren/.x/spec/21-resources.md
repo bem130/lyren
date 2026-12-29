@@ -268,13 +268,14 @@ asks for it.
 
 | Value | On a second use |
 | --- | --- |
-| Number, `bool`, `()`, raw pointer, `ref str`, `bytes`, shared loan | Copies |
+| Fixed-width number, `bool`, `()`, raw pointer, `ref str`, `bytes`, shared loan | Copies |
+| Exact number | Copies only with a fixed inline representation for all its [digits](15-numeric.md#ownership-of-digits) |
 | Product, record, inline sum, `option`, `result`, fixed array | Copies if each of its components, payloads or elements does |
 | Function | Copies if each [capture](28-computation.md#functions) does |
 | Value of a type declared with `new` | Moves, whatever it holds |
 | Sum represented by an implicit owning handle | Moves, since it owns its payload storage |
 | Exclusive loan, `box`, `vec`, `str`, `cell`, future, linear value | Moves |
-| Value of a type parameter | Copies where the type that a use puts there does |
+| Value of a type parameter | Check the same rule at each instantiation, including required bounds |
 
 For [text](14-data.md#text-representations) this table uses the target spellings.
 Earlier stage examples write `string` for the owner and `str` for the view.
@@ -309,19 +310,21 @@ where its constructor is visible.
   when all the function's captures copy, including when it has none.
   The signature alone gives no permission to copy a captured owner.
   See the [copy cases](../tests/types/layout/functions.lyr).
-- A function that uses a value of a type parameter twice needs a type that copies, in
-  one arm or in all. Nobody writes that. It follows from the body and from the functions
-  that the body uses, in groups of functions too, and each use of the name keeps to it,
-  as `twice (box 3)` and `map twice boxes` do not. Such a use is an error at its place,
-  and not in the function. An operation that a
-  [handler](28-computation.md#handlers-by-clauses) answers takes the types of its uses in
-  the same way.
+- If a generic function consumes an input twice on one path, the
+  argument must copy. Infer this from the body and its callees, including
+  recursive groups. Check the requirement at each use, also through a
+  higher-order argument. If `twice` duplicates its input, report the error
+  at `twice (box 3)` or `map twice boxes`. Apply the same check to an
+  operation that a [handler](28-computation.md#handlers-by-clauses) answers.
 - An interface records whether an exported type copies, and which type parameters of
   a function have to. A payload that owns something, added to a type that copied,
   changes the interface, and the comparison of two versions reports it.
-- A copy is no event of the program, because nobody can change either value. A second
-  use asks for no second storage. Bytes are written only where a value gets a new
-  place, and the [cost](31-cost.md) of that counts its size.
+- Check the bound of an exact number through every stored component,
+  including an array element or an owned capture. Copying a shared loan
+  to the same number requires no such bound. Carry any necessary bounds
+  in the interface along with the copy requirement.
+- An implicit copy makes no storage request and duplicates no release duty.
+  Charge the [cost](31-cost.md) of writing the bytes at each new place.
 
 ## Placement and costs
 

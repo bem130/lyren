@@ -413,15 +413,15 @@ returns exactly the requested number of bytes on success.
 ```lyren
 let env.core.(
   array.(array),
-  num.(nat, u8),
+  num.(nat, u8, u32),
   unit.(unit),
 )
 
 let packet :
-  (unit -> nat / io) -> ((k : nat) -> array u8 k / io) ->
+  (unit -> u32 / io) -> ((k : nat) -> array u8 k / io) ->
     (size : nat, array u8 size) / io :=
   | read take -> (
-    let n := read ();
+    let n := nat (read ());
     let data : array u8 n := take n;
     (n, data)
   )
@@ -448,6 +448,10 @@ let packet :
    Check allocation failure, layout and stack budgets independently. Retain a length
    whenever runtime operations need it unless recoverable from retained data.
 
+The `u32` read bounds both uses of n by the
+[copy rule for digits](15-numeric.md#ownership-of-digits). An unconstrained
+`nat` returned by a different reader could move into `take` but could
+not then move again into the pair without a separate copy.
 The example specifies successful shape and sequencing. A concrete reader
 must also expose any short-read, allocation or other failure policy.
 See [the test pairs](../tests/types/indices/reads.lyr).

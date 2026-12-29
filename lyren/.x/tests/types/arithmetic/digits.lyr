@@ -1,0 +1,270 @@
+// TYP.ARITH - 15, Ownership of digits, and 21, Copying. Check the value
+// at the call to dup. Its pure body places no bound on an arbitrary input.
+
+// Both copies have room for the range of a u8.
+let bounded := (
+  id := "TYP.ARITH.120",
+  source := raw """
+    let dup : a -> (a, a) :=
+      | x -> (x, x)
+
+    let both : u8 -> (nat, nat) :=
+      | n -> dup (nat n)
+
+    let main :=
+      | () -> (both 0, both 1, both 255)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "((0, 0), (1, 1), (255, 255))",
+    native := pass,
+    heap := "0",
+  ),
+)
+
+// One call with 1 tells nothing about the other inputs of both.
+let unbounded := (
+  id := "TYP.ARITH.121",
+  source := raw """
+    let dup : a -> (a, a) :=
+      | x -> (x, x)
+
+    let both : nat -> (nat, nat) :=
+      | n -> dup n
+
+    let main :=
+      | () -> both 1
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := copied_owner,
+    at := (line := 5, text := "dup n"),
+    message := "No bound proves that both copies of n can lie inline.",
+  ),
+)
+
+// A row that permits allocation does not insert an independent copy.
+let wider_row := (
+  id := "TYP.ARITH.122",
+  source := raw """
+    let dup : a -> (a, a) :=
+      | x -> (x, x)
+
+    let both : nat -> (nat, nat) / alloc, fail oom :=
+      | n -> dup n
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := copied_owner,
+    at := (line := 5, text := "dup n"),
+    message := "Make the second owner explicitly with nat.copy.",
+  ),
+)
+
+// A signed integer owns its digits under the same rule.
+let signed_owner := (
+  id := "TYP.ARITH.123",
+  source := raw """
+    let dup : a -> (a, a) :=
+      | x -> (x, x)
+
+    let both : int -> (int, int) / alloc, fail oom :=
+      | n -> dup n
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := copied_owner,
+    at := (line := 5, text := "dup n"),
+    message := "Make the second owner explicitly with int.copy.",
+  ),
+)
+
+// Compare twice, then transfer the original once.
+let last_use := (
+  id := "TYP.ARITH.124",
+  source := raw """
+    let inspect : int -> (bool, bool, int) :=
+      | n -> (n < 0, 0 < n, n)
+
+    let main :=
+      | () -> inspect (-18446744073709551616)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(true, false, -18446744073709551616)",
+    native := pass,
+  ),
+)
+
+// Only the sum can request storage. The input still goes to the other field.
+let sum_then_move := (
+  id := "TYP.ARITH.125",
+  source := raw """
+    let extend : nat -> (nat, nat) / alloc, fail oom :=
+      | n -> (n + n, n)
+
+    let main :=
+      | () -> extend 18446744073709551616
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(36893488147419103232, 18446744073709551616)",
+    native := pending,
+  ),
+)
+
+// Two references to one amount owe no independent release.
+let loan := (
+  id := "TYP.ARITH.126",
+  source := raw """
+    let dup : a -> (a, a) :=
+      | x -> (x, x)
+
+    let negative : ref int -> bool :=
+      | n -> (
+        let (a, b) := dup n;
+        a < 0 ∧ b < 0
+      )
+
+    let main :=
+      | () -> (
+        let amount : int := -3;
+        negative amount
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "true", native := pass, heap := "0"),
+)
+
+// The requirement follows a record field through an array and an option.
+let nested_owner := (
+  id := "TYP.ARITH.127",
+  source := raw """
+    let row := (values : array (option nat) 1,)
+
+    let dup : a -> (a, a) :=
+      | x -> (x, x)
+
+    let both : row -> (row, row) :=
+      | r -> dup r
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := copied_owner,
+    at := (line := 7, text := "dup r"),
+    message := "The array may own unbounded digits through some.",
+  ),
+)
+
+// The two calls would return the same owned digits.
+let owned_capture := (
+  id := "TYP.ARITH.128",
+  source := raw """
+    let dup : a -> (a, a) :=
+      | x -> (x, x)
+
+    let both : nat -> (nat, nat) :=
+      | n -> (
+        let get :=
+          | () -> n;
+        let (a, b) := dup get;
+        (a (), b ())
+      )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := copied_owner,
+    at := (line := 8, text := "dup get"),
+    message := "The function owns n and cannot be copied.",
+  ),
+)
+
+let independent := (
+  id := "TYP.ARITH.129",
+  source := raw """
+    let both : nat -> (nat, nat) / alloc, fail oom :=
+      | n -> (nat.copy n, n)
+
+    let main :=
+      | () -> both 18446744073709551616
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (
+    status := pending,
+    value := "(18446744073709551616, 18446744073709551616)",
+    native := pending,
+  ),
+)
+
+let missing_failure := (
+  id := "TYP.ARITH.130",
+  source := raw """
+    let both : int -> (int, int) / alloc :=
+      | n -> (int.copy n, n)
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := effect_mismatch,
+    at := (line := 2, text := "int.copy n"),
+    message := "The active provider can refuse the second owner.",
+  ),
+)
+
+// full_digits passes an int with owned digits. A new materialization needs a
+// request and the active provider refuses it. The old owner must survive.
+let refused := (
+  id := "TYP.ARITH.131",
+  environment := full_digits,
+  source := raw """
+    let recover : int -> (option int, int) / alloc :=
+      | n -> match with attempt (int.copy n) with
+        | ok m  -> (some m, n)
+        | err _ -> (none, n)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "On refusal return (none, n). No partial owner or retry.",
+  ),
+)
+
+// Using n twice at quantity zero asks for neither runtime ownership nor storage.
+let erased_shape := (
+  id := "TYP.ARITH.132",
+  source := raw """
+    let target :=
+      | (n : nat) (xs : ref (array (array u8 n) n)) -> xs
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    context := "",
+    verdict := accept,
+    zero := ("n",),
+  ),
+)
+
+// Reverse the fields of TYP.ARITH.129. The first field has already moved n.
+let late_copy := (
+  id := "TYP.ARITH.133",
+  source := raw """
+    let both : nat -> (nat, nat) / alloc, fail oom :=
+      | n -> (n, nat.copy n)
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := use_after_move,
+    at := (line := 2, text := "nat.copy n"),
+    message := "Borrow the digits before moving n to the result.",
+  ),
+)

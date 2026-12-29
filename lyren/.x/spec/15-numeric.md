@@ -155,13 +155,10 @@ uses the same static rejection as other checked operations.
 
 ## Exact numbers at run time
 
-Keep nat and int exact on every backend. Their value semantics permit
-repeated uses. A copy must not duplicate a release duty or require a
-hidden allocation. Borrow immutable digits for reads, transfer at last
-use and account for independent escaping materializations explicitly.
-Represent a bounded value inline when its range supplies a fixed layout.
-Check every intermediate and every live copy, including a result that
-outlives an input. A small final answer alone proves no storage bound.
+Keep `nat` and unbounded `int` exact on every backend. Represent a bounded
+value inline when its range supplies a fixed layout. Check every intermediate
+and every live copy, including a result that outlives an input. A small
+final answer alone proves no storage bound.
 
 At runtime infer `alloc, fail oom` wherever construction, arithmetic or
 materialization may request dynamic digits. Use the active provider,
@@ -171,3 +168,42 @@ path, including scratch space. Reject a written pure signature if a
 request remains possible. A generic contract cannot be narrowed from
 one small call. Erased arithmetic and mathematical conversion have no
 runtime storage effect. A compiler budget limit establishes no equation.
+
+### Ownership of digits
+
+[Reading a number](26-destruction.md#numbers-behind-a-loan) borrows its
+digits. In `(n + n, n)` both operands read the same digits. Only building
+the sum can request storage. The last field takes the original owner.
+An erased use in a type or proof consumes no runtime value.
+
+Apply the ordinary [copy rule](21-resources.md#copying) before optional
+optimization. An exact integer copies when checked bounds give each copy
+a fixed inline representation with no storage request or release duty.
+At a join, require that evidence on every incoming path. A range proof
+can bound a new result but cannot erase an existing release duty.
+Without the evidence the value moves. A small value seen at run time,
+a spare slot in an arena or a wider effect row grants no right to copy.
+Never insert a shared count, a heap copy or a test of the digit count to
+decide whether a program is well typed.
+
+For example, `let dup : a -> (a, a) := | x -> (x, x)` requires a copyable
+argument. With `b : u8`, `dup (nat b)` has room for both values. Reject
+`dup n` for an unconstrained `n : nat`, even inside a caller that permits
+`alloc, fail oom`. The requirement belongs to the generic interface.
+An imported bound can discharge it. Inlining the producer cannot.
+
+For a second owner use the operations of [the numeric modules](#one-module-for-each-type).
+
+| Operation | Signature |
+| --- | --- |
+| `nat.copy` | `ref nat -> nat / alloc, fail oom` |
+| `int.copy` | `ref int -> int / alloc, fail oom` |
+
+Each borrows its source once and returns the same mathematical value
+with independent storage. Use the [active provider](25-placement.md#scope-and-evaluation).
+Check capacity before publishing the new owner. On refusal release any
+partial result under the provider's contract and raise `fail oom` with
+the source intact. Never retry on another provider. In `(nat.copy n, n)`
+the move into the second field happens only after the copy succeeds.
+`(n, nat.copy n)` instead tries to borrow a moved owner when `n` has no
+bound. See the [digit cases](../tests/types/arithmetic/digits.lyr).

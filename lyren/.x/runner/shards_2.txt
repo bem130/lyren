@@ -219,6 +219,7 @@ syntax/literals/vectors.lyr
 syntax/operators/comments.lyr
 syntax/operators/tokens.lyr
 types/arithmetic/conversions.lyr
+types/arithmetic/digits.lyr
 types/arithmetic/integer_floats.lyr
 types/arithmetic/roots.lyr
 types/arithmetic/runtime.lyr
