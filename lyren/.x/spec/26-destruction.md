@@ -180,35 +180,39 @@ The cases stand with [everyday programs](../tests/evaluation/programs/loans.lyr)
 [record](../tests/ownership/borrows/opened.lyr) and a
 [field](../tests/ownership/borrows/lent_fields.lyr).
 
+### Values behind a loan
+
+The following built-in operations read a value or its shared loan. Evaluate
+each demanded operand once. A read lasts through its last use in the operation
+and leaves no loan in the result. Never move the owner or allocate a copy.
+Resolve ordinary calls and user overloads by their declared inputs. No argument
+or return of type `t` gains an implicit conversion from `ref t`.
+
+- Read a `bool` for `¬`, `∧`, `∨`, strict `^^` and a [guard](06-guards.md).
+  Skip the right operand of `∧` on false and `∨` on true, including any loan,
+  suspension or effect there. In a guard both operands must still be pure.
+- In a guard or `decide_bool`, equality compares the values shown, never
+  addresses. Keep the ordinary equality and order domains. A `char` compares by
+  scalar and [text](14-data.md#text-representations) by exact bytes, including
+  between an owner and a view. These reads grant no new arithmetic or Path rule.
+- An ordinary [interpolation](14-data.md#literal-ownership) reads numbers,
+  truth values, characters and text. Render a Boolean as `true` or `false`,
+  a character as its UTF-8 scalar and a text as its bytes, without quotes.
+  The result is owned. A template hole follows its declared type.
+
+See [the cases](../tests/inference/operators/shown.lyr) for
+[#3650](https://github.com/ubugeeei-prod/lyren/issues/3650).
+
 ### Numbers behind a loan
 
-An operator on numbers only reads its operands. So an operand may be a shared loan
-of a number, and the operator takes the number that it shows:
+Read a number in [arithmetic](14-data.md#arithmetic), bit operations, order,
+`div`, `mod`, `quot`, `rem` and the checked, overflowing and saturating forms.
+Keep operand widths. A `ref u32` and a `u64` cannot be added. A conversion
+such as `u32 n` reads `n : ref u32` too. A guard can establish a narrower
+bound while the loan stays stable. See [numeric cases](../tests/inference/operators/loans.lyr).
 
-```lyren
-let env.core.(
-  bool.(bool),
-  mem.(ref),
-  num.(u32),
-)
-
-let compare : ref u32 -> ref u32 -> bool :=
-  | x y -> x < y
-```
-
-1. This holds for the operators of [arithmetic](14-data.md#arithmetic), order and bits, an
-   equality of two numbers in a guard, `div`, `mod`, `quot` and `rem`, the checked,
-   overflowing and saturating forms, and a hole of a text.
-2. The two operands still have one type. A `ref u32` and a `u64` are a type error, as
-   a `u32` and a `u64` are.
-3. The name of a type reads the number too, so `u32 n` copies it out of `n : ref u32`.
-   A guard proves that it fits another type, since such a number does not change
-   while the loan lives.
-4. No other use reads through the loan. An input or a result of type `u32` takes no
-   `ref u32`, since no conversion is implicit.
-5. The read ends with the operation, and the result keeps no loan.
-
-The [cases](../tests/inference/operators/loans.lyr) use each of these.
+For example, `compare : ref u32 -> ref u32 -> bool` can return `x < y`
+without taking either number. Returning `x` at type `u32` needs `u32 x`.
 
 ## Initially empty places
 

@@ -1,0 +1,289 @@
+// INF.OP - 26, Values behind a loan. #3650. Numeric cases are in loans.lyr.
+// Keep stage spellings for text in every case except INF.OP.075, which checks
+// the owner and view of the full contract together.
+
+let truth_values := (
+  id := "INF.OP.067",
+  source := raw """
+    let gates : ref bool -> ref bool -> (bool, bool, bool) :=
+      | a b -> (a ∧ b, a ∨ b, ¬a)
+
+    let main :=
+      | () -> (gates true false, gates false false)
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (
+    status := pending,
+    value := "((false, true, false), (false, false, true))",
+    native := pending,
+  ),
+)
+
+let truth_guard := (
+  id := "INF.OP.068",
+  source := raw """
+    let choose : ref bool -> ref u32 -> u32 :=
+      | b n when b ∧ n < 4 -> 1
+      | b _ when b         -> 2
+      | _ _                -> 3
+
+    let main :=
+      | () -> (choose true 3, choose true 4, choose false 3)
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(1, 2, 3)", native := pending),
+)
+
+let same_scalar := (
+  id := "INF.OP.069",
+  source := raw """
+    let same : ref bool -> bool -> bool :=
+      | b c -> decide_bool (b = c)
+
+    let classify : ref char -> char -> u32 :=
+      | a b when a = b -> 0
+      | a b when a < b -> 1
+      | _ _            -> 2
+
+    let main :=
+      | () -> (
+        same true  false,
+        same false false,
+        classify 'é' '\u{e9}',
+        classify 'e' 'é',
+        classify 'é' 'e',
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(false, true, 0, 1, 2)", native := pending),
+)
+
+// Both owners survive comparison, including canonically equivalent spellings.
+let lent_texts := (
+  id := "INF.OP.070",
+  source := raw """
+    let classify : ref string -> ref string -> u32 :=
+      | a b when a = b -> 0
+      | a b when a < b -> 1
+      | _ _            -> 2
+
+    let main :=
+      | () -> (
+        let a : string := "é";
+        let b : string := "e\u{301}";
+        (classify a a, classify a b, classify b a, a, b)
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (
+    status := pending,
+    value := "(0, 2, 1, \"é\", \"é\")",
+    native := pending,
+  ),
+)
+
+let predicate := (
+  id := "INF.OP.071",
+  source := raw """
+    let keep : (ref a -> bool) -> a -> option a :=
+      | test x -> match test x with
+        | true  -> some x
+        | false -> none
+
+    let is_empty : ref string -> bool :=
+      | s -> decide_bool (s = "")
+
+    let main :=
+      | () -> (
+        keep is_empty "",
+        keep is_empty "x",
+        keep (| (b : ref bool) -> ¬b) false,
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (
+    status := pending,
+    value := "(some \"\", none, some false)",
+    native := pending,
+  ),
+)
+
+let passed_truth := (
+  id := "INF.OP.072",
+  source := raw """
+    let rank : bool -> u32 :=
+      | false -> 1
+      | true  -> 2
+
+    let use : ref bool -> u32 :=
+      | b -> rank b + 1
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := input_mismatch,
+    at := (line := 6, text := "b + 1"),
+    message := "The argument of rank must be a bool.",
+  ),
+)
+
+let returned_truth := (
+  id := "INF.OP.073",
+  source := raw """
+    let read : ref bool -> bool :=
+      | b -> (b)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := result_mismatch,
+    at := (line := 2, text := "(b)"),
+    message := "The result must be a bool.",
+  ),
+)
+
+let returned_text := (
+  id := "INF.OP.074",
+  source := raw """
+    let own : ref string -> string :=
+      | s -> (s)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := result_mismatch,
+    at := (line := 2, text := "(s)"),
+    message := "The result needs its own text storage.",
+  ),
+)
+
+// The full language spells a view ref str and its owner str. Comparing the
+// two reads the same byte domain. The owner can still be returned.
+let mixed_text := (
+  id := "INF.OP.075",
+  source := raw """
+    let read : ref str -> str -> (bool, str) :=
+      | view owner -> (decide_bool (view = owner), owner)
+
+    let main :=
+      | () -> read "abc" (str.of "abc")
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(true, \"abc\")", native := pending),
+)
+
+let counted_truth := (
+  id := "INF.OP.076",
+  source := raw """
+    let add : ref bool -> bool :=
+      | x -> x + x
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := operand_type,
+    at := (line := 2, text := "x + x"),
+    message := "Addition has no Boolean domain.",
+  ),
+)
+
+let number_as_truth := (
+  id := "INF.OP.077",
+  source := raw """
+    let both : ref bool -> ref u32 -> bool :=
+      | b n -> b ∧ (n)
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := operand_type,
+    at := (line := 2, text := "n)"),
+    message := "The right operand of ∧ must show a bool.",
+  ),
+)
+
+let borrowed_turn := (
+  id := "INF.OP.078",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let wait : str -> bool / async, log :=
+      | label -> (
+        log label;
+        give_turn ();
+        true
+      )
+
+    let run : ref bool -> ref bool -> () / async, log :=
+      | on off -> (
+        let _ := off ∧ wait "skip and";
+        let _ := on ∨ wait "skip or";
+        let _ := on ∧ wait "and";
+        let _ := off ∨ wait "or";
+        ()
+      )
+
+    let main :=
+      | () -> with scope
+        let task := spawn (future (run true false))
+        task.await
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, trace := ("and", "or"), native := pending),
+)
+
+let boolean_holes := (
+  id := "INF.OP.079",
+  source := raw """
+    let show : bool -> ref bool -> string / alloc, fail oom :=
+      | x y -> "${x}/${y}"
+
+    let main :=
+      | () -> (show true false, show false true)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(\"true/false\", \"false/true\")",
+    native := pass,
+  ),
+)
+
+let scalar_hole := (
+  id := "INF.OP.080",
+  source := raw """
+    let show : ref char -> ref string -> string / alloc, fail oom :=
+      | c s -> "${c}${s}"
+
+    let main :=
+      | () -> show '茶' "🍵"
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "\"茶🍵\"", native := pending),
+)
+
+// Short circuit does not discharge the effect of a guard.
+let impure_guard := (
+  id := "INF.OP.081",
+  source := raw """
+    let tell : () -> bool / log :=
+      | () -> (
+        log "seen";
+        true
+      )
+
+    let choose : ref bool -> u32 :=
+      | b when b ∨ tell () -> 1
+      | _                  -> 0
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := effect,
+    at := (line := 8, text := "tell ()"),
+    message := "The guard may log.",
+  ),
+)
