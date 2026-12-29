@@ -31,6 +31,7 @@ let {pub} full_dialect : bytes -> u32 :=
     copies [
       "shopping",
       "hello", "words", "table", "order", "week", "tax", "site",
+      "postfix", "tree", "example", "unknown",
       "count", "uppercase", "frames", "clauses", "identifiers",
     ] ".lyr" "site/guide/examples/std/" examples buf
   )
