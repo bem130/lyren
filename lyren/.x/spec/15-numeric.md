@@ -55,6 +55,39 @@ reordering, reciprocal substitution, flushing or assumption of finite
 inputs. Proofs about fast results must cover both permitted outcomes.
 Record contraction decisions for reproducibility.
 
+### Square root
+
+`env.core.arith.sqrt` is a [declared operation](17-library.md#declared-words)
+with two pure signatures, `f32 -> f32` and `f64 -> f64`. `env.std.math.sqrt`
+re-exports it with the same identity. Resolve the format before lowering.
+An integer value requires an explicit conversion. Evaluate the argument
+once. The operation itself allocates nothing and cannot fail.
+
+| Input | Result in the input format |
+| --- | --- |
+| Positive finite, including subnormal | The exact square root rounded once to nearest, ties to even |
+| Either zero or positive infinity | The same bits |
+| Negative nonzero, including negative infinity, or any NaN | The canonical quiet NaN above, `0x7fc00000` or `0x7ff8000000000000` |
+
+Require identical bits in the evaluator, at `comptime`, in generated code
+and in each [SIMD lane](35-abi.md#lane-operations) of the same format.
+In particular, `simd.lane 0 (simd.sqrt (simd.splat 1 x))` gives the same
+bits as `sqrt x`. The [current library](../../std/next/math.lyr) uses this
+form at `f64`. The [bit cases](../tests/types/arithmetic/roots.lyr)
+distinguish that path from support for the scalar name.
+
+One source operation can lower to [Coda's square root](../../../coda/.x/spec/instructions.md#3-floats),
+including any required NaN correction, or to equivalent software. No
+instruction count is promised. Recognize a primitive by resolved identity
+through aliases. A matching spelling, module path or signature alone grants
+no rewrite. Replacing ordinary code requires equivalence for all reachable
+inputs, including evaluation order, effects, failures and result bits.
+For example, `math.floor` and `math.truncate` return floats and preserve
+NaN payloads. [Integer conversions](#shifts-and-numeric-conversions) with
+`T.floor` and `T.trunc` must instead check finiteness and range.
+For `simd.min` and `simd.max`, ties and unordered comparisons select the
+first operand with its original bits, even for opposite zeros or a NaN.
+
 ## Decimal and storage
 
 Use exact rational defaults for fractional syntax. The fixed decimal

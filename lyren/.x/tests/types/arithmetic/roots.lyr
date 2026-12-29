@@ -1,0 +1,213 @@
+// TYP.ARITH - chapter 15, Square root. For positive x between a² and b²,
+// with a and b adjacent, compare 4x with (a + b)² in exact arithmetic.
+// For x = 2 the selected words are 0x3fb504f3 and 0x3ff6a09e667f3bcd.
+
+let scalar_root := (
+  id := "TYP.ARITH.108",
+  source := raw """
+    let env.core.(arith.(bits, sqrt), num.(f32, f64))
+
+    let main :=
+      | () -> (bits.u32 (sqrt (f32 2)), bits.u64 (sqrt (f64 2)))
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (
+    status := pending,
+    value := "(1068827891, 4609047870845172685)",
+    native := pending,
+  ),
+)
+
+let renamed_root := (
+  id := "TYP.ARITH.109",
+  source := raw """
+    let env.core.(arith.(bits, root := sqrt), num.(f32))
+
+    let main :=
+      | () -> bits.u32 (comptime (root (f32 (-0.0))))
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "2147483648", native := pending),
+)
+
+let integer_root := (
+  id := "TYP.ARITH.110",
+  source := raw """
+    let env.core.(arith.(sqrt), num.(u32))
+
+    let main :=
+      | () -> sqrt (u32 4)
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := input_mismatch,
+    at := (line := 4, text := "(u32 4)"),
+    message := "The square root takes an f32 or an f64.",
+  ),
+)
+
+// Name and signature agree with the f64 operation. The declaration differs.
+let local_root := (
+  id := "TYP.ARITH.111",
+  source := raw """
+    let sqrt : f64 -> f64 :=
+      | _ -> 7
+
+    let main :=
+      | () -> sqrt 9
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "7", native := pass),
+)
+
+let library_root := (
+  id := "TYP.ARITH.112",
+  source := raw """
+    let env.core.(arith.(bits), num.(f64))
+    let env.std.math
+
+    let main :=
+      | () -> bits.u64 (math.sqrt (f64 2))
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "4609047870845172685", native := pass),
+)
+
+// The one-lane form gives the scalar result bits, even on targets without SIMD.
+// 2^-149 has root 2^-75 times the root of 2. The next word after 1 has a
+// root below the midpoint, since (1 + 2^-24)² > 1 + 2^-23.
+let single_roots := (
+  id := "TYP.ARITH.113",
+  source := raw """
+    let word : u32 -> u32 :=
+      | w -> bits.u32 (simd.lane 0 (simd.sqrt (simd.splat 1 (bits.f32 w))))
+
+    let main :=
+      | () -> (word 1, word 0x3f800001, word 0x7f7fffff)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(439682291, 1065353216, 1602224127)",
+    native := pending,
+  ),
+)
+
+// sqrt(2^-1074) = 2^-537. Compare the neighbor of 1 below the exponent change.
+let double_roots := (
+  id := "TYP.ARITH.114",
+  source := raw """
+    let word : u64 -> u64 :=
+      | w -> bits.u64 (simd.lane 0 (simd.sqrt (simd.splat 1 (bits.f64 w))))
+
+    let main :=
+      | () -> (word 1, word 0x3fefffffffffffff, word 0x7fefffffffffffff)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(2188749418902061056, 4607182418800017407, 6913025428013711359)",
+    native := pass,
+  ),
+)
+
+// Both signs of zero and positive infinity keep their bits.
+let single_signs := (
+  id := "TYP.ARITH.115",
+  source := raw """
+    let word : u32 -> u32 :=
+      | w -> bits.u32 (simd.lane 0 (simd.sqrt (simd.splat 1 (bits.f32 w))))
+
+    let main :=
+      | () -> (word 0, word 0x80000000, word 0x7f800000, word 0x40800000)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(0, 2147483648, 2139095040, 1073741824)",
+    native := pending,
+  ),
+)
+
+let double_signs := (
+  id := "TYP.ARITH.116",
+  source := raw """
+    let word : u64 -> u64 :=
+      | w -> bits.u64 (simd.lane 0 (simd.sqrt (simd.splat 1 (bits.f64 w))))
+
+    let main :=
+      | () -> (word 0, word 0x8000000000000000, word 0x7ff0000000000000)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(0, 9223372036854775808, 9218868437227405312)",
+    native := pass,
+  ),
+)
+
+// A negative subnormal, negative infinity, a signaling and a quiet NaN.
+let single_invalid := (
+  id := "TYP.ARITH.117",
+  source := raw """
+    let word : u32 -> u32 :=
+      | w -> bits.u32 (simd.lane 0 (simd.sqrt (simd.splat 1 (bits.f32 w))))
+
+    let main :=
+      | () -> (word 0x80000001, word 0xff800000, word 0x7f800001, word 0xffc00001)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(2143289344, 2143289344, 2143289344, 2143289344)",
+    native := pending,
+  ),
+)
+
+let double_invalid := (
+  id := "TYP.ARITH.118",
+  source := raw """
+    let canonical : u64 -> bool :=
+      | w -> (
+        let x := simd.lane 0 (simd.sqrt (simd.splat 1 (bits.f64 w)));
+        bits.equal x (bits.f64 0x7ff8000000000000)
+      )
+
+    let main :=
+      | () -> (
+        canonical 0x8000000000000001,
+        canonical 0xfff0000000000000,
+        canonical 0x7ff0000000000001,
+        canonical 0xfff8000000000001
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(true, true, true, true)",
+    native := pass,
+  ),
+)
+
+let evaluated_once := (
+  id := "TYP.ARITH.119",
+  source := raw """
+    let env.core.(
+      arith.(sqrt),
+      effect.(log),
+      num.(f64),
+    )
+
+    let get : () -> f64 / log :=
+      | () -> (
+        log "input";
+        4
+      )
+
+    let main :=
+      | () -> sqrt (get ())
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, trace := ("input",), native := pending),
+)

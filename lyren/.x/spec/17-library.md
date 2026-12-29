@@ -146,6 +146,8 @@ Each of these modules is a file of [std/core](../../std/core/), as `env.core.num
 | `env.core.unit` | `unit`, `never` |
 | `env.core.universe` | `type`, `level`, `usage`, `max` |
 
+The full profile also declares [`sqrt`](15-numeric.md#square-root) in `env.core.arith`.
+
 Only syntax needs no import: the keywords, `env`, `new`, `opaque`, `foreign`, `layout` and
 its modifiers. A word behind a dot, as `await` in `job.await`, belongs to the type in front
 of it. The words that

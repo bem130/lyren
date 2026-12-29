@@ -644,7 +644,7 @@ each lane that was compared.
 | Operation | Inputs | Result |
 | --- | --- | --- |
 | simd.min, simd.max | lanes[A,N], lanes[A,N] | lanes[A,N], in each lane the second input if it is less or greater, else the first |
-| simd.sqrt | lanes[A,N] of floats | lanes[A,N], each root rounded once |
+| simd.sqrt | lanes[A,N] of floats | lanes[A,N], the [square root](15-numeric.md#square-root) in each lane's format |
 | simd.lt, simd.le | lanes[A,N], lanes[A,N] | mask[N], false for a NaN |
 | simd.and, simd.or | mask[N], mask[N] | mask[N] |
 | simd.any, simd.all | mask[N] | bool |
