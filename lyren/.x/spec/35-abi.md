@@ -255,9 +255,11 @@ for integers through 32 bits, i64 for 64 bits and matching float lanes.
 Define extension by signedness and check narrow incoming ranges. Use
 checked offset/length pairs for byte spans. Offset zero is an ordinary
 linear-memory offset. Revalidate bounds after memory growth and never
-retain a host view across reentry. Core imports only declared functions.
-Each is a host capability that the build grants by module, name and
-signature. Refuse a module with any other import. A native import resolves
+retain a host view across reentry. Each function import needs
+a grant by module, name and signature. The synchronous library profile
+also permits one explicit memory grant under the
+[Web host contract](36-freestanding.md#web-hosts). Reject other imports.
+A native import resolves
 to a symbol of a linked object and needs no such grant.
 Preview 1 uses explicit wasm32 preview1 imports and no component types.
 
@@ -267,12 +269,16 @@ Pin the ABI revision with the world in build inputs. Validate lifted
 strings, lists, discriminants, resource identity and borrow scope. Require
 the selected realloc and post-return functions where the lowering needs
 them. Copy retained borrowed data before post-return. Consume own handles
-once. Use WIT result for recoverable failures. Bind WASI 0.2 interfaces
+once. Use WIT result for recoverable failures. Bind WASI interfaces
 only when imported by fully versioned name. An import binds only to the
 interface of the world with the same name and version. Refuse any other
 version, a later patch included. Do not infer host services from a target.
-Async component proposals, memory64 and unpinned world versions are
-outside this profile. No silent fallback to preview1.
+Select one WASI family per world. The wasip2 profile uses 0.2 and
+excludes async component calls. The wasip3 profile uses 0.3 and admits
+the [supported async functions and streams](../../../coda/component/README.md#streams-of-wasi-03).
+Pin each concrete patch version. Neither profile admits memory64, mixed
+families or automatic downgrade to Preview 1. The choice of direct
+emission or adapter cannot expand the granted world.
 
 ## Foreign functions
 

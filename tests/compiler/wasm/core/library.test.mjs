@@ -398,3 +398,33 @@ test('a core build rejects poll options and protects its outputs', () => {
   assert.deepEqual(readFileSync(types), readFileSync(step))
   assert.equal(existsSync(path), false)
 })
+
+test('equal offsets in two instances refer to independent host buffers', () => {
+  const path = dir + '/instances.wasm'
+  const result = build('--wasm-core', '--import-memory', '--host-buffer', '5',
+    step, '--out', path)
+  assert.equal(result.status, 0, result.stderr)
+  const module = new WebAssembly.Module(readFileSync(path))
+  const [layout] = WebAssembly.Module.customSections(module, 'lyren.memory')
+  const initial = new DataView(layout).getUint32(0, true)
+  function make(value) {
+    const memory = new WebAssembly.Memory({ initial })
+    const { exports: e } = new WebAssembly.Instance(module, { env: { memory } })
+    const [base, size] = e.host_buffer()
+    assert.equal(size, 5)
+    new DataView(memory.buffer).setUint32(base, value, true)
+    return e
+  }
+  const a = make(17)
+  const b = make(29)
+  const [base] = a.host_buffer()
+  assert.deepEqual(a.host_buffer(), b.host_buffer())
+  const other = b.memory.buffer
+  a.memory.grow(1)
+  assert.equal(b.memory.buffer, other)
+  assert.equal(a.first(base, 1), 17)
+  assert.equal(b.first(base, 1), 29)
+  new DataView(a.memory.buffer).setUint32(base, 41, true)
+  assert.equal(a.first(base, 1), 41)
+  assert.equal(b.first(base, 1), 29)
+})

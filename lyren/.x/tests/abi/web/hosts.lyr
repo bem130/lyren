@@ -1,0 +1,509 @@
+// ABI.WEB, chapters 35 and 36. The web_host environment checks a proposed
+// adapter, never an unchecked raw call. Each request describes one plan.
+// For slices use four-byte aligned u32 elements, one interval [base, end)
+// in widened byte units, no other loans and valid initialized elements.
+// A trace names ordered events. Letters identify distinct issuances or
+// objects. The same slot is used within a run unless stated otherwise.
+// Negative cases reject the plan before execution. Await adapter replay.
+
+let zero_offset := (
+  id := "ABI.WEB.001",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      base  := 0,
+      end   := 4,
+      start := 0,
+      count := 1
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Lend 4 bytes at offset 0 without copying.",
+  ),
+)
+
+let empty_end := (
+  id := "ABI.WEB.002",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      base  := 0,
+      end   := 8,
+      start := 8,
+      count := 0
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Lend 0 bytes at offset 8 without copying.",
+  ),
+)
+
+let final_word := (
+  id := "ABI.WEB.003",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      base  := 4294967292,
+      end   := 4294967296,
+      start := 4294967292,
+      count := 1
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Lend 4 bytes at offset 4294967292 without copying.",
+  ),
+)
+
+let padding := (
+  id := "ABI.WEB.004",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      base  := 0,
+      end   := 5,
+      start := 4,
+      count := 1
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 5, text := "count"),
+    message := "The count exceeds the remaining whole elements.",
+  ),
+)
+
+let empty_outside := (
+  id := "ABI.WEB.005",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      base  := 0,
+      end   := 8,
+      start := 12,
+      count := 0
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 4, text := "start"),
+    message := "The aligned start must lie within the closed interval.",
+  ),
+)
+
+let before_region := (
+  id := "ABI.WEB.006",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      base  := 65536,
+      end   := 65544,
+      start := 65532,
+      count := 1
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 4, text := "start"),
+    message := "The aligned start must lie within the closed interval.",
+  ),
+)
+
+let misaligned := (
+  id := "ABI.WEB.007",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      base  := 0,
+      end   := 8,
+      start := 2,
+      count := 1
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 4, text := "start"),
+    message := "The aligned start must lie within the closed interval.",
+  ),
+)
+
+let wrapped_length := (
+  id := "ABI.WEB.008",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      base  := 0,
+      end   := 8,
+      start := 0,
+      count := 1073741825
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 5, text := "count"),
+    message := "The count exceeds the remaining whole elements.",
+  ),
+)
+
+let wrapped_end := (
+  id := "ABI.WEB.009",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      base  := 4294967292,
+      end   := 4294967296,
+      start := 4294967292,
+      count := 2
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 5, text := "count"),
+    message := "The count exceeds the remaining whole elements.",
+  ),
+)
+
+let held_result := (
+  id := "ABI.WEB.010",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      profile := "core",
+      trace   := "lend return_borrow overwrite last_use"
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 3, text := "overwrite"),
+    message := "The returned loan is still active.",
+  ),
+)
+
+let loan_ends := (
+  id := "ABI.WEB.011",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      profile := "core",
+      trace   := "lend return_borrow last_use overwrite"
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Reuse storage after final use.",
+  ),
+)
+
+let interrupted := (
+  id := "ABI.WEB.012",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      profile := "core",
+      trace   := "lend reenter return"
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 3, text := "reenter"),
+    message := "Reentry can invalidate the loan.",
+  ),
+)
+
+let stale_view := (
+  id := "ABI.WEB.013",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      profile := "core",
+      trace   := "view grow reuse_view"
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 3, text := "reuse_view"),
+    message := "Use a fresh view and validate the range again.",
+  ),
+)
+
+let return_overlap := (
+  id := "ABI.WEB.014",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      profile := "core",
+      trace   := "lend place_result_over_input call"
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 3, text := "place_result_over_input"),
+    message := "Result storage overlaps the input.",
+  ),
+)
+
+let bad_tag := (
+  id := "ABI.WEB.015",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      profile := "core",
+      trace   := "sample tag_99 decode_ok"
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 3, text := "tag_99"),
+    message := "Unknown tag cannot select a payload.",
+  ),
+)
+
+let snapshot := (
+  id := "ABI.WEB.016",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      profile := "poll",
+      trace   := "copy_bytes suspend mutate_source resolve"
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "The callback sees the original bytes.",
+  ),
+)
+
+let lost_open := (
+  id := "ABI.WEB.017",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      profile := "poll",
+      trace   := "open_a cancel_a open_b opened_a opened_b close_b"
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Dispose A once without publication. Publish and close B once.",
+  ),
+)
+
+let abort_listener := (
+  id := "ABI.WEB.018",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      profile := "poll",
+      trace   := "issue_a cancel_a resolve_a_in_abort_listener"
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "No commit or guest resumption.",
+  ),
+)
+
+let slot_reuse := (
+  id := "ABI.WEB.019",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      profile := "poll",
+      trace   := "issue_a cancel_a issue_b reject_a resolve_b"
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Only B commits. The run succeeds.",
+  ),
+)
+
+let same_slot_other_run := (
+  id := "ABI.WEB.020",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      profile := "poll",
+      trace   := "run_a issue_a teardown_a run_b issue_b resolve_a resolve_b"
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Only the second run receives a reply.",
+  ),
+)
+
+let double_reply := (
+  id := "ABI.WEB.021",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      profile := "poll",
+      trace   := "issue_a resolve_a resolve_a"
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Exactly one commit.",
+  ),
+)
+
+let cross_instance := (
+  id := "ABI.WEB.022",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      profile := "poll",
+      trace   := "own_a lend_to_other_instance"
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 3, text := "lend_to_other_instance"),
+    message := "Resource identity is instance local.",
+  ),
+)
+
+let double_release := (
+  id := "ABI.WEB.023",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      profile := "poll",
+      trace   := "own_a move_a_to_b drop_b drop_a"
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 3, text := "drop_a"),
+    message := "A no longer owns the release obligation.",
+  ),
+)
+
+let borrow_escape := (
+  id := "ABI.WEB.024",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      profile := "poll",
+      trace   := "own_a borrow_a retain_loan_for_wait"
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 3, text := "retain_loan_for_wait"),
+    message := "Pending work must own its retained state.",
+  ),
+)
+
+let implicit_retry := (
+  id := "ABI.WEB.025",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      profile := "jspi",
+      trace   := "unsupported retry_poll"
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 3, text := "retry_poll"),
+    message := "A missing JSPI engine cannot select poll.",
+  ),
+)
+
+let abandoned_stack := (
+  id := "ABI.WEB.026",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      profile := "jspi",
+      trace   := "suspend abort resolve"
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Reject once and never resume the stack.",
+  ),
+)
+
+let mixed_world := (
+  id := "ABI.WEB.027",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      profile := "wasip3",
+      clocks  := "0.3.0",
+      files   := "0.2.0"
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 4, text := "0.2.0"),
+    message := "Every import must belong to the selected family.",
+  ),
+)
+
+let patch_drift := (
+  id := "ABI.WEB.028",
+  environment := web_host,
+  source := raw """
+    let plan := (
+      profile  := "wasip2",
+      required := "0.2.1",
+      supplied := "0.2.2"
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_signature,
+    at := (line := 4, text := "0.2.2"),
+    message := "The exact world version must match.",
+  ),
+)

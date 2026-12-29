@@ -384,6 +384,99 @@ See the [reference calculations](../tests/abi/dynamic/models.lyr),
 [decision cases](../tests/abi/dynamic/providers.lyr) and the
 [ELF peer probe](../tests/interop/dynamic.md).
 
+## Web hosts
+
+The [Wasm profile](35-abi.md#webassembly) fixes both the representation
+of a value and the point at which its lender can use it again. Record
+the profile, memory grant, host operation signatures and protocol version
+in the build inputs. Derive host declarations from that selection.
+Requesting JS glue or type declarations cannot change the Wasm bytes.
+Fail an unsupported selection before starting guest work. Do not retry a
+call under another profile. Its effects may already have happened.
+
+### Synchronous calls
+
+For a [core library](../../build/web/core.md), the public functions of
+the final unit are the entry points. Instantiation does not call main.
+The default memory is private to the instance and exported to its host.
+With `--import-memory`, require unshared `env.memory` of at least the
+minimum recorded in `lyren.memory`. Re-export that same memory. The host
+must reserve the zeroed guest prefix exclusively for this instance.
+
+A safe adapter checks a slice against one live host region. The regions
+are the exact byte interval returned by `host_buffer()` and any extra
+pages beyond the declared minimum. Rounding padding belongs to neither.
+Decode offsets and counts as unsigned. For a positive stride, require
+an aligned start in the closed interval from base to end and a count at
+most `(end - start) / stride` rounded down. Compute the end in widened
+arithmetic. At the end only an empty slice fits. Check element validity
+and ordinary loan conflicts separately. An indirect result needs its own
+aligned, disjoint storage. Raw exports trust the caller on these points.
+
+Zero-copy access requires the same instance and live storage throughout
+the call. No conflicting host access, reentry, growth or suspension may
+intervene. A borrowed result extends the loan through its last use.
+A new view after growth needs fresh bounds checks. Growth cannot expand
+the negotiated buffer. Copy into owned storage before crossing a wait
+or reject a request that requires a loan across it.
+
+The [temporary heap](../../build/web/core.md#temporary-storage-across-calls)
+is separate from the host buffer. Rewind only when no new allocation
+can escape through results, failure payloads, inputs or effects. Preserve
+earlier live results on both success and typed failure. A trap carries
+no cleanup guarantee.
+
+Use the [ABI map](../../build/web/core.md) to reconstruct source fields.
+For a fallible call select the tag first and read only the selected
+columns. Reject an unknown tag. For example, the successful words
+`[0, 7, 1.25]` of [sample](../../../tests/compiler/wasm/core/fields.lyr)
+describe the pair `(1.25, 7)`. Reading consecutive payload words would
+reverse the fields. Opaque columns convey no permission to dereference.
+
+### Suspension and completion
+
+A named [poll operation](../../build/web/promises.md) uses the declared
+async and host effects. Its name selects the callback. A JS Promise
+supplies a completion, never authority for another effect. Copy text and
+byte arguments before suspension. Keep a mutable destination exclusively
+lent until completion or cancellation. Validate the complete reply before
+committing bytes. On failure or cancellation leave the destination intact.
+
+Match a completion to the run and the particular issuance of a request.
+A slot number can be reused immediately after release. A host can capture
+the identity of the pending entry in its continuation. Retire that entry
+before signalling cancellation, even when abort listeners can reenter.
+Only the current entry may commit, once. Discard stale success and failure,
+releasing any returned resource. Cancellation ends the wait without
+promising to undo external effects. Preserve the poll protocol's typed
+error channel. A thrown exception or rejected Promise from a consumed
+call rejects the run. Never invent an errno for it.
+
+[JSPI](../../build/web/jspi.md) suspends one Wasm stack for immediately
+awaited numeric calls. Require engine support before invoking callbacks.
+An abort can end a wait even when the provider ignores the signal.
+A late resolution cannot resume the abandoned computation. This gives
+no preemption guarantee for a running loop. WASI component streams use
+their selected world and have no implicit JS callback table.
+
+### Host object lifetime
+
+A host may retain a JS object behind a provider operation, as in a
+[stream](../../build/web/promises.md). The provider owns the reference.
+Scope the operation to its instance and run. A guest number alone cannot
+recover the reference. Neither a JS object nor an arbitrary resource
+handle is a new core argument type.
+
+For a typed resource adapter require the ordinary owner, loan and release
+rules. Moving transfers the unique release obligation. A loan cannot
+outlive its owner or escape a synchronous call. Pending work must own
+its retained state. Closing prevents new loans before disposal and waits
+for active users to finish. If an open completes after cancellation,
+dispose of its result once without publishing it. Retire identities
+before reuse, including on teardown. A JS finalizer is never required
+for correctness. A provider that cannot establish these conditions
+cannot expose a safe binding.
+
 ## Capability ladder
 
 Resolve capabilities per reachable operation, including implicit defaults,
