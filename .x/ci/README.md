@@ -94,10 +94,11 @@ directory. The compiler, generated modules and releases do not depend on them.
 
 The poll maintainers update the [manifest](../../tests/compiler/wasm/poll/package.json)
 and [lockfile](../../tests/compiler/wasm/poll/pnpm-lock.yaml) together. From npm,
-pnpm 12.23.0 (MIT) installs Microsoft's TypeScript 6.0.3 to check the declarations
-and Playwright 1.65.2 to drive the browsers. Both are Apache-2.0. The sole
-transitive package is `playwright-core` 1.65.2, also Apache-2.0. Its browser
-revisions select the Chromium headless shell, Firefox, WebKit and FFmpeg from
+pnpm 12.23.0 (MIT) installs Microsoft's TypeScript 7.1.2 to check the declarations
+and Playwright 1.65.2 to drive the browsers. Both are Apache-2.0. TypeScript
+selects a platform-specific `@typescript/typescript-*` binary at 7.1.2.
+Playwright depends on `playwright-core` 1.65.2. Its browser revisions
+select the Chromium headless shell, Firefox, WebKit and FFmpeg from
 Playwright's downloads. Ubuntu supplies the system libraries.
 
 On an update, check both the positive and negative type examples and all three
