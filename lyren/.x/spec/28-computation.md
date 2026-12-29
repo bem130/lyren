@@ -512,8 +512,6 @@ through cleanup. Reuse a slot only after its loan, pin and destruction
 obligations end on every incoming path. A temporary retained only for
 cleanup is live. Migration would require send evidence for each reachable state,
 so a task [keeps its worker](29-concurrency.md#workers) once it has begun.
-Reject an infinite by-value recursive frame unless explicit bounded storage
-or a verified iterative transformation breaks the cycle.
 
 On cancellation follow the [commit order](29-concurrency.md). Drop exactly
 the initialized live fields. Mandatory asynchronous close transitions to
@@ -521,6 +519,63 @@ finishing and must be driven to completion by the owning scope. Synchronous
 drop cannot abandon it. Unpolled destruction releases only captures.
 Inline a child, fuse polls or erase a suspension only when wake, effect,
 fairness, cancellation and destruction observations remain valid.
+
+### Recursive suspension
+
+Check the representation of the whole [recursive group](08-recursion.md)
+on the typed program, before optional optimization. Follow an inline edge
+from a suspended state to every child state it must hold by value, through
+helpers and captured environments. Check the resulting size dependencies
+as for [inline fields](25-placement.md#finite-representation-and-costs).
+The compiler's sum of suspension states gets no implicit owning handle.
+Report a remaining cycle at the await or call that retains it.
+
+Consider two recursive clauses with the same base case and row.
+
+```lyren
+let env.core.(
+  effect.(diverge),
+  num.(u32),
+  task.(async, future),
+)
+
+let down : u32 -> u32 / async, diverge :=
+  | 0 -> 0
+  | n -> 1 + (future (down (n - 1))).await
+
+let skip : u32 -> u32 / async, diverge :=
+  | 0 -> 0
+  | n -> (future (skip (n - 1))).await
+```
+
+`down` keeps an addition at each step. Reject it as written. A decreasing
+argument and a caller such as `down 5` supply no storage for that chain.
+`skip` can replace its state with the next argument in one frame. Check
+replacement as a loop over the states of the group, including transitions
+between different functions. Prepare each new input once. Before overwriting
+any part of the old frame, prove that no loan, pin, handler, wake or cleanup
+still needs it. Tail position alone gives no such proof. A specified and
+checked transformation may also remove a non-tail edge if it preserves all
+the suspension observations above. Optional inlining cannot decide validity.
+
+Alternatively, store continuations explicitly, each in a slot with a finite
+layout. Charge the slots to their provider and the active polling stack
+[separately](31-cost.md#composition). Apply the same rule to
+[task storage](29-concurrency.md#scope-requirements).
+
+* A proved fit in already reserved places adds no allocation effect.
+* For a bounded store without that proof, require a typed refusal before
+  installing the next state. Keep room to report it and finish cleanup.
+  Admit an exact fit including that reserve.
+* An explicit growing store contributes its actual requests, normally
+  [`alloc, fail oom`](25-placement.md#storage-in-contracts). Preserve the
+  other effects. No row alone supplies a store or changes a layout.
+
+For example, give `down` two slots for pending additions, apart from the
+active state and cleanup reserve, and declare `fail oom` for a full store.
+Then `down 2` returns 2. In `down 3` the third request fails before
+entering `down 0`. Neither pending addition runs. See the
+[paired cases](../tests/effects/tasks/retention.lyr).
 
 ### Awaitable values
 

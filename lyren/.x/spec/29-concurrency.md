@@ -40,6 +40,49 @@ Change the import and calls to `spawn`. To keep existing call sites, write
 `let env.core.task.(fork := spawn, future, scope)`. The old spelling has
 no built-in meaning. Both names follow ordinary binding rules.
 
+### Scope requirements
+
+A helper can submit work to its caller's scope. Infer a requirement for
+the enclosing scope at each `spawn`. Pass the requirement through calls
+until the nearest enclosing `with scope` supplies it. A fresh scope binds
+its own identity. Preserve the identity on each handle, including one
+returned to a caller still inside that scope. Reject an unsatisfied
+requirement at program entry and any use that lets a bound identity escape.
+Check captures until the last possible use by the child, including cleanup.
+Returning from the helper cannot extend the life of its locals.
+
+Include this requirement in the [interface](18-interfaces.md#interface-contracts),
+with the peak live demand, child effects, captures and storage that each
+exit can leave to the scope. Preserve the requirement through function
+values and separate compilation.
+Reject an indirect call if its contract cannot establish these obligations.
+Moving a submission into a helper changes neither the scope's responsibilities
+nor the [transfer checks](21-resources.md#sharing-and-asynchronous-work).
+
+Count simultaneous obligations. A child needs room for its live states,
+registrations, held result or failure and outstanding cleanup. A discarded
+handle frees no slot by itself. Reuse the storage only after quiescence,
+disposition of the result and discharge or checked transfer of every duty
+that needs the slot. Count any transferred storage at its new owner.
+Compose the peak and the change in live storage [at each call](31-cost.md#composition).
+
+For example, a helper that submits one job and leaves it pending can add
+one live slot on each call. Two such calls can need two slots even with
+one worker. A helper that awaits and fully retires its job before returning
+can use the same slot on both calls. A recursive `spread n` that submits
+one job, calls `spread (n - 1)` and only then awaits that job can hold
+`n` jobs at once. Reject this definition without a checked reservation
+or an explicit store, even if its only caller writes `spread 5`. Neither
+the single submission site nor the worker count provides the capacity.
+
+Apply the [storage rule](28-computation.md#recursive-suspension) before
+[admission](#transition-at-a-poll-boundary). If neither a bound backed by
+storage nor a failure protocol covers a submission or call, reject it
+there. On refusal no child starts or acquires the future. The submitting
+side still owns its evaluated input and must discharge it on the failure
+path. Work already admitted remains with the scope. See the
+[capacity cases](../tests/effects/tasks/retention.lyr).
+
 ## Workers
 
 A worker is one thread of execution with a loop, a heap, ready tasks and host

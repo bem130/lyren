@@ -1,0 +1,309 @@
+// EFF.TASK - 28, Recursive suspension, and 29, Scope requirements.
+// Check before optional inlining, also with optimizations off. Compare the
+// retained states, not just the answer of a run on a small input.
+
+let retained_addition := (
+  id := "EFF.TASK.885",
+  source := raw """
+    let down : u32 -> u32 / async, diverge :=
+      | 0 -> 0
+      | n -> 1 + (future (down (n - 1))).await
+
+    let main :=
+      | () -> down 5
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := recursive_frame,
+    at := (line := 3, text := ".await"),
+    message := "Each addition keeps a frame while down waits for the next.",
+  ),
+)
+
+// Permission to allocate changes neither the representation nor the destination.
+let no_store := (
+  id := "EFF.TASK.886",
+  source := raw """
+    let down : u32 -> u32 / async, diverge, alloc, fail oom :=
+      | 0 -> 0
+      | n -> 1 + (future (down (n - 1))).await
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := recursive_frame,
+    at := (line := 3, text := ".await"),
+    message := "Nothing stores the pending additions.",
+  ),
+)
+
+// Compare RUN.UNIT.083, which checks only the value of the tail recursion.
+let replaced_frame := (
+  id := "EFF.TASK.887",
+  source := raw """
+    let down : u32 -> u32 / async, diverge :=
+      | 0 -> 0
+      | n -> (future (down (n - 1))).await
+
+    let main :=
+      | () -> down 5
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "One reusable frame holds each successive n. No allocation.",
+  ),
+  execute := (status := pending, value := "0", native := pending),
+)
+
+// The loan into each frame lasts through the next await, until its own cleanup.
+let pinned_tail := (
+  id := "EFF.TASK.888",
+  source := raw """
+    let token := new u32
+
+    let view : ref token -> ref token :=
+      | t -> t
+
+    let close : ref token -> () / log :=
+      | (token n) -> log "${n}"
+
+    let down : u32 -> u32 / async, diverge, log :=
+      | 0 -> 0
+      | n ->
+        let t := token n
+        let v := view t
+        let _ := with defer
+          close v
+        (future (down (n - 1))).await
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := recursive_frame,
+    at := (line := 16, text := ".await"),
+    message := "The deferred close still borrows t in the old frame.",
+  ),
+)
+
+// Returning directly from one member leaves an addition in every other frame.
+let mutual_addition := (
+  id := "EFF.TASK.889",
+  source := raw """
+    let left : u32 -> u32 / async, diverge :=
+      | 0 -> 0
+      | n -> (future (right (n - 1))).await
+
+    let right : u32 -> u32 / async, diverge :=
+      | 0 -> 0
+      | n -> 1 + (future (left (n - 1))).await
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := recursive_frame,
+    at := (line := 7, text := ".await"),
+    message := "Each pass through right keeps an addition.",
+  ),
+)
+
+let mutual_replacement := (
+  id := "EFF.TASK.890",
+  source := raw """
+    let left : u32 -> u32 / async, diverge :=
+      | 0 -> 0
+      | n -> (future (right (n - 1))).await
+
+    let right : u32 -> u32 / async, diverge :=
+      | 0 -> 0
+      | n -> (future (left (n - 1))).await
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "A single frame holds the chosen function and its input.",
+  ),
+)
+
+let local_spawn := (
+  id := "EFF.TASK.891",
+  source := raw """
+    let main : () -> u32 / async :=
+      | () -> with scope
+        let job := spawn (future (u32 7))
+        job.await
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "One slot in the scope of main suffices. No allocation.",
+  ),
+)
+
+let helper_spawn := (
+  id := "EFF.TASK.892",
+  source := raw """
+    let launch : u32 -> u32 / async :=
+      | n -> (
+        let job := spawn (future n);
+        job.await
+      )
+
+    let main : () -> u32 / async :=
+      | () -> with scope
+        launch 7
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "As in EFF.TASK.891, one slot in main, even across modules.",
+  ),
+  execute := (status := pending, value := "7", native := pending),
+)
+
+let no_caller_scope := (
+  id := "EFF.TASK.893",
+  source := raw """
+    let launch : u32 -> u32 / async :=
+      | n -> (
+        let job := spawn (future n);
+        job.await
+      )
+
+    let main : () -> u32 / async :=
+      | () -> launch 7
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := missing_scope,
+    at := (line := 8, text := "launch"),
+    message := "The call needs a scope for the child.",
+  ),
+)
+
+// one_slot and two_slots supply the named number of reserved child slots,
+// each large enough for a job, its result, registration and cleanup. There
+// is no fallible overflow path. The number after scope counts workers only.
+
+let exact_fit := (
+  id := "EFF.TASK.894",
+  environment := two_slots,
+  source := raw """
+    let submit : u32 -> () / async :=
+      | n -> (
+        let _ := spawn (future n);
+        ()
+      )
+
+    let main : () -> () / async :=
+      | () -> with scope 1
+        submit 1
+        submit 2
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "The two children may still be live at scope exit. Peak two.",
+  ),
+)
+
+let one_short := (
+  id := "EFF.TASK.895",
+  environment := one_slot,
+  source := raw """
+    let submit : u32 -> () / async :=
+      | n -> (
+        let _ := spawn (future n);
+        ()
+      )
+
+    let main : () -> () / async :=
+      | () -> with scope 1
+        submit 1
+        submit 2
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := task_capacity,
+    at := (line := 10, text := "submit 2"),
+    message := "Discarding the first handle did not retire its child.",
+  ),
+)
+
+let retired_before_reuse := (
+  id := "EFF.TASK.896",
+  environment := one_slot,
+  source := raw """
+    let submit : u32 -> () / async :=
+      | n -> (
+        let job := spawn (future n);
+        let _   := job.await;
+        ()
+      )
+
+    let main : () -> () / async :=
+      | () -> with scope 1
+        submit 1
+        submit 2
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Each call retires its only child before returning. Peak one.",
+  ),
+)
+
+// One submission site can leave a different child at every recursive depth.
+let spread_jobs := (
+  id := "EFF.TASK.897",
+  source := raw """
+    let spread : u32 -> u32 / async, diverge :=
+      | 0 -> 0
+      | n -> (
+        let job  := spawn (future n);
+        let rest := spread (n - 1);
+        rest + job.await
+      )
+
+    let main :=
+      | () -> with scope
+        spread 5
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := task_capacity,
+    at := (line := 5, text := "spread"),
+    message := "The call retains job and supplies no storage for further jobs.",
+  ),
+)
+
+// two_additions supplies an explicit continuation store for down. Save one
+// pending addition per recursive step. Its two reserved slots exclude the active
+// state and the cleanup reserve. A third request raises fail oom before descent.
+let bounded_store := (
+  id := "EFF.TASK.898",
+  environment := two_additions,
+  source := raw """
+    let down : u32 -> u32 / async, diverge, fail oom :=
+      | 0 -> 0
+      | n -> 1 + (future (down (n - 1))).await
+
+    let run : u32 -> u32 / async, diverge :=
+      | n -> match with attempt (down n) with
+        | ok x  -> x
+        | err _ -> 99
+
+    let main :=
+      | () -> (run 0, run 1, run 2, run 3, run 2)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "After a refusal both slots are free for the next invocation.",
+  ),
+  execute := (status := pending, value := "(0, 1, 2, 99, 2)", native := pending),
+)

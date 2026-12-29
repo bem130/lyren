@@ -125,6 +125,7 @@ effects/state/reads.lyr
 effects/state/regions.lyr
 effects/tasks/chosen.lyr
 effects/tasks/generic.lyr
+effects/tasks/retention.lyr
 effects/tasks/sharing.lyr
 effects/tasks/spawn.lyr
 evaluation/lanes/masks.lyr
