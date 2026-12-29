@@ -39,6 +39,7 @@ let {pub} full_dialect : bytes -> u32 :=
       "dates", "codes", "clocks", "german", "cut", "form",
       "postfix", "tree", "example", "unknown",
       "count", "uppercase", "frames", "clauses", "identifiers",
+      "header_model",
     ] ".lyr" "site/guide/examples/std/" examples buf
   )
 
