@@ -285,8 +285,9 @@ let unlent := (
   ),
 )
 
-// A text with holes asks no provider, though its type is that of a copy. So it leaves the
-// scope of an arena, by itself or in a list, where nothing in the unit asks for one.
+// Current stage only. Interpolation bypasses the arena here. The full language
+// charges the request to that arena, see MEM.TEXT.054 in construction.lyr. Replace
+// this stage observation when the provider handles the request (#3566).
 let shown := (
   id := "MEM.TEXT.046",
   source := raw """

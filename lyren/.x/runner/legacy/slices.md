@@ -149,7 +149,7 @@ Chapter 14 states every law here, but no rule lets a text literal
 elaborate at an array, so P15a's acceptance comes from the pair alone.
 `utf8.decode`, `str.view`, `own` and `ascii_str` are names of the
 earlier draft. [Chapter 43](../../spec/43-operations.md) decodes with
-`text.from_utf8` and iterates with `text.graphemes`. R200 observes only
+`str.from_utf8` and iterates with `str.graphemes`. R200 observes only
 the nfc half of its law, and no case compares the two spellings without
 nfc or writes a code point past U+10FFFF as a char.
 

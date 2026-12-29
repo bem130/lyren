@@ -231,3 +231,37 @@ here it is a refusal at run time. The channel is a single-threaded model of one
 sender and one receiver, so it says nothing about threads, ordering or
 progress. The key and manifest rows need APIs that std does not have
 yet.
+
+## Text operations
+
+The [text contract](../../spec/14-data.md#text-operations) and
+[Unicode algorithms](../../spec/49-unicode.md) settle the target of
+[#4869](https://github.com/ubugeeei-prod/lyren/issues/4869).
+Each row below names the next observation to enable. Work on offset
+width and on traversal can proceed independently. Keep the executable
+stage cases until their replacements observe the same behavior.
+
+| INF.TEXT | What to check next |
+| --- | --- |
+| [013–018](unicode/units.lyr), [085–087](unicode/views.lyr) | Carry the target index through lengths, lowering and diagnostics on both widths. Returning the right small value as `u32` on a 64-bit target leaves the type check open. |
+| [037–048](unicode/ranges.lyr), [059](unicode/domains.lyr), [088](unicode/views.lyr) | Join `env.std.str` to the prelude slice operation, then compare both the borrowed result type and the exact success or error. Preserve subview origins. |
+| [073–084](unicode/proofs.lyr), [089–093 and 098](unicode/views.lyr) | Check `slice_at` evidence for this view, including invalidation. Check the actual `missing_boundary` diagnostic at the range. A missing import cannot satisfy it. Keep both separator cuts. |
+| [001–012](unicode/clusters.lyr), [019–024](unicode/units.lyr), [056–057](unicode/domains.lyr), [094–097](unicode/views.lyr) | Feed the scalar and cluster steps to [one pull protocol](../../spec/43-operations.md#one-traversal-protocol). Compare `nat`, the bound on prefixes, and which pull fails after a consumer stops. |
+| [049–054](unicode/domains.lyr) | Check the inferred function type including the module's [normalized result](../../../std/next/text.md) and effect row. The library already normalizes input. A checker that omits this type from its reply cannot discharge the claim. |
+
+The [current comparisons](unicode/comparison.lyr) and [canonical equality](unicode/canonical.lyr)
+exercise `env.std.text`. The [coordinate cases](unicode/coordinates.lyr) run the
+current UTF-16 projection and strict UTF-8 decoder. Their byte results do not
+establish target index width. [Construction](../ownership/text/construction.lyr)
+checks what happens when interpolation cannot obtain storage.
+
+Use the [focused replay](../reproduce.md) with `operations/unicode/` entries
+from the first shard list for this group. Run the independent table suites
+from the root after boot:
+
+```bash
+lyr=$(cat .work/boot-path)
+for suite in spec cluster_spec normal_spec case_spec; do
+  "$lyr" test "//std/text/unicode:$suite" || exit 1
+done
+```

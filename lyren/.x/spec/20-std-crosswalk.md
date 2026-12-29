@@ -239,7 +239,7 @@ See the [library profile](19-services.md) for design status and capability rules
 | [`~str::pattern::Pattern`](https://doc.rust-lang.org/1.100.1/std/str/pattern/trait.Pattern.html) | `std.str.pattern` | `*~into_searcher` `~is_contained_in` `~is_prefix_of` `~is_suffix_of` `~strip_prefix_of` `~strip_suffix_of` `~as_utf8_pattern` | experimental |
 | [`~str::pattern::ReverseSearcher`](https://doc.rust-lang.org/1.100.1/std/str/pattern/trait.ReverseSearcher.html) | `std.str.pattern.reverse_searcher` | `*~next_back` `~next_match_back` `~next_reject_back` | experimental |
 | [`~str::pattern::Searcher`](https://doc.rust-lang.org/1.100.1/std/str/pattern/trait.Searcher.html) | `std.str.pattern.searcher` | `*~haystack` `*~next` `~next_match` `~next_reject` | experimental |
-| [`string::ToString`](https://doc.rust-lang.org/1.100.1/std/string/trait.ToString.html) | `std.string` | `*to_string` | derived |
+| [`string::ToString`](https://doc.rust-lang.org/1.100.1/std/string/trait.ToString.html) | [`std.str`](14-data.md#literal-ownership) | `*to_string` | derived |
 | [`~sync::atomic::AtomicPrimitive`](https://doc.rust-lang.org/1.100.1/std/sync/atomic/trait.AtomicPrimitive.html) | `type constraint` | `—` | experimental |
 | [`~task::LocalWake`](https://doc.rust-lang.org/1.100.1/std/task/trait.LocalWake.html) | `std.task.local_wake` | `*~wake` `~wake_by_ref` | experimental |
 | [`task::Wake`](https://doc.rust-lang.org/1.100.1/std/task/trait.Wake.html) | `std.task.wake` | `*wake` `wake_by_ref` | provided |

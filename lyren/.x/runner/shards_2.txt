@@ -188,6 +188,7 @@ ownership/sharing/sums.lyr
 ownership/sharing/transfers.lyr
 ownership/sharing/views.lyr
 ownership/sharing/workers.lyr
+ownership/text/construction.lyr
 ownership/text/copies.lyr
 ownership/text/fixed.lyr
 ownership/text/literals.lyr

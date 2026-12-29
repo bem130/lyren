@@ -380,3 +380,69 @@ let own_template := (
     message := "first takes a product and not a text.",
   ),
 )
+
+// A proof about the fixed text never evaluates a hole. The escape is one byte.
+let fixed_suffix := (
+  id := "SYN.LIT.771",
+  source := raw """
+    let env.core.(
+      effect.(log),
+      num.(u32),
+      text.(str, template),
+    )
+
+    let read : (t : template u32 1) -> {p @ 0 : str.len t.last = 1} -> u32 :=
+      | t -> t.pieces[0].hole
+
+    let next : () -> u32 / log :=
+      | () -> (
+        log "once";
+        7
+      )
+
+    let main :=
+      | () -> read "${next ()}\u{21}"
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, trace := ("once",)),
+)
+
+let wrong_suffix := (
+  id := "SYN.LIT.772",
+  source := raw """
+    let env.core.(num.(u32), text.(str, template))
+
+    let read : (t : template u32 1) -> {p @ 0 : str.len t.last = 1} -> u32 :=
+      | t -> t.pieces[0].hole
+
+    let main : () -> u32 :=
+      | () -> read "${u32 7}é"
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := missing_evidence,
+    at := (line := 7, text := "read"),
+    message := "The suffix has two UTF-8 bytes. One is required.",
+  ),
+)
+
+let unknown_suffix := (
+  id := "SYN.LIT.773",
+  source := raw """
+    let env.core.(num.(u32), text.(str, template))
+
+    let read : (t : template u32 1) -> {p @ 0 : str.len t.last = 1} -> u32 :=
+      | t -> t.pieces[0].hole
+
+    let forward : template u32 1 -> u32 :=
+      | t -> read t
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := missing_evidence,
+    at := (line := 7, text := "read t"),
+    message := "The parameter only gives the number of holes.",
+  ),
+)

@@ -37,8 +37,9 @@ and sum scalar counts per segment. Never count UTF-16 units here.
 
 This model does not decode bytes, load a Unicode database or exercise
 the library. INF.TEXT tracks those source obligations separately.
-In ranges, `ok empty` denotes the empty view, `ok U+hhhh` a one-scalar
-view, `ok a` a literal ASCII a and `error n` the failing byte offset.
+[Range cases](operations/unicode/ranges.lyr) use `ok ""` for an empty view and
+`err n` for the first failing byte offset. [Positions](../spec/49-unicode.md#positions-belong-to-a-view)
+distinguish this offset from the scalar offsets of the model.
 
 ## Operator models
 

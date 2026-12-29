@@ -3,7 +3,7 @@
 let nul := (
   id := "INF.TEXT.013",
   source := raw """
-    let env.std.text.(byte_len)
+    let env.std.str.(byte_len)
 
     let target := byte_len "\0"
     """,
@@ -19,7 +19,7 @@ let nul := (
 let bom := (
   id := "INF.TEXT.014",
   source := raw """
-    let env.std.text.(byte_len)
+    let env.std.str.(byte_len)
 
     let target := byte_len "\u{feff}a"
     """,
@@ -35,7 +35,7 @@ let bom := (
 let maximum := (
   id := "INF.TEXT.015",
   source := raw """
-    let env.std.text.(byte_len)
+    let env.std.str.(byte_len)
 
     let target := byte_len "\u{10ffff}"
     """,
@@ -51,7 +51,7 @@ let maximum := (
 let kana := (
   id := "INF.TEXT.016",
   source := raw """
-    let env.std.text.(byte_len)
+    let env.std.str.(byte_len)
 
     let target := byte_len "か\u{3099}"
     """,
@@ -67,7 +67,7 @@ let kana := (
 let emoji := (
   id := "INF.TEXT.017",
   source := raw """
-    let env.std.text.(byte_len)
+    let env.std.str.(byte_len)
 
     let target := byte_len "👩🏽‍💻"
     """,
@@ -83,7 +83,7 @@ let emoji := (
 let flags := (
   id := "INF.TEXT.018",
   source := raw """
-    let env.std.text.(byte_len)
+    let env.std.str.(byte_len)
 
     let target := byte_len "🇯🇵"
     """,
@@ -99,7 +99,7 @@ let flags := (
 let crlf := (
   id := "INF.TEXT.019",
   source := raw """
-    let env.std.(text.(chars), iter.(count))
+    let env.std.(str.(chars), iter.(count))
 
     let target :=
       "\r\n"
@@ -118,7 +118,7 @@ let crlf := (
 let scalar := (
   id := "INF.TEXT.020",
   source := raw """
-    let env.std.(text.(chars), iter.(count))
+    let env.std.(str.(chars), iter.(count))
 
     let target :=
       "\u{10ffff}"
@@ -137,7 +137,7 @@ let scalar := (
 let tone := (
   id := "INF.TEXT.021",
   source := raw """
-    let env.std.(text.(chars), iter.(count))
+    let env.std.(str.(chars), iter.(count))
 
     let target :=
       "👩🏽‍💻"
@@ -156,7 +156,7 @@ let tone := (
 let flag := (
   id := "INF.TEXT.022",
   source := raw """
-    let env.std.(text.(chars), iter.(count))
+    let env.std.(str.(chars), iter.(count))
 
     let target :=
       "🇯🇵"
@@ -175,7 +175,7 @@ let flag := (
 let decomposed := (
   id := "INF.TEXT.023",
   source := raw """
-    let env.std.(text.(chars), iter.(count))
+    let env.std.(str.(chars), iter.(count))
 
     let target :=
       "か\u{3099}"
@@ -194,7 +194,7 @@ let decomposed := (
 let surrounded := (
   id := "INF.TEXT.024",
   source := raw """
-    let env.std.(text.(chars), iter.(count))
+    let env.std.(str.(chars), iter.(count))
 
     let target :=
       "a\0b"

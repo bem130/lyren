@@ -15,7 +15,7 @@ revision. Accept a leading BOM as trivia. Consume one invalid byte per
 error token. Never silently repair invalid input in a compiled module.
 Map line and UTF-16 editor positions at the boundary. CRLF counts as
 one source line break. Reject edits splitting a scalar or surrogate pair.
-A grapheme can span multiple scalars.
+A grapheme can span multiple scalars. See [positions](49-unicode.md#positions-belong-to-a-view).
 
 Refuse a character that reorders the text around it wherever it stands: in a
 comment, any literal, a name, a label or between tokens. These are the twelve

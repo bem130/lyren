@@ -117,7 +117,9 @@ axiom. Where the language cannot state the type yet, as for `attempt`, the decla
 none, and its comment gives the rule.
 
 Each of these modules is a file of [std/core](../../std/core/), as `env.core.num` is
-`core/num.lyr`. The table has all words, each in one module:
+`core/num.lyr`. The table lists current stage spellings. Under the
+[text contract](14-data.md#text-representations), `str` names the owner and
+`ref str` its view. The old owner spelling `string` then leaves the table.
 
 | Module | Words |
 | --- | --- |

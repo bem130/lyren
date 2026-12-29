@@ -387,6 +387,7 @@ operations/unicode/canonical.lyr
 operations/unicode/clusters.lyr
 operations/unicode/comparison.lyr
 operations/unicode/contexts.lyr
+operations/unicode/coordinates.lyr
 operations/unicode/domains.lyr
 operations/unicode/edges.lyr
 operations/unicode/emoji.lyr
@@ -396,3 +397,4 @@ operations/unicode/joining.lyr
 operations/unicode/proofs.lyr
 operations/unicode/ranges.lyr
 operations/unicode/units.lyr
+operations/unicode/views.lyr

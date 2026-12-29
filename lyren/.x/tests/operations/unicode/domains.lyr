@@ -117,7 +117,7 @@ let byte_index := (
 let scalar_input := (
   id := "INF.TEXT.056",
   source := raw """
-    let env.std.text.(chars)
+    let env.std.str.(chars)
 
     let target := chars 42
     """,
@@ -134,7 +134,7 @@ let scalar_input := (
 let cluster_input := (
   id := "INF.TEXT.057",
   source := raw """
-    let env.std.text.(graphemes)
+    let env.std.str.(graphemes)
 
     let target := graphemes false
     """,
@@ -169,7 +169,7 @@ let normalize_input := (
 let offset := (
   id := "INF.TEXT.059",
   source := raw """
-    let env.std.text.(slice)
+    let env.std.str.(slice)
 
     let target := slice false 1 "a"
     """,

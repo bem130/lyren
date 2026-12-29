@@ -41,14 +41,9 @@ t=$(dirname "$(cat .work/boot-path)")/workspace-tools
 # ones of the boot.
 cp "$t/next_collect" "$work/collect"
 cp "$t/next_generate" "$work/generate"
-g=lyren/generate d=lyren/compiler/dependent
-bash .x/join.sh "$d"/{dialect,arena,syntax,trust,terms,faces,substitution,arithmetic}.lyr \
-  "$d"/{monomials,products,composition,transport,glue,rows,kernel{,_paths,_sums},higher}.lyr \
-  "$d"/{kernel_{glue,ends,uses,calls},calls,uses,numbers,paths,univalence,modules,pairs}.lyr \
-  "$d"/{sums,nested{,_maps,_inductions},groups,written_rows,check,solutions}.lyr \
-  "$d"/{evidence,implicits,signatures,declarations,facts,display{_rows,},specialize}.lyr \
-  "$d"/executable.lyr |
-  "$work/c0_wide" | "$work/lower" > "$work/dependent"
+g=lyren/generate
+# The boot already builds executable_unit, with the same inputs as the document suite.
+cp "$t/specialize" "$work/dependent"
 # This one reads files, so the binder and the linker of the boot make it.
 bash .x/join.sh lyren/build/native/records.lyr lyren/cli/{links,named,joined}.lyr \
   lyren/syntax/{reorder,names}.lyr lyren/.x/runner/{library,unit}.lyr | "$t/../bind" > "$work/unit.image"

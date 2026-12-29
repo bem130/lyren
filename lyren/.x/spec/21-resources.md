@@ -268,13 +268,16 @@ asks for it.
 
 | Value | On a second use |
 | --- | --- |
-| Number, `bool`, `()`, raw pointer, `str`, `bytes`, shared loan | Copies |
+| Number, `bool`, `()`, raw pointer, `ref str`, `bytes`, shared loan | Copies |
 | Product, record, inline sum, `option`, `result`, fixed array | Copies if each of its components, payloads or elements does |
 | Function | Copies if each [capture](28-computation.md#functions) does |
 | Value of a type declared with `new` | Moves, whatever it holds |
 | Sum represented by an implicit owning handle | Moves, since it owns its payload storage |
-| Exclusive loan, `box`, `vec`, `string`, `cell`, future, linear value | Moves |
+| Exclusive loan, `box`, `vec`, `str`, `cell`, future, linear value | Moves |
 | Value of a type parameter | Copies where the type that a use puts there does |
+
+For [text](14-data.md#text-representations) this table uses the target spellings.
+Earlier stage examples write `string` for the owner and `str` for the view.
 
 ```lyren
 let env.core.num.(u32, u64)

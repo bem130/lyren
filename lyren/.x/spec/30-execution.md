@@ -79,8 +79,10 @@ A program writes texts with words that a file imports, `print` and `println` fro
 | `print t` | The octets of `t` as they are |
 | `log t` | A line that spells `t` as a [literal](14-data.md) does, without the quotes, so an entry is one line whatever it holds |
 
-Each call only reads its text, a `string` or a `str`, for as long as it runs, and gives
-`()`. As a value each word is a function `string -> () / log`, which takes its string.
+A direct call reads its [text](14-data.md#literal-ownership) by shared loan and
+returns `()`. As a value each word has the consuming type `str -> () / log`
+(`string -> () / log` in the current stage). Constructing an owned argument
+retains its effects even if the only use is a direct output call.
 The effect is `log` for all three, since the difference is in the octets alone. So no
 pure function prints, and no optimization drops, repeats or moves a call.
 

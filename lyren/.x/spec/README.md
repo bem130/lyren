@@ -88,6 +88,7 @@ For the bootstrap compiler, go directly to the [S0 revision 7 contract](s0/).
 - [46 · Standard library evidence and derived operations](46-library-laws.md)
 - [47 · Glued types](47-glued-types.md)
 - [48 · Mathematical foundations and proof ergonomics](48-mathematical-foundations.md)
+- [49 · Unicode algorithms and text positions](49-unicode.md)
 - [Coda execution and validation](../../../coda/.x/spec/semantics.md)
 
 ## How to use a contract

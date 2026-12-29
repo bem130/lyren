@@ -2,13 +2,12 @@
 
 [Contents](README.md) · [Cases](../tests/operations.jsonl)
 
-Extend [library profile 1](19-services.md) under env.std. These are signature schemas,
-independent of parser spelling. The final data argument is the pipeline input. A bare
-input moves, ref borrows, mut borrows exclusively. A returned view retains its source
-loan. N is a checked natural extent. E and F denote input effects. An unparameterized
-index uses the target index type. Add the actual effects of mutation, cleanup, callbacks
-and providers at their execution sites. Sinks, comparators and protocols are ordinary
-values. No receiver search.
+The schemas extend [library profile 1](19-services.md) under env.std. The last
+data argument is the pipeline input. A bare input moves, ref borrows, mut borrows
+exclusively. A returned view keeps its loan. N is a checked natural extent, E and F
+are input effects and index has the target width. Count effects of mutation,
+cleanup, callbacks and providers where they run. Sinks, comparators and protocols
+are ordinary values without receiver search.
 
 ## Traversal
 
@@ -25,23 +24,24 @@ values. No receiver search.
 | iter.reverse | double_ended[A,E] | double_ended[A,E] |
 | iter.chain | iter[A,F], iter[A,E] | iter[A,E union F] |
 
-Advance the pipeline input first. For zip retain one left item over right skips. If
-right ends, release the unmatched item. Stop pulling at the first observed end and
-release both residual states. Chain exhausts the pipeline input first. Take zero polls
-neither source nor callback. Find and any stop at the first success. Fold is left
-associative in emission order. An exact iterator certifies remaining emissions on normal
-exhaustion. It need not be total or effect-free. Skip preserves length, emit decrements
-it, done requires zero. Map preserves this evidence. Filter generally loses it. Never
-replace count with a length if doing so skips required effects, failure, divergence or
-cleanup. Fusion preserves pull order and short circuit.
+Advance the pipeline input first. Zip keeps a left item over right skips and
+releases an unmatched item at the end. Stop at the first end and close both states.
+Chain exhausts the pipeline input first. Take zero polls nothing. Find and any stop
+at the first success. Fold associates left in emission order. An exact iterator
+certifies emissions left on normal exhaustion. Skip preserves the count, emit
+decrements it, done requires zero. Map preserves this evidence. Filter may lose it.
+
+Count emissions in `nat`. Preserve required pulls, failure, divergence and cleanup
+even with an exact length. Include `alloc, fail oom` for possible dynamic storage
+of the accumulator or result. A [text view](14-data.md#traversal-and-chunking)
+bounds every prefix. Move the accumulator without duplicating its digits.
 
 ### One traversal protocol
 
-The [library operations](19-services.md#required-operation-contracts) share
-one advance operation under `env.std.iter`. Use ordinary applications,
-[projection functions](26-destruction.md#field-projection-functions) and
-effects. No loop syntax, method search or implicit choice of executor.
-For example, with an owned input and a copyable flag,
+[Traversal](19-services.md#required-operation-contracts) uses one advance operation
+under `env.std.iter`, ordinary calls, [projections](26-destruction.md#field-projection-functions)
+and effects. No loop syntax, method search or implicit choice of executor.
+For an owned input and a copyable flag,
 
 ```lyren
 let env.std.iter.(from, filter, map, take, collect)
@@ -201,9 +201,8 @@ overflow, rounding and effects. Keep the specified sequential fold for ordinary 
 addition. Report surviving buffers, calls, checks, task costs and scalar tails in
 [inspection](45-inspection.md).
 
-See the [traversal fixtures](../tests/operations/traversal/) and [model
-boundaries](../tests/models.md#traversal-models). These are full-language obligations.
-[S0](../../std/iter/) and the [next dialect](../../std/next/iter.md) implement subsets.
+[S0](../../std/iter/) and the [next dialect](../../std/next/iter.md) implement subsets
+of the [traversal cases](../tests/operations/traversal/). See [model limits](../tests/models.md#traversal-models).
 
 ## Functions
 
@@ -418,14 +417,15 @@ See [prelude text](14-data.md#operations-of-the-prelude) and [globs](../../std/n
 | map.get | ref K, ref map[K,V] | option (ref V) |
 | map.insert | K, V, mut map[K,V] | result (option V) (K,V,capacity_error) |
 | set.contains | ref K, ref set[K] | bool |
-| text.from_utf8 | ref slice[u8] | result (ref str) utf8_error |
-| text.slice | index, index, ref str | result (ref str) boundary_error |
-| text.chars | ref str | iterator of Unicode scalars |
-| text.graphemes | ref str | iterator of borrowed clusters under the pinned Unicode profile |
+| str.from_utf8 | bytes | result (ref str) index |
+| str.slice | index, index, ref str | result (ref str) index |
+| [str.slice_at](14-data.md#views-and-evidence) | index, index, ref str, evidence | ref str |
+| str.chars | ref str | iter[char] |
+| str.graphemes | ref str | iter[ref str] borrowing the source under the pinned Unicode profile |
 | mem.reserve | layout, mut provider[R] | result owned_block[R] alloc_error / provider effects |
 | mem.release | owned_block[R], mut provider[R] | unit / provider effects |
 | io.flush | mut writer | result unit io_error / writer effects |
-| [fs.glob](../../std/fs/README.md#matching-names) | pattern str, ref string | result (list string) io_error / fs.read, alloc, fail oom |
+| [fs.glob](../../std/fs/README.md#matching-names) | ref str, ref str | result (list str) io_error / fs.read, alloc, fail oom |
 | net.accept | mut listener | result stream net_error / selected provider |
 | net.url.parse | ref str | net.url.url / fail net.url.problem |
 | sync.send | A, mut sender[A] | result unit (A,send_error) / async, state r |

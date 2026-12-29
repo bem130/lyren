@@ -1,0 +1,196 @@
+// MEM.TEXT - 14, Literal ownership. #3566. Use the current stage spelling string
+// for the owner and str for its view, as in copies.lyr. The target row applies
+// before constant folding and before choosing how the consumer reads the text.
+
+let bare := (
+  id := "MEM.TEXT.047",
+  source := raw """
+    let show : u32 -> string :=
+      | n -> "${n}"
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := effect,
+    at := (line := 1, text := ": u32 -> string"),
+    message := "An owned interpolation can request storage and fail.",
+  ),
+)
+
+let only_storage := (
+  id := "MEM.TEXT.048",
+  source := raw """
+    let show : u32 -> string / alloc :=
+      | n -> "${n}"
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := effect,
+    at := (line := 1, text := ": u32 -> string"),
+    message := "The provider may refuse the request.",
+  ),
+)
+
+let only_failure := (
+  id := "MEM.TEXT.049",
+  source := raw """
+    let show : u32 -> string / fail oom :=
+      | n -> "${n}"
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := effect,
+    at := (line := 1, text := ": u32 -> string"),
+    message := "The request itself needs alloc.",
+  ),
+)
+
+let allowed := (
+  id := "MEM.TEXT.050",
+  source := raw """
+    let show : u32 -> string / alloc, fail oom :=
+      | n -> "${n}"
+
+    let main :=
+      | () -> show 3
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "\"3\"", native := pass),
+)
+
+let folded := (
+  id := "MEM.TEXT.051",
+  source := raw """
+    let show : () -> string :=
+      | () -> "${u32 3}"
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := effect,
+    at := (line := 1, text := ": () -> string"),
+    message := "Folding the hole does not change ownership.",
+  ),
+)
+
+let borrowed_literal := (
+  id := "MEM.TEXT.052",
+  source := raw """
+    let show : () -> str :=
+      | () -> "3"
+
+    let main :=
+      | () -> show ()
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "\"3\"", native := pass),
+)
+
+let owned_literal := (
+  id := "MEM.TEXT.053",
+  source := raw """
+    let show : () -> string :=
+      | () -> "3"
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := effect,
+    at := (line := 1, text := ": () -> string"),
+    message := "Building an independent owner needs alloc and fail oom.",
+  ),
+)
+
+// Read the owner inside the arena. No successful result can keep a loan of it.
+let no_storage := (
+  id := "MEM.TEXT.054",
+  source := raw """
+    let show : u32 -> string / alloc, fail oom :=
+      | n -> "n ${n}"
+
+    let main :=
+      | () -> with attempt
+        with alloc (arena 0)
+          let s := show 7
+          str.len (string.view s)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pending, value := "err oom", native := pending),
+)
+
+// The outer log has no argument when the request fails. The holes still ran once.
+let no_prefix := (
+  id := "MEM.TEXT.055",
+  source := raw """
+    let say : str -> u32 / log :=
+      | s -> (
+        log s;
+        1
+      )
+
+    let write : () -> () / log, alloc, fail oom :=
+      | () -> log "prefix ${say "first"} ${say "second"}"
+
+    let main :=
+      | () -> (
+        let answer := with attempt
+          with alloc (arena 0)
+            write ();
+        match answer with
+          | ok _  -> log "unexpected"
+          | err _ -> log "refused"
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pending,
+    trace := ("first", "second", "refused"),
+    native := pending,
+  ),
+)
+
+let complete := (
+  id := "MEM.TEXT.056",
+  source := raw """
+    let say : str -> u32 / log :=
+      | s -> (
+        log s;
+        1
+      )
+
+    let write : () -> () / log, alloc, fail oom :=
+      | () -> log "prefix ${say "first"} ${say "second"}"
+
+    let main :=
+      | () -> (
+        let answer := with attempt
+          with alloc (arena 32)
+            write ();
+        match answer with
+          | ok _  -> log "complete"
+          | err _ -> log "refused"
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("first", "second", "prefix 1 1", "complete"),
+    native := pass,
+  ),
+)
+
+// The type still moves, but an empty result needs no bytes from the provider.
+let empty := (
+  id := "MEM.TEXT.057",
+  source := raw """
+    let main :=
+      | () -> with attempt
+        with alloc (arena 0)
+          let s := string.copy ""
+          str.len (string.view s)
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "ok 0", native := pending),
+)

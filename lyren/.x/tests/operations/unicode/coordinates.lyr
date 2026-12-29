@@ -1,0 +1,265 @@
+// RUN.UTF - chapter 14, Views and evidence. In a🍵e followed by U+0301 the
+// four scalars use 1, 4, 1, 2 bytes and 1, 2, 1, 1 UTF-16 units. The last
+// two form one grapheme. The two coordinates in the first case that name
+// byte one have different tags. Only the first is an exact position.
+
+let pair := (
+  id := "RUN.UTF.001",
+  source := raw """
+    let env.core.text.(str)
+    let env.std.text.utf16
+
+    let main :=
+      | () -> (
+        let s := "a🍵e\u{301}";
+        (
+          (str.len s, utf16.units s),
+          (utf16.place_of 0 s, utf16.place_of 1 s),
+          (utf16.place_of 2 s, utf16.place_of 3 s),
+        )
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "((8, 5), (at_offset 0, at_offset 1), (inside 1, at_offset 5))",
+    native := pass,
+    heap := "0",
+  ),
+)
+
+// Unit four splits the last grapheme at the start of its combining mark.
+// Neither a one-unit overrun nor a large index can be clamped to the end.
+let mark_and_end := (
+  id := "RUN.UTF.002",
+  source := raw """
+    let env.std.text.utf16
+
+    let main :=
+      | () -> (
+        let s := "a🍵e\u{301}";
+        (
+          utf16.place_of 4 s,
+          utf16.place_of 5 s,
+          utf16.place_of 6 s,
+          utf16.place_of 4294967295 s,
+        )
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(at_offset 6, at_offset 8, past_end, past_end)",
+    native := pass,
+  ),
+)
+
+// The subview begins one byte into its owner. Even an interior position
+// refers to a byte of the new view. The upper endpoint stays exact.
+let borrowed_origin := (
+  id := "RUN.UTF.003",
+  source := raw """
+    let env.core.(result.(ok, err), text.(str))
+    let env.std.text.utf16
+
+    let main :=
+      | () -> (
+        let tea := match str.slice 1 5 "a🍵e\u{301}" with
+          | ok t  -> t
+          | err _ -> "";
+        (utf16.place_of 1 tea, utf16.place_of 2 tea, utf16.place_of 3 tea)
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(inside 0, at_offset 4, past_end)",
+    native := pass,
+  ),
+)
+
+// Projecting a scalar boundary can split the grapheme. A byte inside
+// the mark cannot start even an empty view. End past the view wins first.
+let offsets := (
+  id := "RUN.UTF.004",
+  law := "R196",
+  source := raw """
+    let env.core.text.(str)
+
+    let main :=
+      | () -> (
+        let s := "a🍵e\u{301}";
+        (
+          str.slice 5  6 s,
+          str.slice 7  7 s,
+          str.slice 8  8 s,
+          str.slice 7  9 s,
+          str.slice 10 9 s,
+        )
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(ok \"e\", err 7, ok \"\", err 9, err 9)",
+    native := pass,
+  ),
+)
+
+// A prefix of two scalars takes five bytes. All three overlong encodings
+// of NUL fail there, even when the second octet settles the answer.
+let overlong := (
+  id := "RUN.UTF.005",
+  source := raw """
+    let env.core.text.(bytes, str)
+
+    let main :=
+      | () -> (
+        str.from_utf8 (bytes "a🍵\xc0\x80"),
+        str.from_utf8 (bytes "a🍵\xe0\x80\x80"),
+        str.from_utf8 (bytes "a🍵\xf0\x80\x80\x80"),
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "(err 5, err 5, err 5)", native := pass),
+)
+
+// Both ends of the surrogate interval, a pair encoded as two triples,
+// and the first number after the last scalar are invalid.
+let outside_scalars := (
+  id := "RUN.UTF.006",
+  law := "R195",
+  source := raw """
+    let env.core.text.(bytes, str)
+
+    let main :=
+      | () -> (
+        str.from_utf8 (bytes "a🍵\xed\xa0\x80"),
+        str.from_utf8 (bytes "a🍵\xed\xbf\xbf"),
+        str.from_utf8 (bytes "a🍵\xed\xa0\x80\xed\xb0\x80"),
+        str.from_utf8 (bytes "a🍵\xf4\x90\x80\x80"),
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "(err 5, err 5, err 5, err 5)", native := pass),
+)
+
+// Each unfinished prefix of U+1F375 (TEACUP WITHOUT HANDLE) has the
+// same first byte. An ASCII byte in place of the last continuation and
+// a later isolated continuation must not change the error offset.
+let unfinished := (
+  id := "RUN.UTF.007",
+  law := "R196",
+  source := raw """
+    let env.core.text.(bytes, str)
+
+    let main :=
+      | () -> (
+        str.from_utf8 (bytes "a🍵\xf0"),
+        str.from_utf8 (bytes "a🍵\xf0\x9f"),
+        str.from_utf8 (bytes "a🍵\xf0\x9f\x8d"),
+        str.from_utf8 (bytes "a🍵\xf0\x9f\x8dZ\x80"),
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (status := pass, value := "(err 5, err 5, err 5, err 5)", native := pass),
+)
+
+// No replacement, BOM removal or stop at NUL. U+FFFF and U+10FFFF are
+// noncharacters, both valid scalar values. Require the exact input bytes.
+let unchanged := (
+  id := "RUN.UTF.008",
+  source := raw """
+    let env.core.(result.(ok, err), text.(bytes, str))
+
+    let main :=
+      | () -> (
+        let data := bytes "\xef\xbb\xbf\x00\xef\xbf\xbf\xf4\x8f\xbf\xbf";
+        match str.from_utf8 data with
+          | ok s  -> str.bytes s
+          | err _ -> bytes ""
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "bytes \"\\xef\\xbb\\xbf\\x00\\xef\\xbf\\xbf\\xf4\\x8f\\xbf\\xbf\"",
+    native := pass,
+    heap := "0",
+  ),
+)
+
+// The stray continuation is byte seven of the whole and byte four
+// after the NUL. Each subview starts a fresh validation. A final view
+// starts on the bad byte but leaves it out by having length zero.
+// Success is 100 plus its length, outside the range of possible errors.
+let relative_error := (
+  id := "RUN.UTF.009",
+  source := raw """
+    let env.core.(
+      array.(array),
+      num.(u8),
+      text.(bytes, str),
+      result.(ok, err),
+    )
+
+    let stop :=
+      | (b : bytes) -> match str.from_utf8 b with
+        | ok t  -> str.len t + 100
+        | err i -> i
+
+    let main :=
+      | () -> (
+        let data : array u8 9 := [97, 120, 0, 240, 159, 141, 181, 128, 90];
+        (
+          stop data[0..9],
+          stop data[1..9],
+          stop data[3..9],
+          stop data[7..9],
+          stop data[7..7],
+        )
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := accept,
+  ),
+  execute := (
+    status := pass,
+    value := "(7, 6, 4, 0, 100)",
+    native := pass,
+  ),
+)

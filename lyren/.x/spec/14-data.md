@@ -59,21 +59,34 @@ Library constructions carry their own laws. Complex numbers use the component ar
 ## Text representations
 
 - `char` holds one Unicode scalar. Reject surrogates and multi-scalar literals. An emoji can be one scalar encoded in four bytes. ASCII-restricted views reject non-ASCII data. Its literal is the scalar or one [escape](03-syntax.md) between single quotes and has this type without an annotation. Two of them compare and order by their scalars, a pattern matches one, and an integer type that holds every scalar converts one, as in `u32 'a'`. No numeral is a `char` and no arithmetic takes one.
-- `bytes` may contain any octet. It is the type `slice u8`, a shared loan of octets that knows how many they are, so it copies as `str` does and every rule on [slices](30-execution.md#indexing) holds for it. `str` borrows valid UTF-8. `string` owns storage. Borrow a literal without per-use allocation. Copying to mutable storage can allocate. A view cannot outlive its owner.
+- `str` owns valid UTF-8. Its shared loan `ref {r} str` denotes a whole text
+  or a subview for region r. Its address and byte length survive generic
+  instantiation, including `ref a` at `a := str`. An exclusive loan `mut str`
+  permits changes to the owner. A view cannot outlive the owner or overlap
+  a conflicting change.
+- `bytes` is `slice u8`, a shared loan of arbitrary octets. Like `ref str` it
+  copies. Every rule on [slices](30-execution.md#indexing) applies to it.
 - Project UTF-8 to bytes without re-encoding. Validate the complete sequence before constructing a text view. Distinguish malformed source, invalid escapes and failed runtime decoding. Reject interior zeros when constructing a zero-terminated C string. Use separate OS path and native string boundaries.
 - A literal without holes is a pattern. It matches a text with the same bytes, so `"é"` and `"\u{e9}"` are one pattern, and `"e\u{301}"` is another. It borrows the text to compare it, and a value beside it moves only if the whole pattern matches and its [guard](06-guards.md) holds. No list of literals takes every text, so a match on one needs a name or `_`.
 - Reject `s[i]`. A byte range `s[i..j]` requires ordered in-bounds endpoints at scalar boundaries. Choose `byte_len`, `chars` or `graphemes` explicitly. Precomposed é has two bytes and one scalar. An e followed by combining acute has three bytes and two scalars. Both have one grapheme. Ordinary text comparison distinguishes them. Explicit `nfc` makes them equal. Identifier resolution applies NFC while retaining original spelling.
+
+**Stage spellings.** This chapter uses the [agreed text type][loans].
+Until the rename, the [next library](../../std/next/text.md) and its
+executable cases spell the owner `string`, the view `str`, an explicit loan
+`string.view s` and the module `env.std.text`. The [copy tests](../tests/ownership/text/copies.lyr)
+use `string.copy` for `str.of`. The target has one owner and the ordinary loan
+rule, with no second text type or view conversion.
 
 ### Text operations
 
 Use the [edition's Unicode profile](03-syntax.md) for runtime, compile
 time, constant folding and editor previews. Profile 1 pins Unicode
 17.0.0. The profile participates in table, artifact and proof identity.
-Do not inherit host locale or operating system segmentation.
+Do not inherit host locale or operating system segmentation. See
+[Unicode algorithms](49-unicode.md) for positions, streaming and normalization.
 
 ```lyren
-let env.core.array.(slice)
-let env.std.(iter.(count), text.(byte_len, chars, graphemes, slice, cut))
+let env.std.(iter.(count), str.(byte_len, chars, graphemes, slice, slice_at))
 
 let s      := "か\u{3099}"
 
@@ -89,7 +102,7 @@ let clusters :=
     |> graphemes
     |> count
 
-let base   := cut 0 3 s
+let base   := slice_at 0 3 s
 
 let suffix := slice 3 6 s
 ```
@@ -99,18 +112,18 @@ split the same grapheme. Use the slices emitted by graphemes when a user
 operation must keep each cluster together. A cluster count does not give
 terminal width, glyph count or a safe cursor position in rendered text.
 
-The following signatures extend the [operation families](43-operations.md#storage-text-and-services).
-Import the allocation-free operations through `env.core.text`, the
-provider-dependent extension through `env.alloc.text` or the same
-bindings through `env.std.text`. All input text views retain their
-original storage dependencies.
+Import these operations from `env.std.str`. The [core and allocation
+profiles](19-services.md) restrict them by their actual effects. The
+[operations on views](#operations-of-the-prelude) and these signatures
+describe the same bindings. A returned view keeps the loan of its source.
 
 | Operation | Inputs | Result |
 | --- | --- | --- |
 | byte_len | ref str | index in constant time |
 | as_bytes | ref str | shared slice of the same octets |
 | boundary | index, ref str | decision for a scalar boundary in this view |
-| cut | start, end, ref str, inferred range proof | ref str |
+| cut, cut_last | ref str separator, ref str source | option (ref str, ref str) |
+| slice_at | index, index, ref str, inferred range proof | ref str |
 | equal | ref str, ref str | bool, exact octets |
 | compare | ref str, ref str | ordering, lexicographic unsigned octets |
 | is_nfc | ref str | bool, exact NFC check |
@@ -118,6 +131,13 @@ original storage dependencies.
 | nfc | ref str | normalized / alloc, fail oom |
 | nfc_in | provider R, ref str | normalized in R / provider effects and failure |
 | as_str | ref normalized | ref str |
+
+`cut sep s` returns the parts before and after the first occurrence of
+`sep` in s. `cut_last` chooses the last, including overlapping occurrences.
+Both return `none` when absent. For an empty separator the split is at
+zero or the byte length respectively. Both parts borrow s alone.
+Thus `cut "=" "x=y=z"` gives `some ("x", "y=z")`. Only a range projection
+uses two offsets. See the [separator laws](../../std/next/text.md#signatures-and-laws).
 
 ### Views and evidence
 
@@ -148,28 +168,54 @@ transfer no ownership. No safe mutation, relocation, reset or release
 may invalidate a live view. A mutable byte edit must restore validity by
 construction or return to the bytes domain until validation succeeds.
 
-`cut i j s` takes the same terms and requires checked evidence of order,
+`slice_at i j s` takes the same terms and requires checked evidence of order,
 bounds and both endpoints. Infer it from literals, successful decisions
-and iterator boundaries. An unknown obligation rejects the call. Use
-slice for runtime failure. A proof names the exact view, offsets and live
-revision. Equal lengths, addresses or normalized spellings cannot transfer
-it. Rebase by checked offset arithmetic through a known subview. Erase
-proofs and redundant checks after verification. No mandatory revision
-word, scalar index, allocation or UTF-8 rescan accompanies a cut.
+and iterator boundaries. In the `ok` arm of `slice i j s`, the same
+`slice_at i j s` needs no further test. Reject a missing fact under
+`missing_boundary`. Never insert a fallible slice to supply it. A proof
+names the exact view, offsets and live revision. Equal lengths, addresses
+or normalized spellings cannot transfer it. Rebase by checked offset
+arithmetic through a known subview. Erase proofs and redundant checks
+after verification. No mandatory revision word, scalar index, allocation
+or UTF-8 rescan accompanies `slice_at`.
+
+For `"é"`, `slice 1 1` gives `err 1`, while `slice 2 2` gives `ok ""`.
+In the view `slice_at 1 3 "xé"`, the bad offset is still 1.
+See [ranges](../tests/operations/unicode/ranges.lyr), [proofs](../tests/operations/unicode/proofs.lyr)
+and [changes of view](../tests/operations/unicode/views.lyr).
 
 ### Literal ownership
 
-A text literal with no holes defaults to `str` over immutable program
-storage. This also applies to empty, raw and multiline literals. A known
-`string` expectation at construction instead builds an owner. Binding a
-literal fixes its type before later uses. Never promote a named view to
-an owner implicitly. A hole makes the result a `string`, even for a
-single hole or a folded expression. Preserve the type after folding.
+A text literal without holes defaults to `ref str` over immutable program
+storage, including empty, raw and multiline literals. It requires no
+per-use allocation. An owner expected at construction instead requests
+an independent `str`. A binding fixes the choice. Use
+`str.of : ref str -> str / alloc, fail oom` to own a named view.
+An owner supplies a shared loan where one is expected. A view cannot
+silently become an owner.
 
-Use `string.copy : str -> string / alloc, fail oom` for independent
-ownership. Copy an owner with `string.copy (string.view s)`. An owned
-literal or interpolation accounts for the same possible construction
-effects. Elide a request only under the ordinary allocation contract.
+Outside [templates](#templates), a hole always constructs an owner, even
+for one hole or a folded expression. Like `str.of`, owned literals and
+interpolation require `alloc, fail oom` in addition to the effects of
+the holes. For example, `show : u32 -> str / alloc, fail oom` can return
+`"${n}"`. A bare `u32 -> str` cannot. As in [storage contracts](25-placement.md#storage-in-contracts),
+`attempt` can handle the failure and choosing an arena still uses `alloc`.
+Check the row before folding, destination passing or inlining. A later loan, comparison
+or log call does not change the row of an owned argument.
+
+Evaluate holes once in source order. Retain what each rendering needs
+before evaluating the next hole. Once all holes succeed, use the same
+storage rule as `str.of`. Check the full UTF-8 byte length without wraparound.
+For a nonempty result request that many bytes once at byte alignment. An
+empty result has no backing request and still moves as an owner. An
+unrepresentable size or a refused request raises `fail oom`. Apply
+[partial initialization](25-placement.md#destination-passing) to temporaries
+and the destination. Publish the owner only on success. A failed argument
+invokes no consumer and writes no prefix to its sink. Earlier effects of
+the holes remain visible. Fusion must preserve these observations,
+including observable requests and refusals. An explicit template or
+writer can avoid the intermediate owner, with the effects and partial
+writes of its own contract. See the [construction cases](../tests/ownership/text/construction.lyr).
 
 The standard log operation, text patterns, comparisons and rendering a
 hole read an owner by shared loan. End the loan after the read. A buffered
@@ -180,40 +226,47 @@ passing by value, capturing by move and extracting a field follow
 
 ### Operations of the prelude
 
-Six operations need no import. They are total and allocate nothing, and the
-library's operations on texts are written with them. A value of type `str` is a
-loan already, so they take it as it is, and the text comes last, for a pipeline.
-Offsets and lengths have the index type.
+Import `str` as a [declared word](17-library.md#declared-words). A local
+`str` hides its operations too. These operations are total and allocate
+nothing. The text comes last. Use the [target index](24-layout.md#a-checked-domain-per-type),
+`uint env.target.index_bits`, for `str.len`, `byte_len`, `slice.len`,
+`vec.len` and every byte offset, including errors. Carry that type through
+checking, evaluation and lowering. Check any narrowing at an implementation
+boundary. A 64-bit target must report `err 4294967296` for
+`slice 0 4294967296 ""`. A 32-bit target rejects that literal at `index`.
 
 | Operation | Type | Answer |
 | --- | --- | --- |
-| str.len | `str -> index` | the bytes of the text, in constant time |
-| str.get | `index -> str -> option u8` | the byte at an offset, or `none` past the last one |
-| str.slice | `index -> index -> str -> result str index` | the part between two offsets, or the offset that breaks the first of the rules above |
-| str.bytes | `str -> bytes` | the octets of the text, in constant time |
-| str.from_utf8 | `bytes -> result str index` | the same octets as a text, or the offset where they stop being UTF-8, as [above](#views-and-evidence) |
-| string.view | `ref string -> str` | the same text as a loan of its owner |
+| str.len | `ref str -> index` | byte length, in constant time |
+| str.get | `index -> ref str -> option u8` | the byte, or `none` past the last |
+| str.slice | `index -> index -> ref str -> result (ref str) index` | subview or [first bad offset](#views-and-evidence) |
+| str.bytes | `ref str -> bytes` | the same octets, in constant time |
+| str.from_utf8 | `bytes -> result (ref str) index` | view or [first malformed sequence](#views-and-evidence) |
 
-Two values of type `str`, or two of type `string`, are equal, and ordered by `<`,
-`<=`, `>` and `>=`, as [exact equality and compare](#comparison-and-normalization)
-say. An equality is a proposition that a guard or `decide_bool` decides. A literal
-beside a `str` is a `str`, on either side of the operator. A `str` beside a `string`
-is a type error.
-
-`str.get 0 s` reads a byte, and [bracket indexing](30-execution.md#indexing) of a
-text stays rejected. No operation lends an owned `string` where a `str` is
-needed unless the program says so with `string.view`. A `str` that one of them
-gives lives no longer than the text or the octets it was read from. A local or a declaration
-named `str` or `string` hides the operations as it hides the type.
+Equality and order read the views of their text operands by the
+[comparison rules](#comparison-and-normalization). A guard or `decide_bool`
+can decide equality. A literal beside a view stays a view. `str.get 0 s`
+reads a byte.
+[Bracket indexing](30-execution.md#indexing) of a text stays rejected.
 
 ### Traversal and chunking
 
-Chars emits Unicode scalars. Graphemes emits nonempty borrowed subviews
+Both sources use the [pull protocol](43-operations.md#one-traversal-protocol).
+`chars` emits Unicode scalars. `graphemes` emits nonempty borrowed subviews
 under the [default extended rules of UAX 29](https://www.unicode.org/reports/tr29/tr29-47.html#Grapheme_Cluster_Boundaries).
 Both cover the input in order, preserving exact octets. Empty input
 emits nothing. Each grapheme view borrows the original stable text and
 may coexist with later views. A recycling buffer instead requires the
-[lending protocol](43-operations.md#one-traversal-protocol) or an explicit copy.
+lending protocol or an explicit copy.
+
+[Counting](43-operations.md#traversal) gives a `nat`. Each scalar consumes
+at least one byte and each cluster contains at least one scalar. After
+any prefix, emissions are at most the byte length of the original view.
+Carry this upper bound through traversal. When it proves that every
+increment and the result fit fixed storage, the count adds no arithmetic
+effects. The bound gives no exact count. A fused fold can decode or
+segment directly, with no collection, but must preserve pull order,
+early stopping and cleanup. See the [text decisions][text].
 
 A fresh traversal treats its view as a complete text. A chunk boundary
 within one traversal has no such meaning. Preserve CR/LF, Hangul, Indic
@@ -284,7 +337,7 @@ is the type of a text with n holes, each of which holds an h. It is a transparen
 of this product:
 
 ```text
-(pieces : array (text : str, hole : h) n, last : str)
+(pieces : array (text : ref str, hole : h) n, last : ref str)
 ```
 
 `pieces[i].text` is the fixed text in front of hole i, `pieces[i].hole` its value and
@@ -292,12 +345,16 @@ of this product:
 of an input, and a caller writes a literal:
 
 ```lyren
-let env.core.(num.(i64, nat, u32), text.(str, template))
+let env.core.(
+  mem.(ref),
+  num.(i64, nat, u32),
+  text.(str, template),
+)
 let env.std.sized.(len)
 
 let value := (
   | integer i64
-  | words   str
+  | words   (ref str)
 )
 
 let query := (
@@ -335,8 +392,33 @@ text or refused is the choice of the library and not of each caller.
    its type gives. It needs no storage from a provider and no destructor beside those of
    its holes. A function that reads it at once leaves nothing of it at run time.
 
-A library may want to refuse a fixed text at compile time, such as a tag that never
-closes or a hole inside the name of one. The type leaves room for that, since the texts
-are known where the literal stands. How a library states it is not decided.
+### Checking fixed text
+
+A library can require a proposition over the decoded fragments as an
+[erased implicit argument](10-elaboration.md#inferred-erasure-and-explicit-zero).
+For example, this function requires a single byte behind the hole.
+
+```lyren
+let env.core.(num.(u32), text.(str, template))
+
+let read : (t : template u32 1) -> {p @ 0 : str.len t.last = 1} -> u32 :=
+  | t -> t.pieces[0].hole
+```
+
+At a literal, the fixed projections `t.pieces[i].text` and `t.last` are
+stable even when a hole has effects. Reduce these projections without
+running, copying or moving a hole. Its ordinary evaluation stays in
+place. Thus `read "${n}!"` checks for any `n : u32`, while `read "${n}é"`
+fails because the last fragment has two bytes.
+
+Resolve the callee before checking the predicate. Use ordinary
+[proof search](13-solver.md#automatic-search) and kernel checking.
+For a template supplied as data, require evidence about those same
+fragments. The number of holes alone cannot supply it. An unresolved
+proof rejects the call without selecting another overload or inserting
+a runtime test. A dynamic validator can return a checked witness in
+its successful branch. See the [template cases](../tests/syntax/literals/templates.lyr).
 
 [lex]: https://github.com/ubugeeei-prod/lyren/issues/77
+[loans]: https://github.com/ubugeeei-prod/lyren/issues/4502
+[text]: https://github.com/ubugeeei-prod/lyren/issues/4869#issuecomment-8181309863

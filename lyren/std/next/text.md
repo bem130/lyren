@@ -1,5 +1,9 @@
 # Texts
 
+This page documents the current implementation. For the target names, types and
+[remaining checks](../../.x/tests/operations/README.md#text-operations), see
+[text operations](../../.x/spec/14-data.md#text-operations).
+
 `env.std.text` finds, cuts and changes a text. The text comes last, so a pipeline
 reads in order. The [laws](#signatures-and-laws) say what each function gives.
 
