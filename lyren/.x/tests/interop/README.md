@@ -1,6 +1,7 @@
 # Foreign peer fixtures
 
-See also the [status and borrowed result pairs](status.md).
+See also the [status and borrowed result pairs](status.md) and the
+[ELF version and static selection controls](dynamic.md).
 
 Only test clients use foreign toolchains. All four implement the same
 two-way handshake. A provider exports ly_add and ly_change. A caller

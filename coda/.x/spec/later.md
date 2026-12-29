@@ -196,14 +196,11 @@ for a value that a pass has removed.
 | Unloading | Ends all objects of the library |
 | Formats | ELF with PLT and GOT, Mach-O with stubs, Windows with its import table, Wasm with imports |
 
-Settle first:
-
-- What shows the type of a found function. A `ref` has always the right type, and a
-  symbol has only a name. A record of the signature beside the symbol is the likely
-  answer.
-- What shows that nobody uses the library when it is unloaded. The old handle could be
-  copied, and a later access was a trap.
-- Whether a static program loses anything. Lyren's ordinary programs have no loader.
+For Lyren bindings follow the
+[hosted profile](../../../lyren/.x/spec/36-freestanding.md#dynamic-linking-and-plugins).
+The checked signature identifies a slot. Its callable retains the supplying image
+through the last call and cleanup. Static selection requires no loader machinery.
+This settles the Lyren contract without enabling a new Coda feature or wire section.
 
 ### 3.4 Component Model (`component`)
 

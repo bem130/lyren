@@ -1,0 +1,54 @@
+// ABI.DYN, chapter 36. Pure reference calculations only. Neither program
+// performs a load, makes a trust decision or proves a native provider correct.
+
+let version_window := (
+  id := "ABI.DYN.001",
+  source := raw """
+    let accepts : u32 -> u32 -> bool :=
+      | 2 minor -> 2 < minor
+      | _ _     -> false
+
+    let target := (accepts 1 9, accepts 2 2, accepts 2 3, accepts 2 4, accepts 3 0)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    context := "",
+    verdict := accept,
+    inferred := "(bool, bool, bool, bool, bool)",
+  ),
+  execute := (
+    status := pass,
+    value := "(false, false, true, true, false)",
+    native := pass,
+  ),
+)
+
+let release_gate := (
+  id := "ABI.DYN.002",
+  source := raw """
+    let drained : bool -> u32 -> u32 -> u32 -> bool :=
+      | false 0 0 0 -> true
+      | _ _ _ _     -> false
+
+    let target := (
+      drained true  0 0 0,
+      drained false 1 0 0,
+      drained false 0 1 0,
+      drained false 0 0 1,
+      drained false 0 0 0,
+    )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    context := "",
+    verdict := accept,
+    inferred := "(bool, bool, bool, bool, bool)",
+  ),
+  execute := (
+    status := pass,
+    value := "(false, false, false, false, true)",
+    native := pass,
+  ),
+)

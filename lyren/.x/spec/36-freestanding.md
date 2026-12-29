@@ -230,6 +230,160 @@ must remain valid through every possible close path. An unbounded registration
 cannot borrow a caller's stack. No implicit heap allocation, reference count
 or global callback table is part of the ABI.
 
+## Dynamic linking and plugins
+
+This is a target contract for explicitly hosted native applications.
+The loader and its conformance adapter are not implemented by this text.
+The [distribution contract](32-toolchain.md#distribution-and-trust) still
+applies to the compiler, bootstrap, ordinary executables and libraries.
+
+### Binding time
+
+Choose a provider in the [build graph](33-build.md) for each selected
+interface. A plugin is an implementation of an ordinary typed product
+of operations. Use the same product for an implementation compiled into
+the program. No plugin keyword, global registry or special call syntax.
+
+| Selection | Resolution | Lifetime |
+| --- | --- | --- |
+| Static, the default | Link reachable definitions | Program |
+| Startup | Hosted loader resolves requirements before entry | Program |
+| Runtime | Named provider opens an artifact and binds a contract | Owned image |
+
+A static selection can specialize through the product and retain direct
+calls. It must introduce no loader dependency, plugin table, version
+lookup, guard, reference count or startup action. In particular, linking
+one static implementation does not keep its alternatives alive. Audit
+the final image with the [size gates](#size-and-linkage-gates). Reject a
+reachable dynamic selection in a freestanding profile. A runtime guard
+cannot discharge this constraint. Statically excluded arms add no demand.
+
+Startup failure prevents entry. Runtime failure is a value. Never switch
+between these modes on failure. A package dependency, a public binding,
+a shared filename or a successful build grants no runtime load permission.
+Dynamic code is outside conversion, proof checking and ordinary build
+evaluation. Wasm component imports retain their [own rules](35-abi.md#webassembly).
+
+### Interface versions
+
+Publish a stable interface identity, a positive major and a nonnegative
+minor, each version component a u32. Keep the manifest schema, package
+release, interface version and loaded instance distinct. An import records
+the identity, required major, minimum minor, target profile and an ordered
+product of required slots. Each slot names the exact external symbol,
+its platform version when applicable and its
+[resolved contract](35-abi.md#native-signature-agreement).
+
+1. Require a supported manifest schema and exact target profile, including
+   convention and required processor features. Check interface identity and
+   major for equality and the provided minor against the inclusive minimum.
+   Compare components numerically. Never infer them from a filename.
+2. Resolve every required slot exactly once. Compare the full normalized
+   contract, including its loan relation, transfers and failure policy.
+   A layout match cannot substitute for this comparison. Ignore extra
+   exports for binding. Still check the whole artifact's dependencies and
+   capabilities. A missing required slot fails even at a higher minor.
+3. Adding an independent export may increase the minor. Removing a promised
+   slot or changing its contract requires a new major or an explicit adapter
+   that still exports the old contract. Never substitute a changed signature
+   under an old slot. Preserve the
+   [release obligations](44-packages.md#api-compatibility-and-release-increments)
+   for the behavior behind unchanged signatures. A matching version alone
+   proves no semantic property.
+4. Optional functionality is a separately requested extension product.
+   Only absence of that extension gives none. A present but incompatible
+   extension is an error. Do not hide malformed declarations, denied
+   capabilities or missing dependencies behind optional lookup.
+
+For example, a host requesting codec 2.3 can use 2.4 with the same required
+slots. It cannot use 2.2 or 3.0. A 2.4 binary that changes a borrowed result
+to an owned result fails even if both machines pass the result in registers.
+A single artifact may implement both 2 and 3 through distinct bindings.
+
+### Opening an image
+
+The first hosted profile is Linux x86-64 ELF using the native System V
+call layout. Require an exact ELF version for each dynamic import.
+Never retry an unversioned name. Bind eagerly to the selected definition.
+Verify its origin and version, including transitive resolutions. Hidden
+symbols are unavailable. Reject replacement by an unrelated default symbol.
+A provider unable to establish the actual binding must refuse it.
+
+Use ordinary operations of an explicitly supplied provider under
+`env.std.link`. The following are contracts for library operations.
+Provider effects, storage, synchronization and failures remain visible.
+Loading has no implicit allocator or system library in core.
+
+* `open` consumes a grant to a specific verified artifact and dependency
+  closure. It returns a linear image owner or a typed failure. Validate
+  identity, manifest, target, versions, dependencies, allowed imports and
+  initialization policy before executing any code. Bind verified bytes to
+  the actual mapping. Never verify a path and then reopen it by name.
+  No ambient search, fallback provider, implicit constructors, destructors
+  or lazy binding. Refuse unsupported relocation or TLS requirements.
+* `bind` borrows that owner and resolves the requested product in full.
+  Publish it only after all slots pass. Failed lookup exposes no callable
+  prefix. Release provisional holdings in reverse acquisition order.
+  A failed bind leaves the image with its owner. Require explicit
+  initialization after binding. On initialization failure, finish the
+  acquired cleanup duties before release.
+* `close` consumes the owner on success. A recoverable failure returns
+  the remaining owner and its precise phase for retry. A provider unable
+  to guarantee safe unloading offers process lifetime only. Never promise
+  physical memory reclamation just because a logical close has succeeded.
+
+Distinguish unsupported profile, denied grant, invalid manifest, target
+mismatch, version mismatch, missing symbol, contract mismatch, provider
+failure and busy. Check in that order where the inputs are available.
+Report the first failing requested slot in declaration order. No load or
+lookup is retried implicitly. Native code shares the host's authority.
+Require a separately isolated provider for untrusted implementations.
+A typed grant and a sidecar do not sandbox native code.
+
+### Image loans and replacement
+
+Each successful open introduces a fresh instance identity, even for the
+same bytes and address. A binding is an ordinary callable product retaining
+a [loan of the image](26-destruction.md#loans-of-results-callbacks-and-failures).
+Keep this dependency in partial applications, dictionaries, futures,
+registered callbacks and anything whose use or destruction can call into
+that image. A plain copied scalar retains no such loan. A view into
+caller-owned bytes needs only its declared data loan once the call ends
+if no image code, storage or cleanup is needed. A release function in the
+plugin keeps the image live even when the bytes belong to another allocator.
+
+A lookup cannot manufacture a process-lifetime [code pointer](35-abi.md#code-pointers).
+Reject a close that conflicts with a statically live loan. Erase proved
+lifetime checks. Dynamic sharing requires a checked admission gate and
+explicit storage for its outstanding duties. Never insert a global counter.
+
+The owner moves from active to draining to shutdown complete to closed.
+A statically rejected close never starts retirement. A dynamic busy result
+returns the draining owner. Reopening is a fresh acquisition, never a
+transition back to active. The state belongs to the instance, not its path.
+
+1. Retire the instance by closing new admission. Serialize this transition
+   with acquisition of a call hold. An admitted call keeps its hold through
+   completion. Reject stale identities before touching code or context.
+2. Drain admitted calls and [registrations](#registered-callbacks), including
+   pending work and all release duties. Keep a private cleanup path usable
+   while draining. A busy result keeps admission closed. Never wait for the
+   current invocation from inside itself. Cancellation cannot discard the
+   close duty.
+3. Finish explicit shutdown once, then relinquish the mapping and release
+   dependencies in reverse order. A retry after a mapping failure must
+   not run shutdown again. Never invalidate another live instance.
+4. Replacement opens, checks and initializes a new instance independently.
+   Publish it and retire the old admission gate in a single ordered step.
+   Failure before publication leaves the old provider serving calls.
+   Existing work drains on the old instance. Never retarget an old handle,
+   vtable, destructor or suspended computation. Moving application state
+   requires an explicit checked migration.
+
+See the [reference calculations](../tests/abi/dynamic/models.lyr),
+[decision cases](../tests/abi/dynamic/providers.lyr) and the
+[ELF peer probe](../tests/interop/dynamic.md).
+
 ## Capability ladder
 
 Resolve capabilities per reachable operation, including implicit defaults,

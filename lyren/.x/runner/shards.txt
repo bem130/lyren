@@ -7,6 +7,8 @@ abi/calls/foreign.lyr
 abi/calls/unsafe.lyr
 abi/cpu/evidence.lyr
 abi/cpu/features.lyr
+abi/dynamic/models.lyr
+abi/dynamic/providers.lyr
 abi/link/fields.lyr
 abi/link/gaps.lyr
 abi/link/headers.lyr

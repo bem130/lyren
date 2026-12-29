@@ -207,8 +207,9 @@ Features default off unless explicitly enabled by the request or a declared
 dependency edge. Compute the additive closure in the choice rule above.
 Allow positive feature guards only. A newly enabled feature cannot remove a
 previous requirement. Reject conflicting providers before building. Use a
-separate explicit provider parameter for exclusive choices. Runtime plugin
-discovery and CPU dispatch among compiled variants are separate operations.
+separate explicit provider parameter for exclusive choices.
+[Runtime plugin discovery](36-freestanding.md#dynamic-linking-and-plugins)
+and CPU dispatch among compiled variants are separate operations.
 
 Check local descriptors and catalog references even when disabled. For an
 inactive edge, do not query its origin, request credentials, acquire its

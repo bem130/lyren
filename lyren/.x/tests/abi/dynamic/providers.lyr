@@ -1,0 +1,502 @@
+// ABI.DYN, chapter 36. The native_link environment takes a product
+// describing changes to one fixture. The host requests codec 2.3 on
+// hosted Linux x86-64 with one required slot, read at CODEC_2. The
+// provider offers exactly that slot and version, takes a shared byte
+// span and returns a subview of it. All grants and contracts match.
+// Default action: open, bind, initialize and close. Events run in order.
+// A reject is a static check. An accept describes the required trace,
+// including runtime errors. No trace is credited until an adapter runs.
+
+let static_only := (
+  id := "ABI.DYN.003",
+  environment := native_link,
+  source := raw """
+    let request := (mode := "static",)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Direct call without loader, gate, lookup table or registration.",
+  ),
+)
+
+let static_board := (
+  id := "ABI.DYN.004",
+  environment := native_link,
+  source := raw """
+    let request := (
+      mode    := "static",
+      profile := "freestanding",
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "No dynamic dependency or host service.",
+  ),
+)
+
+let board := (
+  id := "ABI.DYN.005",
+  environment := native_link,
+  source := raw """
+    let request := (profile := "freestanding",)
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_target,
+    at := (line := 1, text := "profile"),
+    message := "Dynamic selection needs a hosted provider.",
+  ),
+)
+
+let guarded := (
+  id := "ABI.DYN.006",
+  environment := native_link,
+  source := raw """
+    let request := (
+      profile := "freestanding",
+      guard   := "runtime",
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := abi_target,
+    at := (line := 3, text := "guard"),
+    message := "A runtime condition cannot remove the load requirement.",
+  ),
+)
+
+let excluded := (
+  id := "ABI.DYN.007",
+  environment := native_link,
+  source := raw """
+    let request := (
+      profile := "freestanding",
+      guard   := "excluded",
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "No load requirement from a statically excluded arm.",
+  ),
+)
+
+let startup := (
+  id := "ABI.DYN.008",
+  environment := native_link,
+  source := raw """
+    let request := (
+      mode   := "startup",
+      symbol := "missing",
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Fail before program entry. No runtime recovery.",
+  ),
+)
+
+let absent := (
+  id := "ABI.DYN.009",
+  environment := native_link,
+  source := raw """
+    let request := (symbol := "missing",)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Return missing symbol. Publish no product.",
+  ),
+)
+
+let plain := (
+  id := "ABI.DYN.010",
+  environment := native_link,
+  source := raw """
+    let request := (symbol := "unversioned",)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Missing versioned symbol. No fallback to default lookup.",
+  ),
+)
+
+let hidden := (
+  id := "ABI.DYN.011",
+  environment := native_link,
+  source := raw """
+    let request := (symbol := "hidden",)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "A hidden definition cannot satisfy the public slot.",
+  ),
+)
+
+let interposed := (
+  id := "ABI.DYN.012",
+  environment := native_link,
+  source := raw """
+    let request := (symbol := "other_image",)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Reject the unrelated definition before any call.",
+  ),
+)
+
+let wrong_target := (
+  id := "ABI.DYN.013",
+  environment := native_link,
+  source := raw """
+    let request := (target := "thumbv7m-none-eabi",)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Target mismatch before lookup. No initialization.",
+  ),
+)
+
+let unknown_schema := (
+  id := "ABI.DYN.014",
+  environment := native_link,
+  source := raw """
+    let request := (schema := "unknown",)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Invalid manifest. Do not infer a compatible layout.",
+  ),
+)
+
+let no_grant := (
+  id := "ABI.DYN.015",
+  environment := native_link,
+  source := raw """
+    let request := (grant := false,)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Denied before mapping, lookup or initialization.",
+  ),
+)
+
+let transitive := (
+  id := "ABI.DYN.016",
+  environment := native_link,
+  source := raw """
+    let request := (dependency := "denied",)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Deny the root before any code in the closure runs.",
+  ),
+)
+
+let changed_file := (
+  id := "ABI.DYN.017",
+  environment := native_link,
+  source := raw """
+    let request := (artifact := "replaced",)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Refuse changed bytes before mapping.",
+  ),
+)
+
+let ctor := (
+  id := "ABI.DYN.018",
+  environment := native_link,
+  source := raw """
+    let request := (initializer := "implicit",)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Refuse implicit startup code before executing it.",
+  ),
+)
+
+let same := (
+  id := "ABI.DYN.019",
+  environment := native_link,
+  source := raw """
+    let request := (version := (2, 3),)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Bind and initialize once. Shutdown once.",
+  ),
+)
+
+let lower := (
+  id := "ABI.DYN.020",
+  environment := native_link,
+  source := raw """
+    let request := (version := (2, 2),)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Version mismatch before symbol lookup.",
+  ),
+)
+
+let higher := (
+  id := "ABI.DYN.021",
+  environment := native_link,
+  source := raw """
+    let request := (
+      version := (2, 4),
+      extra   := "write",
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Bind read. Leave write unbound.",
+  ),
+)
+
+let new_major := (
+  id := "ABI.DYN.022",
+  environment := native_link,
+  source := raw """
+    let request := (version := (3, 0),)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Version mismatch despite identical call layout.",
+  ),
+)
+
+let family := (
+  id := "ABI.DYN.023",
+  environment := native_link,
+  source := raw """
+    let request := (identity := "other",)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "A different interface cannot satisfy codec.",
+  ),
+)
+
+let loan := (
+  id := "ABI.DYN.024",
+  environment := native_link,
+  source := raw """
+    let request := (
+      version := (2, 4),
+      result  := "different_origin",
+    )
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Contract mismatch despite matching registers.",
+  ),
+)
+
+let ownership := (
+  id := "ABI.DYN.025",
+  environment := native_link,
+  source := raw """
+    let request := (release := "different",)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Reject a changed release duty.",
+  ),
+)
+
+let optional := (
+  id := "ABI.DYN.026",
+  environment := native_link,
+  source := raw """
+    let request := (extension := "absent",)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Return none for the extension. Keep the base usable.",
+  ),
+)
+
+let broken := (
+  id := "ABI.DYN.027",
+  environment := native_link,
+  source := raw """
+    let request := (extension := "wrong_contract",)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Contract mismatch, never none.",
+  ),
+)
+
+let partial := (
+  id := "ABI.DYN.028",
+  environment := native_link,
+  source := raw """
+    let request := (slots := ("read", "missing"),)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Release provisional bindings. Never publish read alone.",
+  ),
+)
+
+let borrowed := (
+  id := "ABI.DYN.029",
+  environment := native_link,
+  source := raw """
+    let request := (events := ("bind", "close", "use_bound"),)
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := overlapping_loans,
+    at := (line := 1, text := "close"),
+    message := "A live image loan conflicts with close.",
+  ),
+)
+
+let escaped := (
+  id := "ABI.DYN.030",
+  environment := native_link,
+  source := raw """
+    let request := (events := ("bind", "return_code_entry"),)
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := escaping_loan,
+    at := (line := 1, text := "return_code_entry"),
+    message := "An instance loan cannot become permanent code.",
+  ),
+)
+
+let scalar := (
+  id := "ABI.DYN.031",
+  environment := native_link,
+  source := raw """
+    let request := (events := ("copy_scalar", "close", "use_scalar"),)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "The scalar alone does not delay close.",
+  ),
+)
+
+let callback := (
+  id := "ABI.DYN.032",
+  environment := native_link,
+  source := raw """
+    let request := (events := ("enter", "retire", "enter", "leave"),)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Reject the second admission. Drain the first before shutdown.",
+  ),
+)
+
+let destructor := (
+  id := "ABI.DYN.033",
+  environment := native_link,
+  source := raw """
+    let request := (events := ("own", "retire", "release", "close"),)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Busy until release returns. Cleanup may run during drain.",
+  ),
+)
+
+let pending_work := (
+  id := "ABI.DYN.034",
+  environment := native_link,
+  source := raw """
+    let request := (events := ("suspend", "retire", "cancel", "finish"),)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Keep the image through cancellation cleanup.",
+  ),
+)
+
+let retry_close := (
+  id := "ABI.DYN.035",
+  environment := native_link,
+  source := raw """
+    let request := (events := ("shutdown", "unmap_failed", "retry"),)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Return the owner and retry unmap without repeating shutdown.",
+  ),
+)
+
+let retry_init := (
+  id := "ABI.DYN.036",
+  environment := native_link,
+  source := raw """
+    let request := (events := ("replace_failed", "call"),)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "The old instance serves the call. No publication.",
+  ),
+)
+
+let replace := (
+  id := "ABI.DYN.037",
+  environment := native_link,
+  source := raw """
+    let request := (events := ("enter", "replace", "call", "leave"),)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "The new call uses the new image. The first exits on the old one.",
+  ),
+)
+
+let reused := (
+  id := "ABI.DYN.038",
+  environment := native_link,
+  source := raw """
+    let request := (events := ("close", "reopen_same", "stale_call"),)
+    """,
+  check := (
+    status := pending,
+    verdict := accept,
+    observation := "Reject the old identity before touching the reused address.",
+  ),
+)
