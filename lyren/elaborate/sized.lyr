@@ -62,9 +62,15 @@ let holds_row : bytes -> bytes -> u32 -> bool :=
 // the written arguments line up with them. An unknown input may write.
 let read_named_call : bytes -> bytes -> bytes -> u32 -> u32 :=
   | b e p node -> (
-    let head := first_child b node;
-    let _    := read_each b e p (next_sibling b head) (stated_type b e head);
-    some_value b e p node
+    let head  := first_child b node;
+    let arrow := stated_type b e head;
+    let first := next_sibling b head;
+    match test_chain b e node 0 with
+      | 0     -> (
+        let _ := read_each b e p first arrow;
+        some_value b e p node
+      )
+      | count -> read_test b e p node (read_arguments b e p first) count
   )
 
 // Read the parts of an expression for the places in them alone. A name or a numeral

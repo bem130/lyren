@@ -132,6 +132,11 @@ let retry : (string -> string / (web, e)) -> string -> string / web, log, e
 Such a name is no value and no type. Reject a row that holds itself, also through
 others, and an unbound letter in the declaration, since no function binds it.
 
+[Reading large rows](54-refactoring.md#reading-large-effect-rows)
+shows how to combine a named row, an inferred clause and a public
+allowance. Preserve an effect's origin through expansion and handling
+so a diagnostic can identify the missing entry at the call.
+
 Two function types are one by conversion if their inputs and results are and each entry
 of either row has its like in the other one. Two failures are alike if their types
 convert. So `refl` proves `(a -> b / (log, io)) = (a -> b / (io, log))` and not

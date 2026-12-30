@@ -55,8 +55,43 @@ let remember_effect : bytes -> bytes -> u32 -> u32 -> u32 :=
             | _ when lacks_bit word row effect_sync     -> effect_sync
             | _ when lacks_bit word row effect_observes -> effect_observes
             | _ -> missing_request e row (names_of word) 0;
-          keep_unlisted e head missing
+          keep_call e head word row missing
         )
+    )
+
+let keep_call : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | e head word row missing -> match true with
+    | _ when 0 < missing -> keep_unlisted e head missing
+    | _ when 0 < load_word e unlisted_head -> 0
+    | _ when row = 0 -> 0
+    | _ when opposite (row_has word effect_fail) -> 0
+    | _ -> (
+      let index := meaning_mark e head - declared_mark - 1;
+      match true with
+        | _ when opposite (index < declaration_count e) -> 0
+        | _ -> match missing_failure e row (payloads_of e word) with
+          | 0 -> 0
+          | name when word_fits e word (mask_union row effect_fail 1) ->
+            keep_unlisted e head name
+          | _                                                         -> 0
+    )
+
+// A declared call may add one failure to an otherwise admitted named row.
+// Compare types, never their printed names. The body must still carry the
+// failure at signature_error. An unresolved payload gives no attribution.
+let missing_failure : bytes -> u32 -> u32 -> u32 :=
+  | e row payloads -> match payloads with
+    | 0 -> 0
+    | _ -> (
+      let name := first_name e payloads;
+      let ty   := named_payload name;
+      match true with
+        | _ when covers e row name -> missing_failure e row (more_payloads e payloads)
+        | _ when holds_kind e ty type_meta    -> 0
+        | _ when holds_kind e ty type_numeral -> 0
+        | _ -> match covers_all e row (later_names e payloads) effect_fail with
+          | true  -> name
+          | false -> 0
     )
 
 let keep_unlisted : bytes -> u32 -> u32 -> u32 :=

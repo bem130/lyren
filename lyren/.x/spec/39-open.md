@@ -48,6 +48,13 @@ run in the checker. [Remaining cases](../tests/types/matches/boundaries.lyr)
 include `fin` literals and decoded text inside products. The [checker](../../elaborate/guards.md#coverage)
 identifies the hidden arm. It still needs the spans of its joint predecessors.
 
+[Refactoring](54-refactoring.md) connects [checked predicates](../../elaborate/slices.md#reading-a-slice-of-any-length),
+[local calculations](../tests/inference/numerals/locals.lyr) and
+[named effect rows](../tests/effects/rows/named.lyr). Track exported
+implications, contextual inference beyond the entry computation and
+[editor explanations](54-refactoring.md#what-an-editor-must-explain)
+separately from the cases exercised by this stage.
+
 | Issue | Contract | Cases |
 | --- | --- | --- |
 | [#3105](https://github.com/ubugeeei-prod/lyren/issues/3105) [#3377](https://github.com/ubugeeei-prod/lyren/issues/3377) [#3489](https://github.com/ubugeeei-prod/lyren/issues/3489) | [Exclusive arguments](21-resources.md) | [origins](../tests/ownership/places/origins.lyr) |

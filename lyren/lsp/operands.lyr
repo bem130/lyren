@@ -388,8 +388,8 @@ let name_from : bytes -> u32 -> u32 :=
         | _                                         -> name_from b before
     )
 
-// A predicate that takes the slice returns a bool. Its body supplies
-// no comparison at the read. Show one for a literal index on a name.
+// The predicate may establish a weaker fact, or none that we can use.
+// Preserve the original test when suggesting an additional bound.
 let guarded_slice : bytes -> bytes -> u32 -> u32 -> (u32, u32) -> u32 :=
   | b text root index held -> match node_kind b index with
     | 2 when short_operand b index -> match true with
@@ -434,7 +434,7 @@ let predicate_name : bytes -> u32 -> u32 -> u32 :=
 
 let slice_guard : bytes -> bytes -> u32 -> u32 -> u32 :=
   | out b index slice -> (
-    let lead := ". A call returning bool gives no length bound. Write when ";
+    let lead := ". Keep the predicate and also test ";
     let _    := put_text out lead 0;
     let _    := put_operand out b index true "";
     let _    := put_text out " < slice.len " 0;

@@ -101,6 +101,52 @@ lyr=$(cat .work/boot-path)
 
 `?` を `3` に替えると，どちらも 4 行で合計 30 と報告します．次に `4294967295` を試してください．この数量だけなら `u32` に収まりますが，20 に足すと範囲を超えます．どちらの報告から行番号を読み取れるでしょうか．
 
+## 長いエフェクト列の読み方 {#named-rows}
+
+[HTTP サーバー](https://github.com/ubugeeei-prod/lyren/blob/main/lyren/compiler/examples/http/app.lyr)では，リクエストを拒否したときはエラー応答を返し，メモリが足りなくなったときは呼び出し元に失敗を伝えます．次の小さな例で，二つの失敗をどこで処理するか追ってみましょう．入力が 0 のときはメモが見つからないという失敗を番号 4 で伝え，1 のときはわざとメモリ不足を起こします．
+
+```lyren
+let env.core.(
+  effect.(attempt, diverge, effect, fail, state),
+  failure.(oom),
+  mem.(alloc),
+  num.(u8, u32),
+  result.(err, ok),
+)
+
+let note_store : effect := (state, alloc, fail oom)
+
+let read : u32 -> u32 / note_store, fail u8, diverge :=
+  | 0 -> fail (u8 4)
+  | 1 -> fail (oom ())
+  | n -> n
+
+let respond :=
+  | (n : u32) : u32 -> match with (attempt u8) (read n) with
+    | ok value -> value
+    | err _    -> 404
+
+let {pub} reply : u32 -> u32 / state, alloc, fail oom, diverge :=
+  | n -> respond n
+
+let main :=
+  | () -> (reply 0, with (attempt oom) (reply 1), reply 7)
+```
+
+まず `read` を見ます．`note_store` を展開すると `state, alloc, fail oom` です．その後ろに `fail u8` と `diverge` が並びます．共通の操作に名前を付けておくと，この関数が追加で何を許すかが見えます．毎回五つすべてが起きるとは限りません．
+
+`respond` の節には引数と戻り値の型を書き，エフェクトは推論に任せています．ハンドラが引き受けるのは `fail u8` だけなので，`state, alloc, fail oom, diverge` が残ります．公開する `reply` の型にはこの四つを明記します．後で共通の操作が増えても，公開した型を超えたことにここで気づけます．
+
+`notes.lyr` に保存し，`lyr run --dialect full notes.lyr` で実行すると，結果は `(404, err oom, 7)` です．最初の失敗は `respond` で，次の失敗は `main` で処理し，最後の呼び出しは成功します．
+
+二つの変更を別々に試してみましょう．まず，`reply` の型から `fail oom` だけを消します．診断には，メモリ不足がどの呼び出しから伝わるかが示されます．
+
+```text
+Calling respond can raise oom. Handle it here or include fail oom in the result row
+```
+
+次に，消した箇所を元に戻し，`env.core.effect` から `log` をインポートして `note_store` に加えます．関数の本体は一つも変えていないのに，なぜまた `reply` でエラーになるのでしょうか．`read` の型がログの出力を許すようになったからです．`respond` が処理するのは相変わらず `fail u8` だけなので，追加したエフェクトが公開関数まで伝わります．[四つのテスト](https://github.com/ubugeeei-prod/lyren/blob/main/lyren/.x/tests/effects/rows/named.lyr)（EFF.ROW.832–835）で見比べられます．
+
 ## 参照資料 {#section-4}
 
 :::sources

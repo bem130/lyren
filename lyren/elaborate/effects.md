@@ -246,6 +246,19 @@ What the [checker](README.md) asks of effect rows, handlers and failures.
   [boundaries](../.x/tests/effects/failure/boundaries.lyr) of EFF.FAIL hold
   these cases.
 
+## Missing effects at a call
+
+[Chapter 54](../.x/spec/54-refactoring.md#reading-large-effect-rows)
+keeps the written row and explains a difference. When a declared
+call adds a known failure, [allowed.lyr](allowed.lyr) compares its
+payload types against the allowance. [sums.lyr](sums.lyr) requires
+the body to retain the effect. The checker can then point out the
+call and the missing failure without proposing to replace a named
+row. The [example](../../tests/next/refusals/callback/named_failure.lyr)
+allows `fail oom` via `store`. The call to `read` also needs `fail u8`.
+Handling that failure locally or allowing it on `reply` leaves other
+users of `store` unchanged.
+
 ## Callback effects
 
 For a primitive effect supplied by a named callback, `unlisted` can append two

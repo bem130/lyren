@@ -215,3 +215,185 @@ let winner : bytes -> u32 -> u32 -> u32 -> u32 :=
     let _ := steps.compare p steps.less lesser greater |> steps.hold p;
     given
   )
+
+// A direct call can stand for a condition. Use only the single, checked
+// clause of the resolved function (kind 2 in declarations.lyr). An opaque
+// definition, a guarded clause or a different binding is no evidence.
+// A helper may forward its arguments to a single predicate, including a
+// permutation or a literal. Only follow a call that is the whole body,
+// never one under a connective. With more calls than declarations a
+// forwarder must repeat: reject the cycle before making any steps.
+let test_chain : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b e node count -> (
+    let head  := first_child b node;
+    let name  := unwrapped b head;
+    let index := marked_meaning e name - declared_meaning - 1;
+    match true with
+      | _ when slack () < reading_calls -> 0
+      | _ when stated_type b e node = 0 -> 0
+      | _ when opposite (type_kind e (stated_type b e node) = type_bool) -> 0
+      | _ when opposite (node_kind b name = tree_name) -> 0
+      | _ when opposite (index < declaration_count e)  -> 0
+      | _ when opposite (count < declaration_count e)  -> 0
+      | _ when 0 < note_of e head -> 0
+      | _ when 0 < note_of e name -> 0
+      | _ when 0 < note_of e node -> 0
+      | _ when opposite (declaration_state e index = 2) -> 0
+      | _ when opposite (declaration_kind e index = 2)  -> 0
+      | _ when stated_type b e head = 0                 -> 0
+      | _ -> match only_clause b (declaration_value e index) with
+        | 0 -> 0
+        | clause when 0 < clause_guard b clause -> 0
+        | clause -> (
+          let inputs := first_child b (first_child b clause);
+          let actual := next_sibling b head;
+          let arrow  := stated_type b e head;
+          let body   := test_body b e (unwrapped b (clause_body b clause));
+          match true with
+            | _ when body = 0 -> 0
+            | _ when opposite (test_inputs b e inputs actual arrow) -> 0
+            | _ when test_term b e inputs body                -> count + 1
+            | _ when opposite (node_kind b body = tree_apply) -> 0
+            | _ -> test_chain b e body (count + 1)
+        )
+  )
+
+// Naming the returned Boolean is transparent only for the same immutable
+// binder and no other statements, as in (let enough := n ≤ len xs; enough).
+let test_body : bytes -> bytes -> u32 -> u32 :=
+  | b e body -> match node_kind b body = tree_sequence with
+    | false -> body
+    | true  -> (
+      let item := first_child b body;
+      let last := next_sibling b item;
+      match true with
+        | _ when last = 0                -> 0
+        | _ when 0 < next_sibling b last -> 0
+        | _ when opposite (node_kind b item = tree_binding)            -> 0
+        | _ when opposite (node_kind b (unwrapped b last) = tree_name) -> 0
+        | _ -> (
+          let pattern := first_child b item;
+          let name    := bound_name b pattern;
+          let rhs     := last_sibling b pattern;
+          match true with
+            | _ when name = 0 -> 0
+            | _ when opposite (plain_binding b item rhs)      -> 0
+            | _ when opposite (steady b e name)               -> 0
+            | _ when local_binder e (unwrapped b last) = name -> unwrapped b rhs
+            | _                                               -> 0
+        )
+    )
+
+// Match every explicit argument with its own binder, in order, and
+// require every arrow to be pure. Read a stable place or a numeral.
+// A call that can change the length still takes the ordinary call path.
+let test_inputs : bytes -> bytes -> u32 -> u32 -> u32 -> bool :=
+  | b e input argument arrow -> match input with
+    | 0 when argument = 0 -> type_kind e arrow = type_bool
+    | 0 -> false
+    | _ when argument = 0 -> false
+    | _ when opposite (type_kind e arrow = type_arrow) -> false
+    | _ when 0 < type_effects e arrow -> false
+    | _ when opposite (elaborate_step e (node_start b input)) -> false
+    | _ -> (
+      let name   := bound_name b input;
+      let actual := unwrapped b argument;
+      match true with
+        | _ when name = 0 -> false
+        | _ when opposite (steady b e name)               -> false
+        | _ when opposite (test_argument b e name actual) -> false
+        | _ -> test_inputs b e (next_sibling b input) (next_sibling b argument)
+          (resolve e (type_second e arrow))
+    )
+
+let test_argument : bytes -> bytes -> u32 -> u32 -> bool :=
+  | b e name actual -> (
+    let ty    := stated_type b e name;
+    let given := stated_type b e actual;
+    let known := match node_kind b actual with
+      | 1 -> match local_binder e actual with
+        | 0      -> false
+        | binder -> steady b e binder
+      | 2 -> word_numeral b actual
+      | _ -> false;
+    match true with
+      | _ when opposite known -> false
+      | _ when ty = 0         -> false
+      | _ when given = 0      -> false
+      | _ when 0 < refined_row e actual   -> false
+      | _ when integer_type e ty          -> integer_form e ty = integer_form e given
+      | _ when type_kind e ty = type_bool -> type_kind e given = type_bool
+      | _ when is_measured e ty           -> is_measured e given
+      | _                                 -> false
+  )
+
+// Only the binders of this clause, numerals, primitive lengths and
+// total operations on them. In particular no unknown code or recursive
+// call is unfolded, and no question in a callee is answered at a call.
+let test_term : bytes -> bytes -> u32 -> u32 -> bool :=
+  | b e inputs written -> (
+    let node := unwrapped b written;
+    let head := first_child b node;
+    match node_kind b node with
+      | _ when slack () < reading_calls -> false
+      | _ when opposite (elaborate_step e (node_start b node)) -> false
+      | _ when 0 < note_of e node -> false
+      | 1 when marked_meaning e node = prelude_meaning -> match word_code b node with
+        | 3 -> true
+        | 4 -> true
+        | _ -> false
+      | 1 -> match local_binder e node with
+        | 0      -> false
+        | binder -> whole_input b binder inputs
+      | 2 -> word_numeral b node
+      | 6 -> match operation_of (node_detail b node) with
+        | foreign  -> false
+        | dividing -> false
+        | shifting -> false
+        | _ -> match test_term b e inputs head with
+          | false -> false
+          | true  -> test_term b e inputs (next_sibling b head)
+      | 7 -> match only_argument b node with
+        | 0 -> false
+        | input when measures_length b e head -> test_term b e inputs input
+        | input when decides b e head (next_sibling b head) ->
+          match word_code b head = word_decide_bool with
+            | true  -> test_term b e inputs input
+            | false -> false
+        | _                                                 -> false
+      | 27 when node_detail b node = 33 -> test_term b e inputs head
+      | _                               -> false
+  )
+
+// Make one pass over the verified path. Bind only the current helper's
+// inputs, read its result or the arguments to the next helper, then
+// restore its notes. No forwarding call rechecks the remaining path.
+let read_test : bytes -> bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b e p node given count -> (
+    let name   := unwrapped b (first_child b node);
+    let clause := only_clause b (declared_value e (marked_meaning e name));
+    let inputs := first_child b (first_child b clause);
+    let body   := test_body b e (unwrapped b (clause_body b clause));
+    let result := state_test b e p inputs (as_part given) body (count = 1);
+    match count with
+      | _ when result = 0 -> steps.add_unread p
+      | 1                 -> result
+      | _                 -> read_test b e p body result (count - 1)
+  )
+
+// Only taking the corresponding branch establishes the Boolean or its
+// negation. Even a cutoff must restore every input's original note.
+let state_test :
+  bytes -> bytes -> bytes -> u32 -> steps.part -> u32 -> bool -> u32 :=
+  | b e p pattern given body last -> match pattern with
+    | 0 when last -> read_value b e p body
+    | 0           -> read_arguments b e p (next_sibling b (first_child b body))
+    | _ when slack () < reading_calls -> 0
+    | _ -> (
+      let (value, others) := steps.components p given;
+      let name   := bound_name b pattern;
+      let before := swap_note e name (steps.step_of p value);
+      let result := state_test b e p (next_sibling b pattern) others body last;
+      let _      := swap_note e name before;
+      result
+    )

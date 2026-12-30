@@ -520,8 +520,8 @@ programs, int_option, int_hex and int_field, whose runs give the same values
 and logs, does not read the recursion of int_tail, and rejects int_wide,
 int_negative, int_mixed and int_arm at the generator's offsets, or at the
 parenthesis before one, and int_cover at its `match`.
-int_word and int_twice are unsupported there too, and so are int_outside, already at its
-`let`, int_below and int_count. It accepts int_bits, int_not and int_shift, whose runs
+int_word, int_twice, int_below and int_count are unsupported there too. It accepts
+int_outside, which runs to 2, and int_bits, int_not and int_shift, whose runs
 give the same values, and int_width, int_two, int_guessed, int_masked, int_parameter,
 int_beyond and int_unbounded, whose runs give 3, 3, 4, 1, `true`, 3 and 2. It accepts
 int_arms_open, int_subject_open and int_payload_open, whose runs give 1, `false` and 4,

@@ -8,7 +8,7 @@ let main :=
     println "${second packet[0..2]}, ${second packet[0..1]}, ${second packet[0..0]}"
 
 let has_header : ref (slice u8) -> bool :=
-  | xs -> 2 ≤ slice.len xs
+  | xs -> 1 ≤ slice.len xs
 
 let second : ref (slice u8) -> u8 :=
   | xs when has_header xs -> xs[1]

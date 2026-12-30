@@ -47,8 +47,11 @@ mask exists.
    ownership and drop obligations. The body may have effects.
 
 A positive decision carries checked evidence for that exact proposition.
-A Boolean alone does not. Evidence cannot outlive the branch or justify a
-later read after mutation. Do not infer a negative fact at a join that
+A Boolean alone does not. A resolved pure predicate can have
+[checked implications](54-refactoring.md#a-condition-across-a-call)
+for both outcomes, including when its answer has a local name.
+Use each implication on its own edge. The derived fact cannot outlive
+its evidence or justify a later read after mutation. Do not infer a negative fact at a join that
 also admits pattern mismatch. A guarded row leaves all its inputs for the
 [coverage check](53-coverage.md#two-questions-about-each-arm). A guard
 on a later row cannot rescue it from earlier unconditional patterns. Optimizations must preserve observable behavior and proof

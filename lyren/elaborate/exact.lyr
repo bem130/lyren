@@ -124,49 +124,20 @@ let whole_spelling : bytes -> u32 -> u32 -> u32 -> bool :=
 let default_exact : bytes -> u32 -> u32 -> bool :=
   | e open at -> unify e open (exact_int e at)
 
-// At the unit entry no caller supplies a width for the returned computation.
-let default_computation : bytes -> bytes -> u32 -> u32 -> bool :=
-  | b e result body -> match true with
-    | _ when node_kind b (unwrapped b body) = tree_match -> (
-      let open := resolve e result;
-      let rank := get (e, open + asks_width);
-      match true with
-        | _ when 0 < fraction_asked e open -> false
-        | _ when rank = 0 -> false
-        | _ when rank = width_rank fixed_width -> false
-        | _ -> default_exact e open (inner_start b body)
-    )
-    | _ -> (
-      let value := entry_value b e (unwrapped b body);
-      match true with
-        | _ when value = 0 -> false
-        | _ when opposite (arithmetic_node b value) -> false
-        | _ when numerals_alone b e value -> default_exact e result (node_start b value)
-        | _                               -> false
-    )
-
-// All uses have now had a chance to give the result a width. A block may
-// return the computation through several names, even across a shadowing let.
-let entry_value : bytes -> bytes -> u32 -> u32 :=
-  | b e body -> match true with
-    | _ when node_is_not b body tree_sequence -> body
-    | _ when elaborate_failed e               -> 0
-    | _ -> returned_value b e (unwrapped b (last_sibling b (first_child b body)))
-
-// Each mark points back to a binder. Walk forward only as far as its use.
-// The next search ends inside that initializer, so the walks do not overlap.
-let returned_value : bytes -> bytes -> u32 -> u32 :=
-  | b e value -> match true with
-    | _ when value = 0 -> 0
-    | _ when node_is_not b value tree_name -> value
-    | _ -> match meaning_mark e value with
-      | 0 -> 0
-      | mark when declared_mark - 1 < mark -> 0
-      | mark -> (
-        let name := syntax_node_base + (mark - 1) * 20;
-        let step := binding_from b e name (name + 20) value syntax_node_limit;
-        returned_value b e (bound_value b name step)
-      )
+// The entry has no later callers to give a width to a closed computation.
+// Default the shared type once, after all its uses have constrained it.
+// A name, a second use and a place inside a product keep the same type.
+// Leave a fraction for its own default, and never guess a machine width.
+let default_computation : bytes -> u32 -> u32 -> bool :=
+  | e open at -> (
+    let rank := get (e, open + asks_width);
+    match true with
+      | _ when rank = 0 -> false
+      | _ when rank = width_rank fixed_width -> false
+      | _ when 0 < fraction_asked e open     -> false
+      | _ when 0 < tie_of e open             -> false
+      | _                                    -> default_exact e open at
+  )
 
 // The word before .add, .sub or .mul in the head of a call, checked,
 // overflowing or saturating, or zero for any other head.

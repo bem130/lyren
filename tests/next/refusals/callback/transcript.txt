@@ -47,3 +47,8 @@ $ exec --native admitted.lyr
 saw 4
 value (8, 7)
 [0]
+$ check named_failure.lyr
+named_failure.lyr:14:11  error[N30] Calling read can raise u8. Handle it here or include fail u8 in the result row
+  | let reply : u32 -> u32 / store, diverge :=
+  |           ^
+[1]

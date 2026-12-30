@@ -312,21 +312,21 @@ let declared_digits : bytes -> bytes -> u32 -> u32 :=
 // Where a declaration ends, no use in it is left that could fix a type made from
 // the record t on. Each numeral has to fit its type. The uses of the declaration
 // share a type that is still open, as those of a local do.
-let close_numerals : bytes -> bytes -> u32 -> u32 :=
-  | b e t -> match none_open e t with
+let close_numerals : bytes -> bytes -> u32 -> bool -> u32 :=
+  | b e t entry -> match none_open e t with
     | true  -> 0
     | false -> (
-      let _ := each_numeral b e t check_values;
+      let _ := each_numeral b e t (check_values entry);
       each_numeral b e t take_default
     )
 
 // Where a declaration of type ty ends. A call may still tell the type of an input that
 // waits, and the uses of a declaration of numerals alone give it theirs.
-let close_declared : bytes -> bytes -> u32 -> u32 -> u32 :=
-  | b e ty made -> (
+let close_declared : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b e index ty made -> (
     let _ := keep_for_uses e ty;
     match load_word e untold_at with
-      | 0 -> close_numerals b e made
+      | 0 -> close_numerals b e made (unit_entry b e index ty)
       | _ -> 0
   )
 
@@ -334,7 +334,7 @@ let close_declared : bytes -> bytes -> u32 -> u32 -> u32 :=
 // left open are those of all its uses, so they are shared.
 let numeral_walk := (
   | share_types
-  | check_values
+  | check_values bool
   | take_default
 )
 
@@ -354,7 +354,7 @@ let each_numeral : bytes -> bytes -> u32 -> numeral_walk -> u32 :=
         let _ := match type_kind e next with
           | 18 -> match walk with
             // A name fixes the type of a text, and so does the end of a declaration.
-            | check_values -> 0
+            | check_values _ -> 0
             | _ -> (
               let _ := closed_text e next;
               place_verdict e (node_start b (type_second e next))
@@ -386,8 +386,14 @@ let close_numeral : bytes -> bytes -> u32 -> numeral_walk -> u32 :=
         | _ -> 0;
     let held := load_word e held_checks * (get (e, t + held_open) / by_declaration);
     match walk with
-      | share_types  -> ask_open e t in_local
-      | check_values -> check_closed b e t
+      | share_types -> ask_open e t in_local
+      | check_values entry -> (
+        let _ := match true with
+          | _ when opposite entry -> false
+          | _ when 0 < found      -> false
+          | _ -> default_computation e t (node_start b (type_effects e t));
+        check_closed b e t
+      )
       | take_default -> match found + held with
         | 0 -> stand_for e t (last_choice e t)
         | _ -> 0
@@ -500,7 +506,7 @@ let close_kept : bytes -> bytes -> u32 :=
   | b e -> match earliest_kept e 0 0 with
     | 0 -> 0
     | t -> (
-      let _ := each_kept b e t check_values;
+      let _ := each_kept b e t (check_values false);
       each_kept b e t take_default
     )
 
@@ -538,9 +544,9 @@ let each_kept : bytes -> bytes -> u32 -> numeral_walk -> u32 :=
 // agree on is a type error at the numeral.
 let kept_numeral : bytes -> bytes -> u32 -> numeral_walk -> u32 :=
   | b e t walk -> match walk with
-    | check_values -> fits_kept b e t
-    | share_types  -> 0
-    | take_default -> match type_first e t with
+    | check_values _ -> fits_kept b e t
+    | share_types    -> 0
+    | take_default   -> match type_first e t with
       | 0 -> store_word e (t + 4) (last_choice e t)
       | _ -> 0
 

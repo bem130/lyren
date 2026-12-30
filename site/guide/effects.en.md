@@ -101,6 +101,52 @@ The third line is `?`. The audit prints `attempted 3`, so we know which line to 
 
 Replace `?` with `3` and run again. Both reports now give 30 units for four rows. Try `4294967295` instead. That quantity fits in a `u32`, but adding it to 20 fails. Which report still tells you where to look?
 
+## Read a long effect row {#named-rows}
+
+The [HTTP server](https://github.com/ubugeeei-prod/lyren/blob/main/lyren/compiler/examples/http/app.lyr) can refuse a request or run out of memory. Only the first failure becomes an HTTP error reply. In this smaller example, input 0 reports a missing note with code 4. Input 1 deliberately raises a memory failure. Which failure leaves the handler in `respond`?
+
+```lyren
+let env.core.(
+  effect.(attempt, diverge, effect, fail, state),
+  failure.(oom),
+  mem.(alloc),
+  num.(u8, u32),
+  result.(err, ok),
+)
+
+let note_store : effect := (state, alloc, fail oom)
+
+let read : u32 -> u32 / note_store, fail u8, diverge :=
+  | 0 -> fail (u8 4)
+  | 1 -> fail (oom ())
+  | n -> n
+
+let respond :=
+  | (n : u32) : u32 -> match with (attempt u8) (read n) with
+    | ok value -> value
+    | err _    -> 404
+
+let {pub} reply : u32 -> u32 / state, alloc, fail oom, diverge :=
+  | n -> respond n
+
+let main :=
+  | () -> (reply 0, with (attempt oom) (reply 1), reply 7)
+```
+
+Start at `read`. Expand `note_store` to get `state, alloc, fail oom`. Two more entries follow in the signature, `fail u8` and `diverge`. Naming the shared work leaves the additions visible. These five entries say what a call may do. One call can use fewer.
+
+In `respond`, the clause gives the input and result types and leaves the effects to inference. The handler removes only `fail u8`, so the inferred row is `state, alloc, fail oom, diverge`. The public signature of `reply` states those four entries explicitly. If the shared row grows later, the checker can point out the change at this boundary.
+
+Save this program as `notes.lyr` and run `lyr run --dialect full notes.lyr`. The result is `(404, err oom, 7)`. The first failure reaches the handler in `respond`, the second reaches the handler in `main`, and the last call succeeds.
+
+Try two edits separately. Remove only `fail oom` from `reply`. The diagnostic names the call that still needs it.
+
+```text
+Calling respond can raise oom. Handle it here or include fail oom in the result row
+```
+
+Restore that entry. Now import `log` from `env.core.effect` and add it to `note_store`. Leave every function body alone. Why does the checker point at `reply` again? The signature of `read` now permits logging. The handler in `respond` still handles only `fail u8`, so the new effect reaches the public boundary. Compare [the four cases](https://github.com/ubugeeei-prod/lyren/blob/main/lyren/.x/tests/effects/rows/named.lyr) in EFF.ROW.832–835.
+
 ## Sources {#section-4}
 
 :::sources

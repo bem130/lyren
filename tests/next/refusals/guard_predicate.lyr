@@ -5,9 +5,6 @@ let env.core.(
   num.(u8),
 )
 
-let has_header : ref (slice u8) -> bool :=
-  | xs -> 2 ≤ slice.len xs
-
-let second : ref (slice u8) -> u8 :=
-  | xs when has_header xs -> xs[1]
-  | _                     -> 0
+let second : (ref (slice u8) -> bool) -> ref (slice u8) -> u8 :=
+  | accept xs when accept xs -> xs[1]
+  | _ _ -> 0

@@ -242,3 +242,154 @@ let still_needs_sync := (
     message := "The attempt handles the text failure. The call still requires sync.",
   ),
 )
+
+// R056. Start with the long signature. The clause of respond infers
+// what remains after it handles only the u8 failure.
+let expanded_store := (
+  id := "EFF.ROW.832",
+  law := "R056",
+  source := raw """
+    let env.core.(
+      effect.(attempt, diverge, fail, state),
+      failure.(oom),
+      mem.(alloc),
+      num.(u8, u32),
+      result.(err, ok),
+    )
+
+    let read : u32 -> u32 / state, alloc, fail oom, fail u8, diverge :=
+      | 0 -> fail (u8 4)
+      | 1 -> fail (oom ())
+      | n -> n
+
+    let respond :=
+      | (n : u32) : u32 -> match with (attempt u8) (read n) with
+        | ok value -> value
+        | err _    -> 404
+
+    let {pub} reply : u32 -> u32 / state, alloc, fail oom, diverge :=
+      | n -> respond n
+
+    let main :=
+      | () -> (reply 0, with (attempt oom) (reply 1), reply 7)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(404, err oom, 7)", native := pass),
+)
+
+// Name the storage effects. The same three inputs must still reach
+// the inner handler, the outer handler and the success arm respectively.
+let named_store := (
+  id := "EFF.ROW.833",
+  law := "R056",
+  source := raw """
+    let env.core.(
+      effect.(attempt, diverge, effect, fail, state),
+      failure.(oom),
+      mem.(alloc),
+      num.(u8, u32),
+      result.(err, ok),
+    )
+
+    let note_store : effect := (state, alloc, fail oom)
+
+    let read : u32 -> u32 / note_store, fail u8, diverge :=
+      | 0 -> fail (u8 4)
+      | 1 -> fail (oom ())
+      | n -> n
+
+    let respond :=
+      | (n : u32) : u32 -> match with (attempt u8) (read n) with
+        | ok value -> value
+        | err _    -> 404
+
+    let {pub} reply : u32 -> u32 / state, alloc, fail oom, diverge :=
+      | n -> respond n
+
+    let main :=
+      | () -> (reply 0, with (attempt oom) (reply 1), reply 7)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(404, err oom, 7)", native := pass),
+)
+
+// Dropping fail oom from the public row loses a real failure. The row
+// name and the inferred helper must both preserve it.
+let lost_failure := (
+  id := "EFF.ROW.834",
+  law := "R056",
+  source := raw """
+    let env.core.(
+      effect.(attempt, diverge, effect, fail, state),
+      failure.(oom),
+      mem.(alloc),
+      num.(u8, u32),
+      result.(err, ok),
+    )
+
+    let note_store : effect := (state, alloc, fail oom)
+
+    let read : u32 -> u32 / note_store, fail u8, diverge :=
+      | 0 -> fail (u8 4)
+      | 1 -> fail (oom ())
+      | n -> n
+
+    let respond :=
+      | (n : u32) : u32 -> match with (attempt u8) (read n) with
+        | ok value -> value
+        | err _    -> 404
+
+    let {pub} reply : u32 -> u32 / state, alloc, diverge :=
+      | n -> respond n
+
+    let main :=
+      | () -> (reply 0, with (attempt oom) (reply 1), reply 7)
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 21, text := ": u32 -> u32 / state, alloc, diverge"),
+    message := "respond handles fail u8 and still passes fail oom to reply.",
+  ),
+)
+
+// Widen only the private row. The allowance on read grows even though
+// the function body stays the same. Its caller must account for log.
+let wider_store := (
+  id := "EFF.ROW.835",
+  law := "R056",
+  source := raw """
+    let env.core.(
+      effect.(attempt, diverge, effect, fail, log, state),
+      failure.(oom),
+      mem.(alloc),
+      num.(u8, u32),
+      result.(err, ok),
+    )
+
+    let note_store : effect := (state, alloc, fail oom, log)
+
+    let read : u32 -> u32 / note_store, fail u8, diverge :=
+      | 0 -> fail (u8 4)
+      | 1 -> fail (oom ())
+      | n -> n
+
+    let respond :=
+      | (n : u32) : u32 -> match with (attempt u8) (read n) with
+        | ok value -> value
+        | err _    -> 404
+
+    let {pub} reply : u32 -> u32 / state, alloc, fail oom, diverge :=
+      | n -> respond n
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 21, text := ": u32 -> u32 / state, alloc, fail oom, diverge"),
+    message := "read now allows log. The handler in respond leaves it for reply.",
+  ),
+)

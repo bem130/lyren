@@ -64,10 +64,20 @@ let after : u8 -> bytes -> u32 -> bytes :=
   | _ text _ -> text
 ```
 
-A helper such as `has_header xs` returning `bool` gives the caller its answer.
-The caller cannot use a comparison inside the helper to prove that `xs[1]`
-exists. Keep `1 < slice.len xs` or `2 ≤ slice.len xs` in the guard at the read.
-To split the work, [pass the first two bytes](../../tests/next/slices/header.lyr)
+An [extracted test](../../tests/next/slices/extracted.lyr) can keep
+the same proof. Given `has_header : ref (slice u8) -> bool` with body
+`| packet -> 2 ≤ slice.len packet`, `when has_header xs` proves both
+`xs[0]` and `xs[1]`. Changing the threshold to one permits only `xs[0]`.
+The helper can come after the caller.
+
+[Chapter 54](../.x/spec/54-refactoring.md#a-condition-across-a-call)
+gives the rule. At this stage [predicates.lyr](predicates.lyr) recognizes
+a single pure clause with stable inputs and a condition built from
+those inputs, numerals, primitive length tests and supported operations.
+It uses the resolved definition and the steps for the arguments, without
+calling user code. A guard on another slice or an [unknown callback](../../tests/next/refusals/guard_predicate.lyr)
+cannot prove the access. To make the requirement explicit across an
+opaque boundary, [pass the first two bytes](../../tests/next/slices/header.lyr)
 to a reader whose input type records their count.
 
 ```lyren full

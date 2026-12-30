@@ -122,9 +122,11 @@ let print_unlisted : bytes -> bytes -> u32 -> u32 -> u32 :=
     let name := source % 1048576;
     let _    := print_asked b e name;
     let _    := print_call  b e 0;
-    let _    := match may_add b e name found with
-      | true  -> print_row b e found
-      | false -> print_mark 45;
+    // A missing failure can be added on its own. Keep a named row intact.
+    let _ := match true with
+      | _ when is_payload name        -> print_mark 45
+      | _ when may_add b e name found -> print_row b e found
+      | _                             -> print_mark 45;
     // Optional callback and row letter follow the usual fields.
     match source / 1048576 with
       | 0    -> 0

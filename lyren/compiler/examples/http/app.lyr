@@ -2,7 +2,7 @@
 // answer for each method. Nothing here waits, and nothing knows of a connection.
 let env.core.(
   bool.(false, true),
-  effect.(attempt, diverge, fail, state),
+  effect.(attempt, diverge, effect, fail, state),
   failure.(oom),
   mem.(alloc, cell, ref),
   num.(u32),
@@ -66,9 +66,12 @@ let route_of : str -> route / fail refusal :=
       | ok n when n ≤ 4294967295 -> one (u32 n)
       | _                        -> refuse 404 "a note has a number"
 
+// The shared row of notes.read, notes.add and notes.remove.
+let note_store : effect := (state, alloc, fail oom)
+
 let routed :
   ref (cell log_book) -> message.method -> route -> str ->
-    reply / state, alloc, fail oom, fail refusal, diverge :=
+    reply / note_store, fail refusal, diverge :=
   | book message.get shelf _     -> (
     let all := notes.read book listed;
     shown 200 (json.items all)
@@ -91,8 +94,7 @@ let only : string -> a / fail refusal :=
       refusal (status := 405, more := "Allow: ${methods}\r\n", why := "try ${methods}")
     )
 
-let added :
-  ref (cell log_book) -> str -> reply / state, alloc, fail oom, fail refusal, diverge :=
+let added : ref (cell log_book) -> str -> reply / note_store, fail refusal, diverge :=
   | _ "" -> refuse 400 "a note needs a text"
   | book text -> match notes.add book "${text}" with
     | none    -> refuse 507 "the shelf is full"
@@ -105,8 +107,7 @@ let added :
         body   := "${json.show (note_json id "${text}")}\n",
       )
 
-let kept :
-  ref (cell log_book) -> u32 -> string / state, alloc, fail oom, fail refusal :=
+let kept : ref (cell log_book) -> u32 -> string / note_store, fail refusal :=
   | book id -> match notes.read book (notes.find id) with
     | some text -> text
     | none      -> refuse 404 "no such note"

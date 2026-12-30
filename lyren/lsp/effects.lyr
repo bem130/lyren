@@ -9,6 +9,16 @@ let unlisted_text :
   | out text name head row end -> match true with
     | _ when opposite (has_part name) -> unnamed_effect out
     | _ when opposite (has_part head) -> unnamed_effect out
+    | _ when part_starts text name "fail " -> (
+      let _ := put_text out "Calling " 0;
+      let _ := put_part out text head;
+      let _ := put_text out " can raise " 0;
+      let (from, stop) := name;
+      let _ := put_range out text (from + 5) stop;
+      let _ := put_text out ". Handle it here or include " 0;
+      let _ := put_part out text name;
+      put_text out " in the result row" 0
+    )
     | _ -> (
       let _ := put_text out "Calling " 0;
       let _ := put_part out text head;

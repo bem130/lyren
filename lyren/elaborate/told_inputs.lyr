@@ -310,7 +310,7 @@ let close_held : bytes -> bytes -> u32 :=
       | _ -> (
         let _ := store_word e held_checks 0;
         let _ := fit_numbers b e elaborate_type_base;
-        close_numerals b e elaborate_type_base
+        close_numerals b e elaborate_type_base false
       )
   )
 

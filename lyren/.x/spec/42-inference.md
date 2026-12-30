@@ -41,6 +41,12 @@ implementation coverage. This chapter specifies separate compilation.
    Run proof search only for already determined goals. Recheck the final
    explicit term. An invalid proof cannot trigger a different choice.
 
+A local name alone does not close a constraint before its uses.
+[Chapter 54](54-refactoring.md#naming-a-calculation) specifies when
+a local shares one representation, when to generalize and when
+to default. A separately declared function still closes its own
+scheme before any client can supply constraints.
+
 ## Inference across an application
 
 [INF.APP cases](../tests/README.md#finding-work)

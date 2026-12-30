@@ -302,3 +302,352 @@ let frame_length := (
   ),
   execute := (status := pass, value := "(some 300, none)", native := pass),
 )
+
+// Extracting the comparison and then naming its answer each preserve the
+// evidence for both reads. The predicate is declared after both callers.
+let extracted_condition := (
+  id := "TYP.SLICE.142",
+  source := raw """
+    let direct : ref (slice u8) -> option u16 :=
+      | xs when 2 ≤ slice.len xs -> some ((u16 xs[0] << 8) | u16 xs[1])
+      | _                        -> none
+
+    let extracted : ref (slice u8) -> option u16 :=
+      | xs when has_header xs -> some ((u16 xs[0] << 8) | u16 xs[1])
+      | _                     -> none
+
+    let named : ref (slice u8) -> option u16 :=
+      | xs -> (
+        let ready := has_header xs;
+        match ready with
+          | true  -> some ((u16 xs[0] << 8) | u16 xs[1])
+          | false -> none
+      )
+
+    let has_header : ref (slice u8) -> bool :=
+      | packet -> 2 ≤ slice.len packet
+
+    let read : ref (slice u8) -> (option u16, option u16, option u16) :=
+      | xs -> (direct xs, extracted xs, named xs)
+
+    let main :=
+      | () -> (
+        let buf : array u8 4 := [1, 44, 7, 9];
+        (read buf[0..2], read buf[0..1], read buf[0..0])
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "((some 300, some 300, some 300), (none, none, none), (none, none, none))",
+    native := pass,
+  ),
+)
+
+// A weaker predicate proves only the first read.
+let short_header := (
+  id := "TYP.SLICE.143",
+  source := raw """
+    let has_header : ref (slice u8) -> bool :=
+      | packet -> 1 ≤ slice.len packet
+
+    let read : ref (slice u8) -> u8 :=
+      | xs when has_header xs -> xs[0] + xs[1]
+      | _                     -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 5, text := "1]"),
+    message := "A one-byte input passes the guard but has no second byte.",
+  ),
+)
+
+// Direct forwarders can reorder inputs. This one also supplies a literal.
+let forwarded_condition := (
+  id := "TYP.SLICE.144",
+  source := raw """
+    let at_least : u32 -> ref (slice u8) -> bool :=
+      | size xs -> size ≤ slice.len xs
+
+    let fits : ref (slice u8) -> u32 -> bool :=
+      | data count -> at_least count data
+
+    let ready : ref (slice u8) -> bool :=
+      | src -> fits src 2
+
+    let pick : ref (slice u8) -> u8 :=
+      | xs when ready xs -> xs[1]
+      | _                -> 0
+
+    let main :=
+      | () -> (
+        let data : array u8 2 := [7, 19];
+        (pick data[0..2], pick data[0..1], pick data[0..0])
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(19, 0, 0)", native := pass),
+)
+
+// A repeated call gets the actuals of this call alone. The right operand
+// can use what the left established. A failed guard excludes the short case.
+let separate_calls := (
+  id := "TYP.SLICE.145",
+  source := raw """
+    let inside : ref (slice u8) -> u32 -> bool :=
+      | xs i -> i < slice.len xs
+
+    let short : ref (slice u8) -> bool :=
+      | xs -> slice.len xs < 2
+
+    let second : ref (slice u8) -> u8 :=
+      | xs when short xs -> 0
+      | xs               -> xs[1]
+
+    let pick : ref (slice u8) -> ref (slice u8) -> u32 -> u8 :=
+      | xs ys i when inside xs i ∧ inside ys i ∧ (0 < xs[i]) -> ys[i]
+      | _ _ _ -> 0
+
+    let main :=
+      | () -> (
+        let a : array u8 2 := [3, 5];
+        let b : array u8 2 := [8, 9];
+        let x := a[0..2];
+        let y := b[0..1];
+        (second x, second y, pick x y 0, pick x y 1, pick y x 1)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(5, 0, 8, 0, 0)", native := pass),
+)
+
+// Swapping two arguments of the same type changes the subject.
+let swapped_inputs := (
+  id := "TYP.SLICE.146",
+  source := raw """
+    let right_ready : ref (slice u8) -> ref (slice u8) -> bool :=
+      | left right -> 2 ≤ slice.len right
+
+    let ready : ref (slice u8) -> ref (slice u8) -> bool :=
+      | first second -> right_ready second first
+
+    let pick : ref (slice u8) -> ref (slice u8) -> u8 :=
+      | x y when ready x y -> y[1]
+      | _ _                -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 8, text := "1]"),
+    message := "The forwarded guard only proves the length of x.",
+  ),
+)
+
+let other_index := (
+  id := "TYP.SLICE.147",
+  source := raw """
+    let inside : ref (slice u8) -> u32 -> bool :=
+      | xs i -> i < slice.len xs
+
+    let pick : ref (slice u8) -> u32 -> u32 -> u8 :=
+      | xs i j when inside xs i -> xs[j]
+      | _ _ _ -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 5, text := "j]"),
+    message := "The index proved is i, and j is independent.",
+  ),
+)
+
+let ignored_answer := (
+  id := "TYP.SLICE.148",
+  source := raw """
+    let ready : ref (slice u8) -> bool :=
+      | xs -> 2 ≤ slice.len xs
+
+    let read : ref (slice u8) -> u8 :=
+      | xs -> (
+        let _ := ready xs;
+        xs[1]
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 7, text := "1]"),
+    message := "Calling a predicate does not establish its truth.",
+  ),
+)
+
+let shadowed_condition := (
+  id := "TYP.SLICE.149",
+  source := raw """
+    let ready : ref (slice u8) -> bool :=
+      | xs -> 2 ≤ slice.len xs
+
+    let pick : (ref (slice u8) -> bool) -> ref (slice u8) -> u8 :=
+      | ready xs when ready xs -> xs[1]
+      | _ _ -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 5, text := "1]"),
+    message := "The input callback can return true on an empty slice.",
+  ),
+)
+
+let shadowed_length := (
+  id := "TYP.SLICE.150",
+  source := raw """
+    let len : ref (slice u8) -> u32 :=
+      | xs -> 8
+
+    let ready : ref (slice u8) -> bool :=
+      | data -> 2 ≤ len data
+
+    let pick : ref (slice u8) -> u8 :=
+      | xs when ready xs -> xs[1]
+      | _                -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 8, text := "1]"),
+    message := "The declared len says nothing about the size of the slice.",
+  ),
+)
+
+let wrapping_offset := (
+  id := "TYP.SLICE.151",
+  source := raw """
+    let fits : u32 -> ref (slice u8) -> bool :=
+      | n xs -> n + 1 ≤ slice.len xs
+
+    let read : u32 -> ref (slice u8) -> u8 :=
+      | n xs when fits n xs -> xs[n]
+      | _ _                 -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 5, text := "n]"),
+    message := "Adding one to the greatest u32 gives zero.",
+  ),
+)
+
+// True from the second clause conveys no length bound.
+let different_clause := (
+  id := "TYP.SLICE.152",
+  source := raw """
+    let ready : ref (slice u8) -> bool :=
+      | xs when 2 ≤ slice.len xs -> true
+      | _                        -> true
+
+    let read : ref (slice u8) -> u8 :=
+      | xs when ready xs -> xs[1]
+      | _                -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 6, text := "1]"),
+    message := "The second clause also accepts an empty slice.",
+  ),
+)
+
+// The right half of a disjunction can suffice on its own.
+let either_size := (
+  id := "TYP.SLICE.153",
+  source := raw """
+    let ready : ref (slice u8) -> bool :=
+      | xs -> (2 ≤ slice.len xs) ∨ (0 < slice.len xs)
+
+    let read : ref (slice u8) -> u8 :=
+      | xs when ready xs -> xs[1]
+      | _                -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 5, text := "1]"),
+    message := "One byte makes the second comparison true.",
+  ),
+)
+
+// An immutable name for the result inside either helper and a Boolean
+// literal in the test preserve the same pair of branches.
+let named_result := (
+  id := "TYP.SLICE.154",
+  source := raw """
+    let ready : ref (slice u8) -> bool :=
+      | ys -> (
+        let answer := fits ys;
+        answer
+      )
+
+    let fits : ref (slice u8) -> bool :=
+      | ys -> (
+        let enough := (2 ≤ slice.len ys) ∧ true;
+        enough
+      )
+
+    let pick : ref (slice u8) -> u8 :=
+      | xs when ready xs -> xs[1]
+      | _                -> 0
+
+    let main :=
+      | () -> (
+        let data : array u8 2 := [7, 19];
+        (pick data[0..2], pick data[0..1])
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(19, 0)", native := pass),
+)
+
+// The earlier binding of enough is not the answer the helper returns.
+let shadowed_result := (
+  id := "TYP.SLICE.155",
+  source := raw """
+    let ready : ref (slice u8) -> bool :=
+      | ys -> (
+        let enough := 2 ≤ slice.len ys;
+        let enough := true;
+        enough
+      )
+
+    let pick : ref (slice u8) -> u8 :=
+      | xs when ready xs -> xs[1]
+      | _                -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 9, text := "1]"),
+    message := "The returned binding is true for every slice.",
+  ),
+)

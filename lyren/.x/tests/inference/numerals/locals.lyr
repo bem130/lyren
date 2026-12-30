@@ -242,3 +242,122 @@ let alias_width := (
   ),
   execute := (status := pass, value := "0", native := pass),
 )
+
+// The same difference directly and with either operand named.
+let either_operand := (
+  id := "INF.NUM.056",
+  source := raw """
+    let main :=
+      | () -> (
+        let left  := 1;
+        let right := 2;
+        (1 - 2, left - 2, 1 - right, left - right)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(-1, -1, -1, -1)", native := pass),
+)
+
+// Moving a sum into a shared local leaves both products exact.
+let carried_sum := (
+  id := "INF.NUM.057",
+  law := "R100",
+  source := raw """
+    let main :=
+      | () -> (
+        let n := 4294967295 + 1;
+        ((4294967295 + 1) * 2, n * 2, 2 * n)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(8589934592, 8589934592, 8589934592)",
+    native := pass,
+  ),
+)
+
+// The answer is Boolean. A comparison still needs the full sum.
+let compared_local := (
+  id := "INF.NUM.058",
+  law := "R100",
+  source := raw """
+    let main :=
+      | () -> (
+        let n := 4294967295 + 1;
+        n < 2
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "false", native := pass),
+)
+
+// A later use can still fix a width after an earlier comparison.
+let compared_octet := (
+  id := "INF.NUM.059",
+  source := raw """
+    let main :=
+      | () -> (
+        let n     := 255 + 1;
+        let small := n < 1;
+        let byte : u8 := n;
+        (small, byte)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(true, 0)", native := pass),
+)
+
+// The same spelling can belong to two independent constraint sets.
+let independent_widths := (
+  id := "INF.NUM.060",
+  source := raw """
+    let main :=
+      | () -> (
+        let exact := 1 - 2;
+        let word  := 1 - 2;
+        let alias := word;
+        let w : u32 := alias;
+        (exact, w, some exact)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(-1, 4294967295, some -1)", native := pass),
+)
+
+// The name chosen for n at its use inside m survives a later shadow.
+let calculated_alias := (
+  id := "INF.NUM.061",
+  source := raw """
+    let main :=
+      | () -> (
+        let n := 1 - 2;
+        let m := n * 3;
+        let n := 10;
+        m + n
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "7", native := pass),
+)
+
+// Putting a sum in a local cannot let an invalid operand fit an octet.
+let stored_outside := (
+  id := "INF.NUM.062",
+  source := raw """
+    let main :=
+      | () -> (
+        let n := 256 + 1;
+        let byte : u8 := n;
+        byte
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 3, text := "256"),
+    message := "The use of n requires u8. Its first operand 256 is out of range.",
+  ),
+)

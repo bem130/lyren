@@ -498,3 +498,11 @@ One judge questioned whether adding `/ fail bounds` alone would make a short
 packet fail given the fallback clause. Five of six tune pairs agreed on *truth*.
 Scott's pi was 0.69, below 0.80. This small round measures the change to the OR
 hint and leaves the rubric unchanged.
+
+## After round 21
+
+The predicate in the original [guarded slice](cases/guarded_slice/) now
+[proves the bound](../../lyren/elaborate/slices.md#reading-a-slice-of-any-length).
+The new input tests for one byte before reading the second. Its repair
+changes the threshold inside the same helper. Keep the earlier scores with
+the original inputs. They cannot serve as a baseline for this new case.

@@ -96,7 +96,7 @@ Comparing two values at run time is a decision about that type. See
 | `∃ (x : a) -> p x` | Propositional truncation of the witness pair. Do not expose a general witness by projection. |
 | `p ∧ q`, `p ∨ q`, `¬p` in proposition context | Conjunction, propositional disjunction and implication to the empty type. Use a data sum if the branch must be recoverable. |
 
-A Boolean decision supplies proof evidence only through a checked reflection lemma. In particular, IEEE NaN is unequal to itself under numerical comparison while a term naming it admits `refl`. Accept an index after a successful checked bound guard. Do not assume arbitrary Boolean functions prove their claimed specification.
+A Boolean decision supplies proof evidence only through a checked reflection lemma. [Extracting a predicate](54-refactoring.md#deriving-and-using-the-implications) can derive this lemma without a new parameter. In particular, IEEE NaN is unequal to itself under numerical comparison while a term naming it admits `refl`. Accept an index after a successful checked bound guard. Do not assume arbitrary Boolean functions prove their claimed specification.
 
 A refinement combines a representation with a predicate. Require evidence at construction. Nominality alone does not exclude zero. Track pre-state and post-state separately for mutable contracts, e.g. a sort preserves length. A public precondition constrains callers. A postcondition constrains implementations. A theorem about a definition may also be proved separately without attaching additional obligations to every call.
 

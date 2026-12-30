@@ -116,6 +116,10 @@ Compare from the old client's viewpoint. A stack bound tightened from 128 to 64 
 
 ## Editing and conformance
 
+[Refactoring and explanations](54-refactoring.md#what-an-editor-must-explain)
+specifies how to trace a predicate, a type choice and a propagated
+effect across edits. A displayed abbreviation never closes an open row.
+
 Build, highlighting, completion, formatting, rename and `^?` share immutable revisions, lossless tokens and semantic queries. Keep bad bytes, comments and original spelling. Missing tokens have zero width. Convert byte and UTF-16 coordinates against the same revision. Check lexer and parser state on both sides of a reused region. Reject stale edits and compare incremental results against fresh parsing. Leave uncertain formatting regions intact. Require idempotence. Rename by resolved identity only. Show open goals and assumptions in partial answers. Recovery holes cannot justify proofs or published interfaces.
 
 A completion works within a budget of its own. When that runs out, the answer says that names may be missing. A diagnostic, the result of a build and the meaning of a program never depend on whether a completion was whole. [`lyr complete`](../../lsp/completion.md) takes the budget as an option.

@@ -56,10 +56,10 @@ have the rules for [guards and patterns](guards.md) and for
   on two open numerals leaves the type open, so in `let x : u8 := 255 + 1`
   the sum is an octet. An open numeral usually defaults to `u32`, a
   [fraction](fractions.md) to `rational`. Comparisons and holes keep exact integers
-  for whole numerals. The unit entry keeps exact sums, differences and products
-  of whole numerals returned directly or through local aliases.
-  Thus both `1 - 2` and `(let n := 1 - 2; n)` give −1. Match arms there also keep
-  exact arithmetic on whole numerals and their payloads. For `let f := | () ->
+  for whole numerals. In the unit entry, [arithmetic on whole numerals](../.x/tests/inference/numerals/locals.lyr)
+  stays exact after all uses, including aliases, comparisons, matches and products,
+  unless a use fixes the width or requires a machine integer. Thus `1 - 2` and
+  `(let n := 1; n - 2)` both give −1. For `let f := | () ->
   4294967295`, `f () + 1` stays unsupported, while `f () + u32 1` has the width of that
   operand. For a plain unannotated local bound to a numeral, the first width
   fixes the stored value. A later consuming use checked against another fixed

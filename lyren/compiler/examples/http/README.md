@@ -41,26 +41,47 @@ A note is so little work that the way to another worker and back costs about as 
 four workers answer hardly more of these than one, and need more than twice the time of the
 processors for it. An owner pays off where most requests do not need it, or where each worker has more to do.
 
-| File | What it holds | What it may do, by its types |
+| File | One entry point | Effects allowed by its signature |
 | --- | --- | --- |
-| [message.lyr](message.lyr) | Requests and replies as values | Nothing, or `fail refusal` |
-| [json.lyr](json.lyr) | JSON for the replies | Nothing |
-| [notes.lyr](notes.lyr) | The notes, as a log in an arena | `state` |
-| [app.lyr](app.lyr) | The routes | `state`, and no `net` or `async` |
-| [desk.lyr](desk.lyr) | The way from the seats to the owner of the notes | `net`, `async`, `state` |
-| [input.lyr](input.lyr) | The bytes that a client sent | `state` |
-| [connection.lyr](connection.lyr) | Connections and their time limits | `net`, `async`, `state` |
-| [server.lyr](server.lyr) | `main` | `io` as well |
+| [message.lyr](message.lyr) | `read_head` parses the request | `fail refusal` |
+| [json.lyr](json.lyr) | `show` prints JSON | `diverge` |
+| [notes.lyr](notes.lyr) | `add` records a note | `state, alloc, fail oom` |
+| [app.lyr](app.lyr) | `answer` builds a reply | `state, alloc, fail oom, diverge` |
+| [desk.lyr](desk.lyr) | `decided` contacts the owner of the notes | `net, async, state, alloc, diverge` |
+| [input.lyr](input.lyr) | `answered` discards a consumed request | `state, diverge` |
+| [connection.lyr](connection.lyr) | `seat` serves a connection | `net, async, state, alloc, fail oom, diverge` |
+| [server.lyr](server.lyr) | `main` starts the workers | `io, net, async, state, alloc, fail oom, diverge` |
 
 [spec.lyr](spec.lyr) tests the answers without a connection, with `lyr test`.
 [visit.lyr](visit.lyr) is a seat of the server and a client in one program. The
 [transcript](transcript.txt) has both runs.
 
+## Read the effects of a route
+
+Start with a missing note. Which failures can reach the caller of `answer`?
+
+1. In [app.lyr](app.lyr), `kept` calls `notes.read`. A [named row](../../../.x/spec/28-computation.md#rows)
+   groups the effects shared by reading, adding and removing notes.
+   `let note_store : effect := (state, alloc, fail oom)` lets `kept` write
+   `/ note_store, fail refusal`. The extra entry comes from `refuse 404`.
+2. `routed` can also render JSON via `shown` and `json.show`, so it adds
+   `diverge`. That entry stays outside `note_store`. Adding it to the
+   shared row would also widen the contract of `kept`.
+3. `answer` handles `fail refusal` with `attempt refusal` and turns it into
+   an HTTP reply. A full heap can still raise `fail oom`. The public
+   signature spells out `/ state, alloc, fail oom, diverge` so a change to
+   the private row cannot silently expand the public contract.
+
+For a short internal helper, a clause with typed inputs and result can
+leave its effects to inference. Compare [EFF.ROW.832–835](../../../.x/tests/effects/rows/named.lyr).
+The expanded and named rows give the same results. In both, the helper
+`respond` handles only `fail u8`. Removing `fail oom` from the public
+signature of `reply` makes the checker reject it. So does adding `log`
+to the private row even if the body of `read` stays the same. Callers
+rely on the declared allowance.
+
 ## What the language does here
 
-- A failure of any function below `answer` is a reply. `refuse 404 "no such note"` stands
-  where the note is missing, the row `fail refusal` carries it, and one `attempt refusal`
-  takes it. A full heap goes past that `attempt`.
 - A route is a sum, and one match takes route and method together. Without the arm for
   `nap` the checker names the missing case, `(post, nap, _)`.
 - `u32 n` for a parsed number needs the guard before it. The slices of a body need theirs.

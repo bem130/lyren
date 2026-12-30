@@ -1,0 +1,18 @@
+let env.core.(
+  effect.(diverge, effect, fail, state),
+  failure.(oom),
+  mem.(alloc),
+  num.(u8, u32),
+)
+
+let store : effect := (state, alloc, fail oom)
+
+let read : u32 -> u32 / store, fail u8, diverge :=
+  | 0 -> fail (u8 4)
+  | n -> n
+
+let reply : u32 -> u32 / store, diverge :=
+  | n -> read n
+
+let main :=
+  | () -> ()
