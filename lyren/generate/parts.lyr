@@ -218,7 +218,7 @@ let lower_part : bytes -> bytes -> u32 -> u32 -> part_exit -> bool -> (u32, u32)
     let _      := set_given g 24 0;
     let (ty, operand) := match exit with
       | arithmetic_input -> read_value g b element
-      | _                -> lower_steps g b element 1 first 0 trailing;
+      | _                -> lower_steps g b 0 element 1 first 0 trailing;
     let past    := left_since g first before;
     let _       := drop_down g (unwind_count g) first at;
     let _       := finish_group g b ty operand 0;

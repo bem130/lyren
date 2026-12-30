@@ -24,8 +24,9 @@ that their result can have, from
 
 - the decoded magnitude of a numeral, including one matched under `some`,
 - a [top-level value](../.x/tests/inference/numerals/top_level.lyr) initialized
-  by a numeral, including a signed or parenthesized one, unless a local binds
-  the name at this use,
+  by a numeral (including a signed or parenthesized one), an exact sum,
+  difference or product, or a [block with a known result](../.x/tests/inference/numerals/locals.lyr),
+  unless a local binds the name at this use,
 - the width of `x` under `nat x` or `int x`,
 - a direct call to a single clause with one named input and a body of
   `nat e` or `int e`, if the checker supplied the fixed type of `e`,
@@ -35,9 +36,11 @@ that their result can have, from
 A short spelling such as `1e19` needs 64 bits. Its square fits, but its cube needs
 190 bits. The generator reads the magnitude before applying a sign. It saves a
 bound with the local after reading the initializer in the outer scope, so a new
-binding of the same name cannot use the old bound by mistake. A name in
-a more complex top-level initializer belongs to the declaration's scope,
-so this pass never follows it using the caller's bindings. See the
+binding of the same name cannot use the old bound by mistake. The generator saves the
+bound on the final expression of a block before leaving its scope. It clears
+the scratch word on each lowering of a block or operator. A later use of a
+constant reads only that bound, so a name in the caller cannot change the
+meaning of an initializer. An unknown bound still costs the full width. See the
 [placement examples](../../tests/compiler/placement/lists/exact.txt) and
 [grid capacity](../../tests/programs/grid_capacity.lyr).
 

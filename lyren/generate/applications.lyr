@@ -165,6 +165,8 @@ let apply_declared : bytes -> bytes -> u32 -> (u32, u32) :=
 // and not read here.
 let lower_infix : bytes -> bytes -> u32 -> (u32, u32) :=
   | g b node -> (
+    // A new instance can have a different width.
+    let _        := store_word g (known_place node + 16) 0;
     let left     := first_child b node;
     let right    := sibling_of b left;
     let at       := node_start  b node;

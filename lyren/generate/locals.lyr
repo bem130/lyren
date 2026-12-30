@@ -9,14 +9,19 @@ let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
 
-let lower_sequence : bytes -> bytes -> u32 -> bool -> (u32, u32) :=
-  | g b first trailing -> (
+// A tail inside a handler or split function has no block of its own.
+// Each complete block starts with no bound, even on a second lowering.
+let lower_sequence : bytes -> bytes -> u32 -> u32 -> bool -> (u32, u32) :=
+  | g b block first trailing -> (
+    let _ := match block with
+      | 0 -> 0
+      | _ -> store_word g (known_place block + 16) 0;
     let place := take_tail g first;
     let mark  := local_count g;
     let entry := unwind_count g;
     let start := levels_taken g;
     let (ty, operand) := match register_release g b first with
-      | 0    -> lower_steps g b first place entry start trailing
+      | 0    -> lower_steps g b block first place entry start trailing
       | body -> lower g b body;
     let _ := drop_down g (unwind_count g) entry (node_start b first);
     let _ := store_word g 20 mark;
@@ -94,8 +99,9 @@ let drop_each : bytes -> u32 -> u32 -> u32 -> u32 :=
 // levels of its function. A binding or trailing semicolon at the end leaves unit.
 // Even after a discarded failure the last expression gives the sequence its
 // type. Only a missing binding prevents lowering the rest.
-let lower_steps : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> bool -> (u32, u32) :=
-  | g b element place entry start trailing -> (
+let lower_steps :
+  bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> bool -> (u32, u32) :=
+  | g b block element place entry start trailing -> (
     let rest := next_sibling b element;
     let last := match true with
       | _ when trailing -> false
@@ -108,7 +114,7 @@ let lower_steps : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> bool -> (u32, u3
         | 1 when leave_drops g -> lower_apart g b element 0 entry trailing
         | 1 -> (
           let taken := turn_page g b element 0;
-          lower_steps g b element 1 entry taken trailing
+          lower_steps g b block element 1 entry taken trailing
         )
         | _ -> lower_apart g b element place entry trailing
       | _ when nests_rest g b element -> nested_binding g b element rest trailing
@@ -116,7 +122,15 @@ let lower_steps : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> bool -> (u32, u3
         let _ := match place with
           | 1 when node_with b element tree_match 0 -> mark_tail g b element 1
           | _                                       -> 0;
-        lower g b element
+        let (ty, value) := lower g b element;
+        // Only this point knows the bindings of the final expression.
+        let _ := match true with
+          | _ when block = 0           -> 0
+          | _ when generation_failed g -> 0
+          | _ when is_exact ty ->
+            store_word g (known_place block + 16) (magnitude_bits g b element)
+          | _                  -> 0;
+        (ty, value)
       )
       | _ -> (
         let past    := pause_register g 8;
@@ -136,7 +150,7 @@ let lower_steps : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> bool -> (u32, u3
             let next := match protected_rest b element with
               | 0 -> rest
               | _ -> unwind_after g b rest past mark limit at;
-            lower_steps g b next place entry start trailing
+            lower_steps g b block next place entry start trailing
           )
       )
   )

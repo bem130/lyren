@@ -15,9 +15,13 @@ let exact_operation :
     let room := match signed_integer ty with
       | true  -> exact_bits - 1
       | false -> exact_bits;
-    match room < magnitude_bits g b node with
+    let bits := magnitude_bits g b node;
+    match room < bits with
       | true  -> not_lowered g at
-      | false -> wide_operation g b ty (node_detail b node) first second at
+      | false -> (
+        let _ := store_word g (known_place node + 16) bits;
+        wide_operation g b ty (node_detail b node) first second at
+      )
   )
 
 // A literal in an option, result or sum bounds only the local its pattern
@@ -64,7 +68,11 @@ let magnitude_within : bytes -> bytes -> u32 -> u32 :=
     let named := explicit_number g b node;
     match true with
       | _ when numeral_node b node -> spelled_bits g b (unsigned_number b node)
-      | _ when node_kind b node = tree_infix -> (
+      | _ when node_kind b node = tree_sequence ->
+        match load_word g (known_place node + 16) with
+          | 0    -> exact_bits
+          | bits -> bits
+      | _ when node_kind b node = tree_infix    -> (
         let first  := magnitude_bits g b left;
         let second := magnitude_bits g b (sibling_of b left);
         match node_detail b node with
@@ -73,18 +81,24 @@ let magnitude_within : bytes -> bytes -> u32 -> u32 :=
           | 45 -> larger first second + 1
           | _  -> exact_bits
       )
-      | _ when node_kind b node = tree_name  -> match find_local g b node with
-        // No local binds this use. Only a direct numeral has its literal
-        // bound here. An initializer's names belong to the outer scope.
+      | _ when node_kind b node = tree_name     -> match find_local g b node with
+        // No local binds this use. Read the bound recorded while lowering
+        // the initializer. Its names belong to a different scope.
         | 0 -> (
           let value := match find_declared g b node with
             | 0 -> 0
             | n when unit_constant g (n - 1) -> unwrapped b (declared_value g (n - 1))
             | _                              -> 0;
-          match value with
-            | 0 -> exact_bits
+          let stored := match value with
+            | 0 -> 0
             | _ when numeral_node b value -> spelled_bits g b (unsigned_number b value)
-            | _                           -> exact_bits
+            | _ when is_kind b value tree_sequence ->
+              load_word g (known_place value + 16)
+            | _ when is_kind b value tree_infix -> load_word g (known_place value + 16)
+            | _                                 -> 0;
+          match stored with
+            | 0    -> exact_bits
+            | bits -> bits
         )
         | i when local_name g (i - 1) = load_word g matched_name ->
           load_word g matched_bits

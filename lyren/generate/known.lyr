@@ -11,7 +11,8 @@
 //   4    the sum of its spelling, see name_sum
 //   8    what generic_part gives, plus one, and 12 what first_written gives, plus one
 //   16   the last ranking walk to visit a clause, the walk count at the root,
-//        or the current record declaration plus one on a tuple literal
+//        the current record declaration plus one on a tuple literal,
+//        or the magnitude bound on an exact sequence result or arithmetic node
 //
 // Zero says that nothing asked yet, as new memory does.
 let env.core.bool.(bool, false, true)

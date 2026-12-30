@@ -474,22 +474,27 @@ let octet_constant := (
   execute := (status := pass, value := "0", native := pass),
 )
 
-// The same names retain the range needed for exact arithmetic. The
-// generator still needs a magnitude for a computed constant.
+// Giving the calculation local names preserves its bound. The caller's
+// own n cannot change the magnitude saved in the initializer.
 let known_constant := (
   id := "INF.NUM.069",
   source := raw """
     let main :=
-      | () -> z * 2
+      | () -> (
+        let n := 1;
+        (plain * 2, z * 2, n)
+      )
 
-    let z := (
+    let plain := 255 + 1
+
+    let z     := (
       let n := 255 + 1;
       let m := n;
       m
     )
     """,
   check := (status := pass, checker := next, verdict := accept),
-  execute := (status := pass, value := "512", native := pending),
+  execute := (status := pass, value := "(512, 512, 1)", native := pass),
 )
 
 // A closed rational is a type mismatch here, even after a local alias.

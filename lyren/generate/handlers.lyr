@@ -248,7 +248,7 @@ let handled_rest :
   | g b binding pattern value rest trailing at -> match true with
     | _ when opposite (wildcard_name b pattern) ->
       failed_pair (lacking g lacking_handler at)
-    | _ when stands_for g b value word_unsafe   -> lower_sequence g b rest trailing
+    | _ when stands_for g b value word_unsafe   -> lower_sequence g b 0 rest trailing
     | _ -> (
       let (ty, handler) := lower_handler g b value;
       let last := last_sibling b rest;
@@ -263,7 +263,7 @@ let handled_rest :
 // a sequence.
 let lower_protected : bytes -> bytes -> u32 -> bool -> bool -> (u32, u32) :=
   | g b protected rest trailing -> match rest with
-      | true  -> lower_sequence g b protected trailing
+      | true  -> lower_sequence g b 0 protected trailing
       | false -> lower g b protected
 
 let protect :
