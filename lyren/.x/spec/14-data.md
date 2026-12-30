@@ -204,7 +204,8 @@ the holes. For example, `show : u32 -> str / alloc, fail oom` can return
 `"${n}"`. A bare `u32 -> str` cannot. As in [storage contracts](25-placement.md#storage-in-contracts),
 `attempt` can handle the failure and choosing an arena still uses `alloc`.
 Check the row before folding, destination passing or inlining. A later loan, comparison
-or log call does not change the row of an owned argument.
+or log call does not change the row of an owned argument. See
+[borrowing a rendered text](#rendering-a-value).
 
 Evaluate holes once in source order. Retain what each rendering needs
 before evaluating the next hole. Once all holes succeed, use the same
@@ -226,6 +227,45 @@ logger must consume the bytes or secure its own storage before returning.
 An explicit consuming call inside a hole still consumes. Returning,
 passing by value, capturing by move and extracting a field follow
 [copying](21-resources.md#copying) after generic instantiation.
+
+### Reusing a text prefix
+
+In `"${out}!"` the first hole reads `out`. Even at the last use of `out`,
+the [request](25-placement.md#what-the-provider-observes) is for
+the entire result. Start with a borrowed empty text. Appending
+`"a"`, `"é"` and `"!"` by three interpolations requests 1, 3 and 4
+bytes, in order. An arena that refuses the third request must still
+see it. Deliver `fail oom` to the enclosing handler on every target,
+including [Wasm](https://github.com/ubugeeei-prod/lyren/issues/7542).
+Spare physical space cannot turn refusal into success or a trap.
+
+A backend may keep the prefix in place when it proves all of the following.
+
+- The old owner has no further use on success. Finish every dependent
+  read before overwriting its source, including later holes borrowing the same text.
+  No live view, pin, address observation or cleanup can distinguish
+  the change. Recheck or transport any range evidence for the new view.
+- Preserve the chosen provider, request order, refusals, releases and
+  [budget charges](31-cost.md#composition). Only private storage can
+  grow ahead of the requested length. Never write beyond a grant.
+  A failed construction leaves any prefix live on that path intact.
+
+For k successful appends to an initially empty text, let B be the final
+byte length. When the above conditions permit geometric growth in
+private storage, require O(k + B) byte work across the chain, apart from
+computing the new parts and provider work. Count every move and scan
+of the prefix, including any search for the end. Its length is known.
+Writing each result from scratch for k one-byte appends would cost
+k(k + 1)/2 byte writes
+([#7507](https://github.com/ubugeeei-prod/lyren/issues/7507)).
+
+For the same bound on successful appends with an observable provider use a
+[builder](46-library-laws.md#texts-in-place). Each `add` reserves the
+whole incoming part under the [vec rule](43-operations.md#reserve-and-relocation)
+before writing. With the default vec the example requests 1, 3 and 6 bytes. On refusal
+the previous bytes and length survive. A live `view` precludes an
+overlapping write. Read the result once at the end. See the
+[provider trace](../tests/ownership/text/prefix.lyr).
 
 ### Operations of the prelude
 
@@ -483,7 +523,42 @@ let price := "x=${1.5 |> fixed 2}"
 let query := sql "select ${id}"
 ```
 
-In a value, parse holes as expressions with ordinary inference, including nested strings. Preserve fragment order and separators. Combine static fragments at compile time. A writer may render into bounded storage without creating an intermediate owned string. SQL interpolation carries values as parameters separate from syntax, by the rule for [templates](#templates). See [lexical profiles and expansion contracts][lex].
+In a value, parse holes as expressions with ordinary inference, including nested strings. [Render each value](#rendering-a-value) at its resolved type. Preserve fragment order and separators. Combine static fragments at compile time. A writer may render into bounded storage without creating an intermediate owned string. SQL interpolation carries values as parameters separate from syntax, by the rule for [templates](#templates). See [lexical profiles and expansion contracts][lex].
+
+### Rendering a value
+
+Resolve a [template](#templates) or a [pattern](#text-patterns) first.
+For an ordinary text, infer each expression by the
+[usual rules](42-inference.md#decision-procedure). A hole demands a
+concrete rendering when the text is built. It gives no preference to
+one overloaded input, integer width or floating format. Use the resolved
+type, including through a transparent alias or a shared read.
+
+| Value | Contribution to the result |
+| --- | --- |
+| Text | Exactly the bytes of the view, including NUL and line endings |
+| `char` | UTF-8 of that scalar, with no quotes or escapes |
+| `bool` | `true` or `false` |
+| Number | The [digits of its type](15-numeric.md#numbers-in-text) |
+
+Concatenate once in source order. In `"か${'\u{3099}'}"` the
+two scalars remain distinct. The result has six bytes and one
+[grapheme](49-unicode.md). Never interpret a dollar, brace or
+backslash in a contribution as source. Never inspect a hidden
+representation. Even valid `bytes` need an explicit decoding.
+Reject a type outside the table at its hole. For a new type write
+`"${shown x}"` with an ordinary function in scope or supply a template.
+Importing a function called `shown` cannot change `"${x}"`.
+Calling it explicitly retains its effects, including any allocation.
+
+A call expecting `ref str` can read `"n=${n}"` directly. The anonymous
+owner lives by the [ordinary rule](26-destruction.md#loans-of-results-callbacks-and-failures).
+It cannot lend its bytes past the enclosing expression. Naming the
+owner can keep it live longer. The [stage](../../elaborate/rules.md)
+still distinguishes `string` from its `str` view, where a direct call
+and a named argument both need `string.view`. See the
+[hole cases](../tests/types/text/rendering.lyr) and
+[storage cases](../tests/ownership/text/prefix.lyr).
 
 ### Templates
 

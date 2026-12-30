@@ -2,9 +2,10 @@
 
 [Library modules of the next dialect](README.md)
 
-`env.std.text.builder` makes a text of many parts. A hole as in `"${text} more"` copies all
-that is there for each new part, so a text of n parts copies about n / 2 times as much as
-it has in the end. A builder keeps free room behind its bytes and copies only the new part.
+`env.std.text.builder` makes a text of many parts. Repeated `"${text} more"`
+can copy the entire prefix each time unless the backend can
+[reuse it](../../.x/spec/14-data.md#reusing-a-text-prefix). A builder keeps
+room for more bytes and only moves the prefix when it needs a larger block.
 
 ```text
 $ cat halves.lyr

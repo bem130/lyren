@@ -125,8 +125,101 @@ integer types and f64, unless the table says less:
 
 `u32.leading_zeros 40` is 26 and `u64.leading_zeros 40` is 58. `f64.parse` gives the
 nearest number, and the even one of two. `f64.bytes_le 1.5` is
-`[0, 0, 0, 0, 0, 0, 248, 63]`. The hole of `"${n}"` writes the digits of a number, so no
-function is needed for that.
+`[0, 0, 0, 0, 0, 0, 248, 63]`. For the digits in `"${n}"` see [numbers in text](#numbers-in-text).
+
+## Numbers in text
+
+An ordinary [hole](14-data.md#rendering-a-value) renders the resolved
+value. Source spelling has no effect on the digits. Use ASCII digits,
+`-` for negatives and `.` for a decimal point. Do not group digits,
+consult a locale or round to a display precision.
+This is the same byte sequence at compile time, in an owned text and
+when a writer uses the default rendering. Each operation retains its
+own storage and failure contract.
+
+| Value | Text |
+| --- | --- |
+| Fixed integer, `int` or `nat` | Decimal magnitude without leading zeros. Zero is `0`. Take the magnitude of a signed minimum without negating it in the signed type. |
+| `decimal p s` | The exact coefficient at scale s, with exactly s digits after the point. Omit the point when s is zero. Include at least one digit before it. |
+| `rational` | Reduce to a numerator and positive denominator. Write an integer for denominator one. For a terminating fraction write its exact decimal without trailing fractional zeros. Otherwise write `numerator/denominator`. |
+| Binary float | The [shortest significand](#shortest-significand) in the value's own format. |
+
+A reduced rational terminates exactly when its denominator has no
+prime factors other than 2 and 5. For denominator 2^a · 5^b the scale is
+max(a, b). Hence `"${1.50}"`, `"${3 / 2}"` and `"${f64 1.5}"` all
+write `1.5`. The first two use [exact defaults](14-data.md#literal-elaboration).
+The same value at scale two writes `1.50`. A third writes `1/3`.
+For `"${0.1 + 0.2}"` the exact result gives `0.3`. When the inputs
+and the addition are `f64` the result gives `0.30000000000000004`.
+An evaluator's [display of a rational](../../elaborate/fractions.md)
+and the [stage ratio record](../../std/next/exact.md#ratios) have their
+own conventions. No conversion to floating point is implied.
+
+### Shortest significand
+
+Render either zero as `0` or `-0` according to its sign bit. Use `inf`
+and `-inf` for infinities. Every NaN writes `nan`. To preserve NaN bits
+use [bit conversion](#floating-semantics). For any other value x apply
+these steps to its magnitude, then restore its sign.
+
+1. Consider positive decimals c × 10^q with c an integer not divisible by
+   ten and q an integer. Keep exactly those that round directly to |x|
+   in its own format, nearest with ties to even. This includes subnormals
+   and the finite end points. Keep the original rounding interval even
+   when calculating in a wider format.
+2. Minimize the number d of digits in c. Among those choices minimize
+   the exact distance to |x|. At a tie choose even c.
+3. Let e = q + d − 1. For −6 ≤ e < 21 use fixed notation, inserting the
+   point and required zeros. Otherwise write one digit, the point and
+   remaining digits if any, then `e`, a mandatory `+` or `-` and the
+   exponent magnitude without padding. Omit an empty fractional part.
+
+Minimize the significant digits before laying out the text. For
+instance, as an `f64`, `1e20` writes
+a one and twenty zeros. `1e21` writes `1e+21`. At the other end `1e-6`
+writes `0.000001` and `1e-7` writes `1e-7`. The `f64` words
+`0x4300000000000002` and `0x4300000000000006` give `562949953421312.2`
+and `562949953421312.8`. The last digit settles a tie in each direction.
+The `f32` nearest one tenth gives `0.1` even though the same value
+widened exactly to `f64` gives `0.10000000149011612`.
+
+Binary16 gives a small exhaustive check. Its largest finite value,
+65504, writes `65500`. The shorter significand 655 with exponent 2
+still rounds to the same word. For 1/128 both `0.007812` and
+`0.007813` are equally near. Choose `0.007812`. See the
+[interval check](../tests/operations/README.md#checking-binary16).
+
+For finite nonzero `f64` values compare the base-ten algorithm and the
+closest-candidate rule in [ECMA-262, Number::toString](https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-numeric-types-number-tostring).
+Lyren preserves the sign of zero and chooses its own nonfinite words.
+
+### Reading the digits
+
+For each finite binary float, reading its text in the same format must recover
+its bits, including the sign of zero. Parse an optional ASCII sign,
+one or more digits, an optional point followed by one or more digits,
+and an optional `e` or `E` followed by an optional sign and one or more
+digits. Use only ASCII digits `0` through `9`. Require the whole view.
+Round the exact signed decimal once, including at overflow and
+underflow. A finite spelling can round to
+infinity. The words `nan`, `inf` and `-inf` are display forms outside
+that grammar. The [parser](../../std/next/parse.md#the-numbers-of-a-type)
+reports the first stray byte relative to the view or `unfinished` if
+an obligatory digit is missing at its end. Neither normalization nor
+trimming precedes this test. For example `"1２"` fails at byte 1.
+
+For a fixed numeric format, measure and write directly into the
+destination with scratch bounded by the format. An
+implementation may measure and then emit, but cannot evaluate a hole
+twice. Borrow [dynamic digits](#ownership-of-digits) and account for
+any necessary scratch by the [storage rules](#decimal-and-storage).
+Separate any scratch request during hole evaluation from the single
+result request. A refusal at a hole stops evaluation there. Never
+truncate or change notation in response to storage pressure.
+
+See [library laws](46-library-laws.md#numbers-as-short-texts),
+[executable controls](../tests/operations/unicode/rendering.lyr)
+and [direct interpolation](../tests/types/text/rendering.lyr).
 
 ## Shifts and numeric conversions
 

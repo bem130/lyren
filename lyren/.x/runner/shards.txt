@@ -418,5 +418,6 @@ operations/unicode/joining.lyr
 operations/unicode/matching.lyr
 operations/unicode/proofs.lyr
 operations/unicode/ranges.lyr
+operations/unicode/rendering.lyr
 operations/unicode/units.lyr
 operations/unicode/views.lyr

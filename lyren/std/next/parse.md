@@ -71,8 +71,8 @@ sides of each bound.
 `u8.parse` to `u64.parse`, `i8.parse` to `i64.parse` and `f64.parse` read any number of
 their type, as [chapter 15](../../.x/spec/15-numeric.md#one-module-for-each-type) lists
 them. The problems are the same type, `problem` of `env.std.num`, which `env.std.parse`
-gives on. The chapter names neither the problems nor the spellings, so these are choices
-of the library.
+gives on. The floating grammar and its [round-trip law](../../.x/spec/15-numeric.md#reading-the-digits)
+apply to finite values, including signed zero.
 
 ```text
 $ cat scale.lyr
@@ -97,9 +97,9 @@ value ok 0x1.47ae147ae147bp-9
   hexadecimal numbers are refused.
 - `f64.parse` (and `f64.parse_bytes` for an ASCII byte slice without a UTF-8 check) gives
   the nearest number, and the even one of two that are as near. It reads as many digits as
-  the text has and rounds once. A number past the greatest one is infinite, and one too
-  close to zero is a zero, both with their sign, as the literal `1e999` is. So `f64.parse`
-  never says `outside`.
+  the text has and rounds once. Overflow gives a signed infinity, as in `1e999`.
+  Values just beyond the greatest finite number can still round to it.
+  A value that rounds to zero keeps its sign. So `f64.parse` never says `outside`.
 - For up to 19 digits without a point or exponent, `f64.parse` can take a magnitude
   below 2^52 straight to an `f64`. It puts the value in the low 52 bits of the number
   2^52 and subtracts 2^52 before applying the sign.

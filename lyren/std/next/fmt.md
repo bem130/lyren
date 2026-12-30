@@ -2,8 +2,14 @@
 
 [Library modules of the next dialect](README.md)
 
-A hole as in `"${n}"` writes a number of any type in decimal. `env.std.fmt` gives such a
-text another form: groups of digits, a sign, zeros in front or a column.
+The current dialect writes integers in decimal in `"${n}"`. For an
+`f64` use `"${f64.shown x}"` with `env.std.num.f64` in scope, or
+[`builder.add_f64`](builder.md) for a growing text. A direct float hole
+is [still pending](https://github.com/ubugeeei-prod/lyren/issues/7646).
+The [full profile](../../.x/spec/15-numeric.md#numbers-in-text) specifies
+the digits for each type.
+
+`env.std.fmt` groups digits, adds a sign, pads with zeros or fills a column.
 [env.std.parse](parse.md) reads numbers back.
 
 ```text

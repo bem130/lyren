@@ -195,6 +195,7 @@ ownership/text/construction.lyr
 ownership/text/copies.lyr
 ownership/text/fixed.lyr
 ownership/text/literals.lyr
+ownership/text/prefix.lyr
 syntax/bars/clauses.lyr
 syntax/bars/infix.lyr
 syntax/bars/recovery.lyr
@@ -349,6 +350,7 @@ types/text/literals.lyr
 types/text/normalized.lyr
 types/text/parts.lyr
 types/text/patterns.lyr
+types/text/rendering.lyr
 types/usage/annotations.lyr
 types/usage/counted.lyr
 types/usage/inline.lyr

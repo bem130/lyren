@@ -1,0 +1,223 @@
+// MEM.TEXT - chapter 14, rendering and reusing a text prefix.
+// Use the current stage spellings string (owner) and str (view)
+// except in the two target signatures that name ref str.
+
+// The right hand side reads the same owner twice. Its previous view
+// survives the entire construction, with its original length and content.
+let retained := (
+  id := "MEM.TEXT.058",
+  source := raw """
+    let main :=
+      | () -> (
+        let s      := "か${1}";
+        let before := string.view s;
+        let after  := "${s}🍵${s}";
+        (after, str.len before, s)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(\"か1🍵か1\", 4, \"か1\")", native := pass),
+)
+
+// Same calls as retained, but no other reader across the append.
+// A backend may reuse the prefix only after accounting for both reads.
+let last_use := (
+  id := "MEM.TEXT.059",
+  source := raw """
+    let main :=
+      | () -> (
+        let s := "か${1}";
+        "${s}🍵${s}"
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "\"か1🍵か1\"", native := pass),
+)
+
+// An old owner allocated outside the arena cannot donate its spare
+// capacity to a new request that the arena must refuse. The e and
+// combining mark take three UTF-8 bytes, even though they form one cluster.
+let short_by_one := (
+  id := "MEM.TEXT.060",
+  source := raw """
+    let main :=
+      | () -> (
+        let s := "${"e"}";
+        with attempt
+          with alloc (arena 2)
+            let t := "${s}\u{301}"
+            str.len (string.view t)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pending, value := "err oom", native := pending),
+)
+
+let exact_room := (
+  id := "MEM.TEXT.061",
+  source := raw """
+    let main :=
+      | () -> (
+        let s := "${"e"}";
+        with attempt
+          with alloc (arena 3)
+            let t := "${s}\u{301}"
+            str.len (string.view t)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "ok 3", native := pass),
+)
+
+// The handler can still observe the original prefix after a refusal.
+let live_on_failure := (
+  id := "MEM.TEXT.062",
+  source := raw """
+    let extend : str -> u32 / alloc, fail oom :=
+      | s -> (
+        let t := "${s}!";
+        str.len (string.view t)
+      )
+
+    let main :=
+      | () -> (
+        let s    := "🍵${1}";
+        let size := with attempt
+          with alloc (arena 0)
+            extend (string.view s);
+        match size with
+          | err _ -> str.len (string.view s)
+          | ok _  -> 0
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pending, value := "5", native := pending),
+)
+
+// The builder takes one byte and then three. Its third reservation
+// fails and preserves both the length and the multibyte suffix.
+let retained_builder := (
+  id := "MEM.TEXT.063",
+  source := raw """
+    let env.core.(
+      effect.(attempt, log),
+      mem.(arena, mut),
+      result.(err, ok),
+    )
+    let env.std.text.builder
+
+    let provider := arena 4
+
+    let main :=
+      | () -> (
+        let b := mut (builder.empty_in provider);
+        builder.add "a" b;
+        builder.add "é" b;
+        let r := with attempt
+          builder.add "!" b;
+        match r with
+          | err _ -> log (builder.view b)
+          | ok _  -> log "unexpected"
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("aé",),
+    native := pass,
+    buffers := "provider+[1] provider+[3] provider-[1] provider![6] provider-[3]",
+    heap := "0",
+  ),
+)
+
+// Full profile. The call reads through a temporary shared loan. All
+// construction effects remain visible at the call site.
+let immediate := (
+  id := "MEM.TEXT.064",
+  source := raw """
+    let size :=
+      | (s : ref str) -> str.len s
+
+    let main :=
+      | () -> size "n=${5}"
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "3", native := pending),
+)
+
+let escaping := (
+  id := "MEM.TEXT.065",
+  source := raw """
+    let keep : ref {r} str -> ref {r} str :=
+      | s -> s
+
+    let main :=
+      | () -> (
+        let t := keep "n=${5}";
+        str.len t
+      )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := escaping_loan,
+    at := (line := 6, text := "keep \"n=\${5}\""),
+    message := "Name the owner before borrowing its text.",
+  ),
+)
+
+// This is the current stage repair for both direct and named arguments.
+let projected := (
+  id := "MEM.TEXT.066",
+  source := raw """
+    let size : str -> u32 := str.len
+
+    let main :=
+      | () -> (
+        let owner := "n=${5}";
+        (size (string.view "n=${5}"), size (string.view owner))
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(3, 3)", native := pass),
+)
+
+// In the current dialect a named owner cannot stand for a view.
+// Asking for the view directly must have the same diagnosis (#6839).
+let named_owner := (
+  id := "MEM.TEXT.067",
+  source := raw """
+    let size : str -> u32 := str.len
+
+    let main :=
+      | () -> (
+        let owner := "n=${5}";
+        size owner
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := argument_type,
+    at := (line := 6, text := "size owner"),
+    message := "The input needs a view.",
+  ),
+)
+
+let direct_owner := (
+  id := "MEM.TEXT.068",
+  source := raw """
+    let size : str -> u32 := str.len
+
+    let main :=
+      | () -> size "n=${5}"
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := argument_type,
+    at := (line := 4, text := "\"n=\${5}\""),
+    message := "The input needs a view.",
+  ),
+)

@@ -41,7 +41,9 @@ These laws hold for every finite number:
   `some 1`.
 - `to_f32 (of_f32 y)` is `y`, and `to_i64 (of_i64 n)` is `some n` where 53 bits
   hold `n`.
-- [`f64.parse`](parse.md#the-numbers-of-a-type) gives `x` for the text `shown x`.
+- [`f64.parse`](parse.md#the-numbers-of-a-type) recovers every finite `x`
+  from `shown x`, including the sign of zero. It rejects `nan`, `inf` and
+  `-inf`. See [numbers in text](../../.x/spec/15-numeric.md#numbers-in-text).
 
 `near` counts numbers and not a distance, so it means the same for tiny and for
 huge ones. It suits a test whose rounding is known. For a measured value compare

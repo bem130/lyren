@@ -1,0 +1,177 @@
+// RUN.UTF - chapters 14 and 15. A number already written by f64.shown
+// can occupy a text hole today. That route creates an intermediate owner.
+// A direct float hole in #7646 must agree on the bytes.
+
+let limits := (
+  id := "RUN.UTF.022",
+  source := raw """
+    let env.core.num.(i64, u64)
+
+    let main :=
+      | () -> (
+        let lo : i64 := -9223372036854775808;
+        let hi : u64 := 18446744073709551615;
+        "値${lo}と${hi}🍵"
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "\"値-9223372036854775808と18446744073709551615🍵\"",
+    native := pass,
+  ),
+)
+
+// The sign of zero must survive even though the two zeros compare equal.
+let zeros := (
+  id := "RUN.UTF.023",
+  source := raw """
+    let env.core.arith.(bits)
+    let env.std.num.f64
+
+    let main :=
+      | () -> (
+        let z := bits.f64 0x8000000000000000;
+        "茶${f64.shown 1.5}:${f64.shown 0.0}:${f64.shown z}🍵"
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "\"茶1.5:0:-0🍵\"", native := pass),
+)
+
+// The two transitions between ordinary digits and an exponent.
+let powers := (
+  id := "RUN.UTF.024",
+  source := raw """
+    let env.std.num.f64
+
+    let main :=
+      | () -> (f64.shown 1e-7, f64.shown 1e-6, f64.shown 1e20, f64.shown 1e21,)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(\"1e-7\", \"0.000001\", \"100000000000000000000\", \"1e+21\")",
+    native := pass,
+  ),
+)
+
+// Two equidistant shortest decimals. The final even digit can lie on
+// either side of the number, whose exact fraction here is .25 or .75.
+let ties := (
+  id := "RUN.UTF.025",
+  source := raw """
+    let env.core.arith.(bits)
+    let env.std.num.f64
+
+    let main :=
+      | () -> (
+        f64.shown (bits.f64 0x4300000000000002),
+        f64.shown (bits.f64 0x4300000000000006),
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(\"562949953421312.2\", \"562949953421312.8\")",
+    native := pass,
+  ),
+)
+
+let nonfinite := (
+  id := "RUN.UTF.026",
+  source := raw """
+    let env.core.arith.(bits)
+    let env.std.num.f64
+
+    let main :=
+      | () -> (
+        f64.shown (bits.f64 0x7ff0000000000000),
+        f64.shown (bits.f64 0xfff0000000000000),
+        f64.shown (bits.f64 0x7ff0000000000001),
+        f64.shown (bits.f64 0xfff8000000000001),
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(\"inf\", \"-inf\", \"nan\", \"nan\")",
+    native := pass,
+  ),
+)
+
+// For finite values compare the bits after parsing. A failed parse
+// cannot satisfy any of these expectations.
+let read_back := (
+  id := "RUN.UTF.027",
+  source := raw """
+    let env.core.(
+      arith.(bits),
+      effect.(fail),
+      failure.(oom),
+      mem.(alloc),
+      num.(u64),
+      result.(ok, err),
+      text.(string),
+    )
+    let env.std.num.f64
+
+    let read : u64 -> u64 / alloc, fail oom :=
+      | word -> (
+        let text := f64.shown (bits.f64 word);
+        match f64.parse (string.view text) with
+          | ok n  -> bits.u64 n
+          | err _ -> 0
+      )
+
+    let main :=
+      | () -> (read 0x8000000000000000, read 1, read 0x3ff0000000000001)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(9223372036854775808, 1, 4607182418800017409)",
+    native := pass,
+  ),
+)
+
+// The decimal parser must consume the entire view. Report the first
+// stray byte, even after a valid prefix. The observer prints f64 in hex.
+let rejected := (
+  id := "RUN.UTF.028",
+  source := raw """
+    let env.std.num.f64
+
+    let main :=
+      | () -> (
+        f64.parse "1.5",
+        f64.parse "1.5🍵",
+        f64.parse "1.5\u{0}",
+        f64.parse "１.５",
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(ok 0x1.8p+0, err (stray 3), err (stray 3), err (stray 0))",
+    native := pass,
+  ),
+)
+
+// A decimal exponent can overflow to infinity. The spellings written
+// by shown for nonfinite numbers are outside the decimal input grammar.
+let words := (
+  id := "RUN.UTF.029",
+  source := raw """
+    let env.std.num.f64
+
+    let main :=
+      | () -> (f64.parse "inf", f64.parse "-inf", f64.parse "nan", f64.parse "1e999",)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(err (stray 0), err (stray 1), err (stray 0), ok inf)",
+    native := pass,
+  ),
+)

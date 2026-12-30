@@ -519,10 +519,17 @@ laws has a proof yet.
 `shown x` of `env.std.num.f64` is a text of an `f64`, and `parse` reads one.
 
 ```text
-parse (shown x) = ok x, for every finite x
-no text with fewer digits reads as x
-of those with as many digits none is nearer to x
+For every finite x, parse (shown x) recovers the same bits.
+For finite nonzero x, no shorter significand reads as x.
+Of those with as many digits, none is nearer to x.
+Of two nearest significands, the chosen one ends in an even digit.
 ```
+
+The [rendering rules](15-numeric.md#numbers-in-text) count significant
+digits before placing the point. They also fix the spelling of negative
+zero and nonfinite values. `shown`, `add_f64` and an ordinary `f64` hole
+produce the same bytes. The temporary owner of an explicit `shown`
+call has its own storage effects.
 
 Two programs compare it with what Node writes, for
 [chosen numbers](../../../tests/next/floats/shown.lyr) and for

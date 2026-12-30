@@ -277,3 +277,41 @@ Keep the two observations separate. The
 [escaping slice](../../../../tests/soundness/ownership/text_capture.lyr)
 and its [live twin](../../../../tests/soundness/ownership/text_capture_twin.lyr)
 exercise the loan check independently of the new syntax.
+
+### Rendering text
+
+[Number cases](unicode/rendering.lyr) check the explicit `f64.shown`
+path, signed zero, rounding, exponent boundaries and the decimal parser.
+[Direct holes](../types/text/rendering.lyr) require the
+[default rendering](../../spec/15-numeric.md#numbers-in-text) at the
+resolved type. Passing the explicit conversion cannot discharge them.
+[Prefix cases](../ownership/text/prefix.lyr) separate retention of an old
+view, the builder's request sequence and refusal under an arena. In
+MEM.TEXT.060 a three-byte result must fail in two bytes. A successful
+answer there leaves the case pending even when all bytes are correct.
+Check that refusal on Wasm as well as in the interpreter and native code.
+For a repeated append count bytes scanned and relocated, since equal
+answers at two input sizes cannot establish the [cost bound](../../spec/14-data.md#reusing-a-text-prefix).
+
+### Checking binary16
+
+An independent oracle for [shortest significands](../../spec/15-numeric.md#shortest-significand)
+can cover all 65,536 patterns without a host decimal printer.
+
+1. For each positive finite nonzero word, take the exact rational
+   midpoints to its two neighbors. Use zero below the smallest value
+   and the next power of two, 65536, above the greatest. Include both
+   midpoints precisely when the low bit of the word is zero.
+2. For increasing digit counts d and each possible leading decimal
+   exponent e in the interval, divide both endpoints by 10^(e − d + 1).
+   Intersect with the d-digit integers, respecting open bounds.
+   Discard multiples of ten. At the first count with any candidates,
+   compare exact distances and then parity.
+3. Of the 31,743 positive finite nonzero words, the counts at one
+   through five digits are 106, 866, 7851, 21847 and 1073.
+   Exactly 1024 have a tie at minimum distance. Check the reflected
+   negatives and both zeros by bits for 63,488 finite round trips.
+   Check both infinities and the 2046 NaN words by spelling alone.
+
+These counts describe the oracle. The executable float cases above
+exercise the current binary64 library.
