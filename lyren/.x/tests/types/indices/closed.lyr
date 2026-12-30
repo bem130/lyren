@@ -231,3 +231,32 @@ let named_storage := (
   ),
   execute := (status := pass, value := "7", native := pass),
 )
+
+// The same order is required at an index. No runtime effect is available.
+let difference_length := (
+  id := "TYP.INDEX.062",
+  source := raw """
+    let table : array u8 (3 - 2) := [9]
+
+    let main :=
+      | () -> table[0]
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "9", native := pass),
+)
+
+// Adding two would leave one only if the intermediate could be negative.
+let negative_part := (
+  id := "TYP.INDEX.063",
+  source := raw """
+    let table : array u8 ((2 - 3) + 2) := [9]
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 1, text := "3"),
+    message := "The inner difference has no natural value.",
+  ),
+)

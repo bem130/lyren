@@ -1,6 +1,6 @@
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
-let env.s0.mem.(alloc, bytes)
+let env.s0.mem.(alloc, bytes, put)
 
 // The clause node of the call whose arguments are being lowered, see one_of.lyr.
 let generate_call_clause := 58992
@@ -158,15 +158,15 @@ let apply_declared : bytes -> bytes -> u32 -> (u32, u32) :=
       | _                         -> failed_pair (out_of_scope g b head)
   )
 
-// Addition, subtraction and multiplication of two integers of one type wrap
-// at its width, as chapter 14 asks, and S0's do so for a u32. The operands
-// run left to right, and one that fails ends the expression, see read_operands.
+// Addition, subtraction and multiplication wrap at a fixed width,
+// as chapter 14 asks. S0 uses u32. The operands run left to right,
+// and one that fails ends the expression, see lower_operands.
 // / and %, which chapter 16 keeps from integers, are a type error of the checker
 // and not read here.
 let lower_infix : bytes -> bytes -> u32 -> (u32, u32) :=
   | g b node -> (
-    // A new instance can have a different width.
-    let _        := store_word g (known_place node + 16) 0;
+    // Reset only the magnitude for a new width. Keep the proof in byte 17.
+    let _        := put (g, known_place node + 16, 0);
     let left     := first_child b node;
     let right    := sibling_of b left;
     let at       := node_start  b node;

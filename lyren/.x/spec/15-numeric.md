@@ -246,6 +246,83 @@ range, with `fail out_of_range` on an unresolved check. Both zeros give
 zero. No implicit truncation. A constant known to violate a precondition
 uses the same static rejection as other checked operations.
 
+## Natural subtraction
+
+Once the operands of `x - y` have type `nat`, the result type is `nat`.
+It denotes the unique natural `d` satisfying `d + y = x`. Such a value
+exists exactly when `y ≤ x`. This is an [operation precondition](30-execution.md#operation-preconditions).
+Resolve the [input types](42-inference.md) before testing it. The
+expected result, available proofs and surrounding handlers cannot
+select a different subtraction.
+
+| Evidence at the operation | Required behavior |
+| --- | --- |
+| `y < x` | Return the positive difference without a range check. |
+| `x = y`, including two zeros | Return zero without a range check. |
+| `y ≤ x`, equality undecided | Return the exact difference without a range check. |
+| `x < y` | Reject the negative natural difference, even within `attempt`. |
+| Neither direction established | Compare once at runtime. If `x < y` request `fail out_of_range` before constructing the result. |
+
+In the last row infer the failure or discharge it with a handler. If
+the row excludes it, report the missing order at the right operand
+and suggest proving `y ≤ x` or admitting the failure. For a refuted
+order report the negative difference instead. Adding an effect cannot
+repair it. A specialized call cannot retroactively invalidate an
+accepted function body.
+
+```lyren
+let env.core.(
+  effect.(attempt, fail),
+  failure.(oom, out_of_range),
+  mem.(alloc),
+  num.(nat),
+)
+
+let amount : nat -> nat -> nat / alloc, fail oom :=
+  | x y when y ≤ x -> x - y
+  | _ _            -> 0
+
+let difference : nat -> nat -> nat / alloc, fail oom, fail out_of_range :=
+  | x y -> x - y
+
+let main :=
+  | () -> (amount 2 3, with (attempt out_of_range) (difference 2 3))
+```
+
+The result is `(0, err out_of_range)`. The first function chooses a
+floor of zero in its fallback clause. The second exposes an open
+precondition. The caller handles just the range failure. To return
+an option, use `some (x - y)` in the guarded clause and `none` in the
+other. Both choices leave any storage effects visible. Reserve
+`checked.sub`, `overflowing.sub` and `saturating.sub` for fixed widths.
+
+For a signed difference use `int` operands from the start. An
+unconstrained `2 - 3` defaults to `int` and gives `-1`. The fixed-width
+`u8 2 - 3` gives `255`. At `nat`, `2 - 3` is rejected, even inside
+`(2 - 3) * 0`. Giving the calculation [a local name](54-refactoring.md#naming-a-calculation)
+preserves these distinctions. Applying `(_ - _)` to both operands
+uses the same order obligation. In `y |> (_ - _) x` evaluate `y`
+first, then `x`, and subtract `y` from `x`.
+
+Evaluate each operand once. Use the identities of those values in
+the comparison, including evidence from [extracted predicates](54-refactoring.md#a-condition-across-a-call).
+A new read after a possible write needs fresh evidence. Only on the
+success path may the [solver](13-solver.md#what-the-host-sends) use
+`d + y = x`. The result cannot supply its own prerequisite.
+
+On success `0 ≤ d ≤ x`. A proven bound on `x` suffices for the result
+digits. Check intermediate values and scratch storage separately
+under [the storage rules](#exact-numbers-at-run-time). A guard that
+orders two unbounded operands alone does not bound the size of the
+difference. The failed check allocates no result. Operand effects and
+cleanup still occur.
+
+In a [natural index](42-inference.md#closed-indices), establish every
+order statically. For example, `array u8 (3 - 2)` has length one,
+while `array u8 ((2 - 3) + 2)` is ill-formed. No runtime handler can
+supply a type index. See the [arithmetic cases](../tests/evaluation/numbers/natural_difference.lyr)
+and [index cases](../tests/types/indices/closed.lyr).
+
 ## Exact numbers at run time
 
 Keep `nat` and unbounded `int` exact on every backend. Represent a bounded

@@ -1,9 +1,8 @@
 // The exact integers of chapter 14: nat, the naturals, and int, whose numbers
 // have no greatest one. +, - and * and the orders and equality treat them as
-// they do a fixed width, without wrapping. What a difference of naturals gives
-// below zero is in no chapter, nor what the operators on bits and the forms of
-// checked.add mean without a width, and the evaluator does not divide such
-// numbers yet, so these are unsupported.
+// they do a fixed width, without wrapping. A difference of naturals asks
+// for an order proof or a check, see chapter 15. The operators on bits,
+// checked.add and its siblings and division still need a fixed width here.
 //
 // By chapter 15 a number whose range is known lies inline and any other one may need
 // storage for its digits. So +, - and * request alloc, fail oom unless the range of
@@ -58,11 +57,41 @@ let width_rank : width_use -> u32 :=
     | signed_width -> 2
     | fixed_width  -> 3
 
-// What the operator of a code asks that computes a number.
+// Operator values and pipelines do not yet carry an order obligation.
+// Keep their subtraction off nat until they can pass it to the prover.
 let computed_width : u32 -> width_use :=
   | operator -> match operator with
     | 45 -> signed_width
     | _  -> any_width
+
+// Only direct infix subtraction has the two values in proof order. A
+// numeral can acquire its type from a later use. Defer that test without
+// putting a possible failure into a signed or fixed-width computation.
+let check_difference : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b e node ty -> (
+    let found := resolve e ty;
+    match true with
+      | _ when elaborate_failed e -> 0
+      | _ when is_open e found    -> (
+        let _ := store_word e elaborate_unproved 1;
+        defer b e (open_difference node) found
+      )
+      | _ when integer_form e found = integer_exact -> (
+        let left  := first_child b node;
+        let right := next_sibling b left;
+        let x     := named_local b e left;
+        let y     := named_local b e right;
+        let apart := match true with
+          | _ when x = y -> false
+          | _ when zero_state e x = 1 -> match zero_state e y = 1 with
+            | true  -> true
+            | false -> divisor_of b e right = 1
+          | _ when zero_state e y = 1 -> 0 < written_number b e left 0
+          | _                         -> false;
+        want_proof b e node right failure_out_of_range apart
+      )
+      | _                                           -> 0
+  )
 
 // Whether an integer type has what a use of the rank asks. A default has no
 // width that the source gave, and the exact sum may be more than its u32 holds.

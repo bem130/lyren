@@ -15,11 +15,33 @@ let exact_operation :
     let room := match signed_integer ty with
       | true  -> exact_bits - 1
       | false -> exact_bits;
-    let bits := magnitude_bits g b node;
+    // A natural difference never needs more bits than its left operand.
+    // The checker marks a proof of second <= first on the operation itself.
+    let subtracts := match ty = type_nat with
+      | true  -> node_detail b node = 45
+      | false -> false;
+    let place := known_place node + 16;
+    let bits  := match subtracts with
+      | true  -> magnitude_bits g b (first_child b node)
+      | false -> magnitude_bits g b node;
     match room < bits with
       | true  -> not_lowered g at
       | false -> (
-        let _ := store_word g (known_place node + 16) bits;
+        let _ := match true with
+          | _ when opposite subtracts     -> 0
+          | _ when 0 < get (g, place + 1) -> 0
+          | _ -> (
+            let _ := note_effect g;
+            let _ := note_reason g reason_range;
+            let (status, _) := begin_operation g at;
+            let _ := emit_text g "match ";
+            let _ := emit_below g b ty first second;
+            let _ := emit_text    g " with | true -> ";
+            let _ := emit_refusal g reason_range;
+            let _ := emit_text    g " | false -> (0, 0)";
+            end_step g status at
+          );
+        let _ := put (g, place, bits);
         wide_operation g b ty (node_detail b node) first second at
       )
   )
@@ -72,15 +94,18 @@ let magnitude_within : bytes -> bytes -> u32 -> u32 :=
         match load_word g (known_place node + 16) with
           | 0    -> exact_bits
           | bits -> bits
-      | _ when node_kind b node = tree_infix    -> (
-        let first  := magnitude_bits g b left;
-        let second := magnitude_bits g b (sibling_of b left);
-        match node_detail b node with
-          | 42 -> first + second
-          | 43 -> larger first second + 1
-          | 45 -> larger first second + 1
-          | _  -> exact_bits
-      )
+      | _ when node_kind b node = tree_infix    ->
+        match get (g, known_place node + 16) with
+          | 0    -> (
+            let first  := magnitude_bits g b left;
+            let second := magnitude_bits g b (sibling_of b left);
+            match node_detail b node with
+              | 42 -> first + second
+              | 43 -> larger first second + 1
+              | 45 -> larger first second + 1
+              | _  -> exact_bits
+          )
+          | bits -> bits
       | _ when node_kind b node = tree_name     -> match find_local g b node with
         // No local binds this use. Read the bound recorded while lowering
         // the initializer. Its names belong to a different scope.
@@ -94,8 +119,8 @@ let magnitude_within : bytes -> bytes -> u32 -> u32 :=
             | _ when numeral_node b value -> spelled_bits g b (unsigned_number b value)
             | _ when is_kind b value tree_sequence ->
               load_word g (known_place value + 16)
-            | _ when is_kind b value tree_infix -> load_word g (known_place value + 16)
-            | _                                 -> 0;
+            | _ when is_kind b value tree_infix    -> get (g, known_place value + 16)
+            | _                                    -> 0;
           match stored with
             | 0    -> exact_bits
             | bits -> bits

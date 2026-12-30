@@ -161,6 +161,7 @@ evaluation/numbers/float_sums.lyr
 evaluation/numbers/float_types.lyr
 evaluation/numbers/fused.lyr
 evaluation/numbers/narrowing.lyr
+evaluation/numbers/natural_difference.lyr
 evaluation/numbers/operators.lyr
 evaluation/numbers/payloads.lyr
 evaluation/numbers/quadruple.lyr

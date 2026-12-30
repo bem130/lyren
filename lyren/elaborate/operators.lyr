@@ -14,7 +14,11 @@ let synth_infix : bytes -> bytes -> u32 -> u32 :=
     let at   := node_start b node;
     match operation_of (node_detail b node) with
       | arithmetic -> (
-        let ty := synth_operands b e left (computed (node_detail b node));
+        // A direct subtraction has both operands for its order obligation.
+        let ty := synth_operands b e left (computed any_width);
+        let _  := match node_detail b node with
+          | 45 when 0 < ty -> check_difference b e node ty
+          | _              -> 0;
         request_digits e ty (range_of b e node 0) at
       )
       | dividing   -> synth_quotient b e node
@@ -99,7 +103,7 @@ let past_line : bytes -> u32 -> u32 -> u32 :=
 // are equal. Chapter 15 asks an explicit checked operation on floating numbers
 // for reports of its own, which this fragment lacks.
 let operand_use := (
-  | computed u32
+  | computed width_use
   | counted
   | divided  u32
   | ordered
@@ -266,12 +270,12 @@ let met_operands : bytes -> bytes -> u32 -> u32 -> operand_use -> u32 -> u32 :=
 let open_operands : bytes -> operand_use -> u32 -> u32 -> u32 :=
   | e use open at -> (
     let _ := match use with
-      | computed operator -> ask_width e open (computed_width operator)
-      | counted           -> ask_whole e open
-      | combined          -> ask_whole e open
-      | divided _         -> ask_fraction e open fraction_only
-      | ordered           -> 0
-      | compared          -> unsupported e missing_expression at
+      | computed width -> ask_width e open width
+      | counted        -> ask_whole e open
+      | combined       -> ask_whole e open
+      | divided _      -> ask_fraction e open fraction_only
+      | ordered        -> 0
+      | compared       -> unsupported e missing_expression at
       | equated -> match fraction_asked e open with
         | 0 -> ask_open e open asks_integer
         | _ -> stand_for e open (new_scalar e type_rational 0 at);
@@ -320,7 +324,7 @@ let synth_named : bytes -> bytes -> u32 -> u32 -> u32 :=
     let left  := next_sibling b head;
     let right := next_sibling b left;
     let (use, known) := match operation_of operator with
-      | arithmetic -> (computed operator, true)
+      | arithmetic -> (computed (computed_width operator), true)
       | dividing   -> (divided (node_start b head), true)
       | ordering   -> (ordered,  true)
       | bitwise    -> (combined, true)
@@ -410,13 +414,13 @@ let operand_type : bytes -> operand_use -> u32 -> u32 -> u32 :=
     | _ when integer_type e ty  -> match use with
       // By chapter 16 neither / nor % is for integers. nat and int take fewer
       // operators, see exact.lyr.
-      | computed operator -> sized_operand e (computed_width operator) ty at
-      | counted           -> sized_operand e fixed_width ty at
-      | divided slash     -> reject_rule e rule_operator slash
-      | ordered           -> ty
-      | compared          -> reject_rule e rule_type at
-      | combined          -> sized_operand e fixed_width ty at
-      | equated           -> ty
+      | computed width -> sized_operand e width ty at
+      | counted        -> sized_operand e fixed_width ty at
+      | divided slash  -> reject_rule e rule_operator slash
+      | ordered        -> ty
+      | compared       -> reject_rule e rule_type at
+      | combined       -> sized_operand e fixed_width ty at
+      | equated        -> ty
     | _ when is_lanes e ty -> lanes_operand e use ty at
     | _ -> match use with
       | computed _ -> real_operand e ty at

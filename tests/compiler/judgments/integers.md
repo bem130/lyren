@@ -8,8 +8,8 @@ numerals without a width never wraps. The
 
 | Case | Next to | Shows |
 | --- | --- | --- |
-| [exact_difference](cases/exact_difference.lyr) | plus_numerals | `x - y` of two `nat` is unsupported: no chapter gives it a value below zero. |
-| [exact_piped](cases/exact_piped.lyr) | exact_difference | So is `n \|> (_ - _) 3`, which names the same difference. Before: it ran to -2 for 5. |
+| [exact_difference](cases/exact_difference.lyr) | plus_numerals | For two `nat` inputs the inferred row of `x - y` includes `fail out_of_range`. Subtracting 3 from 5, 3 and 2 gives `ok 2`, `ok 0` and `err out_of_range` under the handler. |
+| [exact_piped](cases/exact_piped.lyr) | exact_difference | The partial application in `n \|> (_ - _) 3` still lacks the order check. Keep it unsupported until 5 can raise `out_of_range` here. An earlier implementation returned −2. |
 | [exact_bits](cases/exact_bits.lyr) | plus_numerals | `x & 1` of an `int`, which has no width, is unsupported. |
 | [exact_masked](cases/exact_masked.lyr) | exact_bits | So is `(_ & _)` where its type is `int -> int -> int`. |
 | [exact_checked](cases/exact_checked.lyr) | plus_numerals | `checked.add` of a `nat`, which has no end to pass, is unsupported. |

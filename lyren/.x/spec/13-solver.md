@@ -74,6 +74,11 @@ The solver has no subtraction, division, bit-ops, or wrapping arithmetic; the ho
 | `r := x & c` / `x \| c` / `x ^ c` | `r <= x, r <= c` / `x <= r, c <= r, r <= x + c` / `r <= x + c` | None |
 | `s := x + y` / `p := x * y` (`w`-bit) | `s = x + y` / `p = x * y` (as `<=` pairs) | `x + y < 2^w` / `x * y < 2^w` |
 
+For [natural subtraction](15-numeric.md#natural-subtraction) prove the order
+before exposing either defining inequality. A successful dynamic check
+justifies both on its success edge. A fixed-width difference can wrap
+and supplies neither inequality without an independent no-wrap proof.
+
 The host also versions mutable places per read, maintains validity across [mutation](26-destruction.md#evidence-across-mutation), supplies loop invariants (solver checks preservation, never guesses), and merges subterms only when conversion equates them.
 
 ## Paths and functions

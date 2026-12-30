@@ -1,4 +1,4 @@
-// row exact_piped: (_ - _) 3 is the difference that nat lacks.
+// row exact_piped: the piped operator still lacks the natural order check.
 let env.core.num.(nat)
 
 let apart :=

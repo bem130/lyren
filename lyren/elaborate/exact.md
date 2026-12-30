@@ -19,6 +19,34 @@ as `(_ + _) x`, requests on the arrow that takes it.
 `/ alloc, fail oom` repairs it. [TYP.ARITH](../.x/tests/types/arithmetic/storage.lyr) has
 more of both kinds.
 
+## Natural subtraction
+
+[Chapter 15](../.x/spec/15-numeric.md#natural-subtraction) fixes the
+result at `nat`. The checker leaves `y ≤ x` for the same
+[proof pass](reading.lyr) as shifts and conversions. It reads both
+operands before asking about the order. An [open difference](unsettled.lyr)
+waits for its operand type. The check is activated only for `nat`, so
+the same syntax can still use the default `int`, wrap at a fixed width
+or generalize over the supported widths. Compare [the cases](../.x/tests/evaluation/numbers/natural_difference.lyr).
+
+For resolved naturals the [scope](allowed.lyr) records whether a
+dynamic check is permitted. The proof may use guards, including a
+[direct predicate](predicates.lyr), and the current values of immutable
+names. Two literal magnitudes can be ordered past one word by their bit
+counts or by comparing digits of the same radix. An unknown order needs
+`fail out_of_range`. This check is independent of the digit request
+above. The [evaluator](../interpret/operators.md#wide-numbers) compares
+the operands. The [generator](../generate/exact.md#exact-numbers) can
+omit the check and bounds the result by the left operand.
+
+The stage still reports unsupported input for some partial applications
+and [pipelines](../../tests/compiler/judgments/cases/exact_piped.lyr),
+an unresolved comparison of two wide literals in different radices with
+equal bit counts, or an open obligation whose failure row cannot yet be
+inferred. Use a direct subtraction with explicit inputs and an explicit
+row where needed. The [closed index check](indices.md#what-is-refused)
+never emits a dynamic comparison.
+
 ## Not yet
 
 - Under a row without the request a sum is unsupported `effects` where the range of an

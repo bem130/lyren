@@ -1,8 +1,8 @@
 // The indexes of types, as the length of array t n and the bound of fin n. By
 // chapter 42 an index is a nat that conversion may compute: a numeral, a sum, a
 // difference or a product of indexes, or a declared constant of an integer type,
-// which stands for its value. A value fits a word here. One that does not, or
-// that lies below zero, is unsupported. generate/indices.lyr computes the same.
+// which stands for its value. Reject a negative natural difference. A
+// value beyond one word is unsupported. generate/indices.lyr agrees.
 //
 // An input of the declaration, as in {n : nat}, may stand in a sum and in a product
 // with a number. lengths.lyr says how a type keeps it.
@@ -19,7 +19,7 @@ let index_value : bytes -> bytes -> u32 -> u32 :=
       | true  -> 0
       | false -> note_numerals b e index;
     match holds_input b e index with
-      | false -> closed_value b e index (index_open - 1)
+      | false -> closed_value b e index (index_open - 1) true
       | true  -> summed_value b e index
   )
 
@@ -46,7 +46,7 @@ let summed_value : bytes -> bytes -> u32 -> u32 :=
     let at   := node_start b node;
     match true with
       | _ when opposite (holds_input b e node) ->
-        closed_value b e node (index_open - 1)
+        closed_value b e node (index_open - 1) true
       | _ when 0 < stage_mark b node        -> unsupported e missing_type_form at
       | _ when node_kind b node = tree_name -> index_at e (index_input b e node)
       | _ when opposite (branch e at)       -> 0
@@ -487,8 +487,10 @@ let note_numerals : bytes -> bytes -> u32 -> u32 :=
 
 // The value of a closed number that has the type of an index or of a constant,
 // whose greatest value is most. So no operator in a constant has wrapped.
-let closed_value : bytes -> bytes -> u32 -> u32 -> u32 :=
-  | b e written most -> (
+// Only arithmetic in the index itself is natural. A constant or a
+// conversion may have fixed-width operands whose difference wraps.
+let closed_value : bytes -> bytes -> u32 -> u32 -> bool -> u32 :=
+  | b e written most natural -> (
     let node := unstaged b written;
     let at   := node_start b node;
     match branch e at with
@@ -499,13 +501,13 @@ let closed_value : bytes -> bytes -> u32 -> u32 -> u32 :=
           | 2 when word_numeral b node -> word_value b node
           | 6 -> (
             let first := first_child b node;
-            let left  := closed_value b e first most;
-            let right := closed_value b e (next_sibling b first) most;
+            let left  := closed_value b e first most natural;
+            let right := closed_value b e (next_sibling b first) most natural;
             match node_detail b node with
               | _ when elaborate_failed e        -> 0
               | 43 when most_word - right < left -> unsupported e missing_type_form at
               | 43 -> left + right
-              | 45 when left < right -> unsupported e missing_type_form at
+              | 45 when left < right -> negative_index b e node natural
               | 45                -> left - right
               | 42 when right = 0 -> 0
               | 42 when most_word / right < left -> unsupported e missing_type_form at
@@ -520,6 +522,12 @@ let closed_value : bytes -> bytes -> u32 -> u32 -> u32 :=
         ascend e kept
       )
   )
+
+let negative_index : bytes -> bytes -> u32 -> bool -> u32 :=
+  | b e node natural -> match natural with
+    | false -> unsupported e missing_type_form (node_start b node)
+    | true  -> reject_because e reason_difference 0 rule_type
+      (node_start b (next_sibling b (first_child b node)))
 
 // What parentheses hold, also those that comptime left. An index is known when
 // the program is built, whether comptime says so or not.
@@ -547,7 +555,7 @@ let converted_index : bytes -> bytes -> u32 -> u32 :=
       | _ when 0 < next_sibling b argument ->
         unsupported e missing_type_form (node_start b node)
       | _ -> (
-        let value := closed_value b e argument (greatest_word e target);
+        let value := closed_value b e argument (greatest_word e target) false;
         match true with
           | _ when elaborate_failed e -> 0
           | _ when greatest_operand b e argument < value ->
@@ -627,7 +635,7 @@ let declared_index : bytes -> bytes -> u32 -> u32 -> u32 :=
     match true with
       | _ when elaborate_failed e -> 0
       | _ when number ->
-        closed_value b e (declaration_value e declared) (greatest_word e ty)
+        closed_value b e (declaration_value e declared) (greatest_word e ty) false
       | _ when type_kind e ty = type_meta -> unsupported e missing_generic at
       | _ when declaration_kind e declared = kind_library ->
         unsupported e missing_import at

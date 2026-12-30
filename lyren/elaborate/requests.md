@@ -42,7 +42,9 @@ The rest is the number of the node that names the input, counted from the first 
 
 The next list marks `xs[i]` with a nonliteral index, shifts with a nonliteral count and
 divisions that needed proof. Each index or count is in bounds and each divisor is
-nonzero. It also marks conversions checked at runtime, [`spawn`](tasks.lyr) when its task
+nonzero. A marked natural difference is an infix node whose right operand
+is at most its left. The mark belongs to the operation, separate from a
+numeral's type on either operand. It also marks conversions checked at runtime, [`spawn`](tasks.lyr) when its task
 may run on a copy of memory, each `p.x` that [moves out of p](rules.md) and each local
 lent to a letter for reading or exclusively, as `x` in `id x` or `some x`. A scope is in
 it if it lends the place that its body names while the tree [shows a

@@ -182,6 +182,7 @@ let write_places : bytes -> bytes -> u32 -> u32 -> u32 :=
           | true  -> safe
           | false -> opposite safe
         | 16 -> safe
+        | 31 -> integer_form e (resolve e (load_word b (row + 8))) = integer_exact
         | 23 -> true
         | 25 -> true
         | _  -> false;
@@ -236,7 +237,7 @@ let write_lent_part : bytes -> bytes -> u32 -> u32 :=
         | false -> 0
   )
 
-// Whether a place is a shift or a division, and no conversion.
+// Shifts, natural differences and divisions mark success. Conversions mark checks.
 let needs_mark : bytes -> u32 -> bool :=
   | b node -> match node_kind b node = tree_infix with
     | true  -> true

@@ -25,6 +25,7 @@ let env.s0.mem.(bytes)
 // without a written type, with its loan, see bind_untyped.
 // A put leaves its guard and the start of the call, see vec_room.lyr.
 // A prefix holding a linear input leaves the call and its start, see linear_calls.lyr.
+// A difference of open numerals leaves the node and its shared operand type.
 let unsettled := (
   | names_constructor u32
   | reads_numeral     u32
@@ -56,6 +57,7 @@ let unsettled := (
   | lends_input       u32
   | needs_room        u32
   | holds_linear      u32
+  | open_difference   u32
 )
 
 // What the escapes of a literal name: scalars in a text, also octets in bytes.
@@ -103,6 +105,7 @@ let unsettled_words : unsettled -> (u32, u32) :=
     | lends_input name       -> (28, name)
     | needs_room tail        -> (29, tail)
     | holds_linear node      -> (30, node)
+    | open_difference node   -> (31, node)
 
 // What becomes of a place without a proof, see allowed.lyr. The first word of its row
 // has it above the code of the check.

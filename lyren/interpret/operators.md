@@ -9,7 +9,7 @@ two words and which need more. The [meter](../../tests/programs/counter_delta.ly
 widens unsigned readings to 65 bits before subtracting. Both differences
 between zero and the largest 64-bit reading then fit, including the negative one.
 
-`+`, `-` and `*` on two integers of one type run their left operand, then
+`+`, `-` and `*` on two integers of one fixed width and sign run their left operand, then
 their right one, and wrap at the width of that type, by the rules that
 [Addition](#addition) gives for `+`: `u32 3 - 7` is 4294967292,
 `i8 (-128) * (-1)` is -128 and `u64 4294967297 * 4294967299` keeps
@@ -19,6 +19,14 @@ of that type, so `i8 (-1) < 1` is true and `u8 255 < 1` false. The
 condition `x = y` of a guard runs its operands in that order too and holds
 when the two numbers, or the two truth values, are the same, and
 `decide_bool (x = y)` gives that truth value.
+
+At `nat` and `int` each operation gives its [exact result](#wide-numbers).
+For `x - y` at `nat` the evaluator compares the two values in full after
+evaluating them once in the same order. If `x < y` it raises `out_of_range`
+before reserving words for the difference. An enclosing `attempt` can
+handle this [failure](../.x/spec/30-execution.md#operation-preconditions).
+The evaluator checks the order even when a guard guarantees success.
+At `int` the same difference can be negative.
 
 `a ∧ b` runs `b` only after `a` gave true, and `a ∨ b` only after
 false, as [chapter 21](../.x/spec/21-resources.md#effects-and-handlers)

@@ -26,8 +26,8 @@ let asked_text    := 4294967294
 
 // The type of the program tells of storage that box and the constructors of a
 // recursive sum ask for, of a division by zero, of an index that is not below the
-// length, of a shift by the width or more and of a conversion to a type that does not
-// hold the number, in the order of fixed_failure.
+// length, of a shift by the width or more and of a conversion or natural
+// difference out of range, in the order of fixed_failure.
 let reason_oom    := 1
 
 let reason_zero   := 2

@@ -193,7 +193,8 @@ let place_index : bytes -> u32 -> u32 :=
   | b node -> first_child b (next_sibling b (first_child b node))
 
 // The node at which the prover notes what it says of a place: the brackets of xs[i],
-// the count of a shift and the name at the head of a division or a conversion. No
+// the right operand of a shift or natural difference, or the name at
+// the head of a division or conversion. No
 // other row and no binder has a note at one of them, see reading.lyr. A range has one at
 // each of its bounds.
 let proof_slot : bytes -> u32 -> u32 :=
@@ -278,6 +279,8 @@ let settle_open : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
 // What nothing proves at the place that a row of the checks names, for the message.
 let place_reason : bytes -> u32 -> u32 :=
   | b row -> match failure_at b row with
+    | _ when node_with b (load_word b (unsettled_row row + 4)) tree_infix 45 ->
+      reason_difference
     | 2 -> reason_divisor
     | 3 -> reason_index
     | 4 -> reason_count

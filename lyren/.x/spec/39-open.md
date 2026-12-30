@@ -13,13 +13,9 @@ work in the open issues. See the [cases](../tests/README.md).
 
 ## Decisions still needed
 
-These examples separate a missing rule from missing support for a rule.
-The links show the nearest existing constraint and the behavior that
-would distinguish the choices.
-
-| Area | Already settled | What a further decision must distinguish |
-| --- | --- | --- |
-| [Natural subtraction](15-numeric.md#exact-numbers-at-run-time) | Negative [closed indices](42-inference.md#closed-indices) are invalid. | For [two values already typed as `nat`](../../elaborate/rules.md), what are the result type and obligations of `x - y` when `x < y` or when no order is known? |
+No unresolved language choice is currently listed here. For a new
+question, give an example that distinguishes the candidate rules and
+link the nearest existing constraint.
 
 ## Implementation questions
 
@@ -29,6 +25,13 @@ question once the contract and observations answer it. Link both in
 the resolution. Track target support through the pending cases and
 implementation issues. When an issue explicitly requires execution,
 keep it open until that evidence is available.
+
+[Natural subtraction](15-numeric.md#natural-subtraction) settles
+[#8154](https://github.com/ubugeeei-prod/lyren/issues/8154).
+The [natural difference cases](../tests/evaluation/numbers/natural_difference.lyr)
+cover operands, guards, inferred failure and handling. The [index cases](../tests/types/indices/closed.lyr)
+cover negative intermediates. Track [operator values and remaining
+inference limits](../../elaborate/exact.md#natural-subtraction) separately.
 
 The [match contract](50-regex.md) fixes what a hit proves. The
 [stage](../../std/regex/spec.lyr) checks exact starts and raw ranges.

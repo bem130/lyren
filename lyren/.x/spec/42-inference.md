@@ -227,6 +227,12 @@ type. `comptime` in an index changes nothing. An index below zero has no
 value. An [independently evaluated integer](52-comptime.md#indices-and-proofs)
 can supply a numeral here. See [the cases](../tests/types/indices/closed.lyr).
 
+Discharge `y ≤ x` for [each natural difference](15-numeric.md#natural-subtraction)
+before cancellation or normalization. A later addition cannot repair a
+negative intermediate. For open indices use the checked equation
+`d + y = x` only where the order has been established. A runtime check
+cannot solve an erased constraint.
+
 ### Constraint collection
 
 1. Start with independently known signatures and checked structural

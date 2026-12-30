@@ -325,12 +325,25 @@ let read_operands : bytes -> bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
       | 15 when whole     -> read_atmost b e p first  second left
       | 16 when whole     -> read_atmost b e p second first  right
       | 61 when whole     -> steps.compare p steps.equal first second
-      | 43 when 0 < form  -> steps.compute p steps.sum        first second form
-      | 45 when 0 < form  -> steps.compute p steps.difference first second form
-      | 42 when 0 < form  -> steps.compute p steps.product    first second form
-      | 38 when 0 < form  -> steps.compute p steps.masked     first second form
-      | 124 when 0 < form -> steps.compute p steps.joined     first second form
-      | 94 when 0 < form  -> steps.compute p steps.crossed    first second form
+      | 43 when 0 < form  -> steps.compute p steps.sum first second form
+      | 45 when 0 < form  -> (
+        // Prove y <= x from the two values before there is any result.
+        let _ := match asked_of e right with
+          | 131071 when form = integer_exact ->
+            match literal_order b e left right with
+              | steps.open    -> (
+                let order := steps.compare p steps.atmost second first;
+                steps.ask p steps.valid order 0 right
+              )
+              | steps.proved  -> note_answer e right steps.proved
+              | steps.refuted -> note_answer e right steps.refuted
+          | _                                -> 0;
+        steps.compute p steps.difference first second form
+      )
+      | 42 when 0 < form  -> steps.compute p steps.product first second form
+      | 38 when 0 < form  -> steps.compute p steps.masked  first second form
+      | 124 when 0 < form -> steps.compute p steps.joined  first second form
+      | 94 when 0 < form  -> steps.compute p steps.crossed first second form
       | _                 -> some_value b e p node
   )
 

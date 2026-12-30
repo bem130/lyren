@@ -25,8 +25,12 @@ width of a constant: `size + size` is 400 where `size` is the `u8` 200.
   index adds no parameter by itself.
 - A name of a type, a type parameter, a function or a truth value is
   `rejected type`.
-- A value that no word holds, or one below zero, is `unsupported type` at the
-  operator. So are a local, a call as in `fin (f 2)`, division and a hex numeral.
+- A [natural difference](../.x/spec/15-numeric.md#natural-subtraction)
+  below zero is `rejected type` at the right operand, even if an enclosing
+  operation could cancel it. A fixed-width initializer keeps its own
+  arithmetic. The stage leaves a wrapped intermediate unsupported.
+- A value that no word holds is `unsupported type` at the operator.
+  So are a local, a call as in `fin (f 2)`, division and a hex numeral.
 
 [TYP.INDEX](../.x/tests/types/indices/closed.lyr) shows each case.
 

@@ -377,26 +377,30 @@ let settle_check : bytes -> bytes -> u32 -> unsettled -> u32 -> u32 :=
     | escapes_text   start   -> settle_escapes b e start about scalars
     | escapes_octets start   -> settle_escapes b e start about octets
     | measures_type argument -> settle_query  b e argument about
-    | lays_out modifier      -> settle_layout b e modifier about
-    | lends_packed argument  -> settle_loan   b e argument about
-    | fills_atomic argument  -> settle_atomic b e argument about
-    | converts_number _      -> 0
-    | types_numeral _        -> 0
-    | needs_proof place      -> settle_proof b e row place 0 0 (node_start b about)
+    | lays_out modifier     -> settle_layout b e modifier about
+    | lends_packed argument -> settle_loan   b e argument about
+    | fills_atomic argument -> settle_atomic b e argument about
+    | converts_number _     -> 0
+    | types_numeral _       -> 0
+    | needs_proof place     -> settle_proof b e row place 0 0 (node_start b about)
+    | open_difference node   -> match integer_form e (resolve e about) with
+      | form when form = integer_exact ->
+        settle_proof b e row node 0 0 (node_start b (proof_slot b node))
+      | _                              -> 0
     | proves_refinement node -> settle_refined b e node
-    | bounds_range node      -> settle_range b e row node
-    | constructs_type _      -> 0
-    | chooses_clause _       -> 0
-    | takes_field _          -> 0
-    | lends_part _           -> 0
-    | captures_failures _    -> 0
-    | leaves_worker _        -> 0
-    | lends_input _          -> 0
-    | needs_room tail        -> require_room b e tail about
-    | holds_linear node      -> require_call b e node about
-    | notes_zero index       -> store_word e (zero_row index) (about + 1)
-    | owes_proofs head       -> settle_claims b e head
-    | proves_lemma body      -> settle_claim b e body body (node_start b body) rule_type
+    | bounds_range node   -> settle_range b e row node
+    | constructs_type _   -> 0
+    | chooses_clause _    -> 0
+    | takes_field _       -> 0
+    | lends_part _        -> 0
+    | captures_failures _ -> 0
+    | leaves_worker _     -> 0
+    | lends_input _       -> 0
+    | needs_room tail     -> require_room b e tail about
+    | holds_linear node   -> require_call b e node about
+    | notes_zero index    -> store_word e (zero_row index) (about + 1)
+    | owes_proofs head    -> settle_claims b e head
+    | proves_lemma body   -> settle_claim b e body body (node_start b body) rule_type
     | settles_use start -> match open_use e about with
       | false -> 0
       | true  -> unsupported e missing_generic start
@@ -436,6 +440,7 @@ let unsettled_at : bytes -> u32 -> unsettled :=
       | 28 -> lends_input start
       | 29 -> needs_room start
       | 30 -> holds_linear start
+      | 31 -> open_difference start
       | _  -> reads_numeral (write 256)
   )
 

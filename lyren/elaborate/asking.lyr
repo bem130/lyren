@@ -98,7 +98,9 @@ let want_proofs : bytes -> bytes -> u32 -> u32 -> u32 :=
         | 16 -> want_range b e (load_word b (row + 4)) sort
         | 17 -> note e (load_word b (row + 4)) (note_refined + i)
         | 19 -> want_claims e (load_word b (row + 4)) (load_word b (row + 8))
-        | _  -> 0;
+        | 31 when integer_form e (resolve e (load_word b (row + 8))) = integer_exact ->
+          want e (proof_slot b (load_word b (row + 4))) note_wanted
+        | _ -> 0;
       want_proofs b e (i + 1) count
     )
 

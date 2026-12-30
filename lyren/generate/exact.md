@@ -33,6 +33,13 @@ that their result can have, from
 - the operands of an operator inside,
 - an immutable local whose initializer has a bound.
 
+For `x - y` on two naturals, use the bound of `x`. The checker may prove
+`y ≤ x`. Otherwise compare all five unsigned words of the two evaluated
+operands and request `fail out_of_range` when `x < y`. Only the success arm
+subtracts. The proof belongs to the infix, separate from its magnitude
+and the type of a literal on the right. An operator section such as
+`(_ - _) 3` lowers the same infix with 3 on the left.
+
 A short spelling such as `1e19` needs 64 bits. Its square fits, but its cube needs
 190 bits. The generator reads the magnitude before applying a sign. It saves a
 bound with the local after reading the initializer in the outer scope, so a new

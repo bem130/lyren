@@ -16,6 +16,7 @@ Apply [operation preconditions](30-execution.md#operation-preconditions) to shif
 
 | Expression / condition | Required observation |
 | --- | --- |
+| `nat 5 - 3` / `nat 2 - 3` | `2` / reject the negative [natural difference](15-numeric.md#natural-subtraction) |
 | `u8 255 + 1` | `0` (unsigned wraps mod `2^w`) |
 | `div (-7) 3`, `mod (-7) 3` / `quot (-7) 3`, `rem (-7) 3` | `-3`, `2` (floor) / `-2`, `-1` (truncate toward 0) |
 | `i8` min divided by `-1` / `/` on resolved integers | `-128` / reject in full Lyren ([S0 rev 7](s0/) has unsigned `/` [#64](https://github.com/ubugeeei-prod/lyren/issues/64)) |

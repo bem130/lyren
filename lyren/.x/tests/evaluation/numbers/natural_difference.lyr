@@ -1,0 +1,247 @@
+// RUN.NUM - chapter 15, Natural subtraction. The result is a nat.
+// Prove the order, refute it, or check it before constructing the result.
+// Where a comparison is dynamic the calls below vary only the inputs.
+
+let guarded_amount := (
+  id := "RUN.NUM.766",
+  source := raw """
+    let amount : nat -> nat -> nat / alloc, fail oom :=
+      | x y when y ≤ x -> x - y
+      | _ _            -> 0
+
+    let main :=
+      | () -> (amount 5 3, amount 3 3, amount 2 3, amount 0 0)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(2, 0, 0, 0)", native := pass),
+)
+
+// Change the guard only. Permission to fail cannot rescue a refutation.
+let wrong_order := (
+  id := "RUN.NUM.767",
+  source := raw """
+    let amount : nat -> nat -> nat / alloc, fail oom, fail out_of_range :=
+      | x y when x < y -> (
+        let n := x;
+        n - y
+      )
+      | _ _ -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 4, text := "y"),
+    message := "The selected arm requires a negative natural.",
+  ),
+)
+
+let missing_order := (
+  id := "RUN.NUM.768",
+  source := raw """
+    let amount : nat -> nat -> nat / alloc, fail oom :=
+      | x y -> (
+        let n := x;
+        n - y
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 4, text := "y"),
+    message := "This row needs evidence of y ≤ x or fail out_of_range.",
+  ),
+)
+
+// The remedy for 768 allows a check. A borrow across a word keeps every bit.
+let checked_amount := (
+  id := "RUN.NUM.769",
+  source := raw """
+    let amount : nat -> nat -> nat / alloc, fail oom, fail out_of_range :=
+      | x y -> x - y
+
+    let read :=
+      | (x y : nat) -> with attempt out_of_range
+        amount x y
+
+    let main :=
+      | () -> (read 4294967296 1, read 4 4, read 0 4294967296)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(ok 4294967295, ok 0, err out_of_range)",
+    native := pass,
+  ),
+)
+
+let negative_under_handler := (
+  id := "RUN.NUM.770",
+  source := raw """
+    let main :=
+      | () -> with attempt out_of_range
+        nat 2 - nat 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 3, text := "nat 3"),
+    message := "The failure is certain before the program runs.",
+  ),
+)
+
+// A later constraint closes the numeral calculation at nat.
+let named_negative := (
+  id := "RUN.NUM.771",
+  source := raw """
+    let main :=
+      | () -> (
+        let n := 2 - 3;
+        let value : nat := n;
+        value
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 3, text := "3"),
+    message := "Giving the difference a name preserves the obligation.",
+  ),
+)
+
+let named_positive := (
+  id := "RUN.NUM.772",
+  source := raw """
+    let main :=
+      | () -> (
+        let n := 5 - 2;
+        let m := n;
+        let value : nat := m;
+        (value, 2 - 3, u8 2 - 3)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(3, -1, 255)", native := pass),
+)
+
+// An independently typed predicate can prove the order in a caller.
+let extracted_order := (
+  id := "RUN.NUM.773",
+  source := raw """
+    let amount : nat -> nat -> nat / alloc, fail oom :=
+      | x y when enough x y -> x - y
+      | _ _                 -> 0
+
+    let enough : nat -> nat -> bool :=
+      | a b -> b ≤ a
+
+    let main :=
+      | () -> (amount 2 3, amount 3 2)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(0, 1)", native := pass),
+)
+
+let different_binding := (
+  id := "RUN.NUM.774",
+  source := raw """
+    let amount : nat -> nat -> nat / alloc, fail oom :=
+      | x y when y ≤ x -> (
+        let x : nat := 0;
+        x - y
+      )
+      | _ _ -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 4, text := "y"),
+    message := "The guard compares y with a different x.",
+  ),
+)
+
+// Bounded operands need no storage. The guard also removes the check.
+let bounded_amount := (
+  id := "RUN.NUM.775",
+  source := raw """
+    let amount : u8 -> u8 -> nat :=
+      | x y when y ≤ x -> nat x - nat y
+      | _ _            -> 0
+
+    let main :=
+      | () -> (amount 255 1, amount 0 255)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(254, 0)", native := pass),
+)
+
+// A numeral's type tells nothing about the order.
+let inferred_predecessor := (
+  id := "RUN.NUM.776",
+  source := raw """
+    let previous :=
+      | (x : nat) -> x - 1
+
+    let main :=
+      | () -> (
+        with (attempt out_of_range) (previous 0),
+        with (attempt out_of_range) (previous 1)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(err out_of_range, ok 0)", native := pass),
+)
+
+// The invalid intermediate is still required even when the product is zero.
+let discarded_negative := (
+  id := "RUN.NUM.777",
+  source := raw """
+    let main :=
+      | () -> (nat 1 - 2) * 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 2, text := "2"),
+    message := "Multiplying by zero cannot discharge the order.",
+  ),
+)
+
+let wide_constants := (
+  id := "RUN.NUM.778",
+  source := raw """
+    let n := nat 4294967297
+
+    let main :=
+      | () -> (n - 4294967296, n - n, nat 0x100000000 - 1)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(1, 0, 4294967295)", native := pass),
+)
+
+let wide_underflow := (
+  id := "RUN.NUM.779",
+  source := raw """
+    let main :=
+      | () -> nat 4294967296 - 4294967297
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 2, text := "4294967297"),
+    message := "An extra bit of precision cannot turn a negative result into zero.",
+  ),
+)

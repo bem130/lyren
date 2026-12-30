@@ -1,8 +1,7 @@
 // How the checker says no: the first verdict of a unit, see verdict_kind in arena.lyr.
 //
-// A verdict names a rule and a place. A reason tells more to whoever reads the message:
-// what the rule missed there and up to two types. No verdict depends on it. The
-// settling filter writes it for request W alone, see reasons.lyr.
+// A verdict names a rule and a place. An optional reason gives details
+// and up to two types for request W alone, see reasons.lyr.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes)
@@ -210,8 +209,7 @@ let reason_part := 4
 // A hole of a text with a value of this type, which has no text.
 let reason_shown := 5
 
-// Nothing proves what a place asks for: that an index is below the length, that a
-// divisor is not zero, that a count is below the width or that a number fits a type.
+// An operation precondition is missing or refuted, see chapter 30.
 let reason_index   := 6
 
 let reason_divisor := 7
@@ -579,7 +577,9 @@ let reason_no_case    := 150
 
 let reason_fixed_call := 154
 
-let reason_limit      := 166
+let reason_difference := 166
+
+let reason_limit      := 167
 
 // Note what the next verdict is about.
 let note_reason : bytes -> u32 -> u32 -> u32 -> u32 :=

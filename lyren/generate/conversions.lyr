@@ -271,12 +271,18 @@ let mark_conversions : bytes -> bytes -> u32 -> bool :=
 // of a field if it moves out of its record. That field stands here twice, and its label
 // has 129, if another field of the record may be lent then. So has a name lent through
 // a letter, as x in some x, which may stand here more than once. The element or the
-// shift itself may be the argument of a conversion.
+// shift itself may be the argument of a conversion. A natural difference
+// keeps its proof on the operation. Its right operand can be a numeral
+// whose height already holds a type, even if the difference needs a check.
 let mark_places : bytes -> bytes -> u32 -> bool :=
   | g b node -> match node_kind b node with
-    | 1  -> prove_place b node
-    | 3  -> (
+    | 1 -> prove_place b node
+    | 3 -> (
       let _ := marked_node b node (type_mark g type_str 0);
+      true
+    )
+    | 6 when node_detail b node = 45 -> (
+      let _ := put (g, known_place node + 17, 1);
       true
     )
     | 6  -> prove_place b (next_sibling b (first_child b node))

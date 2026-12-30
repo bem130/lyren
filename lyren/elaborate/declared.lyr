@@ -73,10 +73,67 @@ let typed_numeral : bytes -> bytes -> u32 -> u32 :=
     let whole := unwrapped b (next_sibling b head);
     match true with
       | _ when opposite (marked_meaning e head = prelude_meaning) -> 0
+      | _ when word_code b head = word_nat -> match numeral_node b whole with
+        | true  -> whole
+        | false -> 0
       | _ when opposite (integer_scalar b head) -> 0
       | _ when numeral_node b whole             -> whole
       | _                                       -> 0
   )
+
+// A natural literal or a declared alias, never a read of a mutable place.
+let natural_literal : bytes -> bytes -> u32 -> u32 :=
+  | b e operand -> match constant_source b e operand constant_depth with
+    | 0 -> 0
+    | source -> match plain_numeral b e source with
+      | 0 -> 0
+      | n when node_kind b n = tree_number -> n
+      | _                                  -> 0
+
+// The prover represents each literal by one word. A pair of longer
+// literals can still be ordered by bit count, then significant digits
+// in a common radix. An unread bit count says nothing about order.
+let literal_order : bytes -> bytes -> u32 -> u32 -> steps.answer :=
+  | b e left right -> (
+    let x := natural_literal b e left;
+    let y := natural_literal b e right;
+    match true with
+      | _ when x = 0 -> steps.open
+      | _ when y = 0 -> steps.open
+      | _ when 65530 < number_size b x           -> steps.open
+      | _ when 65530 < number_size b y           -> steps.open
+      | _ when number_size b x < number_size b y -> steps.refuted
+      | _ when number_size b y < number_size b x -> steps.proved
+      | _ when written_radix b x = 0             -> steps.open
+      | _ when opposite (written_radix b x = written_radix b y) -> steps.open
+      | _ -> (
+        let prefix := written_radix b x / 16 * 2;
+        let a      := node_end b x - node_start b x - prefix;
+        let c      := node_end b y - node_start b y - prefix;
+        let count  := match a < c with
+          | true  -> c
+          | false -> a;
+        compare_digits b (node_end b x) (node_end b y)
+          (node_start b x + prefix) (node_start b y + prefix) count
+      )
+  )
+
+// Compare from the most significant digit, padding the shorter side.
+let compare_digits : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> steps.answer :=
+  | b x y first second count -> match count with
+    | 0 -> steps.proved
+    | _ -> (
+      let a := match x - first < count with
+        | true  -> 0
+        | false -> hex_value (source_byte b (x - count));
+      let c := match y - second < count with
+        | true  -> 0
+        | false -> hex_value (source_byte b (y - count));
+      match true with
+        | _ when a < c -> steps.refuted
+        | _ when c < a -> steps.proved
+        | _            -> compare_digits b x y first second (count - 1)
+    )
 
 // The number that a numeral writes, of the type that the node has.
 let read_written : bytes -> bytes -> bytes -> u32 -> u32 -> u32 :=

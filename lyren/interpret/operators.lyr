@@ -256,6 +256,10 @@ let operate : bytes -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
       fixed v width low high at
     )
     | _ when opposite (integer_word width) -> lacking v lacking_expression at
+    // Compare the evaluated naturals before reserving any result words.
+    | 45 when width = word_nat -> match number_order v first second = order_below with
+      | true  -> raise v (shared_value shared_range) at
+      | false -> wide_joined v operator first second width at
     | 42 -> wide_times v first second width at
     | _  -> wide_joined v operator first second width at
 

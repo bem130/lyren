@@ -99,8 +99,13 @@ let reason_text : bytes -> bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> bool ->
       | _ when part_is text word "late" -> late_text out b offset
       | _ when part_is text word "hole" -> unfilled_text out text first
       | _ when name < 7                 -> name_text out b text offset name first second
-      | _ when part_starts text word "apart" ->
+      | _ when part_starts text word "apart"  ->
         apart_text out b text root offset word first second
+      | _ when part_is text word "difference" -> match proves with
+        | false -> put_text out
+          "This subtraction would give a negative nat. Check the operand order" 0
+        | true  -> put_text out
+          "For x - y on nat, prove y <= x in a guard or allow fail out_of_range" 0
       | _ when needs_proof text word ->
         proof_text out b text root offset word first second proves
       | _ when open_range text word proves -> range_text out b text root offset word
