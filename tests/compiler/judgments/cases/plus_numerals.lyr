@@ -1,4 +1,5 @@
-// row plus_numerals: full Lyren keeps the exact sum of two numerals, here
-// 4294967296, so this fragment, which would add them as u32, leaves it
-// unsupported and nothing wraps.
+// row plus_numerals: the sum has no fixed width and keeps its carry.
 let sum := 4294967295 + 1
+
+let main :=
+  | () -> sum

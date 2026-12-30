@@ -74,7 +74,18 @@ let magnitude_within : bytes -> bytes -> u32 -> u32 :=
           | _  -> exact_bits
       )
       | _ when node_kind b node = tree_name  -> match find_local g b node with
-        | 0 -> exact_bits
+        // No local binds this use. Only a direct numeral has its literal
+        // bound here. An initializer's names belong to the outer scope.
+        | 0 -> (
+          let value := match find_declared g b node with
+            | 0 -> 0
+            | n when unit_constant g (n - 1) -> unwrapped b (declared_value g (n - 1))
+            | _                              -> 0;
+          match value with
+            | 0 -> exact_bits
+            | _ when numeral_node b value -> spelled_bits g b (unsigned_number b value)
+            | _                           -> exact_bits
+        )
         | i when local_name g (i - 1) = load_word g matched_name ->
           load_word g matched_bits
         | i -> match get (g, local_record (i - 1) + 15) with

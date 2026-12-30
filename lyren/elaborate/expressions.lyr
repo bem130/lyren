@@ -195,15 +195,16 @@ let synth_closure : bytes -> bytes -> u32 -> clause_goal -> u32 :=
 let local_scope : bytes -> bytes -> u32 -> u32 -> u32 :=
   | b e node expected -> match transfer_steps b node with
       | true  -> check_handoff b e node expected
-      | false -> rest_scope b e (first_child b node) (node_detail b node) expected
+      | false -> rest_scope b e node (first_child b node) (node_detail b node) expected
 
-let rest_scope : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b e first trailing expected -> (
+let rest_scope : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b e node first trailing expected -> (
     let mark := binding_count e;
     let base := loan_count e;
     let (ty, dropped) := sequence_from b e first trailing expected 0;
     let _ := told_after_uses b e first;
     let (last, at)    := sequence_end_node b e first;
+    let _ := keep_result_range b e node ty last;
     let _ := leave_inputs b e mark 0 ty;
     let _ := match last with
       | 0 -> 0

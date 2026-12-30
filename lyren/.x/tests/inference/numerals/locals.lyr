@@ -361,3 +361,158 @@ let stored_outside := (
     message := "The use of n requires u8. Its first operand 256 is out of range.",
   ),
 )
+
+// Moving the difference to a separate declaration has no effect on
+// either operand. Forward declarations and aliases have the same answer.
+let extracted_difference := (
+  id := "INF.NUM.063",
+  source := raw """
+    let main :=
+      | () -> (1 - 2, delta (), bound ())
+
+    let delta :=
+      | () -> 1 - 2
+
+    let bound :=
+      | () -> (
+        let n := 1;
+        n - 2
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(-1, -1, -1)", native := pass),
+)
+
+// A typed input that does not supply a width cannot change the default.
+let chosen_difference := (
+  id := "INF.NUM.064",
+  source := raw """
+    let delta :=
+      | (negative : bool) -> match negative with
+        | true  -> 1 - 2
+        | false -> 1 + 2
+
+    let main :=
+      | () -> (delta true, delta false)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(-1, 3)", native := pass),
+)
+
+// The calls of adjust still get independent machine widths. The
+// computation in delta has no connection to either width.
+let beside_instances := (
+  id := "INF.NUM.065",
+  source := raw """
+    let adjust :=
+      | x -> x + 1
+
+    let delta :=
+      | () -> 1 - 2
+
+    let main :=
+      | () -> (adjust (u8 255), delta (), adjust (u32 255))
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(0, -1, 256)", native := pass),
+)
+
+// The closed result cannot be narrowed by an annotation in the caller.
+let closed_difference := (
+  id := "INF.NUM.066",
+  source := raw """
+    let delta :=
+      | () -> 1 - 2
+
+    let main :=
+      | () -> (
+        let n : u8 := delta ();
+        n
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 6, text := "delta ()"),
+    message := "The call returns int. The binding requires u8.",
+  ),
+)
+
+// Taking the first operand from a shared constant cannot wrap the sum.
+let shared_operand := (
+  id := "INF.NUM.067",
+  law := "R100",
+  source := raw """
+    let greatest := 4294967295
+
+    let main :=
+      | () -> greatest + 1 < 5
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "false", native := pass),
+)
+
+// A later use fixes the width even through two names in the initializer.
+let octet_constant := (
+  id := "INF.NUM.068",
+  source := raw """
+    let z := (
+      let n := 255 + 1;
+      let m := n;
+      m
+    )
+
+    let main :=
+      | () -> (
+        let b : u8 := z;
+        b
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "0", native := pass),
+)
+
+// The same names retain the range needed for exact arithmetic. The
+// generator still needs a magnitude for a computed constant.
+let known_constant := (
+  id := "INF.NUM.069",
+  source := raw """
+    let main :=
+      | () -> z * 2
+
+    let z := (
+      let n := 255 + 1;
+      let m := n;
+      m
+    )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "512", native := pending),
+)
+
+// A closed rational is a type mismatch here, even after a local alias.
+let closed_decimal := (
+  id := "INF.NUM.070",
+  source := raw """
+    let z := (
+      let n := 1 + 2.5;
+      n
+    )
+
+    let main :=
+      | () -> (
+        let b : u8 := z;
+        b
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 8, text := "z"),
+    message := "The binding needs u8 and the constant has type rational.",
+  ),
+)

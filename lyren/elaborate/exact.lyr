@@ -10,7 +10,7 @@
 // what they compute is known.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
-let env.s0.mem.(bytes, get)
+let env.s0.mem.(bytes, get, put)
 
 let exact_int : bytes -> u32 -> u32 :=
   | e at -> new_scalar e type_integer (integer_exact + integer_signed) at
@@ -124,20 +124,18 @@ let whole_spelling : bytes -> u32 -> u32 -> u32 -> bool :=
 let default_exact : bytes -> u32 -> u32 -> bool :=
   | e open at -> unify e open (exact_int e at)
 
-// The entry has no later callers to give a width to a closed computation.
-// Default the shared type once, after all its uses have constrained it.
-// A name, a second use and a place inside a product keep the same type.
-// Leave a fraction for its own default, and never guess a machine width.
+// The last use has left a whole computation open. Keep a number that
+// depends on the calls of a function for those calls. An independent
+// one closes here. Later clients see one exact type, so a conflicting
+// demand is a type error, with no unresolved sharing to blame.
 let default_computation : bytes -> u32 -> u32 -> bool :=
-  | e open at -> (
-    let rank := get (e, open + asks_width);
-    match true with
-      | _ when rank = 0 -> false
-      | _ when rank = width_rank fixed_width -> false
-      | _ when 0 < fraction_asked e open     -> false
-      | _ when 0 < tie_of e open             -> false
-      | _                                    -> default_exact e open at
-  )
+  | e open at -> match true with
+    | _ when get (e, open + asks_width) = width_rank fixed_width -> false
+    | _ when 0 < tie_of e open -> false
+    | _ -> (
+      let _ := put (e, open + asks_sharing, 0);
+      default_exact e open at
+    )
 
 // The word before .add, .sub or .mul in the head of a call, checked,
 // overflowing or saturating, or zero for any other head.
@@ -220,6 +218,19 @@ let unplaced_row : bytes -> u32 :=
 // The state of a local whose value has a known range, beside those of zero_state.
 let known_range := 3
 
+// Remember the range before the local names leave scope. A use of a
+// shared constant can then ask for its range without resolving any of
+// those names again. A protected tail has no sequence node of its own.
+let keep_result_range : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b e node ty last -> match true with
+    | _ when node = 0 -> 0
+    | _ when last = 0 -> 0
+    | _ when ty = 0   -> 0
+    | _ when opposite (is_open e (resolve e ty)) -> 0
+    | _ -> match range_of b e last 0 with
+      | 0 -> mark_meaning e node known_range
+      | _ -> mark_meaning e node 0
+
 // A quotient of constants can be materialized along with a sum or product.
 let digit_operation : bytes -> u32 -> bool :=
   | b node -> match node_kind b node = tree_infix with
@@ -237,6 +248,9 @@ let range_of : bytes -> bytes -> u32 -> u32 -> u32 :=
     let left := first_child b node;
     match true with
       | _ when opposite (has_room e (node_start b node)) -> 1
+      | _ when node_kind b node = tree_sequence -> match meaning_mark e node with
+        | mark when mark = known_range -> 0
+        | _                            -> 1
       | _ when numeral_node b node    -> 0
       | _ when digit_operation b node -> (
         let first := range_of b e left entered;

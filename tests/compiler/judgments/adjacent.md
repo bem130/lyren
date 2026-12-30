@@ -44,7 +44,7 @@ The programs beside the scenarios of the [replay](README.md).
 | [plus](cases/plus.lyr) | judgments_bad_add | `u8 1 + u8 2` checks as an octet, and the run gives 3. |
 | [plus_truth](cases/plus_truth.lyr) | judgments_bad_add | `u8 1 + true` is a type error at `true`: a truth value cannot be added on either side. |
 | [plus_widths](cases/plus_widths.lyr) | judgments_bad_add | `u8 1 + u32 2` is a type error at `u32`: both operands have one type. |
-| [plus_numerals](cases/plus_numerals.lyr) | judgments_bad_add | `4294967295 + 1` is unsupported: full Lyren keeps the exact sum, so it never wraps as a `u32` here. |
+| [plus_numerals](cases/plus_numerals.lyr) | judgments_bad_add | `4294967295 + 1` keeps its carry and gives 4294967296. |
 | [plus_numeral_first](cases/plus_numeral_first.lyr) | judgments_bad_add | In `1 + u8 255` the numeral takes the type of the right operand, and the octet sum wraps to 0. |
 | [difference](cases/difference.lyr) | judgments_bad_add | `u8 2 - u8 1` runs to 1. |
 | [holed](cases/holed.lyr) | judgments_bad_add | The expression in a hole of a string is checked like any other: `"sum=${true + 2}"` is a type error at `true`. |
@@ -62,7 +62,7 @@ The programs beside the scenarios of the [replay](README.md).
 | [both_number](cases/both_number.lyr) | both | After a truth value the right operand of `∧` must be one too. |
 | [both_grouped](cases/both_grouped.lyr) | both_number | Past the parentheses too: `true ∧ (u8 1)` is a type error at `u8`. |
 | [not_number](cases/not_number.lyr) | both | `¬` takes no octet. |
-| [minus_numerals](cases/minus_numerals.lyr) | plus_numerals | `1 - 2` is unsupported like `4294967295 + 1`: the exact difference is no `u32`. |
+| [minus_numerals](cases/minus_numerals.lyr) | plus_numerals | `1 - 2` gives the exact difference −1. |
 | [divided](cases/divided.lyr) | difference | `/` is not for integers, as law R127 of [chapter 16](../../../lyren/.x/spec/16-division.md#failure-and-evidence) says: an operator error at it. |
 | [remainder_sign](cases/remainder_sign.lyr) | divided | So is `%`, also when only the right operand has a type. |
 | [divided_numerals](cases/divided_numerals.lyr) | divided | `1 / 2` is the exact fraction, a `rational`. |
@@ -291,7 +291,7 @@ The programs beside the scenarios of the [replay](README.md).
 | [array_slice_loan](cases/array_slice_loan.lyr) | array_slice | So is an exclusive loan of an array at a `mut (slice u8)` input. |
 | [array_slice_set](cases/array_slice_set.lyr) | array_slice | A loan selects the candidate that takes a loan first, and the view is missing after that. |
 | [array_word](cases/array_word.lyr) | array_slice | Nothing proves that a `u32` index lies below the length, and the pure result does not name the failure of a check: an effect error at the index. |
-| [array_sum](cases/array_sum.lyr) | array_word | No type fixes the sum `1 + 1`, which full Lyren computes exactly, so this index is unsupported and no type error. |
+| [array_sum](cases/array_sum.lyr) | array_word | The sum `1 + 1` is exactly 2. The read returns the third octet, 30. |
 | [array_fin](cases/array_fin.lyr) | array_word | A `fin 5` may be 4, which is no index of four elements: an effect error too. |
 | [array_write](cases/array_write.lyr) | array_slice_loan | An exclusive loan of an element is accepted, and the write through it is in the array: 3. |
 | [array_owner](cases/array_owner.lyr) | sum_copy | An array of handles owns them, so it moves and drops each of them once: the run gives 2. |

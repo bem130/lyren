@@ -306,10 +306,10 @@ let check_handoff : bytes -> bytes -> u32 -> u32 -> u32 :=
     let saved  := body_effects e;
     let marker := arena_mark e;
     let _      := restore_effects e marker;
-    let ty     := rest_scope b e (first_child b steps) (node_detail b steps) expected;
-    let word   := body_effects e - marker;
-    let _      := restore_effects e saved;
-    let at     := node_start b steps;
+    let ty := rest_scope b e steps (first_child b steps) (node_detail b steps) expected;
+    let word := body_effects e - marker;
+    let _    := restore_effects e saved;
+    let at   := node_start b steps;
     // Whether a computation that handles its failures may still end without a
     // result: an operation that never comes back leaves it, and one that
     // suspends may be cancelled.

@@ -8,7 +8,8 @@
 //       declared_mark more than a declaration, or prelude_mark. A binder has
 //       lent_mark there once its value was lent exclusively, and else zero. A call
 //       has the first proof that it gives, counted from one, see claims.lyr, and the =
-//       between two function types whether they are one, see function_claims.lyr
+//       between two function types whether they are one, see function_claims.lyr.
+//       A sequence may keep known_range for its numeric result, see exact.lyr.
 //
 // declared_mark and those after it are above the number of every node, which is at most
 // syntax_node_limit, and more than elaborate_declaration_limit apart.

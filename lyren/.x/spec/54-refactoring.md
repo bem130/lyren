@@ -181,6 +181,14 @@ the width of the addition itself.
    searching callers. A tool extracting such a function should preserve
    the checked type explicitly or decline that edit.
 
+For example, extracting a closed difference into `let delta := | () -> 1 - 2`
+preserves the result −1. At a concrete interface the result has type
+`int`. A caller that expects an octet cannot turn that result into 255.
+To request octet subtraction at the definition, write
+`let delta : () -> u8 := | () -> 1 - 2`. The input of
+`let adjust := | x -> x + 1` participates in the addition. The two calls
+`adjust (u8 255)` and `adjust (u32 255)` can choose different widths.
+
 ## Reading large effect rows
 
 Use [ordinary named rows](28-computation.md#rows). The review boundary
@@ -202,7 +210,8 @@ let routed :
 ```
 
 This excerpt shows two clauses of the
-[HTTP implementation](../../compiler/examples/http/app.lyr). Group operations that change together. Keep
+[HTTP implementation](../../compiler/examples/http/app.lyr). Group
+operations that change together. Keep
 endpoint-specific failures and divergence visible at the call boundary.
 A narrower helper should not acquire `diverge` for visual uniformity.
 
@@ -265,7 +274,7 @@ and [packet](../../../tests/next/slices/extracted.lyr) compare direct
 and extracted tests. The [negative control](../../../tests/next/refusals/guard_predicate.lyr)
 passes a predicate whose type promises only a Boolean. The
 [numeric cases](../tests/inference/numerals/locals.lyr) exercise concrete
-entry computations, and the [effect cases](../tests/effects/rows/named.lyr)
+computations in helpers, constants and `main`. The [effect cases](../tests/effects/rows/named.lyr)
 compare aliases, handlers and an inferred clause. The
 [call diagnostics](../../../tests/next/refusals/callback/transcript.txt)
 exercise individual missing effects. General exported implications,

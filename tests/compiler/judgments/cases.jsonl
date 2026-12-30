@@ -29,7 +29,7 @@
 {"id": "plus", "neighbor": "judgments_bad_add", "expect": {"status": "accepted"}}
 {"id": "plus_truth", "neighbor": "judgments_bad_add", "expect": {"status": "rejected", "rule": "type"}}
 {"id": "plus_widths", "neighbor": "judgments_bad_add", "expect": {"status": "rejected", "rule": "type"}}
-{"id": "plus_numerals", "neighbor": "judgments_bad_add", "expect": {"status": "unsupported", "feature": "expression"}}
+{"id": "plus_numerals", "neighbor": "judgments_bad_add", "expect": {"status": "accepted", "run": "completed", "value": "4294967296"}}
 {"id": "plus_numeral_first", "neighbor": "judgments_bad_add", "expect": {"status": "accepted"}}
 {"id": "difference", "neighbor": "judgments_bad_add", "expect": {"status": "accepted"}}
 {"id": "plus_effects", "neighbor": "judgments_bad_add", "expect": {"status": "rejected", "rule": "effect"}}
@@ -47,7 +47,7 @@
 {"id": "both_number", "neighbor": "both", "expect": {"status": "rejected", "rule": "type"}}
 {"id": "both_grouped", "neighbor": "both_number", "expect": {"status": "rejected", "rule": "type"}}
 {"id": "not_number", "neighbor": "both", "expect": {"status": "rejected", "rule": "type"}}
-{"id": "minus_numerals", "neighbor": "plus_numerals", "expect": {"status": "unsupported", "feature": "expression"}}
+{"id": "minus_numerals", "neighbor": "plus_numerals", "expect": {"status": "accepted", "run": "completed", "value": "-1"}}
 {"id": "divided", "neighbor": "difference", "expect": {"status": "rejected", "rule": "operator"}}
 {"id": "remainder_sign", "neighbor": "divided", "expect": {"status": "rejected", "rule": "operator"}}
 {"id": "divided_numerals", "neighbor": "divided", "expect": {"status": "accepted", "run": "completed", "value": "1/2"}}
@@ -268,7 +268,7 @@
 {"id": "array_slice_loan", "neighbor": "array_slice", "expect": {"status": "unsupported", "feature": "expression"}}
 {"id": "array_slice_set", "neighbor": "array_slice", "expect": {"status": "unsupported", "feature": "expression"}}
 {"id": "array_word", "neighbor": "array_slice", "expect": {"status": "rejected", "rule": "effect"}}
-{"id": "array_sum", "neighbor": "array_word", "expect": {"status": "unsupported", "feature": "expression"}}
+{"id": "array_sum", "neighbor": "array_word", "expect": {"status": "accepted", "run": "completed", "value": "30"}}
 {"id": "array_fin", "neighbor": "array_word", "expect": {"status": "rejected", "rule": "effect"}}
 {"id": "array_write", "neighbor": "array_slice_loan", "expect": {"status": "accepted"}}
 {"id": "array_owner", "neighbor": "sum_copy", "expect": {"status": "accepted"}}
@@ -321,7 +321,7 @@
 {"id": "exact_built", "neighbor": "exact_unread", "expect": {"status": "unsupported", "feature": "effects"}}
 {"id": "default_sum", "neighbor": "plus_numerals", "expect": {"status": "unsupported", "feature": "expression"}}
 {"id": "default_word", "neighbor": "default_sum", "expect": {"status": "accepted"}}
-{"id": "default_constant", "neighbor": "default_sum", "expect": {"status": "unsupported", "feature": "expression"}}
+{"id": "default_constant", "neighbor": "default_sum", "expect": {"status": "accepted"}}
 {"id": "atomic_truth", "neighbor": "word", "expect": {"status": "unsupported", "feature": "type"}}
 {"id": "atomic_wide", "neighbor": "atomic_truth", "expect": {"status": "unsupported", "feature": "type"}}
 {"id": "atomic_made_truth", "neighbor": "atomic_wide", "expect": {"status": "unsupported", "feature": "type"}}

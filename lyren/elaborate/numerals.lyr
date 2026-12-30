@@ -312,21 +312,21 @@ let declared_digits : bytes -> bytes -> u32 -> u32 :=
 // Where a declaration ends, no use in it is left that could fix a type made from
 // the record t on. Each numeral has to fit its type. The uses of the declaration
 // share a type that is still open, as those of a local do.
-let close_numerals : bytes -> bytes -> u32 -> bool -> u32 :=
-  | b e t entry -> match none_open e t with
+let close_numerals : bytes -> bytes -> u32 -> u32 :=
+  | b e t -> match none_open e t with
     | true  -> 0
     | false -> (
-      let _ := each_numeral b e t (check_values entry);
+      let _ := each_numeral b e t check_values;
       each_numeral b e t take_default
     )
 
 // Where a declaration of type ty ends. A call may still tell the type of an input that
 // waits, and the uses of a declaration of numerals alone give it theirs.
-let close_declared : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
-  | b e index ty made -> (
+let close_declared : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | b e ty made -> (
     let _ := keep_for_uses e ty;
     match load_word e untold_at with
-      | 0 -> close_numerals b e made (unit_entry b e index ty)
+      | 0 -> close_numerals b e made
       | _ -> 0
   )
 
@@ -334,7 +334,7 @@ let close_declared : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
 // left open are those of all its uses, so they are shared.
 let numeral_walk := (
   | share_types
-  | check_values bool
+  | check_values
   | take_default
 )
 
@@ -354,7 +354,7 @@ let each_numeral : bytes -> bytes -> u32 -> numeral_walk -> u32 :=
         let _ := match type_kind e next with
           | 18 -> match walk with
             // A name fixes the type of a text, and so does the end of a declaration.
-            | check_values _ -> 0
+            | check_values -> 0
             | _ -> (
               let _ := closed_text e next;
               place_verdict e (node_start b (type_second e next))
@@ -386,23 +386,17 @@ let close_numeral : bytes -> bytes -> u32 -> numeral_walk -> u32 :=
         | _ -> 0;
     let held := load_word e held_checks * (get (e, t + held_open) / by_declaration);
     match walk with
-      | share_types -> ask_open e t in_local
-      | check_values entry -> (
-        let _ := match true with
-          | _ when opposite entry -> false
-          | _ when 0 < found      -> false
-          | _ -> default_computation e t (node_start b (type_effects e t));
-        check_closed b e t
-      )
+      | share_types  -> ask_open e t in_local
+      | check_values -> check_closed b e t
       | take_default -> match found + held with
         | 0 -> stand_for e t (last_choice e t)
         | _ -> 0
   )
 
 // Full Lyren computes with exact numbers where nothing says a width. Here
-// default_exact has already settled the supported exact computations. Any other
-// sum that no type fixed is unsupported, and so is a numeral that no u32 holds,
-// as 4294967296 or 1.5: neither ever runs wrapped, truncated or rounded. A numeral
+// the last use has supplied no width. Apply the same rule at the end of a
+// declaration and after all uses of a shared constant. A computation that
+// still needs a machine width cannot run at the fallback width. A numeral
 // of a local whose one use met a type outside it is a type error, as the 256 of
 // let n := 256; next n is where next takes an octet. The number of a name, as of n in
 // 2 * n for an input n, has no digits to check, see suggest_number in awaited.lyr.
@@ -419,10 +413,15 @@ let check_closed : bytes -> bytes -> u32 -> u32 :=
         reject_because e reason_divisor 0 rule_type at
       | _ when is_open e ty -> match true with
         | _ when 0 < load_word e held_checks * (tie_of e ty / by_declaration) -> 0
-        | _ when 0 < fraction_asked e ty -> match open_asks e ty asks_integer with
-          | true  -> unsupported e missing_expression at
-          | false -> 0
-        | _ when 0 < get (e, ty + asks_width) -> unsupported e missing_expression at
+        // Once a decimal closes to rational it has no shared choice
+        // left either. A conflicting use must get a type error.
+        | _ when 0 < fraction_asked e ty -> match true with
+          | _ when open_asks e ty asks_integer -> unsupported e missing_expression at
+          | _ when 0 < tie_of e ty             -> 0
+          | _                                  -> put (e, ty + asks_sharing, 0)
+        | _ when 0 < get (e, ty + asks_width) -> match default_computation e ty at with
+          | true  -> 0
+          | false -> unsupported e missing_expression at
         | _ when numeral_holds b e numeral (prim type_u32) -> 0
         | _ -> unsupported e missing_expression at
       | _ when numeral_holds b e numeral ty -> 0
@@ -457,8 +456,13 @@ let keep_for_uses : bytes -> u32 -> u32 :=
     match true with
       | _ when root = 0 -> 0
       | _ when opposite (is_open e root) -> 0
-      | _ when open_asks e root in_local -> 0
       | _ when 0 < fraction_asked e root -> 0
+      // Naming a closed calculation inside the initializer must leave
+      // its width available to the same uses as the direct expression.
+      | _ when open_asks e root in_local -> match true with
+        | _ when get (e, root + asks_width) = 0 -> 0
+        | _ when 0 < tie_of e root              -> 0
+        | _                                     -> put (e, root + in_local, for_uses)
       | _ -> (
         let _ := ask_open e root asks_sharing;
         put (e, root + in_local, for_uses)
@@ -506,7 +510,7 @@ let close_kept : bytes -> bytes -> u32 :=
   | b e -> match earliest_kept e 0 0 with
     | 0 -> 0
     | t -> (
-      let _ := each_kept b e t (check_values false);
+      let _ := each_kept b e t check_values;
       each_kept b e t take_default
     )
 
@@ -544,9 +548,9 @@ let each_kept : bytes -> bytes -> u32 -> numeral_walk -> u32 :=
 // agree on is a type error at the numeral.
 let kept_numeral : bytes -> bytes -> u32 -> numeral_walk -> u32 :=
   | b e t walk -> match walk with
-    | check_values _ -> fits_kept b e t
-    | share_types    -> 0
-    | take_default   -> match type_first e t with
+    | check_values -> fits_kept b e t
+    | share_types  -> 0
+    | take_default -> match type_first e t with
       | 0 -> store_word e (t + 4) (last_choice e t)
       | _ -> 0
 

@@ -56,18 +56,18 @@ have the rules for [guards and patterns](guards.md) and for
   on two open numerals leaves the type open, so in `let x : u8 := 255 + 1`
   the sum is an octet. An open numeral usually defaults to `u32`, a
   [fraction](fractions.md) to `rational`. Comparisons and holes keep exact integers
-  for whole numerals. In the unit entry, [arithmetic on whole numerals](../.x/tests/inference/numerals/locals.lyr)
-  stays exact after all uses, including aliases, comparisons, matches and products,
-  unless a use fixes the width or requires a machine integer. Thus `1 - 2` and
-  `(let n := 1; n - 2)` both give −1. For `let f := | () ->
+  for whole numerals. [Whole calculations](../.x/tests/inference/numerals/locals.lyr)
+  stay exact after all uses, including uses of a shared constant, unless a use
+  fixes the width or requires a machine integer. Thus `1 - 2` and
+  `(let n := 1; n - 2)` both give −1, even in a separate function. A number
+  tied to a function input still waits for its calls. For `let f := | () ->
   4294967295`, `f () + 1` stays unsupported, while `f () + u32 1` has the width of that
   operand. For a plain unannotated local bound to a numeral, the first width
   fixes the stored value. A later consuming use checked against another fixed
   integer width checks the original digits again. So 255 can pass to both a
   `u16` and a `u8` input, while 256 fails at the numeral. The uses of an unannotated
   top-level numeral can also take distinct widths, defaulting to `u32`.
-  Arrays of numerals, mutable places, computations and inferred uses
-  still need one type or are unsupported. [INF.NUM](../.x/tests/inference/numerals/open.lyr) and
+  Arrays, places and computed values need one type. [INF.NUM](../.x/tests/inference/numerals/open.lyr) and
   its [top-level cases](../.x/tests/inference/numerals/top_level.lyr) show each rule.
 - **Floating types.** The checker accepts every numeral in a floating context,
   as in `f32 1.5` or `| () : float 64 -> 1e2`. The [evaluator](../interpret/floats.md)

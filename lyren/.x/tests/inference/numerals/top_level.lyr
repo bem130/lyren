@@ -181,3 +181,56 @@ let second_width_short := (
     message := "No u8 is 256.",
   ),
 )
+
+// Chapter 54. A declared numeral retains all its bits when an exact
+// difference crosses the lower limit of i128.
+let below_i128 := (
+  id := "INF.NUM.071",
+  law := "R100",
+  source := raw """
+    let low := (-170141183460469231731687303715884105728)
+
+    let main :=
+      | () -> low - 1
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "-170141183460469231731687303715884105729",
+    native := pass,
+  ),
+)
+
+// Read the magnitude of an exponent even when the use comes first.
+let later_power := (
+  id := "INF.NUM.072",
+  source := raw """
+    let main : () -> int :=
+      | () -> k * k + k
+
+    let k : int := -1e19
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "99999999999999999990000000000000000000",
+    native := pass,
+  ),
+)
+
+// The square of the outer numeral would need more than 160 bits.
+// The inner one fits and is the only one used by the product.
+let smaller_local := (
+  id := "INF.NUM.073",
+  source := raw """
+    let n : int := 10000000000000000000000000
+
+    let main :=
+      | () -> (
+        let n : int := 4;
+        n * n
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "16", native := pass),
+)

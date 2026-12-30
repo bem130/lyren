@@ -40,7 +40,7 @@ untyped_half accepted entries 0 body - drops - value 3/2
 plus accepted entries 0 body - drops - value 3
 plus_truth rejected type at true
 plus_widths rejected type at u32
-plus_numerals unsupported expression at 4294967295
+plus_numerals accepted entries 0 body - drops - value 4294967296
 plus_numeral_first accepted entries 0 body - drops - value 0
 difference accepted entries 0 body - drops - value 1
 plus_effects rejected effect at noisy
@@ -58,7 +58,7 @@ both accepted entries 0 body - drops - value false
 both_number rejected type at u8
 both_grouped rejected type at u8
 not_number rejected type at u8
-minus_numerals unsupported expression at 1
+minus_numerals accepted entries 0 body - drops - value -1
 divided rejected operator
 remainder_sign rejected operator
 divided_numerals accepted entries 0 body - drops - value 1/2
@@ -279,7 +279,7 @@ array_slice unsupported expression at t
 array_slice_loan unsupported expression at t
 array_slice_set unsupported expression at t
 array_word rejected effect at i
-array_sum unsupported expression at 1
+array_sum accepted entries 0 body - drops - value 30
 array_fin rejected effect at i
 array_write accepted entries 0 body - drops - value 3
 array_owner accepted entries 0 body - drops count,count value 2
@@ -332,7 +332,7 @@ exact_served unsupported region at twice
 exact_built unsupported effects at twice
 default_sum unsupported expression at 1
 default_word accepted entries 0 body - drops - value 0
-default_constant unsupported expression at 4294967295
+default_constant accepted entries 0 body - drops - value false
 atomic_truth unsupported type at bool
 atomic_wide unsupported type at u128
 atomic_made_truth unsupported type at true

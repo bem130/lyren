@@ -576,7 +576,7 @@ let scope_body : bytes -> bytes -> protected -> u32 -> u32 -> u32 :=
     | rest_from (first, trailing) -> match first with
       | 0 -> prim type_unit
       | _ when descend_by e 6 (node_start b first) ->
-        ascend_by e 6 (rest_scope b e first trailing expected)
+        ascend_by e 6 (rest_scope b e 0 first trailing expected)
       | _                                          -> 0
     | kept_before node -> scope_body b e (one_body node) how expected
     | kept_rest (node, row)  -> (

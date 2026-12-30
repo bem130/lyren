@@ -160,20 +160,18 @@ checker, compares digit strings and never computes a value. An integer
 fits when its digits without leading zeros are fewer than those of the
 type's largest value, or as many and not greater at the first
 difference. A numeral with a point is an integer when every digit after
-the point is zero. Without a written type the largest value is the `u32`
-one, and an integer beyond it is unsupported, since full Lyren keeps its
-exact value, while a fraction is a `rational`. Without a written type the
-addition is `let n := 0 + 0255`, whose left operand is a numeral too, so it is
-unsupported at that `0` unless the other one has a point, which makes both
-rational. The checker must print `accepted`,
+the point is zero. Without a written type a bare whole numeral
+outside `u32` is still unsupported. The same numeral in a sum such as
+`let n := 0 + 4294967296` gives an exact `int`. A point in the right
+operand gives the sum type `rational`. The checker must print `accepted`,
 `rejected type@6` at the colon of a value's type, `rejected type` at the
 numeral in a clause's body or an addition, or `unsupported expression`
 at the numeral's first digit. Counting by hand, the model accepts 14
 spellings at `u8` and 28 at `u32` in every form, 29 without a type in every form
-but the addition and the 5 with a point there, so 260 of the 444 programs:
+except addition, and all 37 in an untyped sum. This gives 292 accepted programs.
 
 ```text
-444 numerals, 260 of them accepted, agree with the model
+444 numerals, 292 of them accepted, agree with the model
 ```
 
 Then each of the ten integer types, `u8` to `u128` and `i8` to `i128`,
@@ -464,8 +462,8 @@ Each of these changes made the comparator fail.
   status`.
 - Not checking the right operand against the left one's type:
   `plus_truth replay FAIL verdict: differs from the status`.
-- Typing a numeral on the left as a `u32`, as a lone numeral is:
-  `plus_numerals replay FAIL verdict: differs from the status`.
+- Computing the sum in `plus_numerals` at `u32` loses the carry.
+  The expected value is 4294967296.
 - An evaluator that does not reduce an octet sum modulo 256: rows.txt
   differs at `judgments_wrap accepted entries 0 body - drops - value 256`.
 - Adding `"run": "unsupported"` to case zero, whose run completes: `zero

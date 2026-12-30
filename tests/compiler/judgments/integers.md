@@ -28,4 +28,4 @@ numerals without a width never wraps. The
 | [exact_built](cases/exact_built.lyr) | exact_unread | `comptime twice 4` still encounters `alloc, fail oom`. [Chapter 52](../../../lyren/.x/spec/52-comptime.md#effects-and-private-storage) permits private digit storage. |
 | [default_sum](cases/default_sum.lyr) | plus_numerals | `greatest () + 1` for a function that gives the numeral 4294967295 is an exact sum, which this fragment lacks. Before: it ran and wrapped to 0. |
 | [default_word](cases/default_word.lyr) | default_sum | `greatest () + u32 1` wraps at the width of its right operand. |
-| [default_constant](cases/default_constant.lyr) | default_sum | The declaration `let greatest := 4294967295` has no width either. Before: `greatest + 1 < 5` was true. |
+| [default_constant](cases/default_constant.lyr) | default_sum | The declaration `let greatest := 4294967295` has no width either. The exact sum is 4294967296, so `greatest + 1 < 5` is false. |

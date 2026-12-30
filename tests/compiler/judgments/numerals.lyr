@@ -48,9 +48,9 @@ let numeral_spellings : u32 -> bytes :=
     append_bytes integers (append_bytes beyond fractions)
   )
 
-// One written type, or none, in each form. Every form holds the same
-// numeral, so the model accepts it in all four or in none, except that
-// without a written type an addition holds only one with a point.
+// All four forms have the same bound at a written width. Without
+// one, an addition is exact even beyond u32. Each spelling in this
+// matrix denotes an integer or rational in the exact fragment.
 let check_written : bytes -> bytes -> bytes -> bytes -> (u32, u32) :=
   | dir buffer spellings written -> (
     let values    := check_spellings dir buffer spellings written 0 0 0;
@@ -59,7 +59,7 @@ let check_written : bytes -> bytes -> bytes -> bytes -> (u32, u32) :=
     let added     := check_spellings dir buffer spellings written 3 0 0;
     let accepted  := model_accepts spellings written 0 0;
     let additions := match size written with
-      | 0 -> count_pointed spellings 0 0
+      | 0 -> added
       | _ -> accepted;
     let programs := values + grouped + returned + added;
     (programs, accepted + accepted + accepted + additions)
@@ -148,8 +148,7 @@ let check_program : bytes -> bytes -> bytes -> bytes -> u32 -> numeral_reach -> 
 let check_numeral : bytes -> bytes -> bytes -> bytes -> u32 -> numeral_reach -> u32 :=
   | dir buffer spelling written form reach -> (
     let (text, start) := numeral_program spelling written form;
-    let pointed  := has_point spelling;
-    let expected := numeral_expected written form start reach pointed;
+    let expected := numeral_expected written form start reach;
     let path     := append_bytes dir "numeral.lyr";
     let image    := append_bytes dir "numeral-image";
     let said     := append_bytes dir "numeral-said";
@@ -196,17 +195,15 @@ let numeral_program : bytes -> bytes -> u32 -> (bytes, u32) :=
 
 // What the checker must print. A typed value rejects at the colon of its
 // type, and a clause and an addition at the numeral. Without a written
-// type an integer that no u32 holds is unsupported where it starts, and an addition
-// of two whole numerals at the 0 on its left, whose type full Lyren solves from both.
-// One with a point makes both rational.
-let numeral_expected : bytes -> u32 -> u32 -> numeral_reach -> bool -> bytes :=
-  | written form start reach pointed -> (
+// type a bare whole numeral outside u32 is still unsupported. An
+// addition has an exact result, int for two whole operands and
+// rational when the right operand has a point.
+let numeral_expected : bytes -> u32 -> u32 -> numeral_reach -> bytes :=
+  | written form start reach -> (
     let at    := append_bytes (digits start) "\n";
     let holds := numeral_held written reach;
     match form with
-      | 3 when size written = 0 -> match pointed with
-        | true  -> "accepted\n"
-        | false -> "unsupported expression@9\n"
+      | 3 when size written = 0 -> "accepted\n"
       | _ when holds            -> "accepted\n"
       | _ when size written = 0 -> append_bytes "unsupported expression@" at
       | 2 -> append_bytes "rejected type@" at
@@ -226,15 +223,6 @@ let model_accepts : bytes -> bytes -> u32 -> u32 -> u32 :=
       model_accepts spellings written (stop + 1) (accepted + held)
     )
     | _                         -> accepted
-
-let count_pointed : bytes -> u32 -> u32 -> u32 :=
-  | spellings i count -> match i with
-    | _ when i = size spellings      -> count
-    | _ when get (spellings, i) = 46 -> count_pointed spellings (i + 1) (count + 1)
-    | _                              -> count_pointed spellings (i + 1) count
-
-let has_point : bytes -> bool :=
-  | spelling -> 0 < count_pointed spelling 0 0
 
 // Whether the written type, or the default without one, has the numeral.
 let numeral_held : bytes -> numeral_reach -> bool :=

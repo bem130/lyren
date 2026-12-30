@@ -23,6 +23,9 @@ holds every number of a fixed width here. Nothing wraps: `+`, `-` and `*` count 
 that their result can have, from
 
 - the decoded magnitude of a numeral, including one matched under `some`,
+- a [top-level value](../.x/tests/inference/numerals/top_level.lyr) initialized
+  by a numeral, including a signed or parenthesized one, unless a local binds
+  the name at this use,
 - the width of `x` under `nat x` or `int x`,
 - a direct call to a single clause with one named input and a body of
   `nat e` or `int e`, if the checker supplied the fixed type of `e`,
@@ -32,7 +35,9 @@ that their result can have, from
 A short spelling such as `1e19` needs 64 bits. Its square fits, but its cube needs
 190 bits. The generator reads the magnitude before applying a sign. It saves a
 bound with the local after reading the initializer in the outer scope, so a new
-binding of the same name cannot use the old bound by mistake. See the
+binding of the same name cannot use the old bound by mistake. A name in
+a more complex top-level initializer belongs to the declaration's scope,
+so this pass never follows it using the caller's bindings. See the
 [placement examples](../../tests/compiler/placement/lists/exact.txt) and
 [grid capacity](../../tests/programs/grid_capacity.lyr).
 
