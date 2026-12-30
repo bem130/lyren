@@ -447,12 +447,16 @@ let empty_arm := (
       | (r : result u32 never) : u32 -> match r with
         | ok v  -> v
         | err _ -> 0
+
+    let main :=
+      | () -> read (ok 7)
     """,
   check := (
     status := pass,
     checker := next,
     verdict := accept,
   ),
+  execute := (status := pass, value := "7", native := pass),
 )
 
 // Moving it first leaves the same empty payload.
@@ -463,12 +467,16 @@ let empty_arm_first := (
       | (r : result u32 never) : u32 -> match r with
         | err _ -> 0
         | ok v  -> v
+
+    let main :=
+      | () -> read (ok 7)
     """,
   check := (
     status := pass,
     checker := next,
     verdict := accept,
   ),
+  execute := (status := pass, value := "7", native := pass),
 )
 
 // A result in the state is data. Its err arm can return normally.
@@ -489,4 +497,26 @@ let result_loop := (
     verdict := accept,
   ),
   execute := (status := pass, value := "19", native := pass),
+)
+
+// The first tag is impossible. A true guard cannot select it in either
+// orientation of the result.
+let guarded_never := (
+  id := "TYP.MATCH.405",
+  source := raw """
+    let left : result u32 never -> u32 :=
+      | r -> match r with
+        | err _ when true -> 0
+        | ok v            -> v
+
+    let right : result never u32 -> u32 :=
+      | r -> match r with
+        | ok _ when true -> 0
+        | err e          -> e
+
+    let main :=
+      | () -> (left (ok 5), right (err 9))
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(5, 9)", native := pass),
 )

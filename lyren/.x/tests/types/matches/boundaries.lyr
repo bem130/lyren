@@ -246,3 +246,26 @@ let nested_text := (
     message := "Both flags for this text are taken.",
   ),
 )
+
+// A later error can leave the numeral type unsolved. An unknown width
+// does not make zero the only value or hide the original diagnostic.
+let open_numeral := (
+  id := "TYP.MATCH.404",
+  source := raw """
+    let main :=
+      | () -> (
+        let n := match 1 with
+          | 0 -> 1
+          | _ -> 2;
+        missing
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := unbound_name,
+    at := (line := 6, text := "missing"),
+    message := "There is no binding for missing.",
+  ),
+)
