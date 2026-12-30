@@ -48,6 +48,34 @@ For native profile 1, guarantee the following representations.
   that niche. Never manufacture authority from an integer. Extra niches
   from pointer alignment require a separate checked target codec.
 
+### Fixed integer storage
+
+For either sign and width w, the [integer](15-numeric.md) occupies
+b = ⌈w/8⌉ bytes. When b is not a power of two, native profile 1 gives it
+alignment one and array stride b on every target. This also applies to an
+ordinary record field. It fixes neither the order of the surrounding
+fields nor the overall alignment of the record. A target may align a
+particular allocation more strongly without changing the layout.
+
+| Width in bits | Size in bytes | Alignment in bytes | Array stride in bytes |
+| --- | ---: | ---: | ---: |
+| 17–24 | 3 | 1 | 3 |
+| 33–40 | 5 | 1 | 5 |
+| 41–48 | 6 | 1 | 6 |
+| 49–56 | 7 | 1 | 7 |
+
+The [packed](#explicit-layouts) bit-field rule applies only when w is
+not a multiple of eight. A packed u48 starts on a byte boundary and can
+be lent even at an odd offset. A packed u47 can share a byte and cannot
+be lent. Neither is a scalar in the [native C profile](35-abi.md#native).
+
+A wider register or a private temporary is permitted. A load at the end
+of an allocation needs only b readable bytes. A store must preserve all
+neighboring bytes. Widen a memory access only when its entire footprint
+is authorized and it introduces no observable access, fault or data race.
+See the [layout queries](../tests/types/layout/queries.lyr) and
+[packed fields](../tests/types/layout/bits.lyr).
+
 ### Addresses and offsets
 
 The selected target layout determines size, alignment and stride,

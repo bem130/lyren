@@ -169,8 +169,8 @@ hold. All other checks belong to the validation of the rewrite.
 | S10 | – | `i32` multiplies as `i64`. For `i64` no instruction gives the high half, so that is work of the lowering | All 8-bit inputs, then a proof for each divisor rule |
 | S13 | Total operations | Both sides have no trap, no action and no call. There is no `select`, so the module keeps the `switch` and nothing changes there. The lowering picks a conditional move (G18), which the [x86-64 tables](machine.md#4-instructions) do not have yet | Operations of both sides |
 | S15 | Shift counts modulo the width | The recipes for rotate and byte swap match without a condition. Counting bits has no instruction | The recipe |
-| S16 | `fmuladd` | Only a `fast` scope writes it. A pass never makes `fma` or `fmuladd` from `fmul` and `fadd`, since the rounding differs | No such rewrite |
-| S17 | One NaN pattern ([ADR-076](decisions.md#adr-076)) | The lowering may leave out its correction only where nothing reads the bits (required before `bits`, stores, calls, returns, and `v128` bit-observing forms) | Uses of the value |
+| S16 | [Float contraction](instructions.md#3-floats) | Only the producer may select one rounding under `fast`. A pass never contracts a separate multiply and add | Compare the fused and separate results at the rounding boundary |
+| S17 | One NaN pattern ([ADR-076](decisions.md#adr-076)) | Correct before any bit observation. A [private store](#observing-a-stored-nan) may delay correction only with a proof for all readers | Uses, byte ranges and escape paths |
 | C5 | The tag of a failure is a literal on each edge | The block that is skipped has no trap, call or action, or the edge gets a copy of the whole block. Values of the block that are used further down become block inputs. [`thread`](../../graph/thread.md) copies the block and leaves an edge alone where such a value is used | Edge values |
 | C6 | `switch` | A table needs a comparison with its size, unless `ranges` proves the word | The last edge |
 | C9 | `tail` always reuses the frame ([ADR-072](decisions.md#adr-072)) | A call becomes `tail` only if no live `slot`, no cleanup and no `leave` stands behind it | Verifier for tokens |
@@ -179,6 +179,36 @@ hold. All other checks belong to the validation of the rewrite.
 | K2, K3 | Two loops, one with and one without the check | The complete checked loop stays and runs if the wide comparison fails | Both loops against the old one |
 | K5 | Rule 4 | Neighbours in one block. A flat access between them needs a proof that it cannot trap. Across blocks only `enter` and `leave`, in a [level module](semantics.md#charges), up to the next place that can tell what room is left | Sums and the actions between. Across blocks what each way owes where it meets another one |
 | K7 | Certificates | Its proof | Replay |
+
+#### Observing a stored NaN
+
+The abstract arithmetic result still has the exact bits in
+[ADR-076](decisions.md#adr-076). For [#6398](https://github.com/ubugeeei-prod/lyren/issues/6398)
+a lowering may carry another NaN representation through a private temporary
+when it proves that the difference cannot be observed. Apply this per byte
+range and per lane, through every alias, copy, join and loop until overwritten
+or dead. A float reload alone proves nothing. A later reinterpretation,
+sign operation or selection can still expose the original bits.
+
+- A private store followed only by a floating comparison and a complete
+  overwrite needs no repair. A copy to output before that overwrite does.
+- Include overlapping and partial reads, callbacks, other threads and
+  retained addresses. Keep atomic and volatile operations observable.
+  If the host can inspect an exported memory, **every byte it can inspect**
+  counts at every such boundary, including bytes reachable without a
+  returned pointer. Use the actual [import reach](host.md#3-imports-and-exports)
+  and [instance lifetime](host.md#2-instances).
+- If observation is possible, ensure the canonical arithmetic bits are
+  present before it. Preserve the exact bits of a NaN supplied as data.
+  When their origins cannot be separated, correct at the arithmetic
+  producer. Never normalize an arbitrary loaded payload.
+
+Check scalar and vector paths with NaN-producing operations, distinct input
+payloads, partial aliases and exported memory. Compare output bytes and
+trap behavior with the interpreter. Measure time, code size and the remaining
+corrections on the same inputs before considering
+[#6408](https://github.com/ubugeeei-prod/lyren/issues/6408). An input that
+never produces a NaN can measure cost but cannot test this rule.
 
 ### 5.2 Memory
 
@@ -264,7 +294,7 @@ points concern the plan.
 | --- | --- |
 | G1 to G5 | A pattern reads no byte that the source did not read. A folded address wraps as before |
 | K1, S7 inside an instruction | A flat access and a division have their test inside. The module has no form without it, so the lowering leaves out the part whose trap is impossible. It computes the bound again from dominating comparisons and constants and takes no mark from a pass |
-| G4 | Always for words. For floats only from `fma` or `fmuladd` |
+| G4 | Always for words. For floats only from `fma` |
 | G6, G7, G17 | Tokens, actions, calls and traps keep their order by section 1. A load of a later turn needs proof that the turn happens |
 | G8 to G12 | The method is free. A witness places every live value at every boundary. Tokens have no place, since they are nothing at run time |
 | G13 | The frame that is really used feeds the size of the stack ([ADR-073](decisions.md#adr-073)) |

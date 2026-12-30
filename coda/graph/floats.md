@@ -60,9 +60,8 @@ are two floats of different types. A type that an instruction cannot name is T4,
 
 ## What is not there
 
-- `fma` and `fmuladd` of the [proposed table](../.x/spec/instructions.md#3-floats). The
-  contract names no operation with three inputs, and forbids that a target chooses whether
-  a product is rounded.
+- The [proposed `fma`](../.x/spec/instructions.md#3-floats). The current
+  contract has no three-input operation. A separate product always rounds.
 
 ## In the interpreter
 

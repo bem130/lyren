@@ -32,8 +32,9 @@ Given identical external answers, a module produces the same behavior:
 - for each `alloc`, whether it succeeds and its returned address;
 - foreign function results and memory writes;
 - volatile load values and device faults;
-- thread scheduling order within the memory model;
-- one or two roundings per `fmuladd`.
+- thread scheduling order within the memory model.
+
+[Float contraction](instructions.md#3-floats) is fixed by the module.
 
 Time, host addresses, locale, and randomness are not external answers; a program observes them only via foreign functions.
 
@@ -74,7 +75,7 @@ Not observable: trap reason, fuel, wall time, instruction count, unreachable blo
 
 Module B may replace module A if both have identical exports and, for identical external answers, every behavior of B is a behavior of A:
 - Deterministic behaviors of A remain identical in B.
-- `fmuladd` may narrow to one rounding, and B may exhibit fewer thread interleavings than A, without introducing new ones or losing states A always reaches.
+- B may exhibit fewer thread interleavings than A, without introducing new ones or losing states A always reaches.
 - Endless runs stay endless, and terminating runs stay terminating.
 
 ### 3.1 Simulation relation

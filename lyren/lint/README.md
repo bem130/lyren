@@ -186,20 +186,34 @@ A repository adds its own checks as [lint rules](#repository-lint-rules).
 
 ### File length in this repository
 
-The built-in linter sets no line limit. This repository keeps every text file
-at 666 physical lines or fewer with its own [rule](../../.x/lint/lines.lyr),
-which the `lint_file_length` task in `lyr run check` runs. The rule names the
-only two exceptions: the index of the language rules, which is one table, and
-the design book, which is an archive. Each LF ends one line,
-including in CRLF. Blank lines and comments count. A nonempty suffix
-without LF counts once. An empty file has zero lines. After 666
-LF-terminated lines the next byte gets a single L7 at line 667, column 1.
-Split the file by responsibility and keep the whitespace that makes it
-readable.
+The built-in linter sets no line limit. The repository's
+[rule](../../.x/lint/lines.lyr) currently fails `lint_file_length` at the
+first byte of line 667, except for the design book archive. Each LF ends
+one line, including in CRLF. Count blank lines, comments and a final
+nonempty suffix without LF. An empty file has zero lines.
 
-The [native tooling suite](../../tests/compiler/tooling/layout.lyr) runs
-the rule and the built-in linter at each boundary, with LF and CRLF line
-ends.
+**Approved replacement** ([#5320](https://github.com/ubugeeei-prod/lyren/issues/5320)).
+Keep the same counting rule. Classify by the complete, case-sensitive
+final path component. Exempt `README.md` at any depth, file lists and data
+with suffix `.files`, `.txt`, `.json`, `.jsonl`, `.csv` or `.tsv`, and the
+existing archive by exact path. Other Markdown and source files follow
+the table. A directory name, prefix or embedded suffix cannot exempt a
+file. In particular, `table.json.lyr` and `README.md.lyr` count as source.
+
+| Lines | One L7 finding at most per file | Effect of L7 alone |
+| --- | --- | --- |
+| 0–666 | None | Pass |
+| 667–1,000 | Warning at 667, column 1 | Pass |
+| 1,001 or more | Error at 1,001, column 1 | Fail |
+
+A warning must be visible in a successful check. Preserve failure for
+malformed reports, tool failures and every other blocking finding, even
+in a group with warnings. A cached check must replay warnings or recheck
+those files. Switch the rule, runner, [boundary tests](../../tests/compiler/tooling/layout.lyr),
+[task tests](../build/tests/rules.lyr) and contributor instructions together.
+Cover 666, 667, 1,000 and 1,001 lines with LF, CRLF and an unterminated
+last line. Include a warning and an error in both orders and repeat the
+check with a warm cache. Until then the current rule above remains in force.
 
 ### File order in this repository
 

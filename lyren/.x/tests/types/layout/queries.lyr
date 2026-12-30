@@ -19,7 +19,7 @@ let size_of_word := (
   execute := (status := pass, value := "4", native := pass),
 )
 
-// A fixed scalar aligns to its size, so a u64 to eight bytes.
+// A u64 aligns to eight bytes on this target.
 let align_of_wide := (
   id := "TYP.LAYOUT.102",
   source := raw """
@@ -314,7 +314,7 @@ let plain_record := (
   check := (status := pending, verdict := accept),
 )
 
-// Book section 8.8 rules out concluding three bytes from 24 bits.
+// Chapter 24 gives a standalone u24 three bytes, just as in a packed field.
 let odd_width := (
   id := "TYP.LAYOUT.122",
   source := raw """
@@ -322,6 +322,7 @@ let odd_width := (
       | () -> mem.size_of u24
     """,
   check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "3", native := pending),
 )
 
 // The index type of this target is u64 itself, so the product keeps what a
@@ -425,4 +426,87 @@ let piped_type := (
     """,
   check := (status := pass, checker := next, verdict := accept,),
   execute := (status := pass, value := "8", native := pass),
+)
+
+// Integer storage in chapter 24. Signedness does not buy a padding byte.
+let signed_sizes := (
+  id := "TYP.LAYOUT.620",
+  source := raw """
+    let main :=
+      | () -> (mem.size_of i24, mem.size_of i40, mem.size_of i48, mem.size_of i56)
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(3, 5, 6, 7)", native := pending),
+)
+
+// Even the six-byte type has byte alignment.
+let byte_alignment := (
+  id := "TYP.LAYOUT.621",
+  source := raw """
+    let main :=
+      | () -> (mem.align_of u24, mem.align_of u40, mem.align_of u48, mem.align_of u56)
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(1, 1, 1, 1)", native := pending),
+)
+
+// Repeated elements cost exactly their bytes. A u47 has six outside a bit field.
+let integer_strides := (
+  id := "TYP.LAYOUT.622",
+  source := raw """
+    let main :=
+      | () -> (
+        mem.size_of (array u24 2),
+        mem.size_of (array u40 2),
+        mem.size_of (array u47 2),
+        mem.size_of (array u56 2),
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(6, 10, 12, 14)", native := pending),
+)
+
+// A whole-byte field after a one-byte header can be lent at offset one.
+let unaligned_whole_bytes := (
+  id := "TYP.LAYOUT.623",
+  source := raw """
+    let row := (
+      tag   : u8,
+      value : u48,
+    )
+
+    let read : ref u48 -> u32 :=
+      | n -> 1
+
+    let last : ref (layout packed row) -> u32 :=
+      | w -> read w.value
+    """,
+  check := (status := pending, verdict := accept),
+)
+
+// A u48 and an i56 follow one byte. The sentinel after both is at 1 + 6 + 7.
+let whole_byte_fields := (
+  id := "TYP.LAYOUT.624",
+  source := raw """
+    let row := (
+      tag    : u8,
+      first  : u48,
+      second : i56,
+      last   : u8,
+    )
+
+    let wire := layout packed row
+
+    let main :=
+      | () -> (
+        let w := wire (tag := 7, first := 1099511627776, second := -2, last := 13);
+        (mem.size_of wire, mem.offset_of wire last, w.first, w.second, w.last)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept,),
+  execute := (
+    status := pass,
+    value := "(15, 14, 1099511627776, -2, 13)",
+    native := pass,
+  ),
 )

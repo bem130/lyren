@@ -75,7 +75,12 @@ Decided rules:
 
 ### 3.1 Relaxed floats (`fastmath`)
 
-Only `fmuladd` exists now (covering Lyren's `fast` [profile][l15]). Legacy flags: `nnan`/`ninf` conflict with no-UB; `nsz` contradicted signed-zero preservation; `arcp`/`reassoc`/`afn` are compiler-dependent and forbidden by Lyren; `contract` is `fmuladd`. Any future relaxation must be a finite result set per input, preserving traps and memory order (settle first: exact set and permitted Lyren program).
+Lyren's [`fast` profile][l15] permits the [producer](instructions.md#3-floats)
+to contract a product and an addition. Wire v2 has no general fast-math mode.
+The flags `nnan` and `ninf` would admit undefined behavior, `nsz` would lose the
+sign of zero, and Lyren forbids `arcp`, `reassoc` and `afn`. Any further relaxation
+must name a source permission and a finite result set per input, preserving
+traps and memory order.
 
 ### 3.2 Debug data (`debug`)
 
@@ -126,7 +131,17 @@ Wire v0 sessions were removed upstream at `21b7b071`. Any replacement follows Ly
 
 ## 8. Refused modules
 
-[refusals.jsonl](../tests/refusals.jsonl) preserves one Wire v1 module per refusal reason (`id`, `module`, `refused`, `status` [`main`|`proposed`], and Wire v1 `code` for `main`). Current refusals live in [graph suites](../../../tests/compiler/coda/graph/README.md) and [instructions.md](instructions.md#9-what-is-refused); [#5418](https://github.com/ubugeeei-prod/lyren/issues/5418) tracks migrating them.
+[refusals.jsonl](../tests/refusals.jsonl) contains 108 distinct Wire v1 IDs.
+For each ID record either a runnable Wire v2 case, a link to an existing
+case covering the same obligation, or the reason the old rule has no
+counterpart. Check the 30 formerly implemented cases first. For each of
+the other 78, distinguish a current rule from a proposal. A proposal can
+remain a documented scenario until its profile exists.
+
+For a live rule reproduce the fault in the [current suites](../../../tests/compiler/coda/graph/README.md)
+and check the [current diagnostic](instructions.md#9-what-is-refused) at the
+responsible stage. A blanket `D1@0` for JSON exercises only framing. Remove
+the archive once all 108 IDs are accounted for and all live cases pass.
 
 ## 9. Open points
 

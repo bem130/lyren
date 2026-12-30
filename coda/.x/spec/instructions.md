@@ -14,12 +14,13 @@ them all, apart from these:
 
 | Form | Answer of the tools |
 | --- | --- |
-| `fma` and `fmuladd` | None. Neither the text nor the module has a word for them |
+| `fma` | Reserved for a future extension. No encoding or text form yet |
 | `min_u`, `max_u`, `min_s` and `max_s` on flat memory | T4 in a text, D6 in a module. On owned memory they work |
 | `W` = `ptr` | T4, D6 |
 | `vld`, `vst` | `unsupported profile` |
 
-[#5418](https://github.com/ubugeeei-prod/lyren/issues/5418) asks what becomes of them.
+The [Wire v2 decisions](roadmap.md#remaining-forms) distinguish planned additions
+from forms excluded by design.
 
 What the interpreter, the compilers and the lowerers do with a form stands on its page:
 [floats](../../graph/floats.md), [references](../../graph/references.md),
@@ -75,7 +76,6 @@ Lyren program reaches a trap or shift modulo.
 | `a +. b` `-.` `×.` `÷.` | `F` | Exact result rounded once | | F1 |
 | `√ a` | `F` | The same. −0 stays −0 | | F1 |
 | `fma` of a, b, c | `F` | a · b + c rounded once | | No tool |
-| `fmuladd` of a, b, c | `F` | One or two roundings, chosen by the target (build records the decision). Only for `fast` scopes | | No tool |
 | `a =. b` `<.` `≤.` | `i32` | 1 or 0. 0 if a or b is a NaN. −0 equals 0 | | F1 |
 | `bits a`, `fbits a` | `T`, `F` | The same bits. 32 with 32, 64 with 64 | | F1 |
 | `u2f.F a` `s2f.F a` | `F` | The nearest float of a word | | F1 |
@@ -85,8 +85,19 @@ Lyren program reaches a trap or shift modulo.
 Except for [conversion to an integer](extensions.md#f1), rounding is to
 nearest, ties to even. A NaN that an operation produces is the
 positive quiet NaN with only the high fraction bit set. A division by zero gives an
-infinity or a NaN and never traps. `fmuladd` is the only operation whose result a
-target chooses. Explicit non-default rounding modes, checked IEEE exception flags, and
+infinity or a NaN and never traps.
+
+Wire v2 has no `fmuladd`. The producer resolves the contraction permission of
+[Lyren's `fast` profile](../../../lyren/.x/spec/15-numeric.md) before writing the
+module and records the choice in build evidence. Only a single-use product
+immediately consumed by a same-format addition qualifies, with no observable
+intermediate, checked flags or effect boundary. The producer emits either the
+two operations or a single `fma` when supported. An explicit `fma` always requires
+one rounding, using an exact helper if needed. Separate operations keep both
+roundings. In [the binary32 example](../../../lyren/.x/spec/14-data.md#approximation-and-mathematical-evidence)
+the fused result is 1 and the separate result is 0. Neither choice relaxes the NaN rule.
+
+Explicit non-default rounding modes, checked IEEE exception flags, and
 bounds-checked float-to-int conversions (`fail out_of_range`) are lowered by the front
 end with comparisons or library routines.
 
@@ -139,7 +150,7 @@ and the rules for threads.
 | `mfill [a], b, n` | | n times the low byte of b | The range leaves the memory | main |
 | `ald.W.order [a]` | word | As in [section 7](#7-atomic-volatile-and-device-access) for `W` in `i8`, `i16`, `i32`, `i64` (never `ptr`), like the next three | Outside, or a is no multiple of the width | F3 |
 | `ast.W.order [a], b` | | | The same | F3 |
-| `armw.op.W.order [a], b` | old word | op is `xchg` `add` `sub` `and` `or` `xor` | The same | F3 |
+| `armw.op.W.order [a], b` | old word | `xchg` `add` `sub` `and` `or` `xor`, with `min_u` `max_u` `min_s` `max_s` planned | The same | F3 |
 | `acas.W.yes.no [a], b, c` | old word, `i32` | Writes c and gives 1 if the old word is b | The same | F3 |
 | `fence.order` | | All orders but `rlx` | | F3 |
 | `spawn @f(a, ...)` | `i32` | Starts a [thread](host.md#4-threads) that runs f and gives its handle, or 0 if there is no place for one | | F3 |
@@ -178,9 +189,8 @@ proved is refused, and data without a proof lives in flat memory.
 | `merge s, t` | `state` | The union | No overlap | F2 |
 
 `W` in step F2 is `i8`, `i16`, `i32`, `i64`, `f32`, or `f64`, and with the vectors of F5
-also `v128`. `W` = `ptr` waits for step F4 shapes, so that pointer provenance and a pointer
-width that depends on the target are verified soundly, see
-[memory](memory.md#9-pointers-in-memory). `size` and `align` are
+also `v128`. A `ptr` may address an object but cannot be the width of a load or
+store. Use [shapes](memory.md#9-pointers-in-memory) for links. `size` and `align` are
 literals, and `align` is a power of two. The `own` of a `slot` stays in its function.
 `free` refuses an object that an import has to end.
 `alloc` can fail and is therefore an [ending](#8-endings).
@@ -198,14 +208,13 @@ bound are in [memory](memory.md#how-a-bound-is-shown).
 | `armw_at.op.W.order [p], a, s` | old word, `state` | op is `xchg` `add` `sub` `and` `or` `xor` `min_u` `max_u` `min_s` `max_s` | all five | F3 |
 | `acas_at.W.yes.no [p], a, b, s` | old word, `i32`, `state` | Writes b and gives 1 if the old word is a. Else only reads and gives 0 | Pairs below | F3 |
 | `share s`, `unshare s` | `state` | Makes the grants of s shared, and exclusive again | | F3 |
-| `vld.W [p], s` | word, `state` | Observable, in order, never joined or dropped | none | No tool |
-| `vst.W [p], a, s` | `state` | The same | none | No tool |
+| Volatile load of width W | word | [Flat mapping and offsets](extensions.md#flat-f3), observable exactly once | none | No tool |
+| Volatile store of width W | | The same, with a word to store | none | No tool |
 
 - The five orders are `rlx`, `acq`, `rel`, `ar` and `sc`: relaxed, acquire, release, both
   of them, and one order for all threads. What they mean is the [memory model of Lyren][l22].
-- An atomic `W` is `i8`, `i16`, `i32`, or `i64` (aligned to its size); `W` = `ptr` on
-  owned atomics waits for step F4 shapes alongside `ld`/`st` (and is never
-  allowed on flat-memory atomics). A narrow result has zeros above.
+- An atomic `W` is `i8`, `i16`, `i32`, or `i64`, aligned to its size. Neither
+  owned nor flat memory allows `ptr` as an atomic width. A narrow result has zeros above.
 - `no` is the order after a failure: `rlx` always, `acq` if `yes` is `acq`, `ar` or
   `sc`, and `sc` only with `sc`.
 - A compare-and-swap never fails for equal words. It does not notice a word that was

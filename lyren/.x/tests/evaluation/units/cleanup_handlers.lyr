@@ -1,0 +1,175 @@
+// RUN.UNIT - 21, 29. The child handles a typed failure while its scope
+// drains it. Cancellation itself never yields a result to the child.
+
+// The handler surrounds the call. The cancelled caller cannot resume.
+let caught := (
+  id := "RUN.UNIT.937",
+  law := "R022",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let keep : u32 -> u32 / async, log, fail bool :=
+      | n ->
+        let _ := with defer
+          log "cleanup"
+          fail true
+        give_turn ()
+        n
+
+    let safe : u32 -> u32 / async, log :=
+      | n ->
+        let r := with attempt bool
+          keep n
+        log "resumed"
+        n
+
+    let main :=
+      | () ->
+        let y := (race (future (safe 3), future (u32 4))).await
+        log "returned ${y}"
+        y
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pending,
+    trace := ("cleanup", "returned 4"),
+    native := pending,
+  ),
+)
+
+// With no matching handler the row must still admit the failure.
+let missing_effect := (
+  id := "RUN.UNIT.938",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let keep : u32 -> u32 / async, log, fail bool :=
+      | n ->
+        let _ := with defer
+          log "cleanup"
+          fail true
+        give_turn ()
+        n
+
+    let safe : u32 -> u32 / async, log :=
+      | n ->
+        let r := with attempt u32
+          keep n
+        n
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := unhandled_failure,
+    at := (line := 11, text := ": u32 -> u32 / async, log"),
+    message := "The child must handle fail bool or include it in its row.",
+  ),
+)
+
+// The parent's attempt sees the domain the child's handler leaves open.
+let escaped := (
+  id := "RUN.UNIT.939",
+  law := "R022",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let keep : u32 -> u32 / async, log, fail bool :=
+      | n ->
+        let _ := with defer
+          log "cleanup"
+          fail true
+        give_turn ()
+        n
+
+    let expose : u32 -> u32 / async, log, fail bool :=
+      | n ->
+        let r := with attempt u32
+          keep n
+        n
+
+    let main :=
+      | () -> with attempt
+        (race (future (expose 3), future (u32 4))).await
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "err true",
+    native := pass,
+    heap := "0",
+  ),
+)
+
+// An earlier registration outside the handler can still fail after it.
+let outer_cleanup := (
+  id := "RUN.UNIT.940",
+  law := "R022",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let keep : u32 -> u32 / async, log, fail bool :=
+      | n ->
+        let _ := with defer
+          log "inner"
+          fail true
+        give_turn ()
+        n
+
+    let expose : u32 -> u32 / async, log, fail bool :=
+      | n ->
+        let _ := with defer
+          log "outer"
+          fail false
+        let r := with attempt
+          keep n
+        n
+
+    let main :=
+      | () -> with attempt
+        (race (future (expose 3), future (u32 4))).await
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pending,
+    value := "err false",
+    native := pending,
+  ),
+)
+
+// Stop the child while the work itself is suspended.
+let during_cleanup := (
+  id := "RUN.UNIT.941",
+  law := "R022",
+  source := raw """
+    let give_turn : () -> () / async
+
+    let keep : u32 -> u32 / async, log, fail bool :=
+      | n ->
+        let _ := with defer
+          log "begin"
+          give_turn ()
+          log "end"
+          fail true
+        n
+
+    let safe : u32 -> u32 / async, log :=
+      | n ->
+        let r := with attempt bool
+          keep n
+        log "resumed"
+        n
+
+    let main :=
+      | () ->
+        let y := (race (future (safe 3), future (u32 4))).await
+        log "returned ${y}"
+        y
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pending,
+    trace := ("begin", "end", "returned 4"),
+    native := pending,
+  ),
+)

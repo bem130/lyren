@@ -173,6 +173,25 @@ Linux alone. Suite 84 has no native programs. `coda_native` runs in every job on
 when somebody starts it, but not in a pull request or on each half hour of main. So whoever
 changes `next_coda` or the lowerer for macOS should start the job for the branch.
 
+### Remaining forms
+
+Phase 5 of [#3819](https://github.com/ubugeeei-prod/lyren/issues/3819) is complete.
+The decisions below settle the scope of [#5418](https://github.com/ubugeeei-prod/lyren/issues/5418).
+Planning an addition does not allocate an opcode or change the answer of a current reader.
+
+| Form | Wire v2 decision |
+| --- | --- |
+| [Floats](instructions.md#3-floats) | Add one-round `fma` as an extension. Resolve `fast` contraction before encoding. No `fmuladd` opcode. |
+| [Pointers in memory](memory.md#9-pointers-in-memory) | Exclude direct pointer widths on loads, stores and atomics. Use shapes for owned links. |
+| [C exports](host.md#32-exports-with-a-signature) | Implement explicit signatures. A name alone never opts into the C ABI. |
+| [Environment](host.md#5-programs) | Implement both start services together over one host-supplied snapshot. |
+| [Feature queries](vectors.md#4-processor-features) | Return zero for a known feature of another architecture. Refuse unknown names. |
+| [Thread inputs](memory.md#7-sharing-and-atomic-access) | Allow flat threads beside owned code. Defer F2/F4 transfer until every grant is accounted for on every exit. |
+| [Flat F3](extensions.md#flat-f3) | Follow [#3537](https://github.com/ubugeeei-prod/lyren/issues/3537#issuecomment-8151509229) for mapped volatile access, atomic min/max, threads and races. A protocol declaration confers no device access. |
+
+[Wire v1 refusals](later.md#8-refused-modules) are a migration inventory.
+Retire them only after accounting for every old ID.
+
 ### When is a module kept?
 
 Once one module can serve several programs, as when `next_coda` makes one for each library

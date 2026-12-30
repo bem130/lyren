@@ -108,9 +108,12 @@ The answer is the same during a whole run.
 | `cpu(x64.avx2)` | `i32`, 1 if the processor has it and the system saves its registers. A name of another architecture gives 0. It is no action |
 | `!need(x64.avx2, ...)` behind the results of a function | A list of features. The lowerer may use their instructions in this function |
 
-[Coda has both](../../graph/features.md), with `x64.avx2` as the only feature so far. Any
-other name of this form is `unsupported feature`, also one of another architecture. What
-follows is the whole plan.
+Resolve the feature name before testing the processor. An unknown name in
+`cpu` or `!need` is `unsupported feature`, even if the architecture prefix
+is known. For a registered feature of a different architecture, `cpu` returns
+0. This does not relax the guard on `!need`. With
+[the current registry](../../graph/features.md), `cpu(x64.avx2)` on AArch64
+returns 0, while `cpu(x64.avx512f)` is unsupported on both architectures.
 
 A function that needs something is **guarded**:
 

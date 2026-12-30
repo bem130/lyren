@@ -154,26 +154,33 @@ Apply [the memory model](../../../lyren/.x/spec/22-memory.md) to all
 threads including host callbacks. Check bounds and natural alignment
 before atomic access at widths 8, 16, 32 or 64. Loads allow relaxed,
 acquire or seq_cst. Stores allow relaxed, release or seq_cst. Exchange,
-integer add/subtract, bitwise and/or/xor and strong compare-exchange
-allow all five orders including acq_rel. Return the previous word,
+integer add/subtract, bitwise and/or/xor, signed and unsigned minimum
+and maximum, and strong compare-exchange allow all five orders including
+acq_rel. Compare the low bits at the access width with the specified
+signedness. Even when the old value wins, the operation is a read-modify-write. Return the previous word,
 plus success for compare-exchange. Arithmetic wraps at access width.
 Failure is a load, never release or acq_rel, and no stronger than the
 load part of success. Fences forbid relaxed. Preserve modification
-order and synchronization across lowering. Reject or stop on a detected
-race. Never speculate a new conflicting access. Volatile preserves one
-ordered external access at the requested width to an approved mapping.
-It supplies no synchronization.
+order and synchronization across lowering. The interpreter stops with
+`race N` on a detected race, including conflicting unordered atomic
+accesses that overlap only in part. This is a separate outcome from a
+trap or verifier refusal. Compilers need no race detector and must obey
+the [host rules](host.md#4-threads). Never speculate a new conflicting access.
 
-The [atomic forms](../../graph/atomics.md) and the fence are read, checked, interpreted and
-kept by all passes. The compilers for WebAssembly and WASI and the lowerers for all
-processors but the [Cortex-M3](../../graph/atomics.md#on-a-processor) translate them, and
-the lowerer for the Cortex-M3 refuses them. The interpreter runs [spawn and
-join](../../graph/threads.md) with several threads. The verifier checks both forms,
-all passes keep them and every compiler and lowerer refuses them. The same holds for
-[`wait` and `wake`](../../graph/threads.md#sleep), which only Wire v2 has.
-A handle is an `i32` that the run checks, since the format has no value that can
-be used up. Volatile access is not read, and neither are a minimum and a maximum, which this
-list does not have.
+[Flat volatile access](types.md#22-device-mappings) names a mapping, a
+constant byte offset and an unsigned dynamic `i32` offset. Check the whole
+range without wrapping. Refuse a forbidden width, direction or invalid
+constant offset. A dynamic bounds or alignment violation traps before
+access. Preserve exactly one ordered device access at the requested
+width. It supplies no synchronization. After checking the address, an
+interpreter without the device answers `inconclusive`. A target without
+the mapping refuses the profile.
+
+The [atomic forms](../../graph/atomics.md) and fences work on flat memory
+except for minimum and maximum, which remain planned. See
+[threads](../../graph/threads.md) for interpreter and target support.
+Handles remain checked `i32` values. The current tools refuse volatile
+access. These decisions continue [#3537](https://github.com/ubugeeei-prod/lyren/issues/3537).
 
 ## M2
 

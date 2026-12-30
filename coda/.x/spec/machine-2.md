@@ -33,7 +33,7 @@ now.
 | --- | --- |
 | `const` of a float | `movz` and `movk`, then `fmov`, or a load from constants |
 | `fadd` `fsub` `fmul` `fdiv` `fsqrt` | The same names |
-| `fma` `fmuladd` | `fmadd` |
+| `fma` | `fmadd` |
 | `feq` `flt` `fle` | `fcmp a, b`, then `cset` with `eq`, `mi`, `ls` |
 | `bits` `from_bits` | `fmov` |
 | `from_s` `from_u`, `widen` `narrow` | `scvtf` `ucvtf`, `fcvt` |

@@ -13,9 +13,12 @@ work in the open issues. See the [cases](../tests/README.md).
 
 ## Decisions still needed
 
-No unresolved language choice is currently listed here. For a new
-question, give an example that distinguishes the candidate rules and
-link the nearest existing constraint.
+[NaN bits in fast arithmetic](https://github.com/ubugeeei-prod/lyren/issues/6408)
+remain a measurement question. First measure [unobserved private stores](../../../coda/.x/spec/optimization.md#observing-a-stored-nan)
+under the existing contract. Consider only an explicit `fast` type for any
+remaining cost. No module switch, target default or build flag may change
+strict results. The [current fast permission](15-numeric.md#floating-semantics)
+covers contraction only.
 
 ## Implementation questions
 
@@ -25,6 +28,14 @@ question once the contract and observations answer it. Link both in
 the resolution. Track target support through the pending cases and
 implementation issues. When an issue explicitly requires execution,
 keep it open until that evidence is available.
+
+[Cleanup handlers](29-concurrency.md#closing-and-publication) and their
+[execution cases](../tests/evaluation/units/cleanup_handlers.lyr) settle
+[#8366](https://github.com/ubugeeei-prod/lyren/issues/8366).
+[Fixed integer storage](24-layout.md#fixed-integer-storage) and the
+[layout queries](../tests/types/layout/queries.lyr) settle
+[#8404](https://github.com/ubugeeei-prod/lyren/issues/8404).
+Track lowering and execution separately from these decisions.
 
 [Equality precedence](02-language.md#equality-and-comparison-precedence)
 and [guard decisions](06-guards.md#combining-conditions) settle

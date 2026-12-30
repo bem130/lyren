@@ -162,9 +162,17 @@ Because imports have no body, returned grants/owns only take effect where consis
 
 ## 7. Sharing and atomic access
 
-Uses [Lyren's memory model][l22] unchanged (forms/orders in [instructions.md](instructions.md#7-atomic-volatile-and-device-access)). `spawn`/`join` ([host.md](host.md#4-threads)) beside owned memory currently give `unsupported profile` until thread-state transfer exists.
+Uses [Lyren's memory model][l22] unchanged (forms/orders in [instructions.md](instructions.md#7-atomic-volatile-and-device-access)). A module may contain both owned memory and [flat threads](host.md#4-threads).
+The restriction applies at the thread boundary. Flat `spawn` cannot pass
+[any F2 or F4 value](wire-v2-records.md#blocks-and-operands), including a bare
+pointer. Joining a thread transfers no grant.
+A future extension must identify the grants transferred at a successful start,
+retain them with the parent when no thread starts, and account for their return
+or consumption at join. It must prevent reclaiming an object while a child can
+still use it. A flat thread handle alone proves none of these facts.
+
 - **Modes:** `share` converts `r`/`rw` (never uninitialized `w`, `F10`) to `shared.r`/`shared.rw` (split first to share a part); `unshare` reverses it. `ald_at` requires `shared.r`/`shared.rw`; other atomics require `shared.rw`; wrong modes give `F12`, `free` on shared gives `F15`. Shared ranges never overlap other ranges; concurrent atomics to one location must match address and width; waiting/time/volatile do not synchronize threads.
-- **Semantics:** `armw_at` wraps mod width; `ptr` atomics preserve provenance without grants; Lyren `compare_exchange_weak` may lower to `acas`/`acas_at`; targets lacking lock-free ops report unsupported (critical-section fallback is explicit opt-in, never default, disabling cores/interrupts and restoring on every exit); retry loops have no time bound; foreign shared-memory code must match layout/width/align/lifetime/orders/thread-set (access helpers preferred).
+- **Semantics:** `armw_at` wraps mod width; Lyren `compare_exchange_weak` may lower to `acas`/`acas_at`; targets lacking lock-free ops report unsupported (critical-section fallback is explicit opt-in, never default, disabling cores/interrupts and restoring on every exit); retry loops have no time bound; foreign shared-memory code must match layout/width/align/lifetime/orders/thread-set (access helpers preferred).
 
 ### Protocols
 
@@ -176,7 +184,16 @@ Modules declare mappings `(address, size, permitted widths)`, reachable only via
 
 ## 9. Pointers in memory
 
-Storing a `ptr` in memory loses its grant on load since `own` cannot be stored. Options: **shapes** (recommended, step F4, matching Lyren data; [wire-v2-records.md](wire-v2-records.md#shapes); prototype [verifier](../../graph/roots.md) handles [tree.txt](../../../tests/compiler/coda/wire/tree.txt) and [reversed.txt](../../../tests/compiler/coda/wire/reversed.txt) via whole-node `pack`/`unpack`), **certificates** (no checker), or **flat memory** (default start, no tree alias facts). Any direct `ld`/`st` of `ptr` must read only from a whole `ptr` store or whole `cpy_at` (never word bits/fills/partials) and copies never duplicate `own`; non-owning pointers (e.g., parent links) carry address only.
+A `ptr` addresses an object. A grant and an owner cannot be stored in its
+bytes. Wire v2 therefore excludes `ptr` as the value width of any load, store
+or atomic access. An integer load, byte copy or successful compare-exchange
+cannot produce a grant or reconstruct provenance.
+
+For owned links use [F4 shapes](wire-v2-records.md#shapes). Whole-node `pack`
+consumes the object and child roots. `unpack` exposes the fields and children
+with fresh access rights. No program reads a child link as bytes. See the
+[verifier](../../graph/roots.md), [tree](../../../tests/compiler/coda/wire/tree.txt)
+and [reversed](../../../tests/compiler/coda/wire/reversed.txt).
 
 ## 10. Stack capacity
 

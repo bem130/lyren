@@ -61,7 +61,7 @@ The first design had 30 features. Seven need forms of their own
 | --- | --- | --- |
 | Forms of Coda | `core`, `memory`, `sync`, `atomics`, `fnptr`, `simd`, `feature_dispatch` | The [instructions](instructions.md) and [vectors](vectors.md). `f32`, `f64` and volatile access are among them |
 | Written by the lowering | `cert`, `wideint`, `f128`, `fin`, `threads`, `tls`, `channels`, `async`, `handlers`, `effect_rows`, `fail`, `state_regions`, `arena`, `collections`, `niche`, `mutable_views` | What Lyren has of them is as much a condition as the first row. The front end writes it with those forms |
-| Later | `fastmath`, `debug`, `board`, `component`, `dynamic` | Tools and further targets. `fmuladd` is there for `fast` already |
+| Later | `fastmath`, `debug`, `board`, `component`, `dynamic` | Tools and further targets. The producer resolves float contraction |
 | Not used | `gc`, `exceptions` | Lyren has neither a mandatory tracing collector nor an unwinding runtime |
 
 [Later features](later.md) keeps what was decided about the last three classes.
@@ -256,9 +256,8 @@ wide integers cost a dozen words without it. Wire has it since a hash showed tha
 sibling with a sign still waits for a program. The other direction: `next_coda` on main
 currently emits `chk` for array and flat-memory bounds guards, while the
 final panic-free Lyren lowering replaces safe checks with failure edges and emits no
-`spend`. `fmuladd` is kept only for explicit `fast` scopes where build evidence records
-the contraction decision (`15-numeric.md`). Atomic access to a `ptr` waits for F4 shapes
-and protocols.
+`spend`. [Float contraction](instructions.md#3-floats) is a decision of the producer.
+[Shapes](memory.md#9-pointers-in-memory) represent links in owned memory.
 
 The order of work still lacks owned memory and references in the native lowering.
 

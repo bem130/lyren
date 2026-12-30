@@ -21,11 +21,11 @@ main, `wasi_main.lyr` currently emits `_start` before `memory`, and `compile_mai
 than refusing `_start`/`__coda_trap_code` collisions; §3, §6, and §8 state the target
 alpha contract.) Both call [imports](../../graph/imports.md#in-webassembly) from `"wasm"`,
 and repeat the entry of one that the compiler adds as well. Both compile
-[floats](../../graph/floats.md#in-webassembly), but for `fma` and `fmuladd`, and
+[floats](../../graph/floats.md#in-webassembly), except for the proposed `fma`, and
 [vectors](../../graph/vectors.md#in-webassembly), and apply the NaN rule where something reads
 the bits. Both give a
 [reference](../../graph/references.md#in-webassembly) a place in a table, and both compile the
-flat [atomic forms](../../graph/atomics.md#in-webassembly). All other rules there stay as they are. The rest of this page adds F0 (`data`, start services), F1 (`fma`/`fmuladd`), F2 (`slot`/`alloc`),
+flat [atomic forms](../../graph/atomics.md#in-webassembly). All other rules there stay as they are. The rest of this page adds F0 (`data`, start services), a future extension of F1 (`fma`), F2 (`slot`/`alloc`),
 and the rest of F3 (`_at` forms, `min`/`max`, `threads`).
 
 ## 2. Targets
@@ -161,7 +161,6 @@ program waits for input, calls an import or ends in any way.
 | `const` | `f32.const`, `f64.const` with the exact bits |
 | `fadd` `fsub` `fmul` `fdiv` `fsqrt`, `widen` `narrow` | `add` `sub` `mul` `div` `sqrt`, `f64.promote_f32` `f32.demote_f64`, then the NaN rule |
 | `fma` | A helper in the module. It computes the exact sum with words and rounds once. A rounded product and a second rounding would be wrong |
-| `fmuladd` | `mul` and `add`, then the NaN rule |
 | `feq` `flt` `fle` | `eq` `lt` `le` |
 | `bits` `from_bits` | `reinterpret` |
 | `from_u` `from_s` | `convert` |
@@ -174,7 +173,7 @@ compares the result with itself and selects the bits `0x7fc00000` or
 solely arithmetic, `widen`, `narrow` or a comparison, also through a block or a move between
 vectors (it is required before `bits`, stores, calls, returns, and `v128` bit-observing ops).
 Moves, loads, stores and `bits` keep all bits. [nans.lyr](../../graph/vectors.md#one-nan)
-decides this for each result. `fmuladd` contraction is recorded in build evidence.
+decides this for each result.
 
 ### 6.3 Calls
 

@@ -6,8 +6,9 @@
 //
 // The checker only lets work fail with a number or a truth value if it gives turns.
 //
-// Whether an attempt in the cancelled function takes that failure is open, see
-// https://github.com/ubugeeei-prod/lyren/issues/8366. It would pass here, so that is refused.
+// Only a failure escaping the child's attempts may reach these words.
+// Until cancellation checks those handlers, refuse a stop under an attempt.
+// See chapter 29, Closing and publication, and issue #8366.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes)

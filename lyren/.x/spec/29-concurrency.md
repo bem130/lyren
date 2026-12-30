@@ -29,7 +29,8 @@ For race choose the first terminal result, including a failure. Cancel
 uncommitted losers and join all children before publishing the outcome.
 Release unused completed values. Join returns successful values in argument
 order. On an escaping failure cancel unfinished siblings and retain all
-committed failures. A child wrapped in attempt returns its failure as data.
+committed failures. A child that completes under attempt can return its
+failure as data.
 No cancellation can silently consume a pending linear success value.
 
 A [channel operation](51-channels.md#cancellation-and-ownership) can
@@ -321,7 +322,7 @@ cannot authorize freeing storage early.
 | Slot at closing | Required disposition |
 | --- | --- |
 | Unfinished | Request stop, join and discharge remaining captures |
-| Selected success | Hold for delivery until all mandatory cleanup succeeds |
+| Selected success | Hold for delivery until cleanup finishes without an escaping failure |
 | Unselected or invalidated success | Discharge exactly once, including any contained error value |
 | Primary escaping failure | Transfer the typed cause once |
 | Other escaping failure | Retain its committed identity and fulfill its payload contract |
@@ -335,12 +336,39 @@ outcomes. [Bounded history](#bounded-reporting) is optional and cannot
 own the only copy of a required result.
 
 Finish mandatory cleanup under the cancellation mask. A late parent
-request or deadline cannot replace the committed decision. If cleanup
-fails after a selected success, promote the first committed cleanup
-failure, discharge the withheld success and finish all remaining cleanup.
-Later failures are secondary. For an existing failure, deadline or
-cancellation keep the original primary. A losing child's ordinary failure
-does not override a race winner. A failure of required cleanup does.
+request or deadline cannot replace the committed decision.
+
+**Handler scope during cancellation.** Cancellation abandons the child's
+ordinary continuation. It keeps each enclosing handler installed until the
+protected cleanup has finished, including across suspensions. A typed
+failure raised by that cleanup follows the
+[usual capture rule](21-resources.md#typed-failure-composition).
+The nearest matching `attempt` in the child takes it. An attempt that
+has already ended, or that selects a different domain, cannot take it.
+Cancellation itself bypasses every attempt.
+
+If the result of that attempt would go to the abandoned continuation,
+discharge it exactly once under the same ownership rules as an unselected
+success. Do not resume the child or report a terminal value for it.
+Continue unwinding, including any cleanup outside the handler. An attempt
+*inside* a cleanup can still return to the running cleanup. Apply the same
+handler boundaries to the effect row. A handled `fail bool` need not
+appear in the child's row. Other effects of the cleanup still count.
+
+Only a cleanup failure escaping the child reaches arbitration. After a
+selected success promote the first such failure in commit order, discharge
+the withheld success and finish all remaining cleanup. Later escaping
+failures are secondary. For an existing failure, deadline or cancellation
+keep the original primary. A losing child's ordinary failure does not
+override a race winner. An attempt around the parent's await receives
+only the failure the scope publishes.
+
+For example, if a losing child is suspended in `with attempt (keep n)`
+and a defer in `keep` fails with `true` on cancellation, the winner stands.
+With `attempt u32` instead, the failure escapes as `fail bool` and replaces
+the success. See [the paired cases](../tests/evaluation/units/cleanup_handlers.lyr)
+and [#8366](https://github.com/ubugeeei-prod/lyren/issues/8366).
+
 Publish once, only after all non-delivered slots and cleanup obligations
 have been accounted for. A parent receives either a fully initialized
 success or the final non-success outcome.
@@ -372,10 +400,11 @@ observations of ordering, recovery and diagnostic retention. A
 Cancellation is cooperative at checked suspension and explicit poll points.
 Mask repeated cancellation during mandatory cleanup. Remember a deadline
 that expires there, finish cleanup and then deliver the pending outcome.
-A late cancellation does not displace a committed result. A cleanup failure
-prevents an ordinary success from escaping. Preserve an earlier failure
-or cancellation as the primary cause. A timeout is not a hard bound on
-cleanup latency. Require a separately certified bound to advertise one.
+A late cancellation does not displace a committed result. An [escaping
+cleanup failure](#closing-and-publication) prevents an ordinary success.
+Preserve an earlier failure or cancellation as the primary cause. A timeout
+is not a hard bound on cleanup latency. Require a separately certified
+bound to advertise one.
 
 A synchronous lock guard may not span suspension. A transactional update
 starts dirty on the first write. Clear it on commit or successful rollback.

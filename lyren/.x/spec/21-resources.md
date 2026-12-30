@@ -67,7 +67,7 @@ let propagate :=
 | `with attempt` | `result t e` | All statically determined failures, combined as `e` |
 | `with attempt a` | `result t a` | Exactly `fail a` |
 
-For selective capture, a missing instance is legal. Normal completion returns `ok` of the whole body value (including a returned `result`); the first selected request returns `err` of its injected payload. Unmatched requests propagate outward. `let _ := with attempt;` protects the remaining sequence only. Functions and futures keep their latent rows. Never implicitly convert outer failures, cancellation, scoped escapes or unrelated effects into error values.
+For selective capture, a missing instance is legal. Normal completion returns `ok` of the whole body value (including a returned `result`); the first selected request returns `err` of its injected payload. Unmatched requests propagate outward. `let _ := with attempt;` protects the remaining sequence only. Functions and futures keep their latent rows. Never implicitly convert outer failures, cancellation, scoped escapes or unrelated effects into error values. See [handler scope during cancellation](29-concurrency.md#closing-and-publication) for a failure raised by protected cleanup.
 
 **Making a sum.** Compute the body's least failure set before weakening to an ambient allowance and fix the mapping at the handling site:
 

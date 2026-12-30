@@ -217,9 +217,12 @@ turns, drops and cleanups with the evaluator.
 If the work of a cancelled child fails, [two words](lost_works.lyr) of the request header keep
 the first such failure, and the child still tells that it was cancelled. A `race` that has a
 result looks there behind the cleanup, drops the result and goes on with that failure. Who
-cancels for a failure of its own keeps that one. If the unit has such work, an `attempt`
-around a stop is refused outside of `main`, since it is open whether it takes that failure
-([#8366](https://github.com/ubugeeei-prod/lyren/issues/8366)).
+cancels for a failure of its own keeps that one. Only a failure that
+[escapes the child's handlers](../.x/spec/29-concurrency.md#closing-and-publication)
+belongs in those words. The lowerer cannot yet distinguish a matching
+`attempt` around a stop in a cancelled child. For units with fallible work
+it still [refuses that form](../../tests/compiler/coda/next/program_refusals.txt)
+outside `main` ([#8366](https://github.com/ubugeeei-prod/lyren/issues/8366)).
 
 ### Tasks of a scope
 
@@ -401,8 +404,8 @@ After the decision the scope is in the state *finishing*:
    would wait for its loser.
 4. The report that was chosen is held. Every other success is dropped once. Other failures
    are kept in their slots until the result goes out, and then dropped, so that the
-   [history](../.x/spec/29-concurrency.md#bounded-reporting) can name them. A cleanup that
-   fails takes the place of a success that was chosen.
+   [history](../.x/spec/29-concurrency.md#bounded-reporting) can name them. An escaping
+   cleanup failure takes the place of a success that was chosen.
 5. The result goes to the parent when all children are through and no registration or
    request is left.
 
@@ -524,7 +527,7 @@ these on x86-64 Linux, so its suites say what to expect.
 | 8, done | [`LATER`](links.md#work-behind-k) | A recursion that asks at each level gives the value of the evaluator, and each record goes back, also after a failure |
 | 9, done | [States](#states-on-one-worker), `await` | A loop with an `await` runs 10 million times in one frame. A drop at each point gives back every block |
 | 10, done | `join`, `race`, scopes on one worker, cancellation at `give_turn`. Still refused is a group with a name that has tasks | The timelines of [chapter 29](../.x/tests/concurrency.jsonl) without the host. A loser that was not started writes nothing |
-| 10b | Time limits, repetition and history are done, as [programs](../../tests/compiler/coda/next/time_programs.txt) in the language, and so are [replays](#replays). A cleanup that fails is open (#8366) | The rest of those timelines. A run gives the same list as its replay |
+| 10b | Time limits, repetition and history are done, as [programs](../../tests/compiler/coda/next/time_programs.txt) in the language, and so are [replays](#replays). Lowering a child handler around fallible cleanup remains open (#8366) | The rest of those timelines. A run gives the same list as its replay |
 | 11 | Requests of the host: the clock, and on Linux sockets, files and [programs](#waits-for-a-program), are done. The sockets and programs of macOS and the lookup of a name are open | A task turns beside a connection that waits. A late success is given back |
 | 12 | Workers on supported targets | A test in which each step of the wake and sleep protocols is held up once. Every block is on one list at the end |
 

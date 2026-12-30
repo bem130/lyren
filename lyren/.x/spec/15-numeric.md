@@ -11,7 +11,8 @@ compiler budget is inconclusive, never silent wrapping. Store fixed
 integers in the least whole number of bytes, little-endian on the initial
 targets. Unused high bits are zero on serialization. Interpret signed
 values by two's complement at the declared width. No portable C ABI for
-odd widths. See [division](16-division.md) for exceptional cases.
+odd widths. See [integer layout](24-layout.md#fixed-integer-storage) for
+alignment and stride, and [division](16-division.md) for exceptional cases.
 
 ## Floating semantics
 

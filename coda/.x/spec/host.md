@@ -166,8 +166,10 @@ coda 2 {
 
 ### 3.2 Exports with a signature
 
-An `export` is a name, or a declaration for C. The tools have only the name. They answer
-`unsupported export` for this line:
+A name alone exports a Coda function. Only an explicit declaration for C
+requests a C symbol and the target's [C ABI][l35]. Check its signature
+against the function before lowering. A target that cannot supply the ABI
+must refuse the request. Current tools answer `unsupported export` for this line:
 
 ```text
 export @add_one as c "ly_add_one" (u8) → u8
@@ -312,6 +314,14 @@ the status. The start code offers these services as imports.
 | `environment_size` | `() → i32` | Bytes of the whole environment, a zero byte behind each part. `unsupported import` so far |
 | `environment_copy` | `(flat.rw[%1 × 1], hid) → ()` | Writes them. The number of bytes has to be `environment_size`, else it traps. `unsupported import` so far |
 
+The two environment services read one immutable snapshot supplied by the
+host at program start. It contains only the entries the host grants, in
+the supplied order, as raw `name=value` bytes with one zero after each entry.
+The size includes each terminator. An empty snapshot has size zero. Check
+the entire destination and exact length before writing. A missing service
+is an unsupported import, distinct from an empty snapshot. Neither service
+reads the compiler's own process environment.
+
 The first argument is the name of the program. Files, clocks, sleep, sockets, random
 bytes, `stderr` and processes are system calls under Linux, `libSystem` C imports under
 `aarch64_macos`, and imports in WASI. Lyren's library declares them for each target.
@@ -352,9 +362,16 @@ The first code is the one for a text, and the second one the one for a module.
 | A type or an operation that it does not list, or `ptr` for an atomic form | T4 | D6 |
 
 A call that takes an `own` of an import without all grants of its object is
-[F15](../../graph/owned.md#rules-of-ownership). A module that has `spawn` beside owned
-memory is `unsupported profile`, and `spend` in a library image is `unsupported
-instruction`. Both are no verdict about the module.
+[F15](../../graph/owned.md#rules-of-ownership). The
+[thread boundary](memory.md#7-sharing-and-atomic-access) excludes F2 and F4 inputs.
+The [verifier](../../graph/owned_rules.lyr) reports `unsupported profile` for
+an owner, a state, a tree or a nullable pointer. Its acceptance of a bare
+`ptr` is a gap. A pointer alone grants no access.
+
+A thread with no such inputs can run in the interpreter alongside owned
+code. A compiler can still report `unsupported profile` for owned memory
+alone. Likewise `spend` in a library image gives `unsupported instruction`.
+Neither diagnostic is a verdict about the module.
 
 The interpreter runs an import by a model that the request names. Without one the run is
 [inconclusive](verification.md#13-the-reference-interpreter).

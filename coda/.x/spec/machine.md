@@ -68,7 +68,7 @@ Shown for `f64` (`f32`: `ss` for `sd`, `movd` for `movq`). Rounding stays neares
 | Form | x86-64 |
 | --- | --- |
 | `const` / `fadd` `fsub` `fmul` `fdiv` `fsqrt` | `movabs r11`+`movq` or `.rodata` (`xorps` for `0`); `addsd`/`subsd`/`mulsd`/`divsd`/`sqrtsd` |
-| `fma` / `fmuladd` | `vfmadd` with `fma`+`avx`; else exact private helper (`fma`) or `mulsd`+`addsd` (`fmuladd`, recorded) |
+| `fma` | `vfmadd` with `fma` and `avx`, otherwise an exact private helper |
 | `feq` / `flt` / `fle` | `ucomisd a,b; sete; setnp r11b; and; movzx` / `ucomisd b,a; seta/setae; movzx` (NaN -> `0`) |
 | `bits` `from_bits` / `widen` `narrow` | `movq` (preserves all bits) / `cvtss2sd`, `cvtsd2ss` + NaN rule |
 | `from_s` / `from_u` | `cvtsi2sd`; `i32` unsigned uses zero-extended `r64`; `i64` with top bit 1 converts `(a>>1)\|(a&1)` and doubles |

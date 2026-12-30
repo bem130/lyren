@@ -60,10 +60,13 @@ With step F2 a boundary can also have `ptr`, `own` and `state`, see
 
 ### 2.2 Device mappings
 
-A mapping gives a range of device registers to the volatile accesses. It has a fixed
-address, a size and the widths that an access may have. An access outside of a mapping
-or of another width is refused. The [records](wire-v2-records.md#other-sections) have a form
-for mappings. No tool reads it, and a text with `map` or `proto` is `unsupported profile`.
+A mapping names a fixed range of device registers, permitted widths, direction
+and bus order. Sort mappings by address. Ranges must be nonempty, disjoint
+and nonwrapping. Align the base to the widest allowed access and the declared
+alignment. [Flat F3](extensions.md#flat-f3) distinguishes static refusal from
+a dynamic trap. No owned pointer or grant is needed. The
+[records](wire-v2-records.md#other-sections) reserve mappings and protocols.
+No tool reads them yet. A text with `map` or `proto` is `unsupported profile`.
 
 ### 2.3 What has no form
 
