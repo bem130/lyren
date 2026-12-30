@@ -60,6 +60,10 @@ arguments, level schemas and substitution without a fixed universe ceiling.
 | Quotation and splicing | Preserve type, hygiene, staging level and source provenance. Check inserted syntax and resulting terms. |
 | Runtime | Preserve strict order, effects, lifetimes and arithmetic semantics across optimization levels. |
 
+A `comptime` parameter requests [evaluation at build time](52-comptime.md).
+For `scale` with a first parameter `(n : comptime u32)`, `scale (2 + 3) x`
+builds the sum even without an explicit marker.
+
 `comptime` takes the whole application after it. `comptime f x` is
 `comptime (f x)`, and `comptime f x + 1` adds 1 to that value. As an
 argument it stands in parentheses, `g (comptime f x)`, because

@@ -1,0 +1,199 @@
+// EFF.STAGE - chapter 52. Observe a scalar computed using private
+// storage, then vary the origin of the state and what escapes the build.
+
+let local_mutation := (
+  id := "EFF.STAGE.661",
+  source := raw """
+    let main :=
+      | () : u32 -> comptime (
+        let n := mut (u32 2);
+        n := n + 3;
+        n
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "5", native := pass, heap := "0"),
+)
+
+let private_cell := (
+  id := "EFF.STAGE.662",
+  source := raw """
+    let main :=
+      | () : u32 -> comptime (
+        let c := cell (u32 2);
+        cell.set c (cell.get c + 3);
+        cell.get c
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "5", native := pass, heap := "0"),
+)
+
+// Substitute the region of the actual loan at the call to bump.
+let private_call := (
+  id := "EFF.STAGE.663",
+  source := raw """
+    let bump : ref {r} (cell u32) -> u32 / state r :=
+      | (c : ref {r} (cell u32)) -> (
+        cell.set c (cell.get c + 3);
+        cell.get c
+      )
+
+    let main :=
+      | () : u32 -> comptime (
+        let c := cell (u32 2);
+        bump c
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "5", native := pass, heap := "0"),
+)
+
+// The same operation on an input of the running program is unavailable,
+// even when the only caller constructs the cell with a literal.
+let borrowed_argument := (
+  id := "EFF.STAGE.664",
+  source := raw """
+    let bump : ref {r} (cell u32) -> u32 / state r :=
+      | (c : ref {r} (cell u32)) -> (
+        cell.set c (cell.get c + 3);
+        cell.get c
+      )
+
+    let run : ref (cell u32) -> u32 :=
+      | c -> comptime (bump c)
+
+    let main :=
+      | () : u32 -> run (cell (u32 2))
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := runtime_value,
+    at := (line := 8, text := "c)"),
+    message := "The build cannot use a cell borrowed by run.",
+  ),
+)
+
+// Both the box and its provider end before the scalar crosses the stage.
+let local_allocation := (
+  id := "EFF.STAGE.665",
+  source := raw """
+    let main :=
+      | () : u32 -> comptime (
+        let p := arena 4;
+        let x := with alloc p
+          box (u32 5);
+        let box n := x;
+        n
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "5", native := pending),
+)
+
+// Even a closed call returning the same scalar can have an observable effect.
+let logged_result := (
+  id := "EFF.STAGE.666",
+  source := raw """
+    let make : () -> u32 / log :=
+      | () -> (
+        log "made";
+        5
+      )
+
+    let main :=
+      | () : u32 -> comptime (make ())
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := effect,
+    at := (line := 8, text := "(make ())"),
+    message := "The build cannot emit a program log entry.",
+  ),
+)
+
+// A closure may keep the copy extracted from a cell.
+let captured_copy := (
+  id := "EFF.STAGE.667",
+  source := raw """
+    let main :=
+      | () : u32 -> (
+        let add := comptime (
+          let c := cell (u32 2);
+          let n := cell.get c;
+          (| (x : u32) -> n + x)
+        );
+        add 3
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "5", native := pass, heap := "0"),
+)
+
+// Moving the read under the arrow makes the loan outlive its owner.
+let captured_loan := (
+  id := "EFF.STAGE.668",
+  source := raw """
+    let main :=
+      | () : u32 -> (
+        let add := comptime (
+          let c := cell (u32 2);
+          (| (x : u32) -> cell.get c + x)
+        );
+        add 3
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := escaping_loan,
+    at := (line := 5, text := "(| (x : u32) -> cell.get c + x)"),
+    message := "The returned function still borrows the build's local cell.",
+  ),
+)
+
+// Even without a loan, the cell itself is a mutable build resource.
+let persisted_cell := (
+  id := "EFF.STAGE.669",
+  source := raw """
+    let main :=
+      | () : u32 -> (
+        let c := comptime (cell (u32 5));
+        cell.get c
+      )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := stage_escape,
+    at := (line := 3, text := "comptime (cell (u32 5))"),
+    message := "Only the contents of this local cell can persist.",
+  ),
+)
+
+// Change only the written row from EFF.STAGE.663. The checked definition
+// still confines its access to r, and this call supplies a private cell.
+// The coarse row alone would not establish that fact.
+let widened_row := (
+  id := "EFF.STAGE.670",
+  source := raw """
+    let bump : ref {r} (cell u32) -> u32 / state :=
+      | (c : ref {r} (cell u32)) -> (
+        cell.set c (cell.get c + 3);
+        cell.get c
+      )
+
+    let main :=
+      | () : u32 -> comptime (
+        let c := cell (u32 2);
+        bump c
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "5", native := pending),
+)

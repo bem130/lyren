@@ -307,6 +307,36 @@ Events come one at a time, so the model shows nothing about locks between
 processes. It has no file contents, no wrong digests, no failures of the disk
 and no flush of directories. This is no evidence for a cache that exists.
 
+## Build work model
+
+[RUN.BUILD](effects/staging/work.lyr) exercises the [chapter 52](../spec/52-comptime.md)
+meter with ordered traces. The [reference model](../runner/resources.lyr)
+reads `model := work`, a `budget` and `events`. The language allows 1,000,000
+reductions per independent root. Smaller budgets down to zero let a fixture
+place the boundary inside a short trace.
+
+* `reduce n` groups n consecutive contractions. `scan n` groups n charged
+  units of a primitive scan. Each unit must fit before it runs. Compare
+  against the remaining budget before subtracting, even for a large n.
+* `call (events)` nests work in the same root. A trace includes `reduce 1`
+  for the application itself. Neither `call` nor `next` charges anything.
+* `next` begins an independent root with the full budget. No balance
+  transfers. `hit` replays the most recent completed outer call, including
+  its nested charges, in the same order against the current balance.
+* `failure` marks an unhandled failure after its explicit charges.
+  Exhaustion and failure both stop observation at the first such event.
+
+`publish R/N` gives the number of roots and the unused units in the last.
+`limit R/C/U discard` identifies the root, charge group within it and
+first unpaid unit within that group, all from one. `failed R/C discard`
+counts the completed groups in root R before failure. Neither outcome
+publishes a partial result, even from earlier roots.
+
+Only the outer sequence admits `next` and `hit`. The harness accepts up to
+16 events per sequence, four nested calls and decimal u32 charges. The
+fixtures supply the charges and assume an eligible hit. They do not test
+how a compiler derives charges or validates a cache entry.
+
 ## Resource models
 
 For `model := (status, value)`, the [reference evaluator](../runner/resources.lyr)

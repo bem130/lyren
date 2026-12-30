@@ -119,10 +119,13 @@ effects/staging/captures.lyr
 effects/staging/code.lyr
 effects/staging/composed.lyr
 effects/staging/expansions.lyr
+effects/staging/known.lyr
+effects/staging/local.lyr
 effects/staging/phases.lyr
 effects/staging/told_types.lyr
 effects/staging/values.lyr
 effects/staging/widened.lyr
+effects/staging/work.lyr
 effects/state/reads.lyr
 effects/state/regions.lyr
 effects/tasks/channel.lyr

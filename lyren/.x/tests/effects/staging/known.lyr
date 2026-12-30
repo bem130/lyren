@@ -1,0 +1,308 @@
+// EFF.STAGE - chapter 52. The parameter demands the build, even in the
+// absence of a comptime expression. These are complete units. Distinguish
+// accepting a call from computing the requested argument before main.
+
+// Moving the marker from the expression to the parameter changes no answer.
+let requested := (
+  id := "EFF.STAGE.640",
+  source := raw """
+    let scale :=
+      | (n : comptime u32) (x : u32) : u32 -> x * n
+
+    let main :=
+      | () : u32 -> scale (2 + 3) 6
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "30", native := pending),
+)
+
+let written := (
+  id := "EFF.STAGE.641",
+  source := raw """
+    let scale :=
+      | (n : comptime u32) (x : u32) : u32 -> x * n
+
+    let main :=
+      | () : u32 -> scale (comptime (2 + 3)) 6
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "30", native := pass),
+)
+
+// Multiplication by zero cannot erase a dependency during stage checking.
+// Even the only caller passing a literal does not change the input mode.
+let erased_operand := (
+  id := "EFF.STAGE.642",
+  source := raw """
+    let scale :=
+      | (n : comptime u32) (x : u32) : u32 -> x * n
+
+    let run : u32 -> u32 :=
+      | y -> scale (u32 0 * y + 5) 6
+
+    let main :=
+      | () : u32 -> run 9
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := runtime_value,
+    at := (line := 5, text := "y + 5"),
+    message := "y is a runtime input even when the product must be zero.",
+  ),
+)
+
+let runtime_slot := (
+  id := "EFF.STAGE.643",
+  source := raw """
+    let scale :=
+      | (n : u32) (x : u32) : u32 -> x * n
+
+    let run : u32 -> u32 :=
+      | y -> scale (u32 0 * y + 5) 6
+
+    let main :=
+      | () : u32 -> run 9
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "30", native := pass),
+)
+
+// A function call is as eligible as a sum. The remaining parameter
+// can still take a runtime value.
+let computed_argument := (
+  id := "EFF.STAGE.644",
+  source := raw """
+    let inc : u32 -> u32 :=
+      | n -> n + 1
+
+    let scale :=
+      | (n : comptime u32) (x : u32) : u32 -> x * n
+
+    let run : u32 -> u32 :=
+      | x -> (scale (inc 4)) x
+
+    let main :=
+      | () : u32 -> run 6
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "30", native := pending),
+)
+
+// Neither spelling adds a failure to main. This pair catches a checker
+// that merely admits more syntax and leaves the call for the program.
+let may_fail := (
+  id := "EFF.STAGE.645",
+  source := raw """
+    let positive : u32 -> u32 / fail :=
+      | n -> match n with
+        | 0 -> fail "zero"
+        | _ -> n
+
+    let scale :=
+      | (n : comptime u32) (x : u32) : u32 -> x * n
+
+    let main : () -> u32 :=
+      | () -> scale (positive 5) 6
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "30", native := pending),
+)
+
+let checked_before_main := (
+  id := "EFF.STAGE.646",
+  source := raw """
+    let positive : u32 -> u32 / fail :=
+      | n -> match n with
+        | 0 -> fail "zero"
+        | _ -> n
+
+    let scale :=
+      | (n : comptime u32) (x : u32) : u32 -> x * n
+
+    let main : () -> u32 :=
+      | () -> scale (comptime (positive 5)) 6
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "30", native := pass),
+)
+
+// A plain immutable copy can carry the known value through a local.
+let local_sum := (
+  id := "EFF.STAGE.647",
+  source := raw """
+    let scale :=
+      | (n : comptime u32) (x : u32) : u32 -> x * n
+
+    let main :=
+      | () : u32 -> (
+        let n := u32 2 + 3;
+        scale n 6
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "30", native := pending),
+)
+
+// The result depends on the enclosing specialization. A cache keyed
+// only by the node of n + 1 would return the same value twice.
+let two_instances := (
+  id := "EFF.STAGE.648",
+  source := raw """
+    let scale :=
+      | (n : comptime u32) (x : u32) : u32 -> x * n
+
+    let next :=
+      | (n : comptime u32) (x : u32) : u32 -> scale (n + 1) x
+
+    let main :=
+      | () -> (next 4 6, next 6 6)
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(30, 42)", native := pending),
+)
+
+let forward := (
+  id := "EFF.STAGE.649",
+  source := raw """
+    let scale :=
+      | (n : comptime u32) (x : u32) : u32 -> x * n
+
+    let next :=
+      | (n : comptime u32) (x : u32) : u32 -> scale n x
+
+    let main :=
+      | () -> (next 5 6, next 7 6)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(30, 42)", native := pass),
+)
+
+// Only n is built. Preserve the order and multiplicity of the other
+// arguments even if the body duplicates one and ignores the other.
+let residual := (
+  id := "EFF.STAGE.650",
+  source := raw """
+    let note : u32 -> u32 / log :=
+      | n -> (
+        log "${n}";
+        n
+      )
+
+    let mix :=
+      | (a : u32) (n : comptime u32) (b : u32) : u32 -> a + a + n
+
+    let main :=
+      | () -> mix (note 7) (comptime (2 + 3)) (note 8)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, trace := ("7", "8"), native := pass),
+)
+
+// Distinguish an ordinary call with a static parameter from a demand
+// for the result of the whole application.
+let whole_call := (
+  id := "EFF.STAGE.651",
+  source := raw """
+    let scale :=
+      | (n : comptime u32) (x : u32) : u32 -> x * n
+
+    let run : u32 -> u32 :=
+      | x -> (comptime scale 5 x)
+
+    let main :=
+      | () : u32 -> run 6
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := runtime_value,
+    at := (line := 5, text := "x)"),
+    message := "The demand includes the final runtime argument.",
+  ),
+)
+
+// Computing the bound supplies a numeral. No rule of conversion is added.
+let built_index := (
+  id := "EFF.STAGE.652",
+  source := raw """
+    let square : u32 -> u32 :=
+      | n -> n * n
+
+    let size := comptime (square 2)
+
+    let pick :=
+      | (i : fin size) -> 1
+
+    let main :=
+      | () : u32 -> pick 3
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "1", native := pending),
+)
+
+let outside := (
+  id := "EFF.STAGE.653",
+  source := raw """
+    let square : u32 -> u32 :=
+      | n -> n * n
+
+    let size := comptime (square 2)
+
+    let pick :=
+      | (i : fin size) -> 1
+
+    let main :=
+      | () : u32 -> pick 4
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 10, text := "4"),
+    message := "4 lies outside fin 4.",
+  ),
+)
+
+// The match itself runs at build time. Adding a second marker
+// around positive 0 leaves the same choice of branch.
+// Neither skipped computation can fail the enclosing demand.
+let skipped_call := (
+  id := "EFF.STAGE.654",
+  source := raw """
+    let positive : u32 -> u32 / fail :=
+      | n -> match n with
+        | 0 -> fail "zero"
+        | _ -> n
+
+    let main :=
+      | () : u32 -> comptime (
+        match u32 1 with
+          | 0 -> positive 0
+          | _ -> 5
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "5", native := pass),
+)
+
+let skipped_marker := (
+  id := "EFF.STAGE.655",
+  source := raw """
+    let positive : u32 -> u32 / fail :=
+      | n -> match n with
+        | 0 -> fail "zero"
+        | _ -> n
+
+    let main :=
+      | () : u32 -> comptime (
+        match u32 1 with
+          | 0 -> comptime (positive 0)
+          | _ -> 5
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pending, value := "5", native := pending),
+)

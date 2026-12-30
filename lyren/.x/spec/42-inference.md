@@ -217,7 +217,8 @@ An index may be known when the program is built, as 4, `size` or
 there for its exact value, and the operators compute with naturals, so
 nothing wraps at the width of a constant. Indices of equal value make one
 type. `comptime` in an index changes nothing. An index below zero has no
-value. See [the cases](../tests/types/indices/closed.lyr).
+value. An [independently evaluated integer](52-comptime.md#indices-and-proofs)
+can supply a numeral here. See [the cases](../tests/types/indices/closed.lyr).
 
 ### Constraint collection
 

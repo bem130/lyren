@@ -68,10 +68,14 @@ type where the program uses it.
 a unit without `main`. A limit comes without the advice to compile the
 program, since `lyr build` takes these values from the evaluator.
 
-All of a unit's values together may take 1,000,000 of the 2,000,000 steps. No
-chapter gives a number. This one leaves `main` as many again and keeps the
-whole run within the native fuel. The other limits are shared with `main`,
-so a build that fills the value records leaves `main` fewer.
+All of a unit's values together may take 1,000,000 of the 2,000,000 steps.
+This leaves `main` as many again and keeps the whole run within the native
+fuel. Other limits are shared, so a build that fills the value records
+leaves `main` fewer. [Chapter 52](../.x/spec/52-comptime.md#logical-work)
+requires an independent meter per outer demand, charging the same ordered
+work on a hit or a miss. The [trace model](../.x/tests/models.md#build-work-model)
+exercises this rule separately. The tree walk above also visits nested
+markers in branches that a build computation would skip.
 
 ## Owners that live on
 

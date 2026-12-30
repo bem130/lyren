@@ -1,7 +1,7 @@
-// Finite reference observations for chapters 29, 31, 43 and 51. No target
+// Finite reference observations for chapters 29, 31, 43, 51 and 52. No target
 // program runs.
 let env.core.num.(u32)
-let env.s0.mem.(alloc, bytes, size)
+let env.s0.mem.(alloc, bytes, get, size)
 
 let resource_model : bytes -> bytes -> bytes -> bytes -> u32 :=
   | id b out expected -> (
@@ -28,6 +28,7 @@ let model_result : bytes -> bytes -> bytes -> case_reader -> bytes :=
     | _ when check_same kind "owners" 0   -> owner_model id r
     | _ when check_same kind "stack" 0    -> stack_model id out r
     | _ when check_same kind "line" 0     -> line_model id r
+    | _ when check_same kind "work" 0     -> work_model id out r
     | _ -> (let _ := check_fail id "invalid choice"; "")
 
 // A finite pull trace. A pending poll retains the cursor. An emitted
@@ -530,3 +531,123 @@ let take_line : bytes -> line_state -> (line_state, bytes) :=
       | 0               -> (line_state ("",   "", offer, 1, copied, 0),    "wait")
       | _               -> (line_state (tail, "", offer, 0, 0,      seal), head)
   )
+
+// Chapter 52. A root owns its remaining reductions. Number roots,
+// chunks and the first unpaid reduction within a chunk from one.
+let work_state := new (u32, u32, u32, bytes)
+
+let work_model : bytes -> bytes -> case_reader -> bytes :=
+  | id out r -> (
+    let _     := field_start r "budget";
+    let limit := work_number id r;
+    let _     := check_require id (limit < 1000001) "work budget";
+    let _     := field_end r;
+    let _     := product_open r "events";
+    let saved := alloc 4;
+    let _     := store_word saved 0 0;
+    let start := work_state (limit, 1, 0, "");
+    let final := work_trace id r saved limit start 0 0;
+    let _     := product_close r;
+    let work_state (room, root, _, stop) := final;
+    match size stop with
+      | 0 -> work_report out "publish " root room 0
+      | _ -> check_join stop " discard"
+  )
+
+let work_trace :
+  bytes -> case_reader -> bytes -> u32 -> work_state -> u32 -> u32 -> work_state :=
+  | id r saved limit state depth n -> match ahead r ")" with
+    | follows -> state
+    | omitted -> (
+      let _    := check_require id (n < 16) "work trace length";
+      let op   := take_token r token_name;
+      let next := work_event id r saved limit state depth op;
+      let _    := field_end r;
+      work_trace id r saved limit next depth (n + 1)
+    )
+
+// A hit takes the ordered charges of the last outer call. Never turn
+// them into one debit. With less room the caller can stop inside it.
+let work_event :
+  bytes -> case_reader -> bytes -> u32 -> work_state -> u32 -> bytes -> work_state :=
+  | id r saved limit state depth op -> (
+    let case_reader (b, pos, out) := r;
+    let work_state (room, root, chunk, stop) := state;
+    match size op with
+      | _ when check_same op "call" 0    -> (
+        let _    := check_require id (depth < 4) "work nesting";
+        let _    := expect_text r "(";
+        let mark := load_word pos 0;
+        let next := work_trace id r saved limit state (depth + 1) 0;
+        let _    := expect_text r ")";
+        let work_state (_, _, _, end) := next;
+        let _ := match depth + size end with
+          | 0 -> store_word saved 0 mark
+          | _ -> 0;
+        next
+      )
+      | _ when check_same op "hit" 0     -> (
+        let _ := check_require id (depth = 0) "nested hit";
+        match size stop with
+          | 0 -> (
+            let mark := load_word saved 0;
+            let _    := check_require id (0 < mark) "missing work trace";
+            let at   := alloc 4;
+            let _    := store_word at 0 mark;
+            work_trace id (case_reader (b, at, out)) saved limit state 1 0
+          )
+          | _ -> state
+      )
+      | _ when check_same op "next" 0    -> (
+        let _ := check_require id (depth = 0) "nested root";
+        match size stop with
+          | 0 -> work_state (limit, root + 1, 0, "")
+          | _ -> state
+      )
+      | _ when check_same op "failure" 0 -> match size stop with
+        | 0 -> work_state (room, root, chunk, work_report out "failed " root chunk 0)
+        | _ -> state
+      | _ -> (
+        let ok   := either (check_same op "reduce" 0) (check_same op "scan" 0);
+        let _    := check_require id ok "unknown work event";
+        let cost := work_number id r;
+        match size stop with
+          | 0 when room < cost -> (
+            let why := work_report out "limit " root (chunk + 1) (room + 1);
+            work_state (0, root, chunk + 1, why)
+          )
+          | 0 -> work_state (room - cost, root, chunk + 1, "")
+          | _ -> state
+      )
+  )
+
+let work_report : bytes -> bytes -> u32 -> u32 -> u32 -> bytes :=
+  | out label root n unpaid -> (
+    let _ := reset_output out;
+    let _ := emit_decimal out root;
+    let _ := emit out 47;
+    let _ := emit_decimal out n;
+    let _ := match unpaid with
+      | 0 -> 0
+      | _ -> (let _ := emit out 47; emit_decimal out unpaid);
+    check_join label (format_copy out)
+  )
+
+// The standard four-digit case fields cannot spell a full budget.
+// Allow a whole u32 for one charge, even with little room remaining.
+let work_number : bytes -> case_reader -> u32 :=
+  | id r -> (
+    let digits := take_token r token_number;
+    let _      := check_require id (size digits < 11) "work number too long";
+    work_digits id digits 0 0
+  )
+
+let work_digits : bytes -> bytes -> u32 -> u32 -> u32 :=
+  | id digits i n -> match i with
+    | _ when i = size digits -> n
+    | _ -> (
+      let d := get (digits, i) - 48;
+      let _ := check_require id (d < 10) "work decimal digit";
+      let _ := check_require id (n < (4294967295 - d) / 10 + 1) "work overflow";
+      work_digits id digits (i + 1) (10 * n + d)
+    )

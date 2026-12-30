@@ -103,8 +103,9 @@ let cube : u32 -> u32 :=
   code may hold it, under the rules of a function that captures it. Code that
   gives an owner away may stand in one place only.
 - `expr (t / e)` is the type of code with the effects `e`. A quotation has
-  none of them, and a splice has all of them. What computes the code itself
-  comes without an effect, since a build does that.
+  none of them, and a splice has all of them. Computing the code itself
+  admits only [build effects](52-comptime.md#effects-and-private-storage)
+  and contributes no runtime effect.
 
 ## Expansion judgment
 

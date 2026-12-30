@@ -19,7 +19,6 @@ would distinguish the choices.
 
 | Area | Already settled | What a further decision must distinguish |
 | --- | --- | --- |
-| [Build-time evaluation](09-types.md#stages) | A `comptime` input must be known. Ambient host inputs are forbidden. | Does a closed `2 + 3` suffice without an explicit `comptime`? Which [local effects](../../elaborate/stages.md) are admissible and how is [evaluation work](../../interpret/stages.md) bounded across builds? |
 | [Pattern coverage](02-language.md#grouping-and-evaluation) | A failed guard preserves the subject. [Overload groups](04-typed-clauses.md#one-lexical-overload-set) reject a repeated variable arm. | Should an [ordinary match](../../elaborate/guards.md) reject, warn about or silently accept an arm covered by the union of earlier patterns? Distinguish a guarded predecessor from an unconditional one. |
 | [Natural subtraction](15-numeric.md#exact-numbers-at-run-time) | Negative [closed indices](42-inference.md#closed-indices) are invalid. | For [two values already typed as `nat`](../../elaborate/rules.md), what are the result type and obligations of `x - y` when `x < y` or when no order is known? |
 
@@ -37,6 +36,12 @@ The [match contract](50-regex.md) fixes what a hit proves. The
 [Rechecking](../../std/regex/ways_spec.lyr) verifies selection at run time.
 The [remaining cases](../tests/operations/unicode/regex_views.lyr)
 require indexed hits, view evidence and target-width positions.
+
+[Build-time evaluation](52-comptime.md) settles when an argument is
+known, which storage is private and how work is charged. Track the
+[checker](../../elaborate/stages.md) against [arguments](../tests/effects/staging/known.lyr)
+and [state](../tests/effects/staging/local.lyr). Compare the
+[evaluator](../../interpret/stages.md) with the [work model](../tests/models.md#build-work-model).
 
 | Issue | Contract | Cases |
 | --- | --- | --- |

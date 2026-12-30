@@ -306,12 +306,11 @@ lookups as well as selected grammar identities. Hygiene uses fresh scopes
 per expansion. Each generated span records its call, definition and
 originating input spans. Report the nearest user span first.
 
-Use the same checked evaluator as comptime with syntax input and tracked
-dependencies only. No ambient reads or process access. Profile 1 allows
-64 nested expansions, 1,000,000 evaluator reductions and 65,536 emitted
-tokens per top-level invocation including descendants. Charge a reduction
-per core contraction and per scalar processed by primitive scans. Charge
-before execution and on cache hits by recorded logical cost. Limit
+Use the [checked evaluator and meter](52-comptime.md#logical-work) with
+syntax input and tracked dependencies only. No ambient reads or process
+access. Profile 1 allows 64 nested expansions, 1,000,000 evaluator
+reductions and 65,536 emitted tokens per top-level invocation including
+descendants. Account for the whole expansion on cache hits too. Limit
 exhaustion yields an incomplete expansion and no interface. For an edit,
 restart at an unchanged lexical state and reuse a suffix only after
 matching its full mode stack, grammar identity and remaining input.

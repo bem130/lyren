@@ -482,7 +482,7 @@ Each case changes one thing next to a row or another case.
 | [stage_unrelated](cases/stage_unrelated.lyr) | stage_unrounded | The failure keeps 1/10 exact when the two inputs have different type variables. |
 | [stage_dangling](cases/stage_dangling.lyr) | partial_dangling | A function value of the build keeps a view of a dropped handle. The first handle of `main` is another one, so the call is `invalid 5` too. The checker rejects it. |
 | [stage_processor](cases/stage_processor.lyr) | stage_kept | A function that `comptime` calls asks the processor, which would be that of the build: `comptime unsupported 2`. |
-| [stage_storage](cases/stage_storage.lyr) | stage_kept | A recursive constructor allocates, and no chapter says that a build may: `unsupported effects`. |
+| [stage_storage](cases/stage_storage.lyr) | stage_kept | This stage reports `unsupported effects` for a recursive constructor. [Chapter 52](../../../lyren/.x/spec/52-comptime.md#effects-and-private-storage) permits its private allocation. |
 | [stage_index](cases/stage_index.lyr) | stage_kept | An index that must be evaluated is `unsupported type`, since the checker runs nothing. |
 | [stage_argument](cases/stage_argument.lyr) | stage_kept | In `square comptime 7` the word is an argument of `square`: `unsupported type` at it, and never `square (comptime 7)`. |
 | [foreign_call](cases/foreign_call.lyr) | foreign_export | `twice` has the body [foreign](../../../lyren/elaborate/bindings.md#foreign-functions), which the evaluator does not run: `unsupported 2` at the call. |

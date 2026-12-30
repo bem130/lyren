@@ -1,9 +1,10 @@
 // comptime e has the type of e and none of its effects, since e has run
 // before the program does. e may fail, in which case it has no value and
 // the build stops, by chapter 16, but it logs nothing and draws no entropy.
-// No chapter says which other effects a build admits. The group filter has
-// checked that e uses no local of the program. The generator lowers a literal of the
-// value, in which a none or an err e does not tell all of its type, and neither does the
+// Chapter 52 also admits confined storage. This stage has no general
+// check for it across calls. The group filter has checked that e uses
+// no local of the program. The generator lowers a literal of the value.
+// A none or an err e does not tell all of its type, and neither does the
 // number of a fin or the text of a str, so it learns the type from here.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)

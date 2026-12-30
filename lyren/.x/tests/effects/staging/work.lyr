@@ -1,0 +1,172 @@
+// RUN.BUILD - Chapter 52. Logical work at build time.
+// Each call includes its application reduction explicitly.
+// See models.md for the event vocabulary and output positions.
+
+// The last affordable unit succeeds.
+let exact := (
+  id := "RUN.BUILD.001",
+  source := raw """
+    let target := (
+      model  := work,
+      budget := 1000000,
+      events := (reduce 999999, scan 1),
+    )
+    """,
+  model := (status := pass, value := "publish 1/0"),
+)
+
+// One more scalar exhausts the same root during the scan.
+let over := (
+  id := "RUN.BUILD.002",
+  source := raw """
+    let target := (
+      model  := work,
+      budget := 1000000,
+      events := (reduce 999999, scan 2),
+    )
+    """,
+  model := (status := pass, value := "limit 1/2/2 discard"),
+)
+
+// An independent root has its own budget even after an exact fit.
+let two_roots := (
+  id := "RUN.BUILD.003",
+  source := raw """
+    let target := (
+      model  := work,
+      budget := 1000000,
+      events := (reduce 1000000, next, reduce 1000000),
+    )
+    """,
+  model := (status := pass, value := "publish 2/0"),
+)
+
+// A preceding root cannot donate its unused four reductions.
+let no_credit := (
+  id := "RUN.BUILD.004",
+  source := raw """
+    let target := (
+      model  := work,
+      budget := 5,
+      events := (reduce 1, next, reduce 5, scan 1),
+    )
+    """,
+  model := (status := pass, value := "limit 2/2/1 discard"),
+)
+
+// At zero budget a value that needs no reduction is already available.
+let no_work := (
+  id := "RUN.BUILD.005",
+  source := raw """
+    let target := (
+      model  := work,
+      budget := 0,
+      events := (),
+    )
+    """,
+  model := (status := pass, value := "publish 1/0"),
+)
+
+// Check the charge before performing even the first reduction.
+let no_room := (
+  id := "RUN.BUILD.006",
+  source := raw """
+    let target := (
+      model  := work,
+      budget := 0,
+      events := (reduce 1, failure),
+    )
+    """,
+  model := (status := pass, value := "limit 1/1/1 discard"),
+)
+
+// Adding the cost to the amount already spent would wrap a u32 to zero.
+let large := (
+  id := "RUN.BUILD.007",
+  source := raw """
+    let target := (
+      model  := work,
+      budget := 5,
+      events := (reduce 1, scan 4294967295),
+    )
+    """,
+  model := (status := pass, value := "limit 1/2/5 discard"),
+)
+
+// Both application contractions and the inner scan debit the same root.
+let nested := (
+  id := "RUN.BUILD.008",
+  source := raw """
+    let target := (
+      model  := work,
+      budget := 6,
+      events := (reduce 2, call (reduce 1, call (reduce 1, scan 3))),
+    )
+    """,
+  model := (status := pass, value := "limit 1/4/3 discard"),
+)
+
+// A repeated child starts with less room in its second caller.
+let cold := (
+  id := "RUN.BUILD.009",
+  source := raw """
+    let target := (
+      model  := work,
+      budget := 5,
+      events := (call (reduce 1, scan 3), next, reduce 2, call (reduce 1, scan 3)),
+    )
+    """,
+  model := (status := pass, value := "limit 2/3/3 discard"),
+)
+
+// Reuse the first trace. The exact point of exhaustion must agree.
+let warm := (
+  id := "RUN.BUILD.010",
+  source := raw """
+    let target := (
+      model  := work,
+      budget := 5,
+      events := (call (reduce 1, scan 3), next, reduce 2, hit),
+    )
+    """,
+  model := (status := pass, value := "limit 2/3/3 discard"),
+)
+
+// Reuse within a root neither adds overhead nor makes the child free.
+let warm_fit := (
+  id := "RUN.BUILD.011",
+  source := raw """
+    let target := (
+      model  := work,
+      budget := 5,
+      events := (reduce 1, call (reduce 1, scan 1), hit),
+    )
+    """,
+  model := (status := pass, value := "publish 1/0"),
+)
+
+// A later failure cannot hide the first unpaid step of a replay.
+let warm_short := (
+  id := "RUN.BUILD.012",
+  source := raw """
+    let target := (
+      model  := work,
+      budget := 4,
+      events := (reduce 1, call (reduce 1, scan 1), hit, failure),
+    )
+    """,
+  model := (status := pass, value := "limit 1/5/1 discard"),
+)
+
+// Failure after paid work prevents publishing even an earlier successful root.
+let failed := (
+  id := "RUN.BUILD.013",
+  source := raw """
+    let target := (
+      model  := work,
+      budget := 4,
+      events := (reduce 2, next, reduce 4, failure, scan 3, next, reduce 1),
+    )
+    """,
+  model := (status := pass, value := "failed 2/1 discard"),
+)

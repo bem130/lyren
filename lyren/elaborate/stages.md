@@ -16,8 +16,8 @@ too, so `(o : comptime option u32)` needs none.
 ```lyren
 let env.core.num.(u32)
 
-let scale : comptime u32 -> u32 -> u32 :=
-  | n x -> x * n
+let scale :=
+  | (n : comptime u32) (x : u32) : u32 -> x * n
 
 let main : () -> u32 :=
   | () -> scale (comptime (u32 2 + 3)) 6
@@ -37,9 +37,8 @@ for one. Each stage does what it already has the facts for.
 | evaluator | Its [stages.lyr](../interpret/stages.md) evaluates every `comptime e` of the unit, reached or not, before `main`. Request `S` does so before a check ends and request `K` before code is generated. |
 | generator | Reads the image that request `K` wrote, which holds the values. What it finds at such a value, it reports at `comptime`. |
 
-The price is that no type can depend on an evaluated value: a check comes
-before every evaluation. The index of `fin` or `float` can be a numeral
-under `comptime`, as in `fin (comptime 4)`, or the name of a declaration
+This stage checks types before evaluating any calls. The index of `fin`
+or `float` can be a numeral under `comptime`, as in `fin (comptime 4)`, or the name of a declaration
 that holds one, as in `let size := comptime 4`. The checker computes the
 [operators](indices.md) of an index itself. `fin (comptime (f 2))` stays
 unsupported. It needs a round that evaluates an index before the types that use
@@ -53,8 +52,9 @@ it.
 - A local of the program, as a name in a pattern, or a comptime input in
   `comptime e` is `unsupported expression`, although its value may be known.
   So is an argument without `comptime` that is no number, truth value or
-  name of a declaration that holds one: no chapter says whether a closed
-  pure argument counts as known.
+  name of a declaration that holds one. [Chapter 52](../.x/spec/52-comptime.md)
+  requires `scale (2 + 3) 6` to build the sum as well. This needs a demand
+  in the checked image so the evaluator and generator see it too.
 - `(scale 4) x` and `x |> scale 4` are calls of `scale` as `scale 4 x` is.
   A call gives every comptime input its argument, and the inputs after the
   last of them may wait, as in `let quadruple := scale 4`. Any other use of
@@ -68,8 +68,10 @@ it.
   of the program, and `comptime e` may name it. A `comptime` inside braces is
   `unsupported type`.
 - An effect of `e` other than `fail`, `log` and those of the [host](host.md), as
-  the `alloc` of a recursive constructor, is `unsupported effects`: no chapter
-  says which ones a build admits.
+  the `alloc` of a recursive constructor, is `unsupported effects`.
+  [Confined storage](../.x/spec/52-comptime.md#effects-and-private-storage)
+  needs evidence about regions and captures. Some [private cells](../.x/tests/effects/staging/local.lyr)
+  already run when the local effect has been discharged.
 - A `comptime` that applies to nothing, as in `g comptime x`, is
   `unsupported type`, and so is then every other use in the unit.
 

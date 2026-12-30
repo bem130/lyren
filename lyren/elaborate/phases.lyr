@@ -1,8 +1,7 @@
-// Stages, chapter 09. comptime e is evaluated at build time, so e names no
-// local that is bound outside it: an input of the program is unknown there.
-// An input (x : comptime t) asks each call for an argument that is known
-// there. Both rules read names alone, so they are this filter's, which keeps
-// them out of the checker. Register 24, the checker's guard floor, holds the
+// Stages, chapters 09 and 52. This filter recognizes a subset of known
+// arguments by name and rejects reads of runtime inputs. A computed
+// argument still needs a marker to reach the evaluator at this stage.
+// Register 24, the checker's guard floor, holds the
 // bindings outside the innermost comptime e plus one, or zero. Register 28,
 // its effect word, is zero for a unit without a use of comptime.
 let env.core.bool.(bool, false, true)

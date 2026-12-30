@@ -61,8 +61,9 @@ away may be spliced once, and `quote (splice c + splice c)` rejects it, as
 - A function that makes code by recursion, as `power` in chapter 40, runs in the
   evaluator. The generator has no such recursion through functions yet and gives
   `unsupported recursion`.
-- `fail` in what computes the code is `unsupported effects`. No chapter says what a build
-  makes of it here.
+- `fail` in what computes the code is `unsupported effects`. The
+  [full profile](../.x/spec/52-comptime.md#effects-and-private-storage)
+  allows recovery in the build and stops on unhandled failure.
 
 [Typed macros](notation.md) are the other way to write code for a build. They take tokens
 of a call and work on numbers.
