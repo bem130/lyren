@@ -475,14 +475,17 @@ letters from a set of four, in pieces of one to three bytes. Two others show the
 
 `env.std.regex` finds the matches of an expression in a text t. a and b are expressions,
 `a|b`, `ab`, `a*` and the like the ones whose parts they are, each within `(?:` and `)`.
-s is an offset in t at which a character starts, or its end, and `behind h` where the search
-goes on after a hit h: its end, or one character on if h is empty.
+Let n be the byte length of t, s a scalar boundary in t and h a selected whole hit.
+The [match contract](50-regex.md) specifies the evidence carried by each hit.
 
 ```text
 here s t x = the match of x that starts at s, or none
 next s t x = the first of here s t x, here s' t x, ... for the offsets from s on, or none
 first t x = next 0 t x
-after h t x = next (behind h) t x, but not an empty one at the end of h
+after [i,n) t x = none
+for j < n let k be the first scalar boundary strictly after j
+after [j,j) t x = next k t x
+after [i,j) t x for i < j = next j t x, replacing a result of [j,j) by next k t x
 occurs t x = whether first t x is some
 here s t (a|b) = here s t a, or here s t b if that is none
 whole t (a|b) = whole t a or whole t b
@@ -490,20 +493,22 @@ whole t a = occurs t (\Aa\z)
 a+ finds what aa* does, a? what a| does, a?? what |a does, and a{2} what aa does
 first t (escape u) = the first place of the text u in t
 fold f z t x visits first t x, then after h t x for each h before, until that is none
-split f z t x visits the parts between those, but for empty ones at the start and the end of t
-replace "$0" t x = t, and replace u t x = the same parts with u between them, if u has no $
-group 0 (groups_of h t x) = h
-captured t x = the text of each group from 1 to count x for first t x, "" for one that is none
+split f z t x ignores hits [0,0) and [n,n) as cuts and keeps every field, even an empty one
+replace "$0" t x = t
+replace u t x substitutes u for every visited hit, even at the edges, if u has no $
+group 0 (groups_of h t x) = some h
+captured t x = none if first t x is none
+otherwise it gives the texts of groups 1 to count x of that hit, "" for an absent group
 ```
 
-An offset at which no character starts counts as the next one that does. Where two ways
-lead to a match at the same place the first one wins, which `here` of `a|b` says. Go
-[finds the same](../../std/regex/README.md#how-it-is-tested).
+Inside a scalar `here` gives `none` and `next` starts at the next scalar boundary.
+Both give `none` past n. At the same start the first successful alternative wins.
+See the [comparison with Go](../../std/regex/README.md#how-it-is-tested).
 
-A [program](../../../tests/next/regex/laws.lyr) runs these laws for each two of thirteen
-expressions and four texts, but for the last one.
-[Another](../../../tests/next/regex/captured_laws.lyr) runs that one for an expression with
-four groups and six texts. None of them has a proof yet.
+The [search tests](../../../tests/next/regex/laws.lyr) compare thirteen expressions
+in pairs on four texts. The [capture tests](../../../tests/next/regex/captured_laws.lyr)
+exercise `captured` on six texts with an expression of four groups.
+These are executable observations. Proofs remain open.
 
 ## Texts in place
 

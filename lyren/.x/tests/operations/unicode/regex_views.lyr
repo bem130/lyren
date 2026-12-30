@@ -1,0 +1,286 @@
+// INF.TEXT - Chapter 50. Full-profile hits are indexed by the source,
+// its revision, the program and the group. The stage has plain pairs.
+
+// Both projections borrow just the source. A proof obtained from a
+// selected hit is also good for an ordinary scalar slice.
+let selected := (
+  id := "INF.TEXT.116",
+  source := raw """
+    let env.std.(regex.(regex, first, part), str.(byte_len, slice_at))
+
+    let sizes :=
+      | (t : ref str) (x : mut regex) -> match first t x with
+        | none   -> (0, 0)
+        | some h -> (byte_len (part h t), byte_len (slice_at h.from h.to t))
+    """,
+  check := (status := pending, verdict := accept),
+)
+
+// Neither equal lengths nor equality of text contents can lift the
+// implicit proof to a different view.
+let other_text := (
+  id := "INF.TEXT.117",
+  source := raw """
+    let env.std.(regex.(regex, first, part), str.(byte_len))
+
+    let size :=
+      | (s : ref str) (t : ref str) (x : mut regex) -> match first s x with
+        | none   -> 0
+        | some h -> byte_len (part h t)
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := missing_boundary,
+    at := (line := 6, text := "part h t"),
+    message := "The hit belongs to s. Its bounds have no evidence for t.",
+  ),
+)
+
+let subview := (
+  id := "INF.TEXT.118",
+  source := raw """
+    let env.std.(regex.(regex, first, part), str.(byte_len, slice_at))
+
+    let size :=
+      | (x : mut regex) -> (
+        let t := "xé";
+        let s := slice_at 1 3 t;
+        match first s x with
+          | none   -> 0
+          | some h -> byte_len (part h t)
+      )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := missing_boundary,
+    at := (line := 9, text := "part h t"),
+    message := "A hit in the suffix uses offsets relative to that suffix.",
+  ),
+)
+
+// Unknown, possibly distinct program identities cannot be interchanged.
+let other_program := (
+  id := "INF.TEXT.119",
+  source := raw """
+    let env.std.regex.(regex, first, after)
+
+    let rest :=
+      | (t : ref str) (x : mut regex) (y : mut regex) -> match first t x with
+        | none   -> none
+        | some h -> after h t y
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 6, text := "after h t y"),
+    message := "The selected match carries the identity of x.",
+  ),
+)
+
+// Reusing the same program's scratch does not change its selection rule.
+let same_program := (
+  id := "INF.TEXT.120",
+  source := raw """
+    let env.std.(regex.(regex, first, after, part), str.(byte_len))
+
+    let size :=
+      | (t : ref str) (x : mut regex) -> match first t x with
+        | none   -> 0
+        | some h -> (
+          let _ := first "" x;
+          match after h t x with
+            | none   -> 0
+            | some k -> byte_len (part k t)
+        )
+    """,
+  check := (status := pending, verdict := accept),
+)
+
+// A capture can coincide with the entire match in bytes. It still
+// cannot determine where whole-match traversal should resume.
+let subgroup := (
+  id := "INF.TEXT.121",
+  source := raw """
+    let env.std.regex.(regex, first, after, groups_of, group)
+
+    let rest :=
+      | (t : ref str) (x : mut regex) -> match first t x with
+        | none   -> none
+        | some h -> match group 1 (groups_of h t x) with
+          | none   -> none
+          | some c -> after c t x
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 8, text := "after c t x"),
+    message := "Resuming requires the selected whole match.",
+  ),
+)
+
+let detached_slot := (
+  id := "INF.TEXT.122",
+  source := raw """
+    let env.std.(regex.(regex, first, groups_of, group, part), str.(byte_len))
+
+    let size :=
+      | (t : ref str) (x : mut regex) -> match first t x with
+        | none   -> 0
+        | some h -> (
+          let c := group 1 (groups_of h t x);
+          let _ := first "" x;
+          match c with
+            | none   -> 0
+            | some k -> byte_len (part k t)
+        )
+    """,
+  check := (status := pending, verdict := accept),
+)
+
+// The constructor of a selected hit is private.
+let fabricated := (
+  id := "INF.TEXT.123",
+  source := raw """
+    let env.std.regex.(hit, part)
+
+    let size :=
+      | (t : ref str) -> part (hit (from := 0, to := 0)) t
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := private_name,
+    at := (line := 4, text := "hit (from := 0, to := 0)"),
+    message := "Only the defining module can construct a hit.",
+  ),
+)
+
+// Bytes that could match a later alternative need not be the bytes
+// selected by this expression. The empty alternative wins. The current
+// offsets suffice for this comparison. CLI native agrees with the
+// evaluator. Corpus native generation stops in the imported library.
+let recheck := (
+  id := "INF.TEXT.124",
+  source := raw """
+    let env.core.(
+      mem.(arena, mut),
+      option.(none, some),
+      result.(ok),
+    )
+    let env.std.regex.(parse_in, check_hit)
+
+    let r := arena 32768
+
+    let main :=
+      | () -> (
+        let x := mut (parse_in r "|a");
+        let t := "a";
+        match (check_hit 0 0 t x, check_hit 0 1 t x) with
+          | (ok (some h), ok none) -> (h.from, h.to)
+          | _                      -> (9, 9)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(0, 0)", native := pending),
+)
+
+let invalid_range := (
+  id := "INF.TEXT.125",
+  source := raw """
+    let env.core.(
+      mem.(arena, mut),
+      option.(some),
+      result.(err, ok),
+    )
+    let env.std.(regex.(parse_in, check_hit, part), str.(byte_len))
+
+    let r := arena 32768
+
+    let main :=
+      | () -> (
+        let x := mut (parse_in r "");
+        let t := "é";
+        let a := check_hit 1 1 t x;
+        let b := check_hit 3 4 t x;
+        let c := check_hit 3 2 t x;
+        let d := check_hit 2 2 t x;
+        match (a, b, c, d) with
+          | (err i, err j, err k, ok (some h)) -> (i, j, k, byte_len (part h t))
+          | _                                  -> (9, 9, 9, 9)
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(1, 4, 3, 0)"),
+)
+
+let context := (
+  id := "INF.TEXT.126",
+  source := raw """
+    let env.core.(
+      mem.(arena, mut),
+      option.(none, some),
+      result.(ok),
+    )
+    let env.std.(regex.(parse_in, check_hit), str.(slice_at))
+
+    let r := arena 32768
+
+    let main :=
+      | () -> (
+        let x := mut (parse_in r "^a");
+        let t := "xa";
+        let s := slice_at 1 2 t;
+        match (check_hit 1 2 t x, check_hit 0 1 s x) with
+          | (ok none, ok (some _)) -> true
+          | _                      -> false
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "true"),
+)
+
+// A hit holds offsets. Replacing the owner invalidates the range proof,
+// even if the replacement has the same bytes in the same allocation.
+let replaced := (
+  id := "INF.TEXT.127",
+  source := raw """
+    let env.std.(regex.(regex, first, part), str.(byte_len))
+
+    let size :=
+      | (t : mut str) (u : str) (x : mut regex) -> match first t x with
+        | none   -> 0
+        | some h -> (
+          t := u;
+          byte_len (part h t)
+        )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := missing_boundary,
+    at := (line := 8, text := "part h t"),
+    message := "The hit predates the write to t.",
+  ),
+)
+
+// A statically known group zero recovers the original whole hit.
+let whole_group := (
+  id := "INF.TEXT.128",
+  source := raw """
+    let env.std.(regex.(regex, first, after, groups_of, group, part), str.(byte_len))
+
+    let size :=
+      | (t : ref str) (x : mut regex) -> match first t x with
+        | none   -> 0
+        | some h -> match group 0 (groups_of h t x) with
+          | none   -> 0
+          | some c -> match after c t x with
+            | none   -> 0
+            | some k -> byte_len (part k t)
+    """,
+  check := (status := pending, verdict := accept),
+)

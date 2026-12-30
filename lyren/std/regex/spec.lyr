@@ -41,6 +41,22 @@ let main :=
       next raw "\bb" 2 "éb"  "2-3"
       next "$"       2 "ab"  "2-2"
       next ""        3 "ab"  "none"
+    with it "starts an exact match only at a scalar boundary"
+      here "" 0 "éx" "0-0"
+      here "" 1 "éx" "none"
+      next "" 1 "éx" "2-2"
+      here "" 2 "éx" "2-2"
+      here "" 3 "éx" "3-3"
+      here "" 4 "éx" "none"
+      here "" 1 "🍵"  "none"
+      here "" 2 "🍵"  "none"
+      here "" 3 "🍵"  "none"
+      next "" 3 "🍵" "4-4"
+      here "" 1 "e\u{301}" "1-1"
+    with it "checks raw offsets and group numbers before arithmetic"
+      bounds ()
+    with it "distinguishes a missing group from an empty capture"
+      captures ()
     with it "tells whether there is a match"
       occurs "b+" "abc" "true"
       occurs "d"  "abc" "false"
@@ -48,10 +64,12 @@ let main :=
       cut raw ",\s*" "a, b,,c" "[a][b][][c]"
       cut ","        ",a,"     "[][a][]"
       cut ""         "abc"     "[a][b][c]"
+      cut ""         "é"       "[é]"
       cut "x"        ""        "[]"
     with it "puts something else in place of each match"
       replaced "a"  ""  "banana" "bnn"
       replaced "x*" "-" "abc"    "-a-b-c-"
+      replaced ""   "-" "é"      "-é-"
       replaced raw "(\d+)-(?<month>\d+)" "$<month>/$1$$" "2026-12" "12/2026$"
     with it "escapes a text to the expression for it alone"
       escaped "a.b_c*(1)"    raw "a\.b_c\*\(1\)"
@@ -93,6 +111,46 @@ let next :
   str -> u32 -> str -> string -> () / alloc, diverge, fail oom, missed, state :=
   | form at text wanted ->
     ask form text wanted (| (x : mut regex) -> told (regex.next at text x))
+
+let here :
+  str -> u32 -> str -> string -> () / alloc, diverge, fail oom, missed, state :=
+  | form at text wanted ->
+    ask form text wanted (| (x : mut regex) -> told (regex.here at text x))
+
+let bounds :=
+  | () -> (
+    let x      := mut (regex.parse_in r "()");
+    let text   := "éx";
+    let start  := hit (from := 0,          to := 0);
+    let inside := hit (from := 1,          to := 1);
+    let high   := hit (from := 0xffffffff, to := 0xffffffff);
+    expect (told (regex.after start  text x)) "2-2";
+    expect (told (regex.after high   text x)) "none";
+    expect (told (regex.after inside text x)) "none";
+    expect (told (regex.group 0 (regex.groups_of start  text x))) "0-0";
+    expect (told (regex.group 0 (regex.groups_of inside text x))) "none";
+    let groups := regex.groups_of start text x;
+    expect (told (regex.group 0 groups)) "0-0";
+    expect (told (regex.group 1 groups)) "0-0";
+    expect (told (regex.group 2 groups)) "none";
+    expect (told (regex.group 0x80000000 groups)) "none";
+    expect (told (regex.group 0x80000001 groups)) "none"
+  )
+
+let captures :=
+  | () -> (
+    let x    := mut (regex.parse_in r "(a)?(b*)(🍵)");
+    let text := "é🍵";
+    match regex.first text x with
+      | none -> expect "none" "2-6"
+      | some found -> (
+        let groups := regex.groups_of found text x;
+        expect (told (regex.group 0 groups)) "2-6";
+        expect (told (regex.group 1 groups)) "none";
+        expect (told (regex.group 2 groups)) "2-2";
+        expect (told (regex.group 3 groups)) "2-6"
+      )
+  )
 
 let told : option hit -> string :=
   | none -> "none"

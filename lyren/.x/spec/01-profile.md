@@ -25,6 +25,7 @@ It carries no public stability promise.
 | [Container framing, reuse, eviction and compatibility](34-artifacts.md) | [artifacts](../tests/artifacts.jsonl), [cache](../tests/models.md#cache-model) |
 | [Unicode, source recovery and extensions](03-syntax.md) | [syntax](../../../tests/compiler/syntax/README.md#scenarios-of-the-source-profile) |
 | [Text views](14-data.md#text-operations) and [Unicode algorithms](49-unicode.md) | [Operations and remaining checks](../tests/operations/README.md#text-operations) |
+| [Regular expression matches and captures](50-regex.md) | [Stage controls](../tests/operations/unicode/regex_stage.lyr) and [indexed hits](../tests/operations/unicode/regex_views.lyr) |
 | [Reflection and generated terms](40-reflection.md) | [reflection](../tests/reflection.jsonl) |
 | [Formal judgments and evidence](41-semantics.md) | [judgments](../tests/judgments.jsonl) |
 | [Deterministic inference and exported overloads](42-inference.md) | [inference](../tests/inference.jsonl) |

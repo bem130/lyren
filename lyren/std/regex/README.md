@@ -54,9 +54,10 @@ A `hit` has the offset `from` at which a match starts and the offset `to` behind
 | `parse_in r form` | The expression, whose storage comes from the provider `r`. It fails with a `problem` if the text is none |
 | `message why` | What is wrong and at which offset, in a few words |
 | `first text x` | `some` hit for the first match, or `none` |
-| `next at text x` | The same for the first one that starts at an offset or behind it. What stands in front of the offset still counts for `^` and `\b` |
+| `next at text x` | The first match starting at or after `at`. Earlier text still counts for `^` and `\b` |
+| `check_hit i j text x` | `err` at a bad slice offset, `ok none` if `here i` misses or selects a different end, `ok (some hit)` otherwise |
 | `after hit text x` | The next one behind a hit |
-| `here at text x` | The match that starts at this offset, or `none` if another one comes first |
+| `here at text x` | The match starting exactly at `at`, or `none` |
 | `occurs text x` | Whether there is a match |
 | `whole text x` | Whether the whole text can be a match |
 | `fold step start text x` | `start` with each hit taken in by `step`, from the first one on |
@@ -75,13 +76,24 @@ A `hit` has the offset `from` at which a match starts and the offset `to` behind
 - **Empty matches.** `after` goes on one character behind an empty match, and an empty one
   right at the end of the match before does not count. So `x*` finds three places in `axb`:
   the start, the `x` and the end. `split` cuts nothing at an empty match at the start or the
-  end of the text. All other `n` matches make `n + 1` parts.
+  end of the text. All other `n` matches make `n + 1` parts. `replace` substitutes
+  at every selected match, including empty ones at either edge.
 - **Groups cost more than the match.** So they are a question of their own. The answer is a
   loan of `x`, and no other search goes on [while it is in
-  use](../../../tests/next/regex/kept.lyr). A hit that is no match of this text gives
-  `none` for every group.
+  use](../../../tests/next/regex/kept.lyr). A copied group hit is independent of
+  that loan. A group that matches the empty text gives `some` with equal offsets.
+  A missing group or one that took no part gives `none`.
 - **Characters.** A text is UTF-8, and `.` and a class take a whole character. Offsets are
-  bytes. No match starts or ends within a character.
+  bytes. With the empty expression on `"éx"`, `here 1` gives `none` and `next 1`
+  gives [2,2). Both give `none` past the end.
+- **Raw offsets.** Pass the whole hit with its original text and expression to
+  `after` and `groups_of`. An invalid slice gives `none` for the next hit and
+  every group. `part` gives `""` for an invalid slice and for a valid empty hit.
+  Use `check_hit` on external offsets. It validates both boundaries and
+  repeats the choice with the entire text in view. For `a|ab` on `"ab"`,
+  [0,1) succeeds and [0,2) gives `ok none`. The current pair of offsets
+  cannot enforce later use with that same expression and input. The
+  [full profile](../../.x/spec/50-regex.md) requires this evidence for resumption.
 - **Refused storage.** Each search may need some, and fails with `oom` where the provider
   refuses. The expression [still answers](../../../tests/next/regex/storage.lyr) what needs
   no more than it has.

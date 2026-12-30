@@ -13,6 +13,24 @@ let env.core.(
 )
 let env.std.(regex, regex.(hit, problem, regex), testing.(expect, missed))
 
+// Ask which of the supplied ranges this expression actually selects.
+let {package} checked :
+  str -> u32 -> u32 -> str -> string -> () / alloc, diverge, fail oom, missed, state :=
+  | form i j text wanted -> (
+    let r := arena 4000000;
+    match with (attempt problem) (regex.parse_in r form) with
+      | err why -> missed (regex.message why, wanted)
+      | ok x    -> (
+        let x   := mut x;
+        let got := match regex.check_hit i j text x with
+          | err at   -> "err ${at}"
+          | ok found -> told found;
+        expect
+          "${form} on ${text} [${i},${j}) ${got}"
+          "${form} on ${text} [${i},${j}) ${wanted}"
+      )
+  )
+
 // All matches of an expression in a text, each with its groups behind it.
 let {package} finds :
   str -> str -> str -> () / alloc, diverge, fail oom, missed, state :=

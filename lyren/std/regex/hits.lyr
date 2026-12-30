@@ -32,9 +32,10 @@ let {pub} between : u32 -> u32 -> str -> str :=
     | err _    -> ""
 
 // Where the group with a number stands, or none if it took no part. Group 0 is the
-// match.
+// match. Check the number before doubling it to index a pair of slots.
 let {pub} group : u32 -> slice u32 -> option hit :=
-  | n found -> group_at (2 * n) found
+  | n found when n < (slice.len found >> 1) -> group_at (2 * n) found
+  | _ _ -> none
 
 let group_at : u32 -> slice u32 -> option hit :=
   | at found when at < slice.len found ∧ at + 1 < slice.len found -> (
@@ -48,7 +49,16 @@ let group_at : u32 -> slice u32 -> option hit :=
 // not count, so a loop over all matches comes to an end.
 let {pub} after :
   (u32 -> mut x -> option hit / e) -> hit -> str -> mut x -> option hit / e :=
-  | next (from := from, to := to) text x when from = to -> next (behind to text) x
+  | next found text x -> match str.slice found.from found.to text with
+    | err _ -> none
+    | ok _  -> advance next found text x
+
+// Internal traversals already have both boundaries. At the end there
+// is no further scalar and the only possible empty match is suppressed.
+let advance :
+  (u32 -> mut x -> option hit / e) -> hit -> str -> mut x -> option hit / e :=
+  | _ (from := _, to := to) text _ when to = str.len text -> none
+  | next (from := from, to := to) text x when from = to   -> next (behind to text) x
   | next (from := _, to := to) text x -> match next to x with
     | some (from := start, to := end) when (start = to) ∧ (end = to) ->
       next (behind to text) x
@@ -83,7 +93,7 @@ let folded :
   | _ _ made none _ _ -> made
   | next step made (some found) text x -> (
     let made := step made found;
-    let more := after next found text x;
+    let more := advance next found text x;
     folded next step made more text x
   )
 
@@ -103,11 +113,11 @@ let parted :
     str -> mut x -> b / diverge, s, e :=
   | _ step from made none text _ -> step made (between from (str.len text) text)
   | next step from made (some found) text x -> (
-    let more := after next found text x;
     match cuts found text with
-      | false -> parted next step from made more text x
+      | false -> parted next step from made (advance next found text x) text x
       | true  -> (
         let made := step made (between from found.from text);
+        let more := advance next found text x;
         parted next step found.to made more text x
       )
   )
@@ -134,7 +144,7 @@ let replaced :
   | next write from (some found) text x page -> (
     add_between from found.from text page;
     write found x page;
-    let more := after next found text x;
+    let more := advance next found text x;
     replaced next write found.to more text x page
   )
 
@@ -240,16 +250,9 @@ let add_named :
     | none   -> ()
 
 let add_group : u32 -> str -> slice u32 -> mut builder -> () / alloc, fail oom, state :=
-  | n text places page -> (
-    let at := 2 * n;
-    match at < slice.len places ∧ at + 1 < slice.len places with
-      | true  -> (
-        match places[at + 1] with
-          | 0xffffffff -> ()
-          | to         -> add_between places[at] to text page
-      )
-      | false -> ()
-  )
+  | n text places page -> match group n places with
+    | none       -> ()
+    | some found -> add_between found.from found.to text page
 
 let closed_from : u32 -> bytes -> u32 / diverge :=
   | at data when at < slice.len data -> (

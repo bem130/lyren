@@ -395,7 +395,7 @@ The [modules](../../std/next/README.md#numbers) have laws for every pair of [u8]
 ## Storage, text and services
 
 [Indexing](30-execution.md#indexing) may `fail bounds`. `slice.get` and `slice.at` cannot.
-See [prelude text](14-data.md#operations-of-the-prelude), [text operations](14-data.md#text-operations), [fields and word segments](49-unicode.md#fields-trimming-and-word-boundaries) and [globs](../../std/next/text.md#globs).
+See [prelude text](14-data.md#operations-of-the-prelude), [text operations](14-data.md#text-operations), [fields and word segments](49-unicode.md#fields-trimming-and-word-boundaries), [regular expressions](50-regex.md) and [globs](../../std/next/text.md#globs).
 
 | Path | Inputs | Result or requirement |
 | --- | --- | --- |

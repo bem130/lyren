@@ -309,6 +309,10 @@ selection of contributions, with no contribution shared with an
 unselected output. Otherwise report an inexact mapping. A highlighting
 operation may instead return all contributing spans.
 
+For a [regular expression](50-regex.md#what-a-hit-proves), ordered
+boundaries permit a slice. Resuming the search also needs evidence that
+this expression selected the whole match in this view.
+
 ## Lines and their endings
 
 A filter often wants just the body of a line. A formatter also needs to

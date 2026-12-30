@@ -1,0 +1,306 @@
+// RUN.UTF - regular expression matches in the current library, chapter 46.
+// The table and callback controls call the stage's shared regex.hits
+// directly. They exercise projection and traversal independently of
+// matching. The loan pair uses the actual regex engine.
+
+// The group table for (a)?(b*)(🍵) on "é🍵" distinguishes an absent
+// first group from a present empty second group. Group zero is the match.
+// Use 99 to show absence since no byte offset here can be that large.
+let groups := (
+  id := "RUN.UTF.090",
+  source := raw """
+    let env.core.(num.(u32), option.(none, option, some))
+    let env.std.regex.hits.(group, hit)
+
+    let bounds : option hit -> (u32, u32) :=
+      | none   -> (99, 99)
+      | some h -> (h.from, h.to)
+
+    let main :=
+      | () -> (
+        let slots := [u32 2, 6, 0xffffffff, 0xffffffff, 2, 2, 2, 6];
+        let g     := slots[0..8];
+        (bounds (group 0 g), bounds (group 1 g), bounds (group 2 g), bounds (group 3 g))
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "((2, 6), (99, 99), (2, 2), (2, 6))",
+    native := pass,
+    heap := "0",
+  ),
+)
+
+// A search for the empty expression on "é🍵" gives gaps 0, 2 and 6.
+// Encode each hit as its start plus one. Split cuts only at gap 2.
+// Encode each field as its byte length.
+let gaps := (
+  id := "RUN.UTF.091",
+  source := raw """
+    let env.core.(
+      mem.(mut),
+      num.(u32),
+      option.(none, option, some),
+      text.(str),
+    )
+    let env.std.regex.hits.(fold, hit, split)
+
+    let gap : u32 -> mut u32 -> option hit :=
+      | at _ when at ≤ 6 -> some (hit (from := at, to := at))
+      | _ _              -> none
+
+    let position : u32 -> hit -> u32 :=
+      | n h -> n * 10 + h.from + 1
+
+    let size : u32 -> str -> u32 :=
+      | n t -> n * 10 + str.len t
+
+    let main :=
+      | () -> (
+        let x := mut (u32 0);
+        let t := "é🍵";
+        (fold gap position 0 t x, split gap size 0 t x)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(137, 24)",
+    native := pass,
+    heap := "0",
+  ),
+)
+
+// Model a* on "aa🍵". Discard an empty hit at the previous end, advance
+// over one scalar and keep the final empty hit. No poll follows that hit.
+let progress := (
+  id := "RUN.UTF.092",
+  source := raw """
+    let env.core.(
+      effect.(log),
+      mem.(mut),
+      num.(u32),
+      option.(none, option, some),
+    )
+    let env.std.regex.hits.(fold, hit)
+
+    let find : u32 -> mut u32 -> option hit / log :=
+      | 0 _ -> (
+        log "start";
+        some (hit (from := 0, to := 2))
+      )
+      | 2 _ -> (
+        log "adjacent";
+        some (hit (from := 2, to := 2))
+      )
+      | 6 _ -> (
+        log "end";
+        some (hit (from := 6, to := 6))
+      )
+      | _ _ -> (
+        log "bad";
+        none
+      )
+
+    let visit : () -> hit -> () / log :=
+      | () h -> match h.from with
+        | 0 -> log "aa"
+        | 6 -> log "empty"
+        | _ -> log "bad"
+
+    let main :=
+      | () -> (
+        let x := mut (u32 0);
+        fold find visit () "aa🍵" x
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("start", "aa", "adjacent", "end", "empty"),
+    native := pass,
+    heap := "0",
+  ),
+)
+
+// Splitting "é,b" on its comma fails in the very first field.
+// No later search may run before or after the failing step.
+let stop := (
+  id := "RUN.UTF.093",
+  source := raw """
+    let env.core.(
+      effect.(attempt, fail, log),
+      mem.(mut),
+      num.(u32),
+      option.(none, option, some),
+      result.(err),
+      text.(str),
+    )
+    let env.std.regex.hits.(hit, split)
+
+    let find : u32 -> mut u32 -> option hit / log :=
+      | 0 _ -> (
+        log "first";
+        some (hit (from := 2, to := 3))
+      )
+      | _ _ -> (
+        log "later";
+        none
+      )
+
+    let stop : () -> str -> () / fail u32, log :=
+      | () field -> (
+        log field;
+        fail (str.len field)
+      )
+
+    let main :=
+      | () -> (
+        let x := mut (u32 0);
+        match with attempt (split find stop () "é,b" x) with
+          | err 2 -> log "stopped"
+          | _     -> log "bad"
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("first", "é", "stopped"),
+    native := pass,
+    heap := "0",
+  ),
+)
+
+// A nonempty match may start at the previous end. The second
+// interval [1,3) includes both bytes of the same scalar.
+let touching := (
+  id := "RUN.UTF.094",
+  source := raw """
+    let env.core.(
+      mem.(mut),
+      num.(u32),
+      option.(none, option, some),
+    )
+    let env.std.regex.hits.(after, hit, part)
+
+    let find : u32 -> mut u32 -> option hit :=
+      | 1 _ -> some (hit (from := 1, to := 3))
+      | _ _ -> none
+
+    let main :=
+      | () -> (
+        let x := mut (u32 0);
+        let t := "aé";
+        match after find (hit (from := 0, to := 1)) t x with
+          | some h -> part h t
+          | none   -> "missing"
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "\"é\"",
+    native := pass,
+    heap := "0",
+  ),
+)
+
+// The group table is a loan of the expression. Even a search on
+// another text must wait until that loan ends.
+let held := (
+  id := "RUN.UTF.095",
+  source := raw """
+    let env.core.(mem.(arena, mut), option.(none, some))
+    let env.std.regex
+
+    let r := arena 32768
+
+    let main :=
+      | () -> (
+        let x := mut (regex.parse_in r "()|()");
+        match regex.first "" x with
+          | none   -> (none, none)
+          | some h -> (
+            let g := regex.groups_of h "" x;
+            let _ := regex.first "b" x;
+            (regex.group 1 g, regex.group 2 g)
+          )
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := overlapping_loans,
+    at := (line := 13, text := "x;"),
+    message := "The group table still borrows the expression.",
+  ),
+)
+
+// Detach the offsets before the next search. Of two empty alternatives
+// the first wins. Only its group takes part. Direct CLI native execution
+// agrees, but the corpus generator still stops in the imported library.
+let detached := (
+  id := "RUN.UTF.096",
+  source := raw """
+    let env.core.(mem.(arena, mut), option.(none, some))
+    let env.std.regex
+
+    let r := arena 32768
+
+    let main :=
+      | () -> (
+        let x := mut (regex.parse_in r "()|()");
+        match regex.first "" x with
+          | none   -> (none, none)
+          | some h -> (
+            let g := regex.groups_of h "" x;
+            let a := (regex.group 1 g, regex.group 2 g);
+            let _ := regex.first "b" x;
+            a
+          )
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(some (hit (from 0, to 0)), none)",
+    native := pending,
+  ),
+)
+
+// The table for é(a) on "éa" has distinct starts for groups 0 and 1.
+// Check the number before doubling it to address a pair of slots.
+// On a wrapping u32 the two large numbers would alias those groups.
+let index_width := (
+  id := "RUN.UTF.097",
+  source := raw """
+    let env.core.(num.(u32), option.(none, option, some))
+    let env.std.regex.hits.(group, hit)
+
+    let start : option hit -> u32 :=
+      | none   -> 99
+      | some h -> h.from
+
+    let main :=
+      | () -> (
+        let slots := [u32 0, 3, 2, 3];
+        let g     := slots[0..4];
+        (
+          start (group 0 g),
+          start (group 1 g),
+          start (group 2 g),
+          start (group 2147483648 g),
+          start (group 2147483649 g),
+        )
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(0, 2, 99, 99, 99)",
+    native := pass,
+    heap := "0",
+  ),
+)

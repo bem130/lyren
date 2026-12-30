@@ -425,6 +425,8 @@ operations/unicode/lines.lyr
 operations/unicode/matching.lyr
 operations/unicode/proofs.lyr
 operations/unicode/ranges.lyr
+operations/unicode/regex_stage.lyr
+operations/unicode/regex_views.lyr
 operations/unicode/rendering.lyr
 operations/unicode/units.lyr
 operations/unicode/views.lyr

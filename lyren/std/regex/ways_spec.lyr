@@ -1,5 +1,5 @@
 // Which of all the ways through an expression wins, and what its groups have found then.
-let env.std.(regex.rows.(finds), testing.(it, suite))
+let env.std.(regex.rows.(checked, finds), testing.(it, suite))
 
 let main :=
   | () -> with suite
@@ -91,3 +91,13 @@ let main :=
       finds raw "(.*?)(\d+)" "ab123" "0-5 0-2 2-5"
       finds "()a" "a" "0-1 0-0"
       finds raw "(?P<year>\d+)-(?<day>\d+)" "x12-3" "1-5 1-3 4-5"
+    with it "checks the selected hit in its original context"
+      checked ""     1 1 "é"  "err 1"
+      checked ""     3 4 "é"  "err 4"
+      checked ""     3 2 "é"  "err 3"
+      checked ""     0 1 "é"  "err 1"
+      checked ""     2 2 "é"  "2-2"
+      checked "a|ab" 0 1 "ab" "0-1"
+      checked "a|ab" 0 2 "ab" "none"
+      checked "^a"   1 2 "xa" "none"
+      checked "^a"   0 1 "a"  "0-1"

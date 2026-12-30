@@ -11,7 +11,7 @@ let env.core.(
   mem.(alloc, mut, provider, ref),
   num.(u32, u8),
   option.(none, option, some),
-  result.(err, ok),
+  result.(err, ok, result),
   text.(str, string),
 )
 let env.std.(
@@ -107,11 +107,28 @@ let next_in : u32 -> str -> mut parts -> option hit / alloc, fail oom, state, di
         )
     )
 
-// The match that starts at this offset and nowhere else.
+// Even an empty match must start at a scalar boundary. Only next can
+// move the starting offset forward.
 let {pub} here :
   u32 -> str -> mut regex -> option hit / alloc, fail oom, state, diverge :=
-  | at text x when at ≤ str.len text ∧ 0 < vec.len x.inside ->
-    here_in at text x.inside[0]
+  | at text x when at ≤ str.len text ∧ (hits.whole_from 1 at text = at) ->
+    at_boundary at text x
+  | _ _ _ -> none
+
+// Validate the slice first. Matching the slice on its own would change
+// the meaning of anchors and word edges.
+let {pub} check_hit :
+  u32 -> u32 -> str -> mut regex ->
+    result (option hit) u32 / alloc, fail oom, state, diverge :=
+  | i j text x -> match str.slice i j text with
+    | err at -> err at
+    | ok _   -> match at_boundary i text x with
+      | some h when h.to = j -> ok (some h)
+      | _                    -> ok none
+
+let at_boundary :
+  u32 -> str -> mut regex -> option hit / alloc, fail oom, state, diverge :=
+  | at text x when 0 < vec.len x.inside -> here_in at text x.inside[0]
   | _ _ _ -> none
 
 let here_in : u32 -> str -> mut parts -> option hit / alloc, fail oom, state, diverge :=
@@ -172,8 +189,10 @@ let fill_groups : hit -> str -> mut regex -> () / alloc, fail oom, state, diverg
 
 let fill_in :
   hit -> str -> mut parts -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
-  | (from := from, to := to) text x places ->
-    groups.fill (x.groups + 1) from to (str.bytes text) x.machine x.walk places
+  | (from := from, to := to) text x places -> match str.slice from to text with
+    | err _ -> vec.truncate 0 places
+    | ok _  ->
+      groups.fill (x.groups + 1) from to (str.bytes text) x.machine x.walk places
 
 // What the groups of the first match have found, in their order. A group that took no
 // part has found the empty text.

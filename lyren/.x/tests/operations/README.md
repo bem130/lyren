@@ -250,6 +250,15 @@ stage cases until their replacements observe the same behavior.
 | [049–054](unicode/domains.lyr) | Check the inferred function type including the module's [normalized result](../../../std/next/text.md) and effect row. The library already normalizes input. A checker that omits this type from its reply cannot discharge the claim. |
 | [099–106](unicode/line_views.lyr) | Check [lossless lines](../../spec/49-unicode.md#lines-and-their-endings), policy selection, the byte bound on count and short-circuiting. |
 | [107–115](unicode/word_views.lyr) | Check [fields and word segments](../../spec/49-unicode.md#fields-trimming-and-word-boundaries) separately. Preserve the empty trim position and reject evidence for a different view. Require the pinned word tests for full segmentation coverage. |
+| [116–128](unicode/regex_views.lyr) | Check [hit evidence](../../spec/50-regex.md#what-a-hit-proves) independently for projection and resumption. Check `check_hit` on invalid slices, valid misses and selected hits. |
+
+The [regex controls](unicode/regex_stage.lyr) exercise the shared traversal
+and group slots. RUN.UTF.095 keeps the table live and must reject a second
+search. RUN.UTF.096 copies the offsets first. INF.TEXT.124 checks selection
+on the current pair of offsets. For both, direct `lyr exec --native` agrees
+with the evaluator, but corpus native generation is pending.
+Run `lyr test //std/regex:spec` for [exact starts, raw ranges and captures](../../../std/regex/spec.lyr)
+and `lyr test //std/regex:ways_spec` for [checked selection](../../../std/regex/ways_spec.lyr).
 
 The [current comparisons](unicode/comparison.lyr) and [canonical equality](unicode/canonical.lyr)
 exercise `env.std.text`. The [coordinate cases](unicode/coordinates.lyr) run the
