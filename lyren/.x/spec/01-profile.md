@@ -21,6 +21,7 @@ It carries no public stability promise.
 | [Cancellation, locks and failure history](29-concurrency.md) | [concurrency](../tests/concurrency.jsonl), [arbitration](../tests/models.md#scope-model), [scheduler](../tests/models.md#scheduler-model) |
 | [Channel commitment and cancellation](51-channels.md) | [Finite transitions](../tests/models.md#line-model) and [framed line programs](../tests/effects/tasks/channel.lyr) |
 | [Evaluation at build time](52-comptime.md) | [Arguments](../tests/effects/staging/known.lyr), [private state](../tests/effects/staging/local.lyr) and [logical work](../tests/models.md#build-work-model) |
+| [Pattern coverage](53-coverage.md) | [Useful and shadowed arms](../tests/types/matches/usefulness.lyr), [literals and empty alternatives](../tests/types/matches/boundaries.lyr) |
 | [Library dispositions, traversal, I/O and randomness](19-services.md) | [services](../tests/services.jsonl) |
 | [Native and WebAssembly interfaces](35-abi.md) | [abi](../tests/abi.jsonl) |
 | [Foreign peers, capabilities, board startup and size](36-freestanding.md) | [freestanding](../tests/freestanding.jsonl) |

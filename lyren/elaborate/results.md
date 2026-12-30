@@ -19,9 +19,9 @@ may declare constructors `ok` and `err`, which hide the prelude's.
 
 Coverage splits a result into its two cases. `never` is the standard type
 without constructors, so an alternative that would carry one has no value
-and needs no arm: `ok v` alone covers a `result u32 never`. An `err _`
-there is an arm that nothing reaches, unsupported as on a sum, wherever it
-stands among the arms.
+and needs no arm. `ok v` alone covers a `result u32 never`. An `err _`
+there is [empty in isolation](../.x/spec/53-coverage.md#empty-and-indexed-inputs)
+and may stand before or after `ok v`. A wildcard after `ok v` is shadowed.
 
 A result copies when both its parts do, as [chapter 21](../.x/spec/21-resources.md#copying)
 says, and the second use of one that may hold an owner is an ownership error. As for

@@ -26,10 +26,10 @@ the subject. [Guards](guards.md) have a page of their own.
   accepts it where a `str` is expected around the match, which the
   generator does not see, and rejects it anywhere else. The value
   reaches what any arm's value reaches. A
-  match on a word without a final `_` or name is rejected for coverage. An
-  arm that no value selects is unsupported, since no chapter says whether
-  it is an error, except a final `_` or name after every constructor of a
-  bool or an option, which the checker accepts.
+  match on a word needs a final `_` or name unless the other arms exhaust
+  the type. The [coverage check](../elaborate/guards.md#coverage) rejects
+  shadowed source arms before generation, including a fallback after
+  both Boolean values. An intrinsically empty payload needs no fallback.
 - **Matches on a sum in a slot.** A local subject must still hold its value,
   which moves into the match, as
   [chapter 26](../.x/spec/26-destruction.md) says. `slot_tag` selects the arm by the

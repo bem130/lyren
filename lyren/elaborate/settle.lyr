@@ -78,6 +78,7 @@ let holds_shapes : bytes -> u32 -> bool :=
       | 43 -> true
       | 44 -> true
       | 74 -> true
+      | 46 -> uninhabited e t
       | 7 when elaborate_step e 0 -> holds_shapes e (type_first e t)
       | _                         -> 0 < sum_within e t
   )
@@ -161,15 +162,14 @@ let uncopied : bytes -> bytes -> u32 -> u32 -> u32 :=
       | _                      -> reject_rule e rule at
   )
 
-// The arms of a match must cover its subject. The detail tells whether arms.lyr
-// made the match of the clauses of a function.
+// The arms of a match must cover its subject. Clauses of one function and
+// ordinary match arms use the same test after grouping.
 let settle_match : bytes -> bytes -> u32 -> u32 -> u32 :=
   | b e node subject -> (
     let first := matching_arms b node;
-    let made  := node_detail b node;
     match node_kind b node = tree_binding with
       | true  -> settle_opening b e node subject
-      | false -> settle_arms b e first made subject (node_start b node)
+      | false -> settle_arms b e first subject (node_start b node)
   )
 
 // A binding starts with its pattern as an arm does, so it is read as the only arm of
@@ -181,36 +181,16 @@ let settle_opening : bytes -> bytes -> u32 -> u32 -> u32 :=
     let at    := node_start b (first_child b binding);
     let _     := store_word b (binding + 4)  at;
     let _     := store_word b (binding + 16) 0;
-    let _     := settle_arms b e binding 0 subject at;
+    let _     := settle_arms b e binding subject at;
     let _     := store_word b (binding + 4) start;
     store_word b (binding + 16) rest
   )
 
-let settle_arms : bytes -> bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
-  | b e first made subject at -> (
-    let repeated := match made with
-      | 0 -> 0
-      | _ -> repeated_clause b e first 0;
-    match true with
-      | _ when 0 < repeated ->
-        reject_because e reason_unreached 0 rule_coverage (node_start b repeated)
-      | _ when needs_walk b e made first subject -> cover_shapes b e first subject at
-      | _ -> (
-        let count := distinct_numerals b e first (binding_count e) false;
-        match count with
-          | _ when covered b e first 0 subject count -> 0
-          | _ -> reject_because e reason_left_out 0 rule_coverage at
-      )
-  )
-
-// Whether the arms need the walk over the shapes of the subject, as for a
-// declared sum or a product. It also finds an arm that never runs, so clauses
-// take it too, but not with numerals, for each of which it nests one level.
-let needs_walk : bytes -> bytes -> u32 -> u32 -> u32 -> bool :=
-  | b e made first subject -> match made with
-    | _ when holds_shapes e subject -> true
-    | 0 -> false
-    | _ -> opposite (has_numeral b e first)
+let settle_arms : bytes -> bytes -> u32 -> u32 -> u32 -> u32 :=
+  | b e first subject at -> match true with
+    | _ when uninhabited e (shown_type e subject) -> 0
+    | _ when holds_shapes e subject               -> cover_shapes b e first subject at
+    | _                                           -> cover_points b e first subject at
 
 let settle_numeral : bytes -> bytes -> u32 -> u32 :=
   | b e numeral -> (

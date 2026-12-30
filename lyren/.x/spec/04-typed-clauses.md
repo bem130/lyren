@@ -362,8 +362,10 @@ the zero test. A call on a known bool input type never tests a type tag.
    literals, wildcards and guards cannot supply them. Unfold transparent
    aliases. Reject any remaining incompatible inputs within a group.
 3. Preserve source order within each group. Check coverage, guards,
-   effects, ownership, results and termination separately. An unreachable
-   repeated variable arm is an error. No ordered generic fallback.
+   effects, ownership, results and termination separately. Apply the same [coverage test](53-coverage.md)
+   as for a match. A repeated variable arm after an unconditional
+   variable arm on an inhabited input is one such error. No ordered
+   generic fallback.
 4. Select by the static input type. An expected function type can constrain
    an unsupplied input. Require a unique choice before producing a function
    value, including partial application. Do not use output types, trial

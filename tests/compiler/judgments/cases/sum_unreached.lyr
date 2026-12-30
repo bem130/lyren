@@ -1,6 +1,4 @@
-// row sum_unreached: no chapter says whether an arm that earlier arms
-// already cover is an error, so the second red arm is unsupported, never
-// rejected.
+// row sum_unreached: red is already covered even with green in between.
 let env.core.num.(u8)
 
 let light := (

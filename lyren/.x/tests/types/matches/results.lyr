@@ -439,7 +439,7 @@ let copied_result := (
   ),
 )
 
-// Pending: no chapter says whether an arm that no value reaches is an error.
+// Chapter 53. The payload of err is empty before any arm runs.
 let empty_arm := (
   id := "TYP.MATCH.197",
   source := raw """
@@ -449,12 +449,13 @@ let empty_arm := (
         | err _ -> 0
     """,
   check := (
-    status := pending,
+    status := pass,
+    checker := next,
     verdict := accept,
   ),
 )
 
-// Pending like the arm above, also where the arm comes first.
+// Moving it first leaves the same empty payload.
 let empty_arm_first := (
   id := "TYP.MATCH.202",
   source := raw """
@@ -464,7 +465,8 @@ let empty_arm_first := (
         | ok v  -> v
     """,
   check := (
-    status := pending,
+    status := pass,
+    checker := next,
     verdict := accept,
   ),
 )

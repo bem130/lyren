@@ -11,15 +11,12 @@
 //   24  nesting depth
 //   28  loop steps taken by the parser
 //   32  missing and error nodes
-//   36  where the next token of the literal being lexed starts, which the
-//       layout takes over after the parse
+//   36  next literal token offset, reused by layout after parsing
 //   48  tokens lexed in holes, which the table drops after each hole
 //   52  the root, which only the checker and the generator keep
 //
-// This file holds what a reader of a finished tree image needs: the
-// layout, the source and the nodes. tokens.lyr, which every lexer and
-// parser unit joins after it, holds the registers and the token table
-// that only a parse in progress uses.
+// Readers of finished trees use the layout, source and nodes here.
+// tokens.lyr adds the registers and token table used only during parsing.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
 let env.s0.mem.(bytes, get, get4, put4)
@@ -188,13 +185,16 @@ let node_fact : bytes -> u32 -> u32 :=
 // A function of this type runs once.
 let arrow_once := 1
 
-// The audience of a scope such as {super} or {package}, see mark_scope in
-// lyren/elaborate/audience.lyr: scope_widest for env and one more for each step below it,
-// or scope_wrong where the scope names no module around this one. The facts of other
-// groups are below it.
+// mark_scope in lyren/elaborate/audience.lyr records scope_widest for env,
+// adding one per nested level. A scope outside the enclosing modules gets
+// scope_wrong. The facts of other groups are below scope_widest.
 let scope_widest := 16
 
 let scope_wrong  := 255
+
+// On a guard that tests a whole text literal, an earlier unguarded arm
+// takes these decoded bytes. text_arms.lyr writes it for coverage.lyr.
+let guard_repeats_text := 2
 
 // The detail of the scope with attempt (rest) that the parse filter writes for
 // with defer e, see lyren/elaborate/cleanups.lyr. The source has no such scope.

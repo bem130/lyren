@@ -436,8 +436,9 @@ byte. Match the whole current view, using [exact search](49-unicode.md#searching
 4. Continue the surrounding pattern and then its [guard](06-guards.md).
    On mismatch or false, release the provisional results and try the
    next arm with the original subject. Never revise an earlier split.
-   Only success commits moves. A text pattern contributes no coverage,
-   even `"${x}"`. Supply an exhaustive alternative.
+   Only success commits moves. A text pattern with holes contributes no
+   [coverage](53-coverage.md#structural-cases), even `"${x}"`. Supply an
+   exhaustive alternative.
 
 Every capture may be empty. A slash, NUL, line break or combining
 mark has no special status. A fixed piece can separate two scalars of

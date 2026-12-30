@@ -35,11 +35,11 @@ at `u8`, `(-1)` at `u32` and `1.5` are type errors at the pattern, and so is
 any numeral where the subject is no number. The parser reads a negative one
 only in parentheses. Values are compared, never spellings: `16`, `0x10` and
 `1.6e1` are one pattern, and so are `0` and `(-0)`. Integers of at most 256
-bits are compared exactly, and two wider ones of as many bits count as one.
-A numeral that an earlier unguarded arm already matches, by its value or a
-name, is unsupported: chapter 04 makes such a clause of a function an error,
-but no chapter speaks of an arm. So is a numeral at a floating type, a
-`fin`, a loan or a type still unknown. At an open numeral a pattern asks for
+bits are compared exactly. A possible equality of wider numerals of the
+same size is unsupported. Reject an arm repeating a covered numeral at
+the bar, also when a binder took it. A numeral can inspect a loan of an
+integer. A pattern on a floating type, a `fin` or a type still unknown
+remains unsupported. At an open numeral a pattern asks for
 an integer type and has to fit the one that the numeral takes.
 [TYP.MATCH](../.x/tests/types/matches/integers.lyr) and the
 [judgment replay](../../tests/compiler/judgments/README.md#adjacent-cases)
@@ -62,14 +62,16 @@ it: the parse filter puts a name in its place and asks for the text in the guard
 first arm is `(t, n) when (t = "tea") ∧ (n < 3)`, see [text_arms.lyr](text_arms.lyr).
 What follows from that:
 
-- An arm with a text covers nothing, so some arm has to take the rest.
+- No list of literals exhausts the text domain. Supply a fallback.
 - The subject is a `str` or a `string`. Any other type is a type error at the literal,
   and a loan of a `string` is unsupported as an operand of `=`. `string.view` gives its
   text.
 - The texts of a pattern are compared from left to right and before its guard.
-- An arm that repeats a text which an earlier arm takes without a guard is unsupported,
-  as with a numeral, if both have the same spelling. Of two spellings of one text the
-  second arm never runs.
+- For whole literal patterns the parse filter indexes the decoded bytes
+  of unguarded arms within the match. Verify equality byte for byte after
+  a lookup. An earlier equal literal marks the later test with the guard
+  detail `guard_repeats_text`. The settling filter rejects it at its bar.
+  Texts nested in product patterns still lower to guards only.
 - This stage does not yet handle [literals with holes](../.x/spec/14-data.md#text-patterns),
   `bytes` literals or more than 27 texts in one pattern.
 
@@ -169,17 +171,27 @@ coverage error at the match, as
 product or an option of one, the check splits the subject by constructor
 wherever an arm looks at it, so `node (leaf, _)` and `node (_, leaf)` leave
 `node (node _, node _)` uncovered, and `(true, _)` and `(_, true)` leave
-`(false, false)`. An arm on one that earlier arms already cover is
-unsupported, since no chapter says whether it is an error. Numerals in a
+`(false, false)`. Numerals in a
 payload split its integer by value, so `leaf 0` and `leaf 1` cover a `u1`
 and leave most of a `u8`. Each distinct one takes a level of depth, so more
 than 45 or so of them end with `limit depth`, and one past 256 bits is
 unsupported. The fields of a record split in the same way, so
 `(a := true, b := _)` and `(a := _, b := true)` leave `(a := false, b := false)`,
 also under `some`. Each record that an arm looks into takes a level of depth too.
-The check walks the payloads in a loop, one step a level, and scans the arms at
-each level. An unguarded clause covers its whole input, which every input type of
-this fragment inhabits, and a guarded clause covers nothing.
+
+[Chapter 53](../.x/spec/53-coverage.md) rejects an arm hidden by the union
+of earlier arms. This changes some accepted matches and some formerly
+unsupported patterns. See the [paired controls](../.x/tests/types/matches/usefulness.lyr).
+For simple option chains, [coverage.lyr](coverage.lyr) numbers the `none`
+at each depth, followed by the two Boolean values or a single remaining
+payload. Binders take a suffix. Each point leaves the suffix boundary at
+most once. An integer payload closes when all its values have been taken.
+
+For a structural split, record a byte per row showing whether it can
+match a remaining shape. Retry only unseen source rows individually
+against the original domain. This distinguishes a [genuinely empty
+payload](results.md) from a row whose inputs all went to earlier arms.
+An inserted cleanup failure branch may be unnecessary after checking.
 
 An arm that meets a case takes four steps, each part of its pattern three and
 a new case eight, about what they cost in native fuel. Eight arms over a tree

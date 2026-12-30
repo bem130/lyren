@@ -305,6 +305,7 @@ types/layout/places.lyr
 types/layout/queries.lyr
 types/matches/alternatives.lyr
 types/matches/booleans.lyr
+types/matches/boundaries.lyr
 types/matches/decisions.lyr
 types/matches/extractors.lyr
 types/matches/families.lyr
@@ -317,6 +318,7 @@ types/matches/records.lyr
 types/matches/results.lyr
 types/matches/sums.lyr
 types/matches/told.lyr
+types/matches/usefulness.lyr
 types/products/cell_fields.lyr
 types/products/components.lyr
 types/products/expected.lyr

@@ -1,0 +1,324 @@
+// TYP.MATCH - chapter 53. An arm needs some input left by the
+// unguarded arms before it. The bar identifies a shadowed arm,
+// while a missing input belongs to the match as a whole.
+
+// Neither predecessor alone covers the fallback.
+let boolean_union := (
+  id := "TYP.MATCH.370",
+  source := raw """
+    let pick : bool -> u32 :=
+      | x -> match x with
+        | true  -> 1
+        | false -> 2
+        | _     -> 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := unreached_clause,
+    at := (line := 5, text := "|"),
+    message := "The first two arms together take both Boolean values.",
+  ),
+)
+
+// A guard on the first arm leaves true available to the fallback.
+let guarded_predecessor := (
+  id := "TYP.MATCH.371",
+  law := "R066",
+  source := raw """
+    let pick : bool -> u32 :=
+      | x -> match x with
+        | true when false -> 1
+        | false           -> 2
+        | _               -> 3
+
+    let main :=
+      | () -> (pick true, pick false)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(3, 2)", native := pass),
+)
+
+// Even a guard that always succeeds contributes no coverage.
+let constant_guard := (
+  id := "TYP.MATCH.372",
+  law := "R066",
+  source := raw """
+    let pick : bool -> u32 :=
+      | x -> match x with
+        | true when true -> 1
+        | false          -> 2
+        | _              -> 3
+
+    let main :=
+      | () -> (pick true, pick false)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(1, 2)", native := pass),
+)
+
+// Moving the guard to the later arm cannot make that arm reachable.
+let guarded_successor := (
+  id := "TYP.MATCH.373",
+  source := raw """
+    let pick : bool -> u32 :=
+      | x -> match x with
+        | true        -> 1
+        | false       -> 2
+        | _ when true -> 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := unreached_clause,
+    at := (line := 5, text := "|"),
+    message := "The guard has no input left to test.",
+  ),
+)
+
+// Remove the fallback from 372. Coverage still needs true.
+let constant_guard_gap := (
+  id := "TYP.MATCH.374",
+  law := "R066",
+  source := raw """
+    let pick : bool -> u32 :=
+      | x -> match x with
+        | true when true -> 1
+        | false          -> 2
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := missing_case,
+    at := (line := 2, text := "match"),
+    message := "No unguarded arm takes true.",
+  ),
+)
+
+// All of some is taken even though none still needs a later arm.
+let payload_union := (
+  id := "TYP.MATCH.375",
+  source := raw """
+    let pick : option bool -> u32 :=
+      | x -> match x with
+        | some true  -> 1
+        | some false -> 2
+        | some _     -> 3
+        | none       -> 4
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := unreached_clause,
+    at := (line := 5, text := "|"),
+    message := "The first two payloads cover every some.",
+  ),
+)
+
+let payload_guard := (
+  id := "TYP.MATCH.376",
+  law := "R066",
+  source := raw """
+    let pick : option bool -> u32 :=
+      | x -> match x with
+        | some true when false -> 1
+        | some false           -> 2
+        | some _               -> 3
+        | none                 -> 4
+
+    let main :=
+      | () -> (pick (some true), pick (some false), pick none)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(3, 2, 4)", native := pass),
+)
+
+// Both patterns match (true, true). The second also has (false, true).
+let partial_overlap := (
+  id := "TYP.MATCH.377",
+  source := raw """
+    let pick : (bool, bool) -> u32 :=
+      | x -> match x with
+        | (true, _) -> 1
+        | (_, true) -> 2
+        | _         -> 3
+
+    let main :=
+      | () -> (
+        pick (true,  true),
+        pick (true,  false),
+        pick (false, true),
+        pick (false, false)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(1, 1, 2, 3)", native := pass),
+)
+
+// Projecting either column separately loses the missing corner.
+let missing_corner := (
+  id := "TYP.MATCH.378",
+  source := raw """
+    let pick : (bool, bool) -> u32 :=
+      | x -> match x with
+        | (true, _) -> 1
+        | (_, true) -> 2
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := missing_case,
+    at := (line := 2, text := "match"),
+    message := "The pair (false, false) matches neither pattern.",
+  ),
+)
+
+// Both pairs in the third row have gone. The last row is still useful.
+let product_union := (
+  id := "TYP.MATCH.379",
+  source := raw """
+    let pick : (bool, bool) -> u32 :=
+      | x -> match x with
+        | (true, _)     -> 1
+        | (false, true) -> 2
+        | (_,     true) -> 3
+        | _             -> 4
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := unreached_clause,
+    at := (line := 5, text := "|"),
+    message := "Arms one and two take (true, true) and (false, true).",
+  ),
+)
+
+// The third row gets (true, true) after the failed guard. A mismatch
+// on the second field instead takes (true, false) to the last arm.
+let product_guard := (
+  id := "TYP.MATCH.380",
+  law := "R066",
+  source := raw """
+    let pick : (bool, bool) -> u32 :=
+      | x -> match x with
+        | (true, _) when false -> 1
+        | (false, true)        -> 2
+        | (_,     true)        -> 3
+        | _                    -> 4
+
+    let main :=
+      | () -> (
+        pick (true,  true),
+        pick (true,  false),
+        pick (false, true),
+        pick (false, false)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(3, 4, 2, 4)", native := pass),
+)
+
+// The first guard fails. The next row binds the other field of the
+// original pair. Reading the subject again would log a second entry.
+let retry_subject := (
+  id := "TYP.MATCH.381",
+  source := raw """
+    let subject : () -> (bool, bool) / log :=
+      | () -> (
+        log "subject";
+        (true, false)
+      )
+
+    let main :=
+      | () -> match subject () with
+        | (true, b) when b  -> log "both"
+        | (a, false) when a -> log "left"
+        | _                 -> log "rest"
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, trace := ("subject", "left"), native := pass),
+)
+
+// The same matrix as 370, written as function clauses.
+let clause_union := (
+  id := "TYP.MATCH.382",
+  source := raw """
+    let pick : bool -> u32 :=
+      | true  -> 1
+      | false -> 2
+      | _     -> 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := unreached_clause,
+    at := (line := 4, text := "|"),
+    message := "The first two clauses take both inputs.",
+  ),
+)
+
+let clause_guard := (
+  id := "TYP.MATCH.383",
+  law := "R066",
+  source := raw """
+    let pick : bool -> u32 :=
+      | true when false -> 1
+      | false           -> 2
+      | _               -> 3
+
+    let main :=
+      | () -> (pick true, pick false)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(3, 2)", native := pass),
+)
+
+// A single earlier arm suffices even with a later alternative still open.
+let repeated_true := (
+  id := "TYP.MATCH.384",
+  source := raw """
+    let pick : bool -> u32 :=
+      | x -> match x with
+        | true  -> 1
+        | true  -> 2
+        | false -> 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := unreached_clause,
+    at := (line := 4, text := "|"),
+    message := "The first arm takes true.",
+  ),
+)
+
+// The same overlapping rows as 377, in reverse order. Only the
+// intersection changes its result.
+let reverse_overlap := (
+  id := "TYP.MATCH.385",
+  source := raw """
+    let pick : (bool, bool) -> u32 :=
+      | x -> match x with
+        | (_, true) -> 2
+        | (true, _) -> 1
+        | _         -> 3
+
+    let main :=
+      | () -> (
+        pick (true,  true),
+        pick (true,  false),
+        pick (false, true),
+        pick (false, false)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(2, 1, 2, 3)", native := pass),
+)

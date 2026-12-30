@@ -59,8 +59,8 @@ overload sets. The [other rules](rules.md) hold inside them.
   untyped input its product shape. In `| (some x, true) -> some x | _ -> none`,
   the second position takes a boolean and the first an option. Each position
   has one type across the arms. The payload can still vary from call to call.
-  A clause that only names what an earlier one took without a guard is a coverage
-  error at its bar. Other unreachable patterns are unsupported. Clauses of a local
+  A clause hidden by [earlier arms](guards.md#coverage) is a coverage
+  error at its bar, including one hidden by their union. Clauses of a local
   and of what a clause returns have the same rules where a signature gives them a type,
   and so do those that a call passes. Without a signature a lone clause is such a match
   too where each pattern writes a type that is no product, so `| ((x := n, y := m) :

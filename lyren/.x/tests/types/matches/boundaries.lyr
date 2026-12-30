@@ -1,0 +1,248 @@
+// TYP.MATCH - chapter 53. Compare literal values at their input type.
+// A payload empty without the preceding arms is a separate case.
+
+let both_bits := (
+  id := "TYP.MATCH.390",
+  source := raw """
+    let pick : u1 -> u32 :=
+      | x -> match x with
+        | 1 -> 7
+        | 0 -> 8
+        | _ -> 9
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := unreached_clause,
+    at := (line := 5, text := "|"),
+    message := "Both values of u1 are taken.",
+  ),
+)
+
+let more_bits := (
+  id := "TYP.MATCH.391",
+  source := raw """
+    let pick : u8 -> u32 :=
+      | x -> match x with
+        | 1 -> 7
+        | 0 -> 8
+        | _ -> 9
+
+    let main :=
+      | () -> (pick 0, pick 1, pick 2, pick 255)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(8, 7, 9, 9)", native := pass),
+)
+
+// A guard on the later arm does not give 16 back.
+let same_value := (
+  id := "TYP.MATCH.392",
+  source := raw """
+    let pick : option u8 -> u32 :=
+      | x -> match x with
+        | some 0x10          -> 1
+        | some 16 when false -> 2
+        | _                  -> 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := unreached_clause,
+    at := (line := 4, text := "|"),
+    message := "some 16 is already covered.",
+  ),
+)
+
+let one_text := (
+  id := "TYP.MATCH.393",
+  source := raw """
+    let pick : str -> u32 :=
+      | s -> match s with
+        | "é"      -> 1
+        | "\u{e9}" -> 2
+        | _        -> 3
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := unreached_clause,
+    at := (line := 4, text := "|"),
+    message := "The two patterns decode to the same bytes.",
+  ),
+)
+
+// A guard can leave the same text for the next arm.
+let text_guard := (
+  id := "TYP.MATCH.394",
+  source := raw """
+    let pick : str -> u32 :=
+      | s -> match s with
+        | "é" when false -> 1
+        | "\u{e9}"       -> 2
+        | "e\u{301}"     -> 3
+        | _              -> 4
+
+    let main :=
+      | () -> (pick "é", pick "e\u{301}", pick "e")
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(2, 3, 4)", native := pass),
+)
+
+// Aa and BB have the same slice_sum. Verify every byte after a hit.
+// Both scopes can take the same texts in different orders.
+let equal_sums := (
+  id := "TYP.MATCH.395",
+  source := raw """
+    let first : str -> u32 :=
+      | "Aa" -> 1
+      | "BB" -> 2
+      | _    -> 0
+
+    let second : str -> u32 :=
+      | "BB" -> 3
+      | "Aa" -> 4
+      | _    -> 0
+
+    let main :=
+      | () -> (first "BB", second "BB", first "Aa", second "Aa")
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(2, 3, 1, 4)", native := pass),
+)
+
+let same_after_collision := (
+  id := "TYP.MATCH.396",
+  source := raw """
+    let pick : str -> u32 :=
+      | s -> match s with
+        | "Aa"                 -> 1
+        | "BB"                 -> 2
+        | "\u{42}B" when false -> 3
+        | _                    -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := unreached_clause,
+    at := (line := 5, text := "|"),
+    message := "Only the second arm takes BB.",
+  ),
+)
+
+// There is no way to supply the first of three elements.
+let no_array := (
+  id := "TYP.MATCH.397",
+  source := raw """
+    let count : option (array never 3) -> u32 :=
+      | xs -> match xs with
+        | none -> 0
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+)
+
+let empty_array := (
+  id := "TYP.MATCH.398",
+  source := raw """
+    let count : option (array never 0) -> u32 :=
+      | xs -> match xs with
+        | none -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := missing_case,
+    at := (line := 2, text := "match"),
+    message := "some [] is possible at length zero.",
+  ),
+)
+
+// Only ok exists. A wildcard could take ok in isolation, so reject it.
+let shadowed_rest := (
+  id := "TYP.MATCH.399",
+  source := raw """
+    let read : result u32 never -> u32 :=
+      | x -> match x with
+        | ok n -> n
+        | _    -> 0
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := unreached_clause,
+    at := (line := 4, text := "|"),
+    message := "ok already covers the only inhabited alternative.",
+  ),
+)
+
+// The pattern some _ is empty even without the preceding wildcard.
+let explicit_empty := (
+  id := "TYP.MATCH.400",
+  source := raw """
+    let count : option (array never 3) -> u32 :=
+      | xs -> match xs with
+        | _      -> 0
+        | some _ -> 1
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+)
+
+// Intrinsic emptiness gives no exemption from checking a body.
+let bad_empty_body := (
+  id := "TYP.MATCH.401",
+  source := raw """
+    let read : result u32 never -> u32 :=
+      | x -> match x with
+        | ok n  -> n
+        | err _ -> false
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 4, text := "false"),
+    message := "Both arms must return u32.",
+  ),
+)
+
+// Two lines below the same constructor are disjoint from none.
+// Exhausting fin 2 does not require enumerating its representation.
+let finite := (
+  id := "TYP.MATCH.402",
+  source := raw """
+    let pick : option (fin 2) -> u32 :=
+      | x -> match x with
+        | some 0 -> 7
+        | some 1 -> 8
+        | none   -> 9
+    """,
+  check := (status := pending, verdict := accept),
+)
+
+// A literal nested in a product keeps its structural siblings.
+let nested_text := (
+  id := "TYP.MATCH.403",
+  source := raw """
+    let pick : (str, bool) -> u32 :=
+      | p -> match p with
+        | ("が", true)    -> 1
+        | ("が", false)   -> 2
+        | ("\u{304c}", _) -> 3
+        | _               -> 4
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := unreached_clause,
+    at := (line := 5, text := "|"),
+    message := "Both flags for this text are taken.",
+  ),
+)

@@ -49,8 +49,9 @@ mask exists.
 A positive decision carries checked evidence for that exact proposition.
 A Boolean alone does not. Evidence cannot outlive the branch or justify a
 later read after mutation. Do not infer a negative fact at a join that
-also admits pattern mismatch. Guards do not establish exhaustiveness by
-themselves. Optimizations must preserve observable behavior and proof
+also admits pattern mismatch. A guarded row leaves all its inputs for the
+[coverage check](53-coverage.md#two-questions-about-each-arm). A guard
+on a later row cannot rescue it from earlier unconditional patterns. Optimizations must preserve observable behavior and proof
 validity. Reference evaluation counts need not survive optimization.
 
 ## Extractor patterns

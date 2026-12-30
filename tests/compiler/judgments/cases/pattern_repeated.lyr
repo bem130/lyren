@@ -1,5 +1,4 @@
-// row pattern_repeated: 16, 0x10 and 1.6e1 are one value, so the second arm never
-// runs. No chapter says whether that is an error.
+// row pattern_repeated: the second arm repeats 16 as 1.6e1.
 let env.core.num.(u32)
 
 let pick : u32 -> u32 :=

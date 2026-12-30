@@ -204,27 +204,27 @@ The programs beside the scenarios of the [replay](README.md).
 | [pattern_uncovered](cases/pattern_uncovered.lyr) | judgments_guard | 0 and 1 leave out every other `u32`: a coverage error at the match. |
 | [pattern_guarded](cases/pattern_guarded.lyr) | judgments_guard | A guarded `some 0` covers nothing, so `some 1` and `none` leave 0 out. |
 | [pattern_payload_rest](cases/pattern_payload_rest.lyr) | judgments_guard | `some 3` leaves out every other payload. |
-| [pattern_repeated](cases/pattern_repeated.lyr) | judgments_guard | 16 and `1.6e1` are one value, so the second arm never runs. No chapter says whether that is an error. |
-| [pattern_after](cases/pattern_after.lyr) | judgments_guard | The name takes every value, so the arm of 0 after it never runs: open in the same way. |
+| [pattern_repeated](cases/pattern_repeated.lyr) | judgments_guard | 16 and `1.6e1` are one integer value. Reject the second arm. |
+| [pattern_after](cases/pattern_after.lyr) | judgments_guard | The name takes every number. Reject the arm for 0. |
 | [pattern_loan](cases/pattern_loan.lyr) | judgments_guard | A numeral looks through a `ref` loan at the number: 0 selects the first arm. |
 | [pattern_floating](cases/pattern_floating.lyr) | judgments_guard | No chapter says what a numeral matches at a floating type, to which it rounds. |
-| [pattern_fin](cases/pattern_fin.lyr) | judgments_guard | No chapter speaks of patterns of a `fin`. |
+| [pattern_fin](cases/pattern_fin.lyr) | judgments_guard | The stage still lacks the [finite literal rule](../../../lyren/.x/spec/53-coverage.md#structural-cases). |
 | [left](cases/left.lyr) | judgments_select | On `true` the run logs only `left`, so the selection follows the flag. |
 | [untaken](cases/untaken.lyr) | judgments_select | On `false` a left branch that would raise a failure never runs: the run returns 2. |
 | [taken](cases/taken.lyr) | judgments_select | On `true` the same branch runs and the run ends with `failed "left"` at `fail`. |
-| [sum_unreached](cases/sum_unreached.lyr) | judgments_sort | An arm on a sum that earlier arms cover is unsupported: no chapter says whether it is an error. |
+| [sum_unreached](cases/sum_unreached.lyr) | judgments_sort | Reject the second `red` even with `green` in between. |
 | [sum_loan](cases/sum_loan.lyr) | judgments_sort | A constructor looks through a loan, so the owner is there for the second call: the run gives 8. |
 | [result_loan](cases/result_loan.lyr) | judgments_sort | The mark `r?` on a loan of a result is unsupported, as the match that it stands for. |
 | [sum_pair_name](cases/sum_pair_name.lyr) | judgments_select | One name binds a whole pair payload, and a second match takes the pair apart. |
 | [sum_name_twice](cases/sum_name_twice.lyr) | judgments_sort | One name bound twice in a pattern is unsupported. |
-| [result_unreached](cases/result_unreached.lyr) | judgments_sort | `err _` is the first arm on a `result u32 never`, and no value reaches it: unsupported, as it is after `ok v`. |
+| [result_unreached](cases/result_unreached.lyr) | judgments_sort | The payload of `err _` is `never`. Accept it on either side of `ok v`. Only `ok` can run. |
 | [failure_written](cases/failure_written.lyr) | judgments_select | A body fails with a `u8` under a row of `fail string`: an effect error at the body, not at the start of the file. |
 | [failure_arms](cases/failure_arms.lyr) | judgments_select | Two arms give futures that fail with a `string` and with a `u8`: their failure sets join, and `attempt` catches the joined failure. |
 | [sum_effects](cases/sum_effects.lyr) | judgments_sort | A sum of pure functions where one of logging functions belongs is unsupported at the argument, not at the start of the file: no chapter says how a sum varies with its parameter. |
 | [effect_renamed](cases/effect_renamed.lyr) | judgments_select | An import calls the function `read` `scan`. The text of an effect decides, so `/ fs.scan` is not `fs.read`: unsupported. |
 | [sum_copy](cases/sum_copy.lyr) | judgments_sort | A sum that owns nothing copies, so a second use finds it in place: the run gives 2. |
 | [sum_failed](cases/sum_failed.lyr) | judgments_select | The second part of a pair fails, so the run drops the first and ends with the failure. |
-| [sum_numeral_twice](cases/sum_numeral_twice.lyr) | judgments_sort | `leaf 0x10` after `leaf 16` names the same value, so no value reaches it: unsupported. |
+| [sum_numeral_twice](cases/sum_numeral_twice.lyr) | judgments_sort | Reject `leaf 0x10` after `leaf 16`. The payloads name the same value. |
 | [sum_unfinished](cases/sum_unfinished.lyr) | judgments_sort | A payload names a function that builds the same sum before it has all its constructors: unsupported. |
 | [sum_answers](cases/sum_answers.lyr) | sum_unfinished | Functions in two sums give an option of the other sum. A place for a function needs no layout of what it gives: accepted. |
 | [sum_answers_apart](cases/sum_answers_apart.lyr) | sum_answers | One of the functions gives the sum itself: accepted. |

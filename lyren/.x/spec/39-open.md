@@ -19,7 +19,6 @@ would distinguish the choices.
 
 | Area | Already settled | What a further decision must distinguish |
 | --- | --- | --- |
-| [Pattern coverage](02-language.md#grouping-and-evaluation) | A failed guard preserves the subject. [Overload groups](04-typed-clauses.md#one-lexical-overload-set) reject a repeated variable arm. | Should an [ordinary match](../../elaborate/guards.md) reject, warn about or silently accept an arm covered by the union of earlier patterns? Distinguish a guarded predecessor from an unconditional one. |
 | [Natural subtraction](15-numeric.md#exact-numbers-at-run-time) | Negative [closed indices](42-inference.md#closed-indices) are invalid. | For [two values already typed as `nat`](../../elaborate/rules.md), what are the result type and obligations of `x - y` when `x < y` or when no order is known? |
 
 ## Implementation questions
@@ -42,6 +41,12 @@ known, which storage is private and how work is charged. Track the
 [checker](../../elaborate/stages.md) against [arguments](../tests/effects/staging/known.lyr)
 and [state](../tests/effects/staging/local.lyr). Compare the
 [evaluator](../../interpret/stages.md) with the [work model](../tests/models.md#build-work-model).
+
+[Pattern coverage](53-coverage.md) requires the same check for matches and
+clauses. [Union and guard cases](../tests/types/matches/usefulness.lyr)
+run in the checker. [Remaining cases](../tests/types/matches/boundaries.lyr)
+include `fin` literals and decoded text inside products. The [checker](../../elaborate/guards.md#coverage)
+identifies the hidden arm. It still needs the spans of its joint predecessors.
 
 | Issue | Contract | Cases |
 | --- | --- | --- |

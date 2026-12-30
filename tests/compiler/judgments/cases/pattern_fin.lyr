@@ -1,4 +1,4 @@
-// row pattern_fin: no chapter says what covers a fin.
+// row pattern_fin: the checker still lacks literal patterns on fin.
 let env.core.num.(fin, u32)
 
 let pick : fin 3 -> u32 :=

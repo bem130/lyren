@@ -93,6 +93,7 @@ For the bootstrap compiler, go directly to the [S0 revision 7 contract](s0/).
 - [50 · Regular expression matches and captures](50-regex.md)
 - [51 · Channel commitment and cancellation](51-channels.md)
 - [52 · Evaluation at build time](52-comptime.md)
+- [53 · Pattern coverage](53-coverage.md)
 - [Coda execution and validation](../../../coda/.x/spec/semantics.md)
 
 ## How to use a contract

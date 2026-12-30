@@ -6,21 +6,20 @@
 //     | _                     -> 0
 //
 // is the one with the arm | (t, n) when (t = "red") ∧ (n < 3) -> n, and the parse
-// filter puts that arm in its place. No reader knows such a pattern, and what it takes,
-// covers and moves is what a guard does.
+// filter puts that arm in its place. For whole literals the filter
+// also marks repetitions for the coverage check of chapter 53.
 //
 // The name of the part is the literal itself, or for another one in the same pattern the
 // source from it to the body. No unit spells a name with a quote, so it hides nothing. A
 // finding about the test stands at the literal.
 //
 // A literal stays as it is, and the checker says that it does not know the pattern, if
-// it has holes, if an arm before has it as its whole pattern without a guard, so that
-// this one never runs, or if the tree has no room for the test. So does each one in a
+// it has holes or if the tree has no room for the test. So does each one in a
 // match over env.target.name, which the build decides without a test, see
 // target_arms.lyr.
 let env.core.bool.(bool, false, true)
 let env.core.num.(u32)
-let env.s0.mem.(bytes, put)
+let env.s0.mem.(alloc, bytes, get, put, size)
 
 // The detail of a guard that is the test of a literal alone.
 let guard_of_text := 1
@@ -36,37 +35,119 @@ let test_levels := 4
 // Four nodes for a literal and four for the guard of its arm.
 let test_nodes := 8
 
+// Build one index on demand for whole literals. Each slot is scoped to
+// the first arm of one match. An unguarded literal inserts, a guarded
+// literal only looks up. More slots than original nodes guarantees a
+// free slot. Compare the decoded bytes even when their sums coincide.
+let text_keys := (
+  | no_keys
+  | indexed_texts (bytes, bytes, bytes)
+)
+
 let test_texts : bytes -> u32 -> u32 -> u32 :=
-  | b node last -> match node < last with
+  | b node last -> lower_texts b node last no_keys
+
+let lower_texts : bytes -> u32 -> u32 -> text_keys -> u32 :=
+  | b node last keys -> match node < last with
     | false -> 0
     | true  -> (
-      let _ := match node_kind b node with
-        | 17 when over_target b (first_child b node) -> 0
+      let next := match node_kind b node with
+        | 17 when over_target b (first_child b node) -> keys
         | 17 -> (
           let first := first_child b (next_sibling b (first_child b node));
-          test_arms b first first
+          test_arms b first first keys
         )
-        | _  -> 0;
-      test_texts b (node + 20) last
+        | _  -> keys;
+      lower_texts b (node + 20) last next
     )
 
-let test_arms : bytes -> u32 -> u32 -> u32 :=
-  | b first arm -> match arm with
-    | 0 -> 0
+let test_arms : bytes -> u32 -> u32 -> text_keys -> text_keys :=
+  | b first arm keys -> match arm with
+    | 0 -> keys
     | _ -> (
       let patterns := first_child b arm;
       let slot     := next_sibling b patterns;
       let whole    := whole_text b patterns;
-      let _        := match true with
-        | _ when node_kind b slot = tree_result               -> 0
-        | _ when syntax_height_limit / 2 < node_height b slot -> 0
-        | _ when text_listed b first arm whole                -> 0
+      let next     := match true with
+        | _ when node_kind b slot = tree_result               -> keys
+        | _ when syntax_height_limit / 2 < node_height b slot -> keys
         | _ -> (
           let body := node_start b (last_sibling b slot);
-          test_pattern b patterns body 0 |> guard_arm b patterns whole
+          let test := test_pattern b patterns body 0;
+          let _    := guard_arm b patterns whole test;
+          match true with
+            | _ when whole = 0 -> keys
+            | _ when test = 0  -> keys
+            | _ -> (
+              let guard := next_sibling b patterns;
+              let text  := last_sibling b (first_child b test);
+              index_text b first guard text keys
+            )
         );
-      test_arms b first (next_sibling b arm)
+      test_arms b first (next_sibling b arm) next
     )
+
+let index_text : bytes -> u32 -> u32 -> u32 -> text_keys -> text_keys :=
+  | b first guard text keys -> match keys with
+    | no_keys -> (
+      let room  := source_length b + 8;
+      let slots := (load_word b 20 - syntax_node_base) / 20 + 1;
+      let table := alloc (12 * slots);
+      let _     := clear_text_keys table 0;
+      let made  := indexed_texts (alloc room, alloc room, table);
+      index_text b first guard text made
+    )
+    | indexed_texts (left, _, table) -> (
+      let _ := match decoded_key b left text with
+        | false -> 0
+        | true  -> (
+          let sum := slice_sum left 8 (load_word left 0) 0;
+          let at  := sum % (size table / 12) * 12;
+          probe_text b keys first guard text sum at
+        );
+      keys
+    )
+
+let clear_text_keys : bytes -> u32 -> u32 :=
+  | table at -> match at = size table with
+    | true  -> 0
+    | false -> (let _ := store_word table at 0; clear_text_keys table (at + 12))
+
+let decoded_key : bytes -> bytes -> u32 -> bool :=
+  | b out text -> match syntax_contents b out (node_start b text) (node_end b text) with
+    | false -> false
+    | true  -> load_word out 4 = 0
+
+let probe_text : bytes -> text_keys -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | b keys first guard text sum at -> match keys with
+    | no_keys -> 0
+    | indexed_texts (left, right, table) -> match true with
+      | _ when at = size table -> probe_text b keys first guard text sum 0
+      | _ when opposite (load_word table at = first) -> match node_detail b guard with
+        | 0 -> 0
+        | _ -> (
+          let _ := store_word table at first;
+          let _ := store_word table (at + 4) sum;
+          store_word table (at + 8) text
+        )
+      | _ -> (
+        let same := match true with
+          | _ when opposite (load_word table (at + 4) = sum) -> false
+          | _ when decoded_key b right (load_word table (at + 8)) ->
+            equal_key left right (load_word left 0) (load_word right 0)
+          | _                                                     -> false;
+        match same with
+          | true  -> put (b, guard + 1, guard_repeats_text)
+          | false -> probe_text b keys first guard text sum (at + 12)
+      )
+
+let equal_key : bytes -> bytes -> u32 -> u32 -> bool :=
+  | left right i j -> match true with
+    | _ when opposite (i = j) -> false
+    | _ when i = 8            -> true
+    | _ when get (left, i - 1) = get (right, i - 1) ->
+      equal_key left right (i - 1) (j - 1)
+    | _                                             -> false
 
 // Ask the test, unless it is zero, before the guard of an arm or in its place.
 let guard_arm : bytes -> u32 -> u32 -> u32 -> u32 :=
@@ -132,27 +213,6 @@ let says_either : bytes -> u32 -> saying :=
     | proposes -> proposes
     | tells    -> tells
     | orders   -> says b (next_sibling b left)
-
-// Whether an arm before this one is the same literal without a guard. The same spelling
-// is the same text, and no answer is lost when two spellings of a text differ.
-let text_listed : bytes -> u32 -> u32 -> u32 -> bool :=
-  | b arm stop literal -> match true with
-    | _ when arm = stop  -> false
-    | _ when literal = 0 -> false
-    | _ -> (
-      let slot := next_sibling b (first_child b arm);
-      let same := match node_kind b slot = tree_guard with
-        | false -> false
-        | true  -> match node_detail b slot = guard_of_text with
-          | true  -> alike b literal (text_of_guard b slot)
-          | false -> false;
-      match same with
-        | true  -> true
-        | false -> text_listed b (next_sibling b arm) stop literal
-    )
-
-let text_of_guard : bytes -> u32 -> u32 :=
-  | b guard -> last_sibling b (first_child b (first_child b guard))
 
 // The literal that a pattern is, past its parentheses, or zero.
 let whole_text : bytes -> u32 -> u32 :=

@@ -23,8 +23,9 @@ implementation coverage. This chapter specifies separate compilation.
    transparent aliases. Typed binders and uniquely resolved constructors
    can identify a nominal owner. A guarded constructor constrains the
    domain through the constructor alone. Guards cannot establish coverage.
-   Check each resulting group's pattern matrix independently, including
-   unguarded coverage of every reachable constructor and payload.
+   Check [each resulting matrix](53-coverage.md#one-matrix-per-choice)
+   independently for shadowed rows and unguarded coverage of every
+   reachable constructor and payload.
 4. Retain candidates consistent with known input heads. Unknown inputs
    block discrimination. An expected arrow can supply an input even
    before application. A bare result type cannot. An untyped numeral
