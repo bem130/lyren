@@ -1,0 +1,158 @@
+// INF.TEXT - full-profile pull sources, chapters 14, 43 and 49.
+// The stage folds in lines.lyr observe the same boundaries separately.
+
+let counts := (
+  id := "INF.TEXT.099",
+  source := raw """
+    let env.std.(iter.(count), str.(lines))
+
+    let total : ref str -> nat :=
+      | t ->
+        t
+          |> lines
+          |> count
+
+    let main :=
+      | () -> (total "", total "\r\n", total "\n\n", total "x\n", total "x\r")
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(0, 1, 2, 1, 1)"),
+)
+
+let policies := (
+  id := "INF.TEXT.100",
+  source := raw """
+    let env.std.(
+      iter.(count),
+      str.(line_endings.(lf_crlf, editor, mandatory), line_spans),
+    )
+
+    let main :=
+      | () -> (
+        let t := "a\r\nb\rc\n\u{b}\u{c}\u{85}\u{2028}\u{2029}x";
+        (
+          count (line_spans lf_crlf   t),
+          count (line_spans editor    t),
+          count (line_spans mandatory t),
+        )
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(3, 4, 9)"),
+)
+
+// Test the exact bytes on both sides of the cut. Each spelling of an
+// ending belongs to the preceding line, even if its body is empty.
+let spelling := (
+  id := "INF.TEXT.101",
+  source := raw """
+    let env.std.(iter.(fold), str.(line_endings.(lf_crlf), line_spans))
+
+    let main :=
+      | () ->
+        "🍵\r\n\nx\r"
+          |> line_spans lf_crlf
+          |> fold 0 (
+            | at s -> match (at, s.start, s.stop, s.next, s.body, s.ending) with
+              | (0, 0, 4, 6, "🍵", "\r\n") -> 6
+              | (6, 6, 6, 7, "", "\n")    -> 7
+              | (7, 7, 9, 9, "x\r", "")   -> 9
+              | _                         -> 10
+          )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "9"),
+)
+
+let fresh_view := (
+  id := "INF.TEXT.102",
+  source := raw """
+    let env.std.(iter.(fold), str.(line_endings.(editor), line_spans, slice_at))
+
+    let main :=
+      | () ->
+        slice_at 2 3 "a\r\n"
+          |> line_spans editor
+          |> fold (0, 0, 0) (| _ s -> (s.start, s.stop, s.next))
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(0, 0, 1)"),
+)
+
+// Only the second CR can pair with LF. In editor mode the first
+// CR ends a line, leaving an empty body before CRLF.
+let adjacent := (
+  id := "INF.TEXT.103",
+  source := raw """
+    let env.std.(iter.(count), str.(line_endings.(editor), line_spans, lines))
+
+    let main :=
+      | () -> (count (lines "\r\r\n"), count (line_spans editor "\r\r\n"))
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(1, 2)"),
+)
+
+// Even a non-ASCII ending belongs to the original view in full.
+let separator := (
+  id := "INF.TEXT.104",
+  source := raw """
+    let env.std.(iter.(fold), str.(line_endings.(mandatory), line_spans))
+
+    let main :=
+      | () ->
+        "🍵\u{2028}"
+          |> line_spans mandatory
+          |> fold false (
+            | _ s -> match (s.stop, s.next, s.ending) with
+              | (4, 7, "\u{2028}") -> true
+              | _                  -> false
+          )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "true"),
+)
+
+// Pulling one empty body advances past its complete ending. Do not
+// invoke the second step until the consumer requests it.
+let stop := (
+  id := "INF.TEXT.105",
+  source := raw """
+    let env.std.(str.(lines), iter.(map, take, count))
+
+    let check : ref str -> index / fail u8 :=
+      | "" -> 0
+      | _  -> fail (u8 7)
+
+    let main :=
+      | () -> with attempt
+        "\r\nx"
+          |> lines
+          |> map check
+          |> take 1
+          |> count
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "ok 1"),
+)
+
+let resume := (
+  id := "INF.TEXT.106",
+  source := raw """
+    let env.std.(str.(lines), iter.(map, take, count))
+
+    let check : ref str -> index / fail u8 :=
+      | "" -> 0
+      | _  -> fail (u8 7)
+
+    let main :=
+      | () -> with attempt
+        "\r\nx"
+          |> lines
+          |> map check
+          |> take 2
+          |> count
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "err 7"),
+)

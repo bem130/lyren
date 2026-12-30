@@ -1,0 +1,187 @@
+// RUN.UTF - lines and callback loans, chapters 46 and 49 (#7765).
+// A callback reads the same views in the same order for each capture mode.
+// Keep the brackets so losing the last view differs from dropping a call.
+//
+// Native claims here cover the generator with the corpus driver. On
+// 04c31119 the direct CLI still loses the last view in .050 and .053.
+// To reproduce, save the source alone and run lyr exec --dialect full
+// with --interpret and then --native, also --native --memory 64.
+// Expect bad [t u] in the final event. Both native commands give bad [].
+// The three controls agree across all paths.
+
+// A partial application captures a mutable local. The last line
+// starts after a literal hit and ends at the end of the input.
+let last_view := (
+  id := "RUN.UTF.050",
+  source := raw """
+    let env.core.(
+      effect.(fail, log, state),
+      failure.(oom),
+      mem.(alloc, mut),
+      num.(u32),
+      text.(str),
+    )
+    let env.std.(list.(cons, nil), text)
+
+    let cmd := "report\nt u"
+
+    let main :=
+      | () -> (
+        let n := mut (u32 0);
+        text.lines (run n) () cmd
+      )
+
+    let run : mut u32 -> () -> str -> () / state, alloc, fail oom, log :=
+      | m _ line -> match text.parts " " line with
+        | cons ("open",   nil) -> log "open"
+        | cons ("report", nil) -> log "report"
+        | _                    -> log "bad [${line}]"
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("report", "bad [t u]"),
+    native := pass,
+  ),
+)
+
+// Change only the captured input to a plain value.
+let by_value := (
+  id := "RUN.UTF.051",
+  source := raw """
+    let env.core.(
+      effect.(fail, log, state),
+      failure.(oom),
+      mem.(alloc),
+      num.(u32),
+      text.(str),
+    )
+    let env.std.(list.(cons, nil), text)
+
+    let cmd := "report\nt u"
+
+    let main :=
+      | () -> (
+        let n := u32 0;
+        text.lines (run n) () cmd
+      )
+
+    let run : u32 -> () -> str -> () / state, alloc, fail oom, log :=
+      | m _ line -> match text.parts " " line with
+        | cons ("open",   nil) -> log "open"
+        | cons ("report", nil) -> log "report"
+        | _                    -> log "bad [${line}]"
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("report", "bad [t u]"),
+    native := pass,
+  ),
+)
+
+// The same mutable capture with a final LF must give exactly the
+// same two calls. No empty line follows the final terminator.
+let terminated := (
+  id := "RUN.UTF.052",
+  source := raw """
+    let env.core.(
+      effect.(fail, log, state),
+      failure.(oom),
+      mem.(alloc, mut),
+      num.(u32),
+      text.(str),
+    )
+    let env.std.(list.(cons, nil), text)
+
+    let cmd := "report\nt u\n"
+
+    let main :=
+      | () -> (
+        let n := mut (u32 0);
+        text.lines (run n) () cmd
+      )
+
+    let run : mut u32 -> () -> str -> () / state, alloc, fail oom, log :=
+      | m _ line -> match text.parts " " line with
+        | cons ("open",   nil) -> log "open"
+        | cons ("report", nil) -> log "report"
+        | _                    -> log "bad [${line}]"
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("report", "bad [t u]"),
+    native := pass,
+  ),
+)
+
+// Replace report with repeat, another six-byte line. No literal
+// arm matches the first input, so both original views must reach log.
+let miss := (
+  id := "RUN.UTF.053",
+  source := raw """
+    let env.core.(
+      effect.(fail, log, state),
+      failure.(oom),
+      mem.(alloc, mut),
+      num.(u32),
+      text.(str),
+    )
+    let env.std.(list.(cons, nil), text)
+
+    let cmd := "repeat\nt u"
+
+    let main :=
+      | () -> (
+        let n := mut (u32 0);
+        text.lines (run n) () cmd
+      )
+
+    let run : mut u32 -> () -> str -> () / state, alloc, fail oom, log :=
+      | m _ line -> match text.parts " " line with
+        | cons ("open",   nil) -> log "open"
+        | cons ("report", nil) -> log "report"
+        | _                    -> log "bad [${line}]"
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("bad [repeat]", "bad [t u]"),
+    native := pass,
+  ),
+)
+
+// Removing the unused open arm cannot affect the selected calls.
+let one_arm := (
+  id := "RUN.UTF.054",
+  source := raw """
+    let env.core.(
+      effect.(fail, log, state),
+      failure.(oom),
+      mem.(alloc, mut),
+      num.(u32),
+      text.(str),
+    )
+    let env.std.(list.(cons, nil), text)
+
+    let cmd := "report\nt u"
+
+    let main :=
+      | () -> (
+        let n := mut (u32 0);
+        text.lines (run n) () cmd
+      )
+
+    let run : mut u32 -> () -> str -> () / state, alloc, fail oom, log :=
+      | m _ line -> match text.parts " " line with
+        | cons ("report", nil) -> log "report"
+        | _                    -> log "bad [${line}]"
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("report", "bad [t u]"),
+    native := pass,
+  ),
+)

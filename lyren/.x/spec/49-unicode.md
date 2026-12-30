@@ -309,6 +309,141 @@ selection of contributions, with no contribution shared with an
 unselected output. Otherwise report an inexact mapping. A highlighting
 operation may instead return all contributing spans.
 
+## Lines and their endings
+
+A filter often wants just the body of a line. A formatter also needs to
+know whether it ended, and which bytes to write back. Both use the same
+[pull protocol](43-operations.md#one-traversal-protocol) under `env.std.str`.
+
+| Operation | Inputs | Emissions |
+| --- | --- | --- |
+| `lines` | `ref str` | `ref str` for each body, including an empty one |
+| `line_spans` | `line_endings`, `ref str` | One `line_span` per record, borrowing that source |
+
+`lines t` has exactly the observations of
+`line_spans lf_crlf t |> map .body`. The other policies are explicit
+values of `line_endings`. Choose the first ending in the remaining view.
+At the same position take the longest one.
+
+| Policy | Endings |
+| --- | --- |
+| `lf_crlf` | LF (U+000A) and CR LF (U+000D U+000A) |
+| `editor` | Those two and a single CR |
+| `mandatory` | Those three and VT (U+000B), FF (U+000C), NEL (U+0085), LS (U+2028) and PS (U+2029) |
+
+The last row takes the explicit hard breaks of
+[UAX 14, LB4 and LB5](https://www.unicode.org/reports/tr14/tr14-55.html#LB4).
+Soft opportunities and the end-of-text rule add no separators. The
+choice never depends on the host, whitespace classification, layout
+or the lexer. Preserve every other scalar, including NUL and U+FEFF.
+
+### The span invariant
+
+Start at byte zero. A `line_span` exposes three view-relative `index`
+fields `start`, `stop` and `next` and two shared text views `body` and
+`ending`. The defining module supplies [range evidence](14-data.md#views-and-evidence)
+for the same input, revision, policy and traversal origin.
+
+1. At `start = n`, the byte length, finish without emitting.
+2. If there is an ending, `stop` is its first byte and `next` the gap
+   after it. Otherwise set both to n. Emit the record once and resume
+   at `next`.
+3. The fields satisfy `start ≤ stop ≤ next ≤ n` and `start < next`.
+   All three are scalar boundaries. The body is exactly [start, stop)
+   and the ending [stop, next). Only an unterminated last record has
+   an empty ending. Its body is nonempty.
+
+The span carries the source loan through both fields, even for an empty
+slice. Spans may coexist across pulls. A client can use the established
+ranges on the original view without further scans. Copying a number or
+constructing a tuple with the same fields cannot certify another range.
+An implementation may derive offsets from lengths or erase unused fields.
+
+Consecutive spans touch. Writing each body followed by its ending
+reproduces every byte exactly once. Projecting just bodies loses that
+information. `split "\n"` also keeps a final field and leaves CR in place.
+
+| Input | Bodies under `lf_crlf` | Endings in order |
+| --- | --- | --- |
+| `""` | none | none |
+| `"\n"` | `""` | `"\n"` |
+| `"a\n\n"` | `"a"`, `""` | `"\n"`, `"\n"` |
+| `"a\r"` | `"a\r"` | `""` |
+| `"\r\r\n"` | `"\r"` | `"\r\n"` |
+| `"🍵\r\n\nx\r"` | `"🍵"`, `""`, `"x\r"` | `"\r\n"`, `"\n"`, `""` |
+
+The last example gives (0,4,6), (6,6,7), (7,9,9). Under `editor` the
+last span becomes (7,8,9). The [document](32-toolchain.md#incremental-document-changes)
+then has a fourth addressable row at byte 9. Its row starts are zero
+and the `next` of every **terminated** span. Even an empty document has
+one such row. Count rows in exact arithmetic since n + 1 may exceed
+`index`. No editor column identifies the gap inside CR LF. A fresh view
+starting at that LF treats it as its own ending.
+
+### Blocks, counting and stopping
+
+On contiguous text, require linear work in the bytes traversed, constant
+auxiliary words and no allocation. Each record consumes at least one byte,
+so [count](43-operations.md#traversal) fits the source bound. For `lf_crlf`
+one can search for LF by octet and inspect its predecessor only when
+it lies in the current record. No UTF-8 continuation can equal LF.
+Keep vector reads within the loan.
+
+For a scalar-aligned block retain emptiness, first and last scalar and
+the number of endings, excluding any unterminated tail. Combine adjacent
+nonempty blocks by keeping the outer scalars and adding counts. At a
+CR | LF join subtract one for `editor` and `mandatory`. For `lf_crlf`
+the LF already counts once, but the ending starts one byte earlier.
+Empty blocks are identities. Each adjacent pair contributes its correction
+exactly once in either association. Finalize only the complete traversal,
+adding one record for nonempty input whose last scalar does not end a
+line under this policy. This summary supports parallel counts and reuse
+of unchanged blocks after edits. Recompute spans crossing a changed join.
+
+Pull in source order. A consumer that stops observes no later callback,
+error or request for more input. A fused fold must pass the same view
+once for each emission, including the final suffix. Partial application,
+a mutable capture or a previous pattern match cannot change the argument
+of a [later call](../tests/operations/unicode/line_callbacks.lyr).
+
+### A reader that reuses storage
+
+Within one traversal, an empty feed does nothing. Carry split encodings
+through the [decoder](#decoding-and-recovery) and defer a trailing CR
+until the next scalar or close. At close a pending CR is data under
+`lf_crlf` and an ending under the other policies. A block boundary cannot
+supply that decision.
+
+The [scanner](../../std/next/scan.md) uses the default policy. It can
+locate LF in raw bytes before validating the complete candidate. Apply
+these rules to `line more s` and to each step of its `lines` fold.
+
+* Deliver the first complete record before requesting more. A read may
+  already have buffered later bytes. Validate the body strictly before
+  lending it. For malformed input consume just that record including
+  its ending, return `err no_text` and leave the next one available.
+  `until 10` instead lends the raw bytes before LF, including any CR.
+* A failed read returns its error and preserves the unfinished input for
+  retry. A successful zero-byte read closes the current input. Deliver
+  a pending nonempty suffix once, otherwise return `ok none`. A later
+  call may poll again. Thus `"x\r"`, close, `"\n"` gives two bodies
+  `"x\r"` and `""`. Without the close there is just `"x"`. A completed
+  iterator stays done.
+* End the [step loan](43-operations.md#retaining-an-item) before reusing
+  storage. Retaining text across a refill needs independent backing.
+  Stop the fold on failure, preserving earlier effects. Never deliver a
+  truncated record on exhaustion of storage.
+* For a successful finite scan use linear work and reusable space bounded
+  by the longest record plus the read buffer. Charge growth and report
+  allocation failure. No fixed buffer size bounds a logical line.
+
+The [stage](../../std/next/text.md) currently strips one CR even at
+end of input. Preserving it in the full profile is an observable change.
+Migrate the [text and diagnostic views](../tests/operations/unicode/lines.lyr)
+and the [scanner](../tests/operations/unicode/line_scan.lyr) together.
+Check the [span cases](../tests/operations/unicode/line_views.lyr)
+independently of agreement between the two folds.
+
 ## Layout and cost
 
 Keep spans in logical order through [bidirectional layout](https://www.unicode.org/reports/tr9/tr9-51.html).

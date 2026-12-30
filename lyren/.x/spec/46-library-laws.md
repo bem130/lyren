@@ -443,9 +443,21 @@ all (word more) = text.words f x t
 all (until c more) = the fold of parts c t with f from x on
 ```
 
-They hold for every way to cut t into pieces that have a byte each. If `more` gives an
-error, that is the answer, and the calls after it go on as if it had not been. If a line or
-a word is no UTF-8, the answer is `no_text` in its place, and the others are as before.
+For these equalities take valid UTF-8, enough storage, a successful step
+and every finite partition into nonempty byte pieces. The producer returns
+`ok 0` on every subsequent poll. A piece can end inside a scalar or CR LF.
+Compare results, step arguments and step effects in order, ignoring the
+producer's own reads. A step cannot retain a loan into the scanner.
+
+For [lines](49-unicode.md#lines-and-their-endings) also check each side
+against the bodies of `line_spans lf_crlf t`. In the full profile a bare
+CR at end of input belongs to the body. Both stage folds currently drop
+it and can agree even when this independent check fails.
+
+A read error preserves unfinished input for retry. Invalid UTF-8 consumes
+the offending record and returns `no_text` in its place. A subsequent
+call resumes behind that record. See [reader boundaries](49-unicode.md#a-reader-that-reuses-storage)
+for the effect of another poll after a zero-byte read.
 
 A [program](../../../tests/next/scan/laws.lyr) runs these laws on each text of up to five
 letters from a set of four, in pieces of one to three bytes. Two others show the

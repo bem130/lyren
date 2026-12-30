@@ -1,0 +1,286 @@
+// RUN.UTF - line observations on the current env.std.text.scan scanner.
+// Record the reads so the evaluator and generated code get identical pieces.
+// The brackets are delimiters in the observer, so [] and end differ.
+
+// Split a four-byte scalar and a CRLF. The empty line comes from the second LF.
+// A read that ends the last line differs from a subsequent poll at EOF.
+let crossing := (
+  id := "RUN.UTF.060",
+  source := raw """
+    let env.core.(
+      array.(vec),
+      effect.(fail),
+      failure.(oom),
+      mem.(alloc, arena, mut),
+      num.(u8, u32),
+      option.(none, option, some),
+      result.(err, ok, result),
+      text.(str, string),
+    )
+    let env.std.(host.(io_error, no_text, read_input_into), text.scan)
+
+    let room := arena 128
+
+    let more :=
+      | (_ : u32) (data : mut (vec u8)) -> read_input_into 16 data
+
+    let show : result (option str) io_error -> string / alloc, fail oom :=
+      | ok (some t) -> "[${t}]"
+      | ok none     -> "end"
+      | err no_text -> "bad"
+      | err _       -> "error"
+
+    let main :=
+      | () -> (
+        let s := mut (scan.empty_in room ());
+        (
+          show (scan.line more s),
+          show (scan.line more s),
+          show (scan.line more s),
+          show (scan.line more s),
+        )
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    host := raw """
+      pour_input 16 = ok (bytes "\xf0\x9f")
+      pour_input 16 = ok (bytes "\x8d\xb5\r")
+      pour_input 16 = ok (bytes "\n\nx")
+      pour_input 16 = ok (bytes "")
+      pour_input 16 = ok (bytes "")
+      """,
+    value := "(\"[🍵]\", \"[]\", \"[x]\", \"end\")",
+    native := pass,
+  ),
+)
+
+// A scalar cut short by LF invalidates that line alone.
+// A later poll can find a line after an empty read.
+let past_bad := (
+  id := "RUN.UTF.061",
+  source := raw """
+    let env.core.(
+      array.(vec),
+      effect.(fail),
+      failure.(oom),
+      mem.(alloc, arena, mut),
+      num.(u8, u32),
+      option.(none, option, some),
+      result.(err, ok, result),
+      text.(str, string),
+    )
+    let env.std.(host.(io_error, no_text, read_input_into), text.scan)
+
+    let room := arena 128
+
+    let more :=
+      | (_ : u32) (data : mut (vec u8)) -> read_input_into 16 data
+
+    let show : result (option str) io_error -> string / alloc, fail oom :=
+      | ok (some t) -> "[${t}]"
+      | ok none     -> "end"
+      | err no_text -> "bad"
+      | err _       -> "error"
+
+    let main :=
+      | () -> (
+        let s := mut (scan.empty_in room ());
+        (
+          show (scan.line more s),
+          show (scan.line more s),
+          show (scan.line more s),
+          show (scan.line more s),
+        )
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    host := raw """
+      pour_input 16 = ok (bytes "\xc3\nok\r\n")
+      pour_input 16 = ok (bytes "")
+      pour_input 16 = ok (bytes "\n")
+      """,
+    value := "(\"bad\", \"[ok]\", \"end\", \"[]\")",
+    native := pass,
+  ),
+)
+
+// A failed read leaves the partial line, including the start of a scalar.
+let retry := (
+  id := "RUN.UTF.062",
+  source := raw """
+    let env.core.(
+      array.(vec),
+      effect.(fail),
+      failure.(oom),
+      mem.(alloc, arena, mut),
+      num.(u8, u32),
+      option.(none, option, some),
+      result.(err, ok, result),
+      text.(str, string),
+    )
+    let env.std.(host.(failed, io_error, read_input_into), text.scan)
+
+    let room := arena 128
+
+    let more :=
+      | (_ : u32) (data : mut (vec u8)) -> read_input_into 16 data
+
+    let show : result (option str) io_error -> string / alloc, fail oom :=
+      | ok (some t) -> "[${t}]"
+      | ok none     -> "end"
+      | err failed  -> "retry"
+      | err _       -> "error"
+
+    let main :=
+      | () -> (
+        let s := mut (scan.empty_in room ());
+        (
+          show (scan.line more s),
+          show (scan.line more s),
+          show (scan.line more s),
+          show (scan.line more s),
+        )
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    host := raw """
+      pour_input 16 = ok (bytes "a\xc3")
+      pour_input 16 = err 5
+      pour_input 16 = ok (bytes "\xa9\r")
+      pour_input 16 = ok (bytes "\nb\n")
+      pour_input 16 = ok (bytes "")
+      """,
+    value := "(\"retry\", \"[aé]\", \"[b]\", \"end\")",
+    native := pass,
+  ),
+)
+
+// Only LF can make a preceding CR part of a terminator.
+// The current scanner also strips CR at end of input.
+let bare_return := (
+  id := "RUN.UTF.063",
+  source := raw """
+    let env.core.(
+      array.(vec),
+      mem.(arena, mut),
+      num.(u8, u32),
+      option.(option, some),
+      result.(ok, result),
+      text.(str),
+    )
+    let env.std.(host.(io_error, read_input_into), text.scan)
+
+    let room := arena 128
+
+    let more :=
+      | (_ : u32) (data : mut (vec u8)) -> read_input_into 16 data
+
+    let size : result (option str) io_error -> u32 :=
+      | ok (some t) -> str.len t
+      | _           -> 9
+
+    let main :=
+      | () -> (
+        let s := mut (scan.empty_in room ());
+        (size (scan.line more s), size (scan.line more s))
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pending,
+    host := raw """
+      pour_input 16 = ok (bytes "x\r\nx\r")
+      pour_input 16 = ok (bytes "")
+      """,
+    value := "(1, 2)",
+    native := pending,
+  ),
+)
+
+// The second read needs the scanner even if both lines fit in one buffer.
+let kept := (
+  id := "RUN.UTF.064",
+  source := raw """
+    let env.core.(
+      array.(vec),
+      mem.(arena, mut),
+      num.(u8, u32),
+      option.(some),
+      result.(ok),
+      text.(str),
+    )
+    let env.std.(host.(read_input_into), text.scan)
+
+    let room := arena 128
+
+    let more :=
+      | (_ : u32) (data : mut (vec u8)) -> read_input_into 16 data
+
+    let main :=
+      | () -> (
+        let s := mut (scan.empty_in room ());
+        match scan.line more s with
+          | ok (some first) -> (
+            let _ := scan.line more s;
+            str.len first
+          )
+          | _               -> 0
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := overlapping_loans,
+    at := (line := 21, text := "s;"),
+    message := "The first line still borrows the scanner.",
+  ),
+)
+
+// The measured length outlives the loan.
+let released := (
+  id := "RUN.UTF.065",
+  source := raw """
+    let env.core.(
+      array.(vec),
+      mem.(arena, mut),
+      num.(u8, u32),
+      option.(some),
+      result.(ok),
+      text.(str),
+    )
+    let env.std.(host.(read_input_into), text.scan)
+
+    let room := arena 128
+
+    let more :=
+      | (_ : u32) (data : mut (vec u8)) -> read_input_into 16 data
+
+    let main :=
+      | () -> (
+        let s := mut (scan.empty_in room ());
+        match scan.line more s with
+          | ok (some first) -> (
+            let n := str.len first;
+            let _ := scan.line more s;
+            n
+          )
+          | _               -> 0
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    host := raw """
+      pour_input 16 = ok (bytes "first\nsecond\n")
+      """,
+    value := "5",
+    native := pass,
+  ),
+)

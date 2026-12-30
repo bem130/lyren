@@ -134,8 +134,9 @@ the entire text for the next change. For a ranged change use these rules.
 1. Compare the original zero-based (line, column) pairs in document order.
    Reject a missing line or a reversed range, even if both columns would
    reach the same line end. Both endpoints refer to the same snapshot.
-2. Count UTF-16 units from the start of each line. CR, LF and CRLF each
-   end one line. A final terminator leaves an empty line. An empty
+2. Count UTF-16 units from the start of each line. Use the
+   [editor policy](49-unicode.md#lines-and-their-endings). CR, LF and CRLF
+   each end one line. A final terminator leaves an empty line. An empty
    document has line zero. Exclude the terminator from the line length.
    Under the [LSP position rule][position], a column beyond the line
    means its end, before any terminator. Require an

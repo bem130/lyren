@@ -415,6 +415,10 @@ operations/unicode/emoji.lyr
 operations/unicode/flags.lyr
 operations/unicode/hangul.lyr
 operations/unicode/joining.lyr
+operations/unicode/line_callbacks.lyr
+operations/unicode/line_scan.lyr
+operations/unicode/line_views.lyr
+operations/unicode/lines.lyr
 operations/unicode/matching.lyr
 operations/unicode/proofs.lyr
 operations/unicode/ranges.lyr

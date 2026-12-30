@@ -131,8 +131,8 @@ A str in a result is a part of the last input, and that of as_str ends with its
 normalized. Find gives the least offset at which its first input stands in the last
 one, and find_last the greatest. Trim_start leaves
 out the longest prefix of blanks and trim_end the longest suffix. Split calls its step
-once for each part, from left to right, and lines once for each line, which ends at a
-line feed and leaves out one carriage return before it.
+once per part from left to right. Lines visits each LF-ended body and any nonempty
+tail. This stage strips one CR before LF or EOF. See the [full rule](../../.x/spec/49-unicode.md#lines-and-their-endings).
 
 ```text
 byte_len (x + t) = byte_len x + byte_len t
@@ -568,7 +568,7 @@ value ()
 | Function | Answer |
 | --- | --- |
 | `at offset` | The `line` and the `column` of an offset, both counted from 1 |
-| `line offset` | The line around it, without its end |
+| `line offset` | The surrounding body with the same CR handling as `text.lines` |
 | `mark offset` | Blanks and a `^` that stand below the offset |
 
 - A column counts characters, so the é above counts once. A letter that a terminal draws

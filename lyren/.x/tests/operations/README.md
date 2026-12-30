@@ -248,12 +248,32 @@ stage cases until their replacements observe the same behavior.
 | [073–084](unicode/proofs.lyr), [089–093 and 098](unicode/views.lyr) | Check `slice_at` evidence for this view, including invalidation. Check the actual `missing_boundary` diagnostic at the range. A missing import cannot satisfy it. Keep both separator cuts. |
 | [001–012](unicode/clusters.lyr), [019–024](unicode/units.lyr), [056–057](unicode/domains.lyr), [094–097](unicode/views.lyr) | Feed the scalar and cluster steps to [one pull protocol](../../spec/43-operations.md#one-traversal-protocol). Compare `nat`, the bound on prefixes, and which pull fails after a consumer stops. |
 | [049–054](unicode/domains.lyr) | Check the inferred function type including the module's [normalized result](../../../std/next/text.md) and effect row. The library already normalizes input. A checker that omits this type from its reply cannot discharge the claim. |
+| [099–106](unicode/line_views.lyr) | Check [lossless lines](../../spec/49-unicode.md#lines-and-their-endings), policy selection, the byte bound on count and short-circuiting. |
 
 The [current comparisons](unicode/comparison.lyr) and [canonical equality](unicode/canonical.lyr)
 exercise `env.std.text`. The [coordinate cases](unicode/coordinates.lyr) run the
 current UTF-16 projection and strict UTF-8 decoder. Their byte results do not
 establish target index width. [Construction](../ownership/text/construction.lyr)
 checks what happens when interpolation cannot obtain storage.
+
+Compare [body lengths](unicode/lines.lyr) and [scanner reads](unicode/line_scan.lyr)
+to the original bytes. Keep RUN.UTF.034, 036 and 063 pending until a single
+CR at EOF survives in `text.lines`, `place.line` and `scan.line` respectively.
+Update the [text](../../../../tests/next/text/blanks.lyr),
+[size](../../../../tests/next/text/sizes.lyr) and
+[place](../../../../tests/next/text/place/) transcripts at that transition.
+The [callback controls](unicode/line_callbacks.lyr) also require direct
+`lyr exec --native` runs for [#7765](https://github.com/ubugeeei-prod/lyren/issues/7765).
+The corpus and CLI have different native entry points.
+
+For an independent finite model, match the longest separator from the
+policy table on whole text. Compare spans and reconstruction against a
+streaming scan at every byte partition with empty feeds, and counts under
+both associations at every pair of scalar cuts including empty pieces.
+Use all strings of length 0–3 over a, CR, LF, VT, FF, NEL, LS, PS, é, 猫,
+🐱 and length 4–7 over a, CR, LF. Each policy has 4,704 inputs, 267,100
+byte partitions and 119,532 triples. This checks the laws separately
+from the executable library.
 
 Use the [focused replay](../reproduce.md) with `operations/unicode/` entries
 from the first shard list for this group. Run the independent table suites

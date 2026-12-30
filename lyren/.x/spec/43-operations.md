@@ -395,7 +395,7 @@ The [modules](../../std/next/README.md#numbers) have laws for every pair of [u8]
 ## Storage, text and services
 
 [Indexing](30-execution.md#indexing) may `fail bounds`. `slice.get` and `slice.at` cannot.
-See [prelude text](14-data.md#operations-of-the-prelude) and [globs](../../std/next/text.md#globs).
+See [prelude text](14-data.md#operations-of-the-prelude), [text operations](14-data.md#text-operations) and [globs](../../std/next/text.md#globs).
 
 | Path | Inputs | Result or requirement |
 | --- | --- | --- |
@@ -414,6 +414,8 @@ See [prelude text](14-data.md#operations-of-the-prelude) and [globs](../../std/n
 | [str.slice_at](14-data.md#views-and-evidence) | index, index, ref str, evidence | ref str |
 | str.chars | ref str | iter[char] |
 | str.graphemes | ref str | iter[ref str] borrowing the source under the pinned Unicode profile |
+| [str.lines](49-unicode.md#lines-and-their-endings) | ref str | iter[ref str] of bodies under lf_crlf |
+| [str.line_spans](49-unicode.md#the-span-invariant) | line_endings, ref str | iter[line_span] borrowing the source |
 | mem.reserve | layout, mut provider[R] | result owned_block[R] alloc_error / provider effects |
 | mem.release | owned_block[R], mut provider[R] | unit / provider effects |
 | io.flush | mut writer | result unit io_error / writer effects |
@@ -441,10 +443,8 @@ Keep the resident key on replacement, release the spare and return the old value
 On capacity failure return both inputs unchanged and preserve the container.
 Equal keys must hash alike under lawful equality. No implicit IEEE NaN key policy,
 entropy or allocator. A fixed-capacity small vec spills only if its provider allows.
-See [text operations](14-data.md#text-operations) for boundary evidence, error priority,
-normalization, comparison and borrowed traversal. A failed send transfers nothing.
-Release needs the original allocation identity, even for providers of the same type. A
-fallible asynchronous close stays in the explicit resource protocol.
+A failed send transfers nothing. Release needs the original allocation identity even for providers
+of the same type. A fallible asynchronous close stays in the explicit resource protocol.
 
 ### URL parts
 

@@ -59,12 +59,18 @@ A `scanner` holds what has come and nobody has taken yet. Each function takes an
 | Function | Answer |
 | --- | --- |
 | `empty_in r ()` | A scanner that holds nothing. Its bytes lie in the memory of the provider `r` |
-| `line more s` | `ok (some text)` for the next line, without its `\n` and a `\r` in front of that. `ok none` at the end. A last line needs no `\n` |
+| `line more s` | `ok (some text)` for the next body under `text.lines`, `ok none` at the end. A last line needs no `\n` |
 | `word more s` | The next word. The [blanks](text.md) between words are those of `text.words`, so an end of a line is one |
 | `until mark more s` | The bytes in front of the next byte `mark`, as `bytes` and not looked at any further |
 | `lines step made more s` | Gives each line to `step` with what it has made of those before, as [`text.lines`](text.md) does with a text |
 
-This adds up the numbers in what it reads:
+This stage removes one CR immediately before LF or at end of input.
+The [full rule](../../.x/spec/49-unicode.md#a-reader-that-reuses-storage)
+keeps a final lone CR. `until 10` retains CR in either case. A zero-byte
+read finishes the current suffix. If more bytes arrive on a later call
+they begin a new record.
+
+This program adds up the numbers it reads.
 
 ```lyren
 let env.core.(
@@ -101,9 +107,8 @@ let total :
   next call reads on from there.
 - **The end.** Each call at the end asks `more` once again. So a program that waits and
   asks later gets what another one has written behind the file since then.
-- **Two files.** A scanner does not know where a file ends. If it goes on with a second
-  one, a last line without a `\n` and the first line of that file are one line. So give
-  each file a scanner of its own.
+- **Two files.** Switching files without a zero-byte read may join an unfinished
+  line to the first line of the second file. Use a separate scanner for each file.
 - **Memory.** A read asks for the room of 65,536 bytes behind what is left of the last
   line. With short lines the provider needs 196,608 bytes, since the vec grows once and
   has both buffers meanwhile. With a long one it needs less than three times its length
