@@ -425,3 +425,6 @@ operations/unicode/ranges.lyr
 operations/unicode/rendering.lyr
 operations/unicode/units.lyr
 operations/unicode/views.lyr
+operations/unicode/word_scan.lyr
+operations/unicode/word_views.lyr
+operations/unicode/words.lyr

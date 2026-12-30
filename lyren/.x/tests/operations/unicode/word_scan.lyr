@@ -1,0 +1,315 @@
+// RUN.UTF - ASCII word scanning in env.std.text.scan, chapters 46 and 49.
+// Keep reads explicit. A line read after a word exposes the exact cursor
+// even when skipping all leading blanks would hide a misplaced boundary.
+
+// One trailing separator is consumed. CR leaves LF for the line read,
+// and the second space belongs to the last line. No refill is necessary.
+let between := (
+  id := "RUN.UTF.080",
+  source := raw """
+    let env.core.(
+      array.(vec),
+      effect.(fail),
+      failure.(oom),
+      mem.(alloc, arena, mut),
+      num.(u8, u32),
+      option.(none, option, some),
+      result.(err, ok, result),
+      text.(str, string),
+    )
+    let env.std.(host.(io_error, no_text, read_input_into), text.scan)
+
+    let room := arena 128
+
+    let more :=
+      | (_ : u32) (data : mut (vec u8)) -> read_input_into 16 data
+
+    let show : result (option str) io_error -> string / alloc, fail oom :=
+      | ok (some t) -> "[${t}]"
+      | ok none     -> "end"
+      | err no_text -> "bad"
+      | err _       -> "error"
+
+    let main :=
+      | () -> (
+        let s := mut (scan.empty_in room ());
+        (
+          show (scan.word more s),
+          show (scan.line more s),
+          show (scan.word more s),
+          show (scan.line more s),
+        )
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    host := raw """
+      pour_input 16 = ok (bytes " \ta\r\nb  x\n")
+      """,
+    value := "(\"[a]\", \"[]\", \"[b]\", \"[ x]\")",
+    native := pass,
+  ),
+)
+
+// U+00A0 split between reads stays in the word. The ASCII vertical tab
+// and form feed on either side of the next read separate two words.
+let across := (
+  id := "RUN.UTF.081",
+  source := raw """
+    let env.core.(
+      array.(vec),
+      effect.(fail),
+      failure.(oom),
+      mem.(alloc, arena, mut),
+      num.(u8, u32),
+      option.(none, option, some),
+      result.(err, ok, result),
+      text.(str, string),
+    )
+    let env.std.(host.(io_error, no_text, read_input_into), text.scan)
+
+    let room := arena 128
+
+    let more :=
+      | (_ : u32) (data : mut (vec u8)) -> read_input_into 16 data
+
+    let show : result (option str) io_error -> string / alloc, fail oom :=
+      | ok (some "a\u{a0}b") -> "intact"
+      | ok (some t)          -> "[${t}]"
+      | ok none              -> "end"
+      | err no_text          -> "bad"
+      | err _                -> "error"
+
+    let main :=
+      | () -> (
+        let s := mut (scan.empty_in room ());
+        (show (scan.word more s), show (scan.word more s), show (scan.word more s),)
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    host := raw """
+      pour_input 16 = ok (bytes "\t")
+      pour_input 16 = ok (bytes "a\xc2")
+      pour_input 16 = ok (bytes "\xa0b\x0b")
+      pour_input 16 = ok (bytes "\x0cx")
+      pour_input 16 = ok (bytes "")
+      pour_input 16 = ok (bytes "")
+      """,
+    value := "(\"intact\", \"[x]\", \"end\")",
+    native := pass,
+  ),
+)
+
+// A missing continuation invalidates just the first word. Consume the
+// separating space, leaving the other space for the next line.
+let past_bad := (
+  id := "RUN.UTF.082",
+  source := raw """
+    let env.core.(
+      array.(vec),
+      effect.(fail),
+      failure.(oom),
+      mem.(alloc, arena, mut),
+      num.(u8, u32),
+      option.(none, option, some),
+      result.(err, ok, result),
+      text.(str, string),
+    )
+    let env.std.(host.(io_error, no_text, read_input_into), text.scan)
+
+    let room := arena 128
+
+    let more :=
+      | (_ : u32) (data : mut (vec u8)) -> read_input_into 16 data
+
+    let show : result (option str) io_error -> string / alloc, fail oom :=
+      | ok (some t) -> "[${t}]"
+      | ok none     -> "end"
+      | err no_text -> "bad"
+      | err _       -> "error"
+
+    let main :=
+      | () -> (
+        let s := mut (scan.empty_in room ());
+        (
+          show (scan.word more s),
+          show (scan.line more s),
+          show (scan.word more s),
+          show (scan.word more s),
+        )
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    host := raw """
+      pour_input 16 = ok (bytes "a\xc3  ok\nz ")
+      pour_input 16 = ok (bytes "")
+      """,
+    value := "(\"bad\", \"[ ok]\", \"[z]\", \"end\")",
+    native := pass,
+  ),
+)
+
+// A read failure in the middle of a scalar keeps the unfinished word.
+// A retry must neither repeat the first word nor lose the prefix of aé.
+let retry := (
+  id := "RUN.UTF.083",
+  source := raw """
+    let env.core.(
+      array.(vec),
+      effect.(fail),
+      failure.(oom),
+      mem.(alloc, arena, mut),
+      num.(u8, u32),
+      option.(none, option, some),
+      result.(err, ok, result),
+      text.(str, string),
+    )
+    let env.std.(host.(failed, io_error, read_input_into), text.scan)
+
+    let room := arena 128
+
+    let more :=
+      | (_ : u32) (data : mut (vec u8)) -> read_input_into 16 data
+
+    let show : result (option str) io_error -> string / alloc, fail oom :=
+      | ok (some t) -> "[${t}]"
+      | ok none     -> "end"
+      | err failed  -> "retry"
+      | err _       -> "error"
+
+    let main :=
+      | () -> (
+        let s := mut (scan.empty_in room ());
+        (
+          show (scan.word more s),
+          show (scan.word more s),
+          show (scan.word more s),
+          show (scan.word more s),
+        )
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    host := raw """
+      pour_input 16 = ok (bytes "go  a\xc3")
+      pour_input 16 = err 5
+      pour_input 16 = ok (bytes "\xa9 bc")
+      pour_input 16 = ok (bytes "")
+      """,
+    value := "(\"[go]\", \"retry\", \"[aé]\", \"[bc]\")",
+    native := pass,
+  ),
+)
+
+// A blank prefix followed by a zero-byte read has no word. Each later
+// zero-byte read finishes its own suffix, even without a trailing blank.
+let poll := (
+  id := "RUN.UTF.084",
+  source := raw """
+    let env.core.(
+      array.(vec),
+      effect.(fail),
+      failure.(oom),
+      mem.(alloc, arena, mut),
+      num.(u8, u32),
+      option.(none, option, some),
+      result.(err, ok, result),
+      text.(str, string),
+    )
+    let env.std.(host.(io_error, no_text, read_input_into), text.scan)
+
+    let room := arena 128
+
+    let more :=
+      | (_ : u32) (data : mut (vec u8)) -> read_input_into 16 data
+
+    let show : result (option str) io_error -> string / alloc, fail oom :=
+      | ok (some t) -> "[${t}]"
+      | ok none     -> "end"
+      | err no_text -> "bad"
+      | err _       -> "error"
+
+    let main :=
+      | () -> (
+        let s := mut (scan.empty_in room ());
+        (
+          show (scan.word more s),
+          show (scan.word more s),
+          show (scan.word more s),
+          show (scan.word more s),
+        )
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    host := raw """
+      pour_input 16 = ok (bytes "\r\n")
+      pour_input 16 = ok (bytes "\t ")
+      pour_input 16 = ok (bytes "")
+      pour_input 16 = ok (bytes "x")
+      pour_input 16 = ok (bytes "")
+      pour_input 16 = ok (bytes "y")
+      pour_input 16 = ok (bytes "")
+      pour_input 16 = ok (bytes "")
+      """,
+    value := "(\"end\", \"[x]\", \"[y]\", \"end\")",
+    native := pass,
+  ),
+)
+
+// Complete the scalar in .082. The result changes, the cursor does not.
+let repaired := (
+  id := "RUN.UTF.085",
+  source := raw """
+    let env.core.(
+      array.(vec),
+      effect.(fail),
+      failure.(oom),
+      mem.(alloc, arena, mut),
+      num.(u8, u32),
+      option.(none, option, some),
+      result.(err, ok, result),
+      text.(str, string),
+    )
+    let env.std.(host.(io_error, no_text, read_input_into), text.scan)
+
+    let room := arena 128
+
+    let more :=
+      | (_ : u32) (data : mut (vec u8)) -> read_input_into 16 data
+
+    let show : result (option str) io_error -> string / alloc, fail oom :=
+      | ok (some t) -> "[${t}]"
+      | ok none     -> "end"
+      | err no_text -> "bad"
+      | err _       -> "error"
+
+    let main :=
+      | () -> (
+        let s := mut (scan.empty_in room ());
+        (
+          show (scan.word more s),
+          show (scan.line more s),
+          show (scan.word more s),
+          show (scan.word more s),
+        )
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    host := raw """
+      pour_input 16 = ok (bytes "a\xc3\xa9  ok\nz ")
+      pour_input 16 = ok (bytes "")
+      """,
+    value := "(\"[aé]\", \"[ ok]\", \"[z]\", \"end\")",
+    native := pass,
+  ),
+)

@@ -307,6 +307,11 @@ lending protocol or an explicit copy.
 ending policy and preserves the original separators. An empty body still
 consumes an ending. A final lone CR is data under the default policy.
 
+[Fields and trimming](49-unicode.md#fields-trimming-and-word-boundaries)
+use ASCII blanks for `words` and `trim`. Pass `char.space` to `fields_by`
+or `trim_by` for Unicode whitespace. `word_segments` preserves every
+byte under the default Unicode word boundary rules.
+
 [Counting](43-operations.md#traversal) gives a `nat`. Each scalar consumes
 at least one byte and each cluster contains at least one scalar. After
 any prefix, emissions are at most the byte length of the original view.

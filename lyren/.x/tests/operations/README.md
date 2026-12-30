@@ -249,6 +249,7 @@ stage cases until their replacements observe the same behavior.
 | [001–012](unicode/clusters.lyr), [019–024](unicode/units.lyr), [056–057](unicode/domains.lyr), [094–097](unicode/views.lyr) | Feed the scalar and cluster steps to [one pull protocol](../../spec/43-operations.md#one-traversal-protocol). Compare `nat`, the bound on prefixes, and which pull fails after a consumer stops. |
 | [049–054](unicode/domains.lyr) | Check the inferred function type including the module's [normalized result](../../../std/next/text.md) and effect row. The library already normalizes input. A checker that omits this type from its reply cannot discharge the claim. |
 | [099–106](unicode/line_views.lyr) | Check [lossless lines](../../spec/49-unicode.md#lines-and-their-endings), policy selection, the byte bound on count and short-circuiting. |
+| [107–115](unicode/word_views.lyr) | Check [fields and word segments](../../spec/49-unicode.md#fields-trimming-and-word-boundaries) separately. Preserve the empty trim position and reject evidence for a different view. Require the pinned word tests for full segmentation coverage. |
 
 The [current comparisons](unicode/comparison.lyr) and [canonical equality](unicode/canonical.lyr)
 exercise `env.std.text`. The [coordinate cases](unicode/coordinates.lyr) run the
@@ -274,6 +275,24 @@ Use all strings of length 0–3 over a, CR, LF, VT, FF, NEL, LS, PS, é, 猫,
 🐱 and length 4–7 over a, CR, LF. Each policy has 4,704 inputs, 267,100
 byte partitions and 119,532 triples. This checks the laws separately
 from the executable library.
+
+The [word folds](unicode/words.lyr) exercise ASCII separators, short
+circuiting and the separate Unicode predicate. The [reader](unicode/word_scan.lyr)
+alternates word and line reads so an extra consumed blank is observable.
+
+For a finite check of the field laws use the union of these sets.
+
+* Lengths 0–3 over a, space, CR, LF, VT, U+0301, U+00A0, U+200B,
+  U+3000 and 🍵.
+* Lengths 4–7 over a, space and U+00A0.
+* For each White_Space scalar and its immediate neighbors, plus U+0000,
+  U+001C, U+FEFF, U+2060 and U+180E, take c, acb and cac with c that scalar.
+
+For each of the two predicates compare maximal runs in 4,484 whole inputs
+with streaming spans at all 1,264,550 byte partitions including empty feeds.
+Check the two trim orders in source coordinates, and both associations of
+field counts at the 117,129 pairs of scalar cuts including empty blocks.
+This model checks the field laws independently of UAX 29.
 
 Use the [focused replay](../reproduce.md) with `operations/unicode/` entries
 from the first shard list for this group. Run the independent table suites

@@ -11,6 +11,28 @@ nominal identity and eligible signature names for #223 and #66. It also
 specifies checking boundaries for #68 and the closed #67. Track remaining
 work in the open issues. See the [cases](../tests/README.md).
 
+## Decisions still needed
+
+These examples separate a missing rule from missing support for a rule.
+The links show the nearest existing constraint and the behavior that
+would distinguish the choices.
+
+| Area | Already settled | What a further decision must distinguish |
+| --- | --- | --- |
+| [Text matches](46-library-laws.md#searches-with-an-expression) | A hit starts and ends at scalar boundaries. | Which operations consume a hit tied to the input, revision and expression? How does [projection](../../std/regex/hits.lyr) distinguish a valid empty hit from foreign offsets such as [0,1) from `"a"` used on `"é"`? |
+| [Channel cancellation](21-resources.md#sharing-and-asynchronous-work) | A send transfers ownership at commitment. [Race](29-concurrency.md#commitment) waits for cleanup. | How does a [framed line](../../std/next/channel.md) implement that boundary? Cancel a [receive](https://github.com/ubugeeei-prod/lyren/issues/7797) after a partial read or a [send](https://github.com/ubugeeei-prod/lyren/issues/7807) while full, then use the same endpoint. Specify which complete message the next read sees and what progress cleanup requires. |
+| [Build-time evaluation](09-types.md#stages) | A `comptime` input must be known. Ambient host inputs are forbidden. | Does a closed `2 + 3` suffice without an explicit `comptime`? Which [local effects](../../elaborate/stages.md) are admissible and how is [evaluation work](../../interpret/stages.md) bounded across builds? |
+| [Pattern coverage](02-language.md#grouping-and-evaluation) | A failed guard preserves the subject. [Overload groups](04-typed-clauses.md#one-lexical-overload-set) reject a repeated variable arm. | Should an [ordinary match](../../elaborate/guards.md) reject, warn about or silently accept an arm covered by the union of earlier patterns? Distinguish a guarded predecessor from an unconditional one. |
+| [Natural subtraction](15-numeric.md#exact-numbers-at-run-time) | Negative [closed indices](42-inference.md#closed-indices) are invalid. | For [two values already typed as `nat`](../../elaborate/rules.md), what are the result type and obligations of `x - y` when `x < y` or when no order is known? |
+
+A separate [regex observation](../../std/regex/regex.lyr) already has a
+[boundary rule](46-library-laws.md#searches-with-an-expression). With
+`let x := mut (regex.parse_in r "")` in an arena r, compare
+`regex.here 1 "éx" x`, `regex.next 1 "éx" x` and `regex.here 2 "éx" x`.
+On ee80a561 both evaluator and native give [1,1), [2,2) and [2,2).
+The first hit splits a scalar. Fixing that discrepancy alone would still
+leave the question of reusing a hit on another input.
+
 ## Implementation questions
 
 The linked chapters determine the expected behavior. A pending case
@@ -118,7 +140,7 @@ Scope — Book pp. 102–116, 168–172, R026–R030, R059–R060, R236, R253
 
 ## [#73](https://github.com/ubugeeei-prod/lyren/issues/73) Define cancellation, lock recovery and bounded failure reporting
 
-[concurrency](29-concurrency.md) · [scheduler model](../tests/models.md#scheduler-model). Replay the traces of compiled tasks. State when a continuation may be cloned, if ever.
+[concurrency](29-concurrency.md) · [scheduler model](../tests/models.md#scheduler-model). Replay the traces of compiled tasks. [Resumptions are one-shot](29-concurrency.md#commitment).
 
 Scope — Book pp. 43–44, 68–69, 85–94, R020–R025, R049–R058
 

@@ -70,6 +70,12 @@ keeps a final lone CR. `until 10` retains CR in either case. A zero-byte
 read finishes the current suffix. If more bytes arrive on a later call
 they begin a new record.
 
+A word read skips leading ASCII blanks and consumes one blank after
+the word if present. Thus after `word` on `"a\r\nb"`, `line` sees the LF
+and returns an empty body. A malformed word consumes the same range.
+A read failure preserves a partial word. See the
+[reader rules](../../.x/spec/49-unicode.md#counting-and-reading-fields).
+
 This program adds up the numbers it reads.
 
 ```lyren

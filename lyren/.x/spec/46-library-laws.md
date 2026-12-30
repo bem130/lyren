@@ -454,6 +454,13 @@ against the bodies of `line_spans lf_crlf t`. In the full profile a bare
 CR at end of input belongs to the body. Both stage folds currently drop
 it and can agree even when this independent check fails.
 
+For [words](49-unicode.md#counting-and-reading-fields) compare against
+`fields_by ascii_space t`. A word consumes one following blank if present.
+For example, after reading `"a"` from `"a  b"` a line read gives `" b"`.
+Two consecutive word reads would hide this difference. The
+[mixed reads](../tests/operations/unicode/word_scan.lyr) test the cursor
+even after a malformed word or a retry.
+
 A read error preserves unfinished input for retry. Invalid UTF-8 consumes
 the offending record and returns `no_text` in its place. A subsequent
 call resumes behind that record. See [reader boundaries](49-unicode.md#a-reader-that-reuses-storage)

@@ -181,8 +181,8 @@ traversal takes linear work in the bytes consumed with bounded decoder and
 break state. Retaining a whole cluster from a recycling stream may require
 unbounded storage. Use borrowed fragments with an explicit final marker,
 a stable source, or a fallible collector. Do not silently cut a long cluster.
-A shared traversal may expose words or sentences under their own UAX 29
-boundaries. A word boundary alone does not classify an item as a word.
+[Word segments](#default-word-segments) use their own UAX 29 rules.
+A word boundary alone does not classify an item as a word.
 
 ## Transformations and equivalence
 
@@ -443,6 +443,134 @@ Migrate the [text and diagnostic views](../tests/operations/unicode/lines.lyr)
 and the [scanner](../tests/operations/unicode/line_scan.lyr) together.
 Check the [span cases](../tests/operations/unicode/line_views.lyr)
 independently of agreement between the two folds.
+
+## Fields, trimming and word boundaries
+
+Protocol fields, Unicode whitespace and the places a cursor can stop
+between words answer different questions. For example, U+202F NARROW
+NO-BREAK SPACE has both `White_Space` and the word break property
+`ExtendNumLet`. In `"a\u{202f}b"` it separates Unicode whitespace fields
+but joins the letters in a single default word segment.
+
+| Input | `words` | `fields_by space` | `word_segments` |
+| --- | --- | --- | --- |
+| `""` | none | none | none |
+| `"  "` | none | none | `"  "` |
+| `"a\u{a0}b"` | `"a\u{a0}b"` | `"a"`, `"b"` | `"a"`, `"\u{a0}"`, `"b"` |
+| `"can't 3.14!"` | `"can't"`, `"3.14!"` | `"can't"`, `"3.14!"` | `"can't"`, `" "`, `"3.14"`, `"!"` |
+| `"日本"` | `"日本"` | `"日本"` | `"日"`, `"本"` |
+
+### Scalar separators
+
+Use two ordinary predicates under `env.std.char`. `ascii_space` recognizes
+U+0009 through U+000D and U+0020, exactly the six blanks of the
+[current text library](../../std/next/text.md#signatures-and-laws).
+`space` recognizes the 25 scalars with
+[White_Space in Unicode 17](https://www.unicode.org/Public/17.0.0/ucd/PropList.txt).
+Both return false for U+0000, U+180E, U+200B and U+FEFF. Neither consults a
+locale. A grammar can supply its own predicate, for instance one that
+accepts only space and tab. No change to source layout or regex classes
+follows from these names.
+
+The following operations live under `env.std.str`. Give the predicate p first
+and the borrowed text t last. Require a reusable, total, pure `char -> bool`
+whose captures stay live through its last use. A scalar separates fields
+exactly when p returns true. The default spellings fix `ascii_space`.
+An emitted view borrows only t and may survive the next pull.
+
+| Operation | Result | Default spelling |
+| --- | --- | --- |
+| `fields_by p t` | `iter (ref str)` of maximal nonempty runs on which p is false | `words t` |
+| `trim_start_by p t` | `ref str` after the longest prefix satisfying p | `trim_start t` |
+| `trim_end_by p t` | `ref str` before the longest suffix satisfying p | `trim_end t` |
+| `trim_bounds p t` | Pair of `index` values with ordered scalar boundary evidence for t | |
+| `trim_by p t` | `ref str` at precisely those bounds | `trim t` |
+
+For fields, skip separators, take one run and repeat. A run is emitted
+once, in order. No empty field is produced even at the ends. In contrast
+[split](#searching-the-original-text) on `","` gives five fields for
+`",a,,b,"`. A predicate selecting commas gives two. Each separator is a
+scalar, so removing a space before U+0301 may leave the mark at the
+start of a field. These cuts promise no grapheme evidence.
+
+For trimming, let i be the byte offset of the first nonseparator and j
+the gap just after the last one. If none exists, set **both to the byte
+length n**. The pair from `trim_bounds p t` discharges `slice_at i j t`, subject
+to the [same view and revision](14-data.md#views-and-evidence). It proves
+nothing for a different view. The trimmed interval is the smallest one
+covering every field when any exist. It keeps all intervening separators.
+
+In source coordinates `trim_by p t` equals trimming the start first and
+then the end. For separators alone, trimming only the end gives [0,0).
+Trimming only the start or both ends gives [n,n). Reversing the
+order preserves byte equality but can change the gap. For instance,
+`trim_bounds space " \u{a0}\u{3000}"` gives (6,6). The same input under
+`ascii_space` gives (1,6). Rebase results to the supplied view, never to
+the start of its allocation.
+
+### Counting and reading fields
+
+For a full scan of a contiguous view require linear work and constant
+auxiliary words apart from p and the consumer. No allocation by the
+traversal. Trimming may scan from both ends, decoding at most four octets
+for a reverse scalar step. An ASCII separator can be tested directly on
+octets. A non-ASCII octet alone cannot decide `space`. Bound every vector
+load by the view. An early stop never invokes a later consumer step.
+
+Count the starts of nonseparator runs. Each emission consumes at least one
+byte, so every prefix count fits the [source bound](43-operations.md#traversal).
+To combine two nonempty scalar-aligned blocks under the same predicate,
+add counts and subtract one exactly when both adjacent scalars are
+nonseparators. Keep the first and last classifications of the result.
+Empty blocks are identities. Every join of two nonempty neighbors contributes
+once under either association. Merge the crossing run when emitting spans.
+A cut inside UTF-8 first needs the [decoder](#decoding-and-recovery).
+
+The [scanner](../../std/next/scan.md) has a byte protocol for `word`.
+Skip leading ASCII blanks. Consume one maximal nonblank byte run and
+**one** following blank if present. Leave all subsequent bytes unread,
+including further blanks. Thus on `"a\r\nb"` a word read gives `"a"`,
+a line read gives `""` for the LF and another word read gives `"b"` at
+close. Reading a line first consumes the entire CR LF. Both start from
+the current cursor. The kind of the next read cannot alter the last one.
+
+An unfinished run survives a failed read, including a partial encoding.
+Skipped leading blanks stay consumed. At a successful zero-byte read emit
+the remaining run once, or give `ok none` if no run remains. Validate the
+whole run strictly. For malformed UTF-8 give `err no_text` after the same
+consumption, with no partial word. Follow the [line reader](#a-reader-that-reuses-storage)
+for later polls, step loans and storage, charging the longest run in
+place of the longest line. No need to buffer an entire run of blanks.
+
+### Default word segments
+
+`word_segments t` emits every nonempty interval between successive
+[default word boundaries of UAX 29](https://www.unicode.org/reports/tr29/tr29-47.html#Word_Boundaries)
+as an `iter (ref str)`. Apply the rules in order, without tailoring,
+using the pinned [Word_Break](https://www.unicode.org/Public/17.0.0/ucd/auxiliary/WordBreakProperty.txt)
+and extended pictographic properties. Keep punctuation, spaces, controls
+and all ignored scalars in their original spans. Concatenation restores t.
+Segment count measures these intervals. Dictionary segmentation, title
+casing and selecting only lexical words need their own rules.
+
+Carry unresolved boundaries across blocks. In `"a.\u{301}b"` the final
+letter keeps the entire text together. Replacing it by `"!"` gives
+`"a"`, `".\u{301}"` and `"!"`. An arbitrarily long run of ignored marks
+can separate the dot and the deciding scalar. Record the pending offset
+and sufficient context, including regional indicator parity. Resolve it
+before publishing later breaks. A block summary that stores only its
+internal break count cannot decide this join. After an edit recheck
+pending breaks to its left as well as affected suffixes.
+
+On a stable contiguous view require linear total work and constant
+auxiliary words, without allocation or repeated scans of a growing prefix.
+A reader recycling its storage must retain unresolved bytes or use a
+fallible collector. Finalize at end of input only. Check all pinned
+[WordBreakTest](https://www.unicode.org/Public/17.0.0/ucd/auxiliary/WordBreakTest.txt)
+boundaries, including the gaps that do **not** break. Compare arbitrary
+partitions, early stops and fresh subviews to whole-view results for
+their respective origins. The [small cases](../tests/operations/unicode/word_views.lyr)
+are independent of this suite.
 
 ## Layout and cost
 

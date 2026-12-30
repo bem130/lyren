@@ -1,0 +1,158 @@
+// RUN.UTF - Chapter 49. The stage folds ASCII-delimited fields and
+// separately exposes Unicode White_Space. Count octets inside each field.
+
+// Each of the six blanks separates. Multiple adjacent blanks make no
+// empty field. An initial or a final run has no field on its far side.
+let separators := (
+  id := "RUN.UTF.070",
+  source := raw """
+    let env.core.(num.(u32), text.(str))
+    let env.std.text.(words)
+
+    let step : u32 -> str -> u32 :=
+      | n _ -> n + 1
+
+    let main :=
+      | () -> (
+        words step 0 "",
+        words step 0 "\t\n\u{b}\u{c}\r ",
+        words step 0 "a\tb\nc\u{b}d\u{c}e\rf g",
+        words step 0 " a  \r\n\tb\n",
+        words step 0 "a\u{8}b\u{e}c\u{1c}d\u{0}e",
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(0, 0, 7, 2, 1)", native := pass, heap := "0"),
+)
+
+// Each digit is the byte length of a nonempty field. NBSP and NNBSP
+// stay in it. Apostrophes and decimal points have no special treatment.
+let octets := (
+  id := "RUN.UTF.071",
+  source := raw """
+    let env.core.(num.(u32), text.(str))
+    let env.std.text.(words)
+
+    let step : u32 -> str -> u32 :=
+      | n t -> n * 10 + str.len t
+
+    let main :=
+      | () -> (
+        words step 0 "a\u{a0}b a\u{202f}b",
+        words step 0 "can't 3.14!",
+        words step 0 "🍵 \u{301}a \u{0}",
+        words step 0 "日\u{3000}本",
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(45, 55, 431, 9)", native := pass, heap := "0"),
+)
+
+// Leading and trailing cuts compose without touching the inner gap.
+// An empty value alone cannot tell which gap it borrows.
+let edges := (
+  id := "RUN.UTF.072",
+  source := raw """
+    let env.core.text.(str)
+    let env.std.text.(trim, trim_start, trim_end)
+
+    let main :=
+      | () -> (
+        let s := "\r\n🍵 \u{a0}a\t";
+        (
+          str.len (trim_start s),
+          str.len (trim_end   s),
+          str.len (trim       s),
+          str.len (trim_end (trim_start s)),
+          str.len (trim " \t\r\n"),
+          str.len (trim " \u{301} "),
+        )
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(9, 10, 8, 8, 0, 2)",
+    native := pass,
+    heap := "0",
+  ),
+)
+
+// A trim stays inside the subview, including when the outer text has
+// nonblank bytes on either side.
+let subview := (
+  id := "RUN.UTF.073",
+  source := raw """
+    let env.core.(result.(err, ok), text.(str))
+    let env.std.text.(trim)
+
+    let main :=
+      | () -> match str.slice 4 10 "🍵  é  x" with
+        | ok t  -> trim t
+        | err _ -> "bad"
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "\"é\"", native := pass, heap := "0"),
+)
+
+// The second nonempty field fails. The third must never reach the step.
+let stopped := (
+  id := "RUN.UTF.074",
+  source := raw """
+    let env.core.(
+      effect.(attempt, fail, log),
+      num.(u32),
+      text.(str),
+    )
+    let env.std.text.(words)
+
+    let step : u32 -> str -> u32 / log, fail u32 :=
+      | n t -> (
+        log t;
+        match n with
+          | 1 -> fail (str.len t)
+          | _ -> n + 1
+      )
+
+    let main :=
+      | () -> match with attempt (words step 0 "  a  🍵 stop") with
+        | err 4 -> log "stopped"
+        | _     -> log "bad"
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    trace := ("a", "🍵", "stopped"),
+    native := pass,
+  ),
+)
+
+// The current Unicode predicate takes scalar numbers. Check both
+// sides of the range around U+2000, as well as historical blanks.
+let membership := (
+  id := "RUN.UTF.075",
+  source := raw """
+    let env.std.text.unicode.(space)
+
+    let main :=
+      | () -> (
+        space 133,
+        space 160,
+        space 6158,
+        space 8191,
+        space 8192,
+        space 8202,
+        space 8203,
+        space 8239,
+        space 12288,
+        space 65279,
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (
+    status := pass,
+    value := "(true, true, false, false, true, true, false, true, true, false)",
+    native := pass,
+    heap := "0",
+  ),
+)

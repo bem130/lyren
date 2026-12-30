@@ -10,7 +10,7 @@ Unicode 17.0.0. The operations take a `u32` and require no setup.
 | `digit` | Membership in Nd, the decimal digits |
 | `upper`, `lower` | The Uppercase and Lowercase properties |
 | `xid_start`, `xid_continue` | The two identifier properties of UAX 31 |
-| `space` | White_Space |
+| `space` | Unicode White_Space, distinct from [the six ASCII blanks](../../.x/spec/49-unicode.md#scalar-separators) |
 | `default_ignorable` | Default_Ignorable_Code_Point |
 | `bidi_control` | Bidi_Control |
 

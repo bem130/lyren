@@ -71,8 +71,8 @@ value "[width: 88][title: 1 + 1 = 2]"
 - The empty text stands at every offset. So `find ""` gives 0 and `cut ""` gives the
   empty text and the whole one. As a gap it would never end, so `split ""` gives the
   whole text as one part, and `replace ""` changes nothing.
-- A blank is a space or one of the ASCII bytes 9 to 13. Other blanks of Unicode, such
-  as U+2003, stay.
+- A blank is a space or one of the ASCII bytes 9 to 13. U+2003 stays. See the
+  [full field and trim rules](../../.x/spec/49-unicode.md#scalar-separators).
 - A native program has [room](../../generate/program.md) for 262,144 texts at once for each
   16 MiB, and a text ends [with its owner](../../generate/runtime.md#room-of-texts), except
   those in an array. A search takes none, and neither does a part, a line or a word that a
@@ -148,8 +148,8 @@ cut x t = some (a, b) where t = a + x + b and a is the shortest such part
 cut_last x t = some (a, b) where t = a + x + b and b is the shortest such part
 drop_start x (x + t) = some t
 drop_end x (t + x) = some t
-trim t = trim_start (trim_end t)
-
+trim t = trim_end (trim_start t)
+trim of blanks alone is the empty view at the end of t
 split "" step made t = step made t
 split x step made t = step made t, if x is not in t
 count x t + 1 = the number of parts of split x

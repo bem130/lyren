@@ -1,0 +1,178 @@
+// INF.TEXT - full-profile word and trim views, chapters 14, 43 and 49.
+// Keep field counts separate from the lossless UAX 29 segments.
+
+let defaults := (
+  id := "INF.TEXT.107",
+  source := raw """
+    let env.std.(
+      char.(ascii_space, space),
+      iter.(count),
+      str.(fields_by, words),
+    )
+
+    let main :=
+      | () -> (
+        let t := "  a\u{a0}b\u{3000}c\t";
+        (count (words t), count (fields_by ascii_space t), count (fields_by space t))
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(1, 1, 3)"),
+)
+
+// A caller can supply a narrower grammar. Consecutive separators do
+// not give empty fields. A quoted delimiter is an ordinary scalar.
+let custom := (
+  id := "INF.TEXT.108",
+  source := raw """
+    let env.std.(iter.(count), str.(fields_by, split, trim_by))
+
+    let comma : char -> bool :=
+      | ',' -> true
+      | _   -> false
+
+    let main :=
+      | () -> (
+        let t := ",a,,b,";
+        (count (fields_by comma t), count (split "," t), trim_by comma t)
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(2, 5, \"a,,b\")"),
+)
+
+// The only surviving gap is at the end, in UTF-8 bytes.
+let empty_range := (
+  id := "INF.TEXT.109",
+  source := raw """
+    let env.std.(char.(ascii_space, space), str.(trim_bounds))
+
+    let main :=
+      | () -> (
+        trim_bounds space       "",
+        trim_bounds space       " \u{a0}\u{3000}",
+        trim_bounds ascii_space " \u{a0}\u{3000}",
+        trim_bounds ascii_space "\r\n",
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "((0, 0), (6, 6), (1, 6), (2, 2))"),
+)
+
+// The combining mark survives removal of its base space.
+// A scalar cut need not be a grapheme cut.
+let mark := (
+  id := "INF.TEXT.110",
+  source := raw """
+    let env.std.(char.(space), str.(byte_len, trim, trim_by, trim_bounds))
+
+    let main :=
+      | () -> (
+        let t := "\u{3000}\u{301}a\u{85}";
+        (byte_len (trim t), byte_len (trim_by space t), trim_bounds space t)
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(8, 3, (3, 6))"),
+)
+
+let certified := (
+  id := "INF.TEXT.111",
+  source := raw """
+    let env.std.(char.(space), str.(byte_len, trim_bounds, slice_at))
+
+    let size : ref str -> index :=
+      | t -> (
+        let (i, j) := trim_bounds space t;
+        byte_len (slice_at i j t)
+      )
+
+    let main :=
+      | () -> (size "\u{a0}🍵\t", size " ", size "\u{feff}\u{200b}")
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(4, 0, 6)"),
+)
+
+let other_view := (
+  id := "INF.TEXT.112",
+  source := raw """
+    let env.std.(char.(space), str.(byte_len, trim_bounds, slice_at))
+
+    let size : ref str -> ref str -> index :=
+      | s t -> (
+        let (i, j) := trim_bounds space s;
+        byte_len (slice_at i j t)
+      )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := missing_boundary,
+    at := (line := 6, text := "slice_at i j t"),
+    message := "The trim boundaries were checked on s.",
+  ),
+)
+
+// NNBSP is both White_Space and ExtendNumLet. The apostrophe and the
+// decimal point stay between their respective letters and digits.
+let units := (
+  id := "INF.TEXT.113",
+  source := raw """
+    let env.std.(
+      char.(space),
+      iter.(count),
+      str.(fields_by, word_segments),
+    )
+
+    let segments : ref str -> nat :=
+      | t -> count (word_segments t)
+
+    let main :=
+      | () -> (
+        count (fields_by space "a\u{202f}b"),
+        segments "a\u{202f}b",
+        segments "can't 3.14!",
+        segments "日本",
+        segments "\r\n",
+        segments "",
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(2, 1, 4, 2, 1, 0)"),
+)
+
+// Changing only the last scalar changes the break before the dot.
+// Ignoring Extend in the boundary rules preserves its bytes in the segment.
+let lookahead := (
+  id := "INF.TEXT.114",
+  source := raw """
+    let env.std.(iter.(fold), str.(word_segments))
+
+    let main :=
+      | () ->
+        "a.\u{301}!"
+          |> word_segments
+          |> fold 0 (
+            | n t -> match (n, t) with
+              | (0, "a")        -> 1
+              | (1, ".\u{301}") -> 2
+              | (2, "!")        -> 3
+              | _               -> 4
+          )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "3"),
+)
+
+let joined := (
+  id := "INF.TEXT.115",
+  source := raw """
+    let env.std.(iter.(count), str.(word_segments))
+
+    let main :=
+      | () -> count (word_segments "a.\u{301}b")
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "1"),
+)
