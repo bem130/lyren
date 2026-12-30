@@ -211,3 +211,105 @@ let rounded_roots := (
     value := "[0x1.6a09e667f3bcdp+0, 0x1.bb67ae8584caap+0, 0x1p-1]",
   ),
 )
+
+// Chapter 35. An asymmetric mask detects reversed lane order.
+// A partial word has clear high bits. A full word keeps bit 31.
+let mask_boundaries := (
+  id := "RUN.LANE.079",
+  source := raw """
+    let main :=
+      | () -> (
+        let one := simd.splat 1 (u8 1);
+        let xs  := [u8 0, 1, 1];
+        let v   := simd.load xs[0..3];
+        let all := simd.splat 32 (u8 1);
+        (
+          simd.bitmask (simd.eq one one),
+          simd.bitmask (simd.eq v (simd.splat 3 (u8 1))),
+          simd.bitmask (simd.eq all all),
+        )
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(1, 6, 4294967295)"),
+)
+
+let oversized_mask := (
+  id := "RUN.LANE.080",
+  source := raw """
+    let pack : simd u8 33 -> u32 :=
+      | v -> simd.bitmask (simd.eq v v)
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 2, text := "simd.bitmask"),
+    message := "A u32 holds at most 32 lanes.",
+  ),
+)
+
+// Reducing a count explicitly discharges the same obligation as a scalar guard.
+let bounded_lane_count := (
+  id := "RUN.LANE.081",
+  source := raw """
+    let up : simd u8 2 -> u32 -> simd u8 2 :=
+      | v n when n < 8 -> v << n
+      | v n            -> v << (n & 7)
+
+    let main :=
+      | () -> (
+        let xs := [u8 1, 2];
+        let v  := simd.load xs[0..2];
+        (up v 7, up v 8, up v 9)
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "([128, 0], [1, 2], [2, 4])"),
+)
+
+let refuted_lane_count := (
+  id := "RUN.LANE.082",
+  source := raw """
+    let up : simd u8 1 -> simd u8 1 :=
+      | v -> v << 8
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 2, text := "v << 8"),
+    message := "The count must be below 8.",
+  ),
+)
+
+let dynamic_lane_count := (
+  id := "RUN.LANE.083",
+  source := raw """
+    let down : simd i8 2 -> u32 -> simd i8 2 / fail invalid_shift :=
+      | v n -> v >> n
+
+    let main :=
+      | () -> (
+        let xs := [i8 (-3), 4];
+        let v  := simd.load xs[0..2];
+        (with attempt (down v 1), with attempt (down v 8))
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(ok [-2, 2], err invalid_shift)"),
+)
+
+let integer_lane_bits := (
+  id := "RUN.LANE.084",
+  source := raw """
+    let main :=
+      | () -> (
+        let v := simd.splat 1 (u8 10);
+        let w := simd.splat 1 (u8 12);
+        (v & w, v | w, v ^ w)
+      )
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "([8], [14], [6])"),
+)

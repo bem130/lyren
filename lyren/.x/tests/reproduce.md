@@ -103,11 +103,11 @@ while read -r leaf <&3; do
         head -n 1 "$work/table" >> "$work/lines"
       elif printf V | cat - "$work/staged" "$work/table" "$work/solved" |
         "$work/generate" > "$work/program"; then
-        runtime=("$g"/runtime{,_texts,_integers,_quotients,_elements,_vecs,_turns}.lyr
-          "$g"/runtime_{counts,utf8,events,trace}.lyr)
+        runtime=("$g"/runtime{,_marks,_utf8,_integers,_quotients,_texts}.lyr)
         if head -n 1 "$work/program" | grep -q 'with floats'; then
           runtime+=("$g"/runtime_{floats,fused}.lyr)
         fi
+        runtime+=("$g"/runtime_{elements,vecs,turns,counts,events,trace}.lyr)
         if head -n 1 "$work/program" | grep -q 'with host$'; then
           runtime+=(lyren/interpret/record.lyr "$g/test_host.lyr")
         fi

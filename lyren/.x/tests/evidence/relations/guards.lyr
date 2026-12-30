@@ -304,3 +304,72 @@ let order_and_truth := (
     message := "k = 9 is a proposition, no truth value. State ready = true beside it.",
   ),
 )
+
+let path_or_truth := (
+  id := "PRF.REL.035",
+  source := raw """
+    let pick :=
+      | (n : u32) (ready : bool) -> match n with
+        | k when (k = 0) ∨ ready -> true
+        | _                      -> false
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 3, text := "ready"),
+    message := "Use ready = true beside a proposition.",
+  ),
+)
+
+let truth_or_path := (
+  id := "PRF.REL.036",
+  source := raw """
+    let pick :=
+      | (n : u32) (ready : bool) -> match n with
+        | k when ready ∨ (k = 0) -> true
+        | _                      -> false
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 3, text := "(k = 0)"),
+    message := "Use decide_bool (k = 0) beside a Boolean.",
+  ),
+)
+
+// State which side to change. The first guard keeps both paths.
+let explicit_conditions := (
+  id := "PRF.REL.037",
+  source := raw """
+    let pick : u32 -> bool -> u32 :=
+      | n ready when (n = 0) ∧ (ready = true) -> 1
+      | _ _ -> 0
+
+    let either : u32 -> bool -> bool :=
+      | n ready -> decide_bool (n = 0) ∨ ready
+
+    let main :=
+      | () -> (pick 0 true, pick 0 false, either 0 false, either 1 false)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(1, 0, true, false)", native := pass),
+)
+
+// In the full language the left equality ends at the conjunction.
+let equality_before_and := (
+  id := "PRF.REL.038",
+  source := raw """
+    let pick : u32 -> bool -> u32 :=
+      | n ready when n = 0 ∧ (ready = true) -> 1
+      | _ _ -> 0
+
+    let main :=
+      | () -> (pick 0 true, pick 0 false, pick 1 true)
+    """,
+  check := (status := pending, verdict := accept),
+  execute := (status := pending, value := "(1, 0, 0)"),
+)

@@ -4,7 +4,7 @@
 
 ## Logical elaboration
 
-Resolve operands and expected sort before selecting a connective: on `bool`, `∧`/`∨` are short-circuiting and `¬` is complement; on propositions, `∧` is product, `∨` is propositional truncation of a sum (eliminating into data requires proving the target is a proposition — use a sum to inspect choices), and `¬` is implication to `void`. Never truncate data implicitly, resolve unresolved choices, or use decision procedures to select a reading. [Guards](06-guards.md) accept either resolved reading. A general `Path` is not a proposition.
+Resolve operands and expected sort before selecting a connective: on `bool`, `∧`/`∨` are short-circuiting and `¬` is complement; on propositions, `∧` is product, `∨` is propositional truncation of a sum (eliminating into data requires proving the target is a proposition — use a sum to inspect choices), and `¬` is implication to `void`. Never truncate data implicitly, resolve unresolved choices, or use decision procedures to select a reading. [Guards](06-guards.md#combining-conditions) accept either resolved reading and reject mixed operands in both orders. A general `Path` is not a proposition.
 
 ## Search profile 1
 

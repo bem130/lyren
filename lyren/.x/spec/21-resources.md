@@ -118,10 +118,10 @@ Expected exclusive loans propagate identically into calls, typed bindings and re
 | --- | --- |
 | Fixed-width number, `bool`, `()`, raw pointer, `ref str`, `bytes`, shared loan | Copies |
 | Exact number | Copies only with a fixed inline representation for all [digits](15-numeric.md#ownership-of-digits) |
-| Product, record, inline sum, `option`, `result`, fixed array | Copies if every component, payload or element does |
+| Product, inline record, inline sum, `option`, `result`, fixed array | Copies if every component, payload or element does |
 | Function | Copies if every [capture](28-computation.md#functions) does |
 | `new` type | Moves, whatever it holds |
-| Sum with an implicit owning handle | Moves (owns payload storage) |
+| Sum or record with an implicit owning handle | Moves (owns payload storage) |
 | Exclusive loan, `box`, `vec`, `str`, `cell`, future, linear value | Moves |
 | Type parameter | Checked at each instantiation with required bounds |
 
@@ -189,7 +189,16 @@ Constraints compose through products and captures (e.g., `arc (mutex u64)` cross
 
 `future` holds a computation; `spawn` submits work; `.await` suspends with `async`. Sequential awaits do not imply overlap; scoped tasks cannot escape their parent; unstarted futures own their captures. Check cancellation, sendability and pinning at actual suspension points (see [scope arbitration](29-concurrency.md#scope-arbitration)).
 
-Values cross thread boundaries at `spawn`: moved/copied captures and results need `send`; borrowed captures follow `ref`/`mut` rules above. Unspawned futures (`join`, `race` locally) need neither. Functions and futures without `state` cross; with `state`, their underlying places must cross. Functions with `async` (or returning/passing one, directly or in `option`) may hand type parameters to a spawned task, so those parameters must cross; unknown constructors count with their arguments (`f u32` may be `cell u32`). See [sharing cases](../tests/effects/tasks/sharing.lyr).
+Values cross thread boundaries at `spawn`: moved/copied captures and results need `send`; borrowed captures follow `ref`/`mut` rules above. Unspawned futures (`join`, `race` locally) need neither. Check the captured environment even for a function with an empty effect row. A function with `state` also needs its underlying places to cross. Functions with `async` (or returning/passing one, directly or in `option`) may hand type parameters to a spawned task, so those parameters must cross; unknown constructors count with their arguments (`f u32` may be `cell u32`). See [sharing cases](../tests/effects/tasks/sharing.lyr).
+
+Follow the values reaching a task through callback results, partial
+applications, fields and array selections. Every possible selected
+environment must be transferable. An unrelated array of the same type
+contributes no captures. For a caller-supplied function require evidence
+that its environment can cross, or propagate the obligation to the
+caller. An unresolved obligation at the transfer is an error. A plain
+function signature alone cannot establish the absence of captures. See
+[functions selected for a task](../tests/effects/tasks/chosen.lyr).
 
 `join` combines pending work (capturing failures with `attempt` beforehand preserves ordered outcomes; escaping failure may cancel siblings). `race` cancels losers and completes cleanup before returning the winner. Preserve sequential vs parallel failure structure (including failed rollback); never retry parent cancellation. `retry 3` includes the first attempt: an outer timeout shares one deadline, while an inner timeout runs per attempt and retries only if selected by policy. Recreate consumed resources per attempt. Streams must release retained state on early abandonment; infinite definitions need separate productivity arguments. See [structured concurrency](29-concurrency.md).
 

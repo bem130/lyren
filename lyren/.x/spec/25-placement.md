@@ -83,7 +83,8 @@ An unsized capture cannot be hidden behind a signature.
 Only a cycle of remaining inline edges requires implicit handles. In each
 such strongly connected component, represent every participating recursive
 sum by a unique owning handle to a tagged payload. Internal child fields
-then store handles. Reject residual infinite layout. If all paths back
+then store handles. Apply the [record rule](#recursive-records) to
+remaining cycles and reject residual infinite layout. If all paths back
 cross an existing indirection, the sum stays inline. Thus for
 `let step := (| more (u32 -> step) | done u32)`, constructing `done 4`
 requests no slot. Storing an already constructed function adds no request
@@ -115,10 +116,55 @@ reject a reachable dynamic slot request even in a fixed arena. Track node
 storage, call frames and destruction depth separately. Recursive destruction
 is not a constant-stack guarantee. A [hard stack bound](31-cost.md#stack-capacity) requires evidence.
 
+### Recursive records
+
+After placing recursive sums, recompute the cycles of inline fields.
+For records in a remaining cycle, first check that every cycle crosses
+a choice with a finite way out. In particular, reject a cycle of required
+fields such as `let bad := | a -> (value : a, next : bad a)`. Adding a
+pointer cannot supply a missing base case. A field such as
+`option (rose a)` can end at `none`. Apply the same test through aliases
+and mutually recursive declarations. Check [strict positivity](08-recursion.md#inductive-declarations)
+independently.
+
+Give each participating recursive record one unique owning handle.
+An inline wrapper such as `option` retains its usual representation and
+constructor effects in every context. A path already cut by a `box`,
+a `vec` buffer or a recursive sum handle needs no additional record
+handle. A transparent alias introduces no new allocation site.
+
+```lyren
+let env.core.(
+  effect.(fail),
+  failure.(oom),
+  mem.(alloc),
+  num.(u32),
+  option.(none, option, some),
+)
+
+let rose :=
+  | a -> (value : a, below : option (rose a))
+
+let leaf : u32 -> rose u32 / alloc, fail oom :=
+  | x -> rose (value := x, below := none)
+
+let wrap : rose u32 -> option (rose u32) :=
+  | r -> some r
+```
+
+For each such record, evaluate the fields once in order and request
+one slot at record construction, including a leaf. Charge `alloc, fail oom`
+to the construction. This also applies when the expected type supplies
+the record name. Wrapping or unwrapping a handle, moving it and matching
+it request no further storage. Thus a two-node chain requests two slots.
+If the parent request fails, clean up the initialized fields, including
+the child, once. See [storage obligations](26-destruction.md#storage-obligations)
+and the [record cases](../tests/types/layout/functions.lyr).
+
 ## Storage in contracts
 
-When a sum needs an [implicit handle](#finite-representation-and-costs), each
-constructor with a payload requests `alloc, fail oom`, as `box x` does. An
+When a sum or record needs an [implicit handle](#finite-representation-and-costs),
+each constructor with a payload requests `alloc, fail oom`, as `box x` does. An
 inferred contract shows both. A written one must name them, or the constructor
 is an error there, since nothing at `cons (x, xs)` looks like a request.
 

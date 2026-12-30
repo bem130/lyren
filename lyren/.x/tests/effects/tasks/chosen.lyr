@@ -105,3 +105,129 @@ let awaited_result := (
     native := pass,
   ),
 )
+
+// A generic callback stores the closure. Calling it through h keeps its loan.
+let applied_capture := (
+  id := "EFF.TASK.903",
+  source := raw """
+    let look : ref (cell u32) -> u32 :=
+      | _ -> u32 2
+
+    let set : mut a -> a -> () :=
+      | to g -> with unsafe
+        ptr.write (ptr.from_mut to) g
+
+    let apply : (a -> b / e) -> a -> b / e :=
+      | h x -> h x
+
+    let main :=
+      | () -> (
+        let c := cell (u32 1);
+        let f := mut (| () -> u32 3);
+        apply (set f) (| () -> look c);
+        let h :=
+          | () -> f ();
+        with scope
+          let t := spawn (future (h ()))
+          t.await
+      )
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := missing_sync,
+    at := (line := 19, text := "spawn"),
+    message := "The task would share a cell through a captured function.",
+  ),
+)
+
+// Only the replacement changes. A constant has no loan to transfer.
+let applied_constant := (
+  id := "EFF.TASK.904",
+  source := raw """
+    let look : ref (cell u32) -> u32 :=
+      | _ -> u32 2
+
+    let set : mut a -> a -> () :=
+      | to g -> with unsafe
+        ptr.write (ptr.from_mut to) g
+
+    let apply : (a -> b / e) -> a -> b / e :=
+      | h x -> h x
+
+    let main :=
+      | () -> (
+        let c := cell (u32 1);
+        let f := mut (| () -> u32 3);
+        apply (set f) (| () -> u32 2);
+        let h :=
+          | () -> f ();
+        with scope
+          let t := spawn (future (h ()))
+          t.await
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+)
+
+// The function in a borrows c, even after a call beside another array.
+let selected_capture := (
+  id := "EFF.TASK.905",
+  source := raw """
+    let look : ref (cell u32) -> u32 :=
+      | _ -> u32 1
+
+    let last : a -> a -> a :=
+      | _ g -> g
+
+    let main :=
+      | () -> (
+        let c := cell (u32 1);
+        let a := [
+          | () -> look c
+        ];
+        let _ := last a [
+          | () -> u32 1
+        ];
+        with scope
+          let t := spawn (future (a[0] ()))
+          t.await
+      )
+    """,
+  check := (
+    status := pass,
+    checker := next,
+    verdict := reject,
+    rule := missing_sync,
+    at := (line := 17, text := "a[0]"),
+    message := "The task would share a cell through a captured function.",
+  ),
+)
+
+// Only the unrelated array borrows c. The task uses a alone.
+let unselected_capture := (
+  id := "EFF.TASK.906",
+  source := raw """
+    let look : ref (cell u32) -> u32 :=
+      | _ -> u32 1
+
+    let last : a -> a -> a :=
+      | _ g -> g
+
+    let main :=
+      | () -> (
+        let c := cell (u32 1);
+        let a := [
+          | () -> u32 1
+        ];
+        let _ := last a [
+          | () -> look c
+        ];
+        with scope
+          let t := spawn (future (a[0] ()))
+          t.await
+      )
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "1", native := pass),
+)

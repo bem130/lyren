@@ -282,8 +282,7 @@ let family_keeps_loan := (
   ),
 )
 
-// Pending until a rule says where a record keeps a value of its own type. below holds
-// the group strictly positively.
+// Chapter 25 places the handle on rose. This declaration alone requests no storage.
 let family_recursive := (
   id := "TYP.MATCH.262",
   source := raw """

@@ -216,6 +216,13 @@ Construction failure follows [partial initialization](25-placement.md) (no whole
 
 On normal exit, failure, early escape, cancellation or supported unwinding, run cleanups once in reverse acquisition order: custom destructor first, then remaining live fields in reverse declaration order recursively (fields consumed by `drop` or moved out are not live; reinitializing a field never registers a second destructor). Unhandled linear duties reject the program; ordinary drop cannot fail or suspend (use explicit resource scopes).
 
+For an array, destroy the remaining initialized elements exactly once in
+reverse initialization order. For example, leaving an intact array built
+from owners 6 and 7 closes 7 before 6. A backend unable to emit this
+cleanup must report unsupported generation before producing an executable.
+The source remains well typed. A successful run with omitted drops is
+never an implementation of that program.
+
 Eliminate statically known drop tests; specialize control flow or retain minimal state for path-dependent cleanup with no fixed runtime drop mask in value layout, preserving observable order across optimization levels (never promise free conditional cleanup).
 
 [Scenarios](../tests/destruction.jsonl) start from the file example unless specified and check semantic observations/rejection reasons, not diagnostic text. The [finite model](../tests/drop_model.lyr) verifies the core two-field permission rule independently of the compiler: run `lyr exec lyren/.x/tests/drop_model.lyr` from repo root (S0 prints `1` if all 16 combinations match the oracle, `0` on first mismatch; check exit status and output).

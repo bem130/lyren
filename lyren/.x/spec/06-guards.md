@@ -36,6 +36,33 @@ normally. Hidden local state must satisfy the language's existing
 [isolation rules](21-resources.md). No guard-specific effect
 mask exists.
 
+### Combining conditions
+
+The guard decides a **whole** proposition. It does not insert decisions
+inside a connective. Resolve [both operands](12-kernel.md#logical-elaboration)
+before looking for a decision. Assume `n : u32` and `ready : bool`.
+
+| Condition | Reading |
+| --- | --- |
+| `(n = 0) ∧ (ready = true)` | Decide the conjunction. Success supplies both facts. |
+| `decide_bool (n = 0) ∧ ready` | Short-circuit two Booleans. Also valid as a returned `bool`. |
+| `(n = 0) ∧ ready`, `ready ∧ (n = 0)` | Reject either mixed order. |
+| `(n = 0) ∨ ready`, `ready ∨ (n = 0)` | Reject either mixed order. |
+
+Use the first form to keep a proposition and the second to request
+a Boolean result. An expected `bool` at a binding, argument, return or
+match cannot change the meaning of `=`. Naming the comparison or
+extracting a predicate cannot silently introduce a decision procedure.
+
+In the built-in decisions of conjunction and disjunction, as for
+Boolean evaluation, test the left operand once. Test the right once
+only after a true left for `∧` or a false left for `∨`. Check purity
+and totality on both sides. After a successful disjunction, keep the
+disjunction and any facts common to both paths. Neither disjunct alone
+follows. For Boolean results use only [checked implications](54-refactoring.md#deriving-and-using-the-implications).
+See [both operand orders](../tests/evidence/relations/guards.lyr)
+and [value positions](../tests/syntax/bindings/paths.lyr).
+
 ## Execute
 
 1. Evaluate the subject once. On mismatch skip the guard.
@@ -102,6 +129,10 @@ p against b. In `f p q`, check `(p, q)` against b, likewise for longer
 products. The call still has one explicit input.
 
 ### Trying an arm
+
+A plain arm may precede a borrowing extractor. A move in the plain
+arm's body belongs only to its successful path. If its pattern or guard
+fails, the extractor can still borrow the same subject.
 
 1. Evaluate the subject once. Visit pattern columns and nested components
    from left to right in source order. Test an enclosing constructor

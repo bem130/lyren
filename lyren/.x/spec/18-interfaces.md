@@ -322,8 +322,9 @@ Omission grants none for custom destruction. Emit the checked contract in
 the module signature. Configuration evaluation may select the metadata
 source but cannot depend on compiling the consumer first.
 
-Ordinary recursive sums use [unique handles](25-placement.md). A placement
-provider selects storage, never an incompatible field representation.
+Recursive sums and records use
+[unique handles where needed](25-placement.md#finite-representation-and-costs).
+A placement provider selects storage, never an incompatible field representation.
 For a distinct internal representation choose a nominal wrapper with
 an explicit checked conversion. Pool indices carry pool identity,
 generation and bounds, with no reuse of a live generation. Inline layouts

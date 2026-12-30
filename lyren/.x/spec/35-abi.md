@@ -233,7 +233,7 @@ let sum : ref (slice f32) -> f32 :=
 
 ### Lane operations
 
-Elementwise beside `+`, `-`, `*` and float `/`:
+The following operations complement elementwise `+`, `-`, `*` and float `/`.
 
 | Operation | Inputs | Result |
 | --- | --- | --- |
@@ -242,6 +242,34 @@ Elementwise beside `+`, `-`, `*` and float `/`:
 | `simd.lt`, `simd.le` | `lanes[A,N]`, `lanes[A,N]` | `mask[N]`, `false` on NaN |
 | `simd.and`, `simd.or` | `mask[N]`, `mask[N]` | `mask[N]` |
 | `simd.any`, `simd.all` | `mask[N]` | `bool` |
+| `simd.bitmask` | `mask[N]`, `1 ≤ N ≤ 32` | `u32` |
+| `&`, `\|`, `^` | Two integer vectors of identical type | Same vector type, bitwise per lane |
+| `<<`, `>>` | Integer vector and one scalar `u32` | Same vector type, one common shift count |
 | `simd.lane` | literal `< N`, `lanes[A,N]` | `A` |
 | `simd.shuffle` | `M` literals `< 2N`, `lanes[A,N]`, `lanes[A,N]` | `lanes[A,M]` (second input indexed from `N`) |
 | `simd.bits`, `simd.from_bits` | `lanes[f32\|f64,N]` <-> `lanes[u32\|u64,N]` | Bit-preserving cast |
+
+#### Packing a mask
+
+Evaluate the mask once. Bit `i` of `simd.bitmask m` is one exactly when
+lane `i` is true. Lane zero is the least significant bit regardless of
+byte order, register width or splitting. Clear all unused high bits.
+For example, `[true, false, true]` packs to 5. A true lane 31 alone
+packs to 2147483648. Reject a vector in place of a mask and a lane count
+outside 1 through 32. Never truncate or choose a result width from context.
+
+#### Integer lane shifts
+
+Evaluate the vector then the count, once each. Apply the same
+[precondition](30-execution.md#operation-preconditions) as a scalar
+shift, using the width of one element. A proof discharges the one
+shared check. Reject a refuted count. Otherwise check once before
+shifting and request `fail invalid_shift` on failure. Each active lane
+obeys the [scalar bit rules](15-numeric.md#shifts-and-numeric-conversions).
+This preserves results and failures when replacing a scalar loop by
+vector code, including a single lane.
+
+For eight-bit lanes, shifting by 8 is invalid. Write `v << (n & 7)`
+for a count deliberately reduced modulo 8. A target instruction that
+masks its count is sufficient only after the source precondition has
+been discharged or checked. See the [lane cases](../tests/evaluation/lanes/parts.lyr).

@@ -49,7 +49,7 @@ In the next dialect, `:=` supplies a value and `=` forms a `path` type (no defau
 
 Parsing needs no symbol table, mutability, expected type, or indentation: `:=` parses as binding after `let`, rename in selection, named implicit inside `{...}`, labeled field in comma-separated products (singleton needs trailing `,`; nested commas do not count), and statement update in sequences (`place := rhs;`). Reject `(x := 1)` and chained assignment; check permissions, duplicate labels, and overlapping places after parsing.
 
-`x = y` forms a path at the endpoints' common checked type (no dictionary, non-associative, tighter than `->`, excluded from comparison chains; parenthesize nested paths). Conversion (`≡` in metatheory only) is a kernel judgment; path assumptions never add conversion rules, and Boolean `true` yields no path without checked reflection (IEEE NaN compares false to itself yet inhabits `refl`). Migrate old files by resolved role (`==` paths -> `=`, keeping Boolean comparison ops and old S0/R-series files unchanged).
+`x = y` forms a path at the endpoints' common checked type (no dictionary, non-associative, [comparison precedence](02-language.md#equality-and-comparison-precedence), excluded from chains; parenthesize nested paths). Conversion (`≡` in metatheory only) is a kernel judgment; path assumptions never add conversion rules, and Boolean `true` yields no path without checked reflection (IEEE NaN compares false to itself yet inhabits `refl`). Migrate old files by resolved role (`==` paths -> `=`, keeping Boolean comparison ops and old S0/R-series files unchanged).
 
 ## Decidable guards and relation laws
 

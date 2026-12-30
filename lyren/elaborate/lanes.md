@@ -100,10 +100,11 @@ Nothing chooses wider instructions while the program runs, unless the source ask
 ## What is missing
 
 - A vector from an array without a range, since chapter 10 withholds that view.
-- `simd.bitmask`, whose integer type is open, and a vector with one lane changed.
+- [Mask packing, integer bit operations and shifts](../.x/spec/35-abi.md#lane-operations)
+  and a vector with one lane changed.
 - Sums over the lanes, which have names in the crosswalk but no contract. Shuffles and
   `simd.lane` write one in the order that the program wants.
-- `<`, `=`, `&`, `<<` and a prefix `-` on vectors, a mask turned round, `simd.eq` on
+- `<`, `=` and a prefix `-` on vectors, a mask turned round, `simd.eq` on
   floating lanes and `simd.lt_u` on signed ones wait for a rule.
 - A conversion between lanes of integers and floating lanes.
 - A write such as `xs[1] := v` to an array whose elements are vectors, which the

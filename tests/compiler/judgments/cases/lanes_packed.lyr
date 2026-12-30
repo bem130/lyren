@@ -1,4 +1,4 @@
-// row lanes_packed: no chapter names the integer that simd.bitmask gives.
+// row lanes_packed: chapter 35 requires a u32. This checker lacks mask packing.
 let env.core.(num.(u8), simd.(simd))
 
 let octets := simd.splat 2 (u8 1)

@@ -323,3 +323,75 @@ let wrapped := (
   check := (status := pass, checker := next, verdict := accept),
   execute := (status := pass, value := "7", native := pass),
 )
+
+// A leaf has no child. It still owns one slot for its record.
+let record_leaf := (
+  id := "TYP.INDIRECT.035",
+  source := raw """
+    let rose :=
+      | a -> (value : a, below : option (rose a))
+
+    let leaf : u32 -> rose u32 / alloc, fail oom :=
+      | x -> rose (value := x, below := none)
+    """,
+  check := (status := pending, verdict := accept),
+)
+
+let hidden_record_slot := (
+  id := "TYP.INDIRECT.036",
+  source := raw """
+    let rose :=
+      | a -> (value : a, below : option (rose a))
+
+    let leaf : u32 -> rose u32 :=
+      | x -> rose (value := x, below := none)
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := hidden_storage,
+    at := (line := 5, text := "rose"),
+    message := "Constructing rose needs alloc and fail oom.",
+  ),
+)
+
+// Moving an existing handle into some costs no slot.
+let wrapped_record := (
+  id := "TYP.INDIRECT.037",
+  source := raw """
+    let rose :=
+      | a -> (value : a, below : option (rose a))
+
+    let wrap : rose u32 -> option (rose u32) :=
+      | r -> some r
+    """,
+  check := (status := pending, verdict := accept),
+)
+
+// A box cuts the cycle already. There is no second handle on this record.
+let boxed_record := (
+  id := "TYP.INDIRECT.038",
+  source := raw """
+    let rose :=
+      | a -> (value : a, below : option (box (rose a)))
+
+    let leaf : u32 -> rose u32 :=
+      | x -> rose (value := x, below := none)
+    """,
+  check := (status := pending, verdict := accept),
+)
+
+let required_child := (
+  id := "TYP.INDIRECT.039",
+  source := raw """
+    let bad :=
+      | a -> (value : a, next : bad a)
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 2, text := "bad a"),
+    message := "Every value would require another child.",
+  ),
+)

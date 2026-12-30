@@ -256,7 +256,11 @@ inconclusive by a stage cannot satisfy this obligation.
 the proven physical peak including the exit reserve to fit KIB × 1024 bytes.
 An excess or unknown bound fails the build. This option neither changes
 the logical capacity nor adds a failure to the row. Never shrink the
-schedule to make an image fit.
+schedule to make an image fit. In particular, increasing `--stack`
+alone cannot enlarge a recursive computation's allowance. Select
+[`--frame-room`](../../coda/recursion.md#choosing-the-room) explicitly
+to change that allowance. When both are supplied, check the chosen
+room against the physical bound without adjusting either value.
 
 [Reference observations](../tests/models.md#resource-models) distinguish
 counted retention and discharge, peak composition and exact capacity.

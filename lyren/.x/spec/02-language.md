@@ -224,6 +224,16 @@ let origin := coord ()
 
 Type constructors take ordinary terms (`uint 64 3` applies width then constructs; resolved typed values do not revert to literals). Public constructors and expected types supply missing type arguments (require annotation if ambiguous). `coord ()` invokes defaults when available; [direct construction and derived defaults](07-defaults.md) distinguish scalars from constructors, and unit constructors provide canonical generic defaults.
 
+### Constructor patterns
+
+Once a pattern head resolves to a constructor, its arity is fixed.
+Given `let wrap := (| w u32 | e)`, accept `e`, `w x` and `w _`. Reject
+bare `w` at that name before checking coverage. Suggest binding or
+explicitly ignoring the payload. A missing argument cannot turn a
+constructor into a catch-all. This rule neither reserves a spelling nor
+changes [which names bind variables](21-resources.md#typed-failure-composition).
+See the [payload cases](../tests/types/matches/payloads.lyr).
+
 ### Labels, spread and assignment
 
 Product identity comprises component order, label presence/spelling, and component types in preceding binder contexts (never sorted: `(x : u32, y : u32)`, `(y : u32, x : u32)`, and `(u32, u32)` are distinct regardless of layout; permute via explicit reconstruction).
@@ -256,6 +266,20 @@ let find :=
 Precedence is a transitive DAG: reject cycles, mixed unrelated operators without parentheses, and unresolved ambiguities. Associativity applies within each declared group (`**` right-associative, `^` bitwise XOR). Comparison chains share middle operands and short-circuit on the first false result. Mixfix holes bind one argument each; partial application remains available. Overload resolution happens after parsing; dictionaries never regroup tokens.
 
 Grammars enter lexically with ordinary visibility (outside scope, words remain ordinary names). Parsers consume only their delimited fragments and embedded expressions, preserving hole order and binding structure up to alpha-renaming, with hygienic temporaries and valid free references. Expanded terms are rechecked with nested origin maps and without executing generated runtime code for previews; completion is optional. Reject reads past delimiters, forbidden compile-time effects, and ambiguous trees; reparse dependents on grammar changes and re-expand on observed config changes ([#77](https://github.com/ubugeeei-prod/lyren/issues/77)).
+
+### Equality and comparison precedence
+
+In the full language `=` has the precedence of `<`. It binds more
+tightly than `∧`, then `∨`, then `|>`. Thus `a = b ∧ c = d` means
+`(a = b) ∧ (c = d)`. Parenthesize a pipeline on either side of `=`.
+Ordering chains such as `a < b ≤ c` remain legal. Reject a chain
+containing `=`, including `a = b = c`, `a < b = c` and `a = b < c`.
+Grouping precedes [logical elaboration](12-kernel.md#logical-elaboration).
+
+This changes the pre-alpha [parser order](../../syntax/README.md).
+Compare parsed trees when updating the parser, dependent checker,
+formatter and diagnostics together. Preserve intended grouping with
+parentheses and invalidate cached trees. Keep the S0 grammar fixed.
 
 ### Declaring operator groups
 

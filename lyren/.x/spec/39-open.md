@@ -26,6 +26,33 @@ the resolution. Track target support through the pending cases and
 implementation issues. When an issue explicitly requires execution,
 keep it open until that evidence is available.
 
+[Equality precedence](02-language.md#equality-and-comparison-precedence)
+and [guard decisions](06-guards.md#combining-conditions) settle
+[#5026](https://github.com/ubugeeei-prod/lyren/pull/5026) and
+[#5025](https://github.com/ubugeeei-prod/lyren/pull/5025).
+Keep the [parser](../../syntax/README.md) and [guard cases](../tests/evidence/relations/guards.lyr)
+in step as the precedence changes.
+
+[Record storage](25-placement.md#recursive-records) determines the
+[construction cases](../tests/types/layout/functions.lyr) beyond the declaration
+in [#8216](https://github.com/ubugeeei-prod/lyren/pull/8216).
+[Constructor arity](02-language.md#constructor-patterns) determines the
+[payload cases](../tests/types/matches/payloads.lyr) for
+[#7664](https://github.com/ubugeeei-prod/lyren/pull/7664).
+
+[Mask packing](35-abi.md#packing-a-mask) and [shifts](35-abi.md#integer-lane-shifts)
+fix the [lane cases](../tests/evaluation/lanes/parts.lyr) for
+[#7954](https://github.com/ubugeeei-prod/lyren/pull/7954) and
+[#7990](https://github.com/ubugeeei-prod/lyren/pull/7990).
+Track [checker support](../../elaborate/lanes.md) separately.
+
+[Task captures](21-resources.md#sharing-and-asynchronous-work) apply to
+[callbacks and arrays](../tests/effects/tasks/chosen.lyr) in
+[#4247](https://github.com/ubugeeei-prod/lyren/pull/4247). For
+[#8178](https://github.com/ubugeeei-prod/lyren/pull/8178) distinguish
+[trying a later extractor](06-guards.md#trying-an-arm) from
+[generating array cleanup](26-destruction.md#exit-paths).
+
 [Natural subtraction](15-numeric.md#natural-subtraction) settles
 [#8154](https://github.com/ubugeeei-prod/lyren/issues/8154).
 The [natural difference cases](../tests/evaluation/numbers/natural_difference.lyr)

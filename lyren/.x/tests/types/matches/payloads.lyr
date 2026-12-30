@@ -418,3 +418,44 @@ let payload_lends_literal := (
   ),
   execute := (status := pass, value := "3", native := pass),
 )
+
+// Resolving w to a constructor fixes its arity before coverage.
+let missing_argument := (
+  id := "TYP.MATCH.472",
+  source := raw """
+    let wrap := (
+      | w u32
+      | e
+    )
+
+    let f : wrap -> u32 :=
+      | w -> 0
+      | e -> 1
+    """,
+  check := (
+    status := pending,
+    verdict := reject,
+    rule := type_mismatch,
+    at := (line := 7, text := "w"),
+    message := "The constructor takes one argument. Use w _ to ignore it.",
+  ),
+)
+
+let ignored_argument := (
+  id := "TYP.MATCH.473",
+  source := raw """
+    let wrap := (
+      | w u32
+      | e
+    )
+
+    let f : wrap -> u32 :=
+      | w _ -> 0
+      | e   -> 1
+
+    let main :=
+      | () -> (f (w 2), f e)
+    """,
+  check := (status := pass, checker := next, verdict := accept),
+  execute := (status := pass, value := "(0, 1)", native := pass),
+)
