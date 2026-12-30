@@ -209,7 +209,8 @@ let copied_room : bytes -> u32 :=
     let line  := with_request dir "some inline move" file;
     let next  := result_of dir "small" line "after";
     let input := with_request dir "report" next;
-    let _ := observe_file dir (append_bytes dir "small") input 0 (lines_of "cells 60 60");
+    let small := append_bytes dir "small";
+    let _     := observe_file dir small input 0 (lines_of "cells 60 60");
     inline_room dir file
   )
 
