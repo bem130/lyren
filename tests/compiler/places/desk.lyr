@@ -85,7 +85,7 @@ let {super} places_base := walk_base + most_nodes * 4
 
 let {super} place_row   := 24
 
-let {super} most_places := 4000
+let {super} most_places := 8000
 
 // The last place of each bucket. All places of a state are in one.
 let {super} states_base := places_base + most_places * place_row
