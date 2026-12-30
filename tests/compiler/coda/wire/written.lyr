@@ -209,7 +209,20 @@ let copied_room : bytes -> u32 :=
     let line  := with_request dir "some inline move" file;
     let next  := result_of dir "small" line "after";
     let input := with_request dir "report" next;
-    observe_file dir (append_bytes dir "small") input 0 (lines_of "cells 60 60")
+    let _ := observe_file dir (append_bytes dir "small") input 0 (lines_of "cells 60 60");
+    inline_room dir file
+  )
+
+// With 59 cells the two sums fit only until their literals are read
+// again. Keep the calls in other together and read the answer back.
+let inline_room : bytes -> bytes -> u32 :=
+  | dir file -> (
+    let old   := "code_stop  := 2559744";
+    let unit  := write_edited dir "optimize.lyr" old "code_stop  := 159862" "narrow";
+    let _     := compile_wide dir unit "narrow";
+    let next  := result_of dir "narrow" (with_request dir "some inline" file) "after";
+    let input := with_request dir "report" next;
+    observe_file dir (append_bytes dir "narrow") input 0 (lines_of "cells 56 56")
   )
 
 // Each sum of this module becomes a literal of its own, and Wire v2 has no room for all of

@@ -432,7 +432,7 @@ let {pub} has_no_turn : bytes -> pass -> u32 -> u32 -> bool :=
       | false -> false
 
 // Whether a pass changes only functions that call one with a mark.
-let is_for_calls : pass -> bool :=
+let {pub} is_for_calls : pass -> bool :=
   | it -> match it with
     | inlining  -> true
     | embedding -> true

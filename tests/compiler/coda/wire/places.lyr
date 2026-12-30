@@ -2,9 +2,15 @@
 // they stand for. Each line has a place and the end of what is in front of it, or whatever
 // else it follows from. A line for each literal that is wrong has its name, the number that
 // it should have and the one that it has.
+let env.memory := 3
+
 let env.core.num.(u32)
 let env.s0.io.(write)
-let env.s0.mem.(bytes)
+let env.s0.mem.(alloc, bytes)
+let env.deps.coda.graph.cells
+
+let env.deps.coda.graph.parts
+
 let env.deps.coda.graph.places
 
 let env.deps.coda.graph.notation
@@ -35,6 +41,7 @@ let main : u32 -> u32 :=
   | _ -> (
     let _ := places_1 0;
     let _ := places_2 0;
+    let _ := last_cell 0;
     let _ := wire_places_1 0;
     let _ := wire_places_2 0;
     let _ := wire_places_3 0;
@@ -44,6 +51,19 @@ let main : u32 -> u32 :=
     let _ := room_to_sort  0;
     let _ := room_to_share 0;
     words_of_text 0
+  )
+
+// Appending the last cell must preserve the next frame boundary.
+let last_cell : u32 -> u32 :=
+  | _ -> (
+    let b := alloc (wire_places.limit + 4);
+    let _ := cells.store4 b wire_places.limit 1046724;
+    let _ := cells.store4 b places.code_end (places.code_stop - 2);
+    let _ := parts.append b 513;
+    0
+      |> stands "last cell" (cells.load b (places.code_stop - 2)) 513
+      |> stands "places.code_end" (cells.load4 b places.code_end) places.code_stop
+      |> stands "wire_places.limit" (cells.load4 b wire_places.limit) 1046724
   )
 
 let places_1 : u32 -> u32 :=

@@ -251,15 +251,16 @@ let a_part : bytes -> outcomes.output -> u32 -> u32 -> u32 :=
 // Run the passes from one word to another over the module.
 let change : bytes -> outcomes.output -> u32 -> u32 -> u32 -> u32 :=
   | b kind word behind left -> (
-    let at    := starts.first b;
-    let stop  := starts.stop  b;
-    let to    := other b at;
-    let size  := stop - at;
-    let most  := lesser (room b) (most_growth * size);
-    let count := match wanted.named b word with
-      | passes.moving   -> most = room b
-      | passes.bringing -> most = room b
-      | _               -> false;
+    let at   := starts.first b;
+    let stop := starts.stop  b;
+    let to   := other b at;
+    let size := stop - at;
+    let most := lesser (room b) (most_growth * size);
+    // Substitution can give one literal several uses. The next request
+    // reads a separate copy for each, even midway through inline.
+    let count := match most = room b with
+      | true  -> passes.is_for_calls (wanted.named b word)
+      | false -> false;
     // A fresh read already has a separate literal per operand. A
     // resumed pass is also the first pass of its request.
     let space := match count with

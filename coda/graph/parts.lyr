@@ -7,13 +7,14 @@ let env.package.graph.cells
 
 let env.package.graph.text
 
-// Nothing stands behind the cell yet, so a write of four bytes does no harm.
+// The reader keeps the current frame limit immediately after the code.
+// The last cell must leave that limit untouched.
 let {pub} append : bytes -> u32 -> u32 :=
   | b n -> (
     let at := cells.load4 b places.code_end;
     let _  := match at with
       | _ when at = places.code_stop -> text.stop "unsupported size"
-      | _                            -> put4 (b, at, n);
+      | _                            -> cells.store b at n;
     put4 (b, places.code_end, at + 2)
   )
 
