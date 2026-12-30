@@ -19,6 +19,7 @@ It carries no public stability promise.
 | [Checked execution and interpreter](30-execution.md) | [execution](../tests/execution.jsonl) |
 | [Resource bounds and cost queries](31-cost.md) | [cost](../tests/cost.jsonl), [resource models](../tests/models.md#resource-models) |
 | [Cancellation, locks and failure history](29-concurrency.md) | [concurrency](../tests/concurrency.jsonl), [arbitration](../tests/models.md#scope-model), [scheduler](../tests/models.md#scheduler-model) |
+| [Channel commitment and cancellation](51-channels.md) | [Finite transitions](../tests/models.md#line-model) and [framed line programs](../tests/effects/tasks/channel.lyr) |
 | [Library dispositions, traversal, I/O and randomness](19-services.md) | [services](../tests/services.jsonl) |
 | [Native and WebAssembly interfaces](35-abi.md) | [abi](../tests/abi.jsonl) |
 | [Foreign peers, capabilities, board startup and size](36-freestanding.md) | [freestanding](../tests/freestanding.jsonl) |

@@ -139,6 +139,36 @@ values. The [scheduler model](#scheduler-model) covers events arriving in
 different batches, including late cancellation. Keep the batch shards split by
 cleanup outcome so observation replay fits the bootstrap arena.
 
+## Line model
+
+[RUN.LINE](effects/tasks/line_model.lyr) tests one direction of a
+[message channel](../spec/51-channels.md). The
+[reference evaluator](../runner/resources.lyr) starts with two free
+credits, an open sender and no active calls. A trace gives up to 48 events
+in order. It must end without a queued text, pending call or private copy.
+
+| Event | Transition and observation |
+| --- | --- |
+| `empty`, `a`, `b`, `ab`, `abc` | Begin an offer. The empty text costs one credit. Each other text costs its length in bytes. |
+| `send` | Attempt to publish. Report `sent` on admission, `full` without room or `closed` after sealing. An oversized offer follows the joint rule below. |
+| `receive` | Begin a receive. The committed head keeps its place and charge. |
+| `copy` | Privately copy the header or another body octet. Report `header` or `byte` without exposing a text. |
+| `take` | Complete a queued head, copying any remainder, and report the text. With no head report `none` if sealed, otherwise `wait`. |
+| `cancel_send`, `cancel_receive` | Drop an offer (`abort`) or release a receive (`release`). A cancellation after commitment gives `late` and leaves delivery unchanged. |
+| `finish`, `close` | Seal the direction and report the event. Peer close also abandons any private offer. Neither consumes queue space. |
+
+The three-byte text cannot enter this queue. Its private copy starts
+only with a waiting receiver and no older message. A `send` attempt gives
+`wait` until the header and all three bytes have crossed. The next
+`send` commits both calls together and reports `sent abc`. Cancelling
+either side first discards that copy. The other call may try again.
+
+The expected text lists the observations in order. Traces compare
+cancellation before and after commitment, including the gap after the
+last private byte. A cancellation takes one model step even without a
+peer event. These are prescribed schedules. The model measures neither
+scheduler fairness nor progress of any native transport.
+
 ## Scheduler model
 
 The [scheduler model](../runner/concurrency/) replays the

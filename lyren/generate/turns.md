@@ -436,8 +436,8 @@ A connection does not block the program, see
 [program_net.lyr](program_net.lyr) tries what a request asks for, and waits for the
 descriptor as for that of a program if there is nothing yet. Once it is ready, the driver
 tries again at the turn of the task, and waits once more if another task was faster. So
-two tasks can wait for callers of one port. A given-up request took no caller and no
-bytes, and the next task that asks gets them.
+two tasks can wait for callers of one port. A given-up request took no caller or bytes.
+Earlier requests can have completed [part of a text](../.x/spec/51-channels.md#stage-and-acceptance).
 
 Of the tasks of a worker that want a caller of one port, only one waits for the system.
 The others stand in line, and the first hands the wait on once it has its caller or is

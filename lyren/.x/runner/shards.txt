@@ -125,8 +125,10 @@ effects/staging/values.lyr
 effects/staging/widened.lyr
 effects/state/reads.lyr
 effects/state/regions.lyr
+effects/tasks/channel.lyr
 effects/tasks/chosen.lyr
 effects/tasks/generic.lyr
+effects/tasks/line_model.lyr
 effects/tasks/retention.lyr
 effects/tasks/sharing.lyr
 effects/tasks/spawn.lyr

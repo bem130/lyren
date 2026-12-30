@@ -1,0 +1,266 @@
+// EFF.TASK - chapter 51, cancellation of a framed text transfer.
+// live_line starts with empty queues, the ordinary 32,768-unit budget
+// in each direction and fair scheduling. Replaying independent read
+// answers would assume the very preservation of bytes under test.
+// interrupted_receive and interrupted_send use the same environment
+// and select quick while the operation is pending at the stated cut.
+// Require the cut as well as the answer. A give_turn helps exercise
+// the schedule on one worker but guarantees no particular winner.
+// Bound direct native probes with a timeout.
+
+// #7797. Cancel after reading the ten digits of the first header,
+// before committing the receive. Losing that header makes the next
+// receive see "hi", since the body itself begins with a valid header.
+// Read both texts and require the following end marker.
+let cancel_receive := (
+  id     := "EFF.TASK.899",
+  environment := interrupted_receive,
+  source := raw """
+    let env.core.(
+      effect.(diverge, state),
+      mem.(alloc, ref),
+      option.(none, some),
+      result.(ok),
+      task.(async, future, race, scope, spawn),
+      text.(string),
+    )
+    let env.std.(channel, channel.(line))
+
+    let give_turn : () -> () / async
+
+    let main :=
+      | () -> channel.open work
+
+    let work :=
+      | (c : ref line) (d : ref line) -> with scope 1
+        let p      := spawn (future (produce c))
+        let winner := (race (future (early d), future (quick ()))).await
+        (winner, drain d, p.await)
+
+    let early : ref line -> string / async, net, alloc, state, diverge :=
+      | d -> (
+        let _ := channel.receive d;
+        "read"
+      )
+
+    let quick : () -> string / async :=
+      | () -> (
+        give_turn ();
+        "quick"
+      )
+
+    let produce :=
+      | (c : ref line) -> (
+        let a := channel.send c "1000000002hi";
+        let b := channel.send c "8";
+        (a, b, channel.finish c)
+      )
+
+    let drain : ref line -> (string, string) / async, net, alloc, state, diverge :=
+      | d -> match channel.receive d with
+        | ok (some a) -> (
+          match channel.receive d with
+            | ok (some b) -> (
+              match channel.receive d with
+                | ok none -> (a, b)
+                | _       -> ("missing end", "")
+            )
+            | _           -> ("missing second", "")
+        )
+        | _           -> ("missing first", "")
+    """,
+  check   := (status := pending, verdict := accept),
+  execute := (
+    status := pending,
+    value  := "ok (\"quick\", (\"1000000002hi\", \"8\"), (ok (), ok (), ok ()))",
+    native := pending,
+  ),
+)
+
+// Same producer and reader, without the race.
+let receive_both := (
+  id     := "EFF.TASK.900",
+  environment := live_line,
+  source := raw """
+    let env.core.(
+      effect.(diverge, state),
+      mem.(alloc, ref),
+      option.(none, some),
+      result.(ok),
+      task.(async, future, scope, spawn),
+      text.(string),
+    )
+    let env.std.(channel, channel.(line))
+
+    let main :=
+      | () -> channel.open work
+
+    let work :=
+      | (c : ref line) (d : ref line) -> with scope 1
+        let p := spawn (future (produce c))
+        (drain d, p.await)
+
+    let produce :=
+      | (c : ref line) -> (
+        let a := channel.send c "1000000002hi";
+        let b := channel.send c "8";
+        (a, b, channel.finish c)
+      )
+
+    let drain : ref line -> (string, string) / async, net, alloc, state, diverge :=
+      | d -> match channel.receive d with
+        | ok (some a) -> (
+          match channel.receive d with
+            | ok (some b) -> (
+              match channel.receive d with
+                | ok none -> (a, b)
+                | _       -> ("missing end", "")
+            )
+            | _           -> ("missing second", "")
+        )
+        | _           -> ("missing first", "")
+    """,
+  check   := (status := pending, verdict := accept),
+  execute := (
+    status := pending,
+    value  := "ok ((\"1000000002hi\", \"8\"), (ok (), ok (), ok ()))",
+    native := pending,
+  ),
+)
+
+// #7807. Stage 60,000 of the 65,536 payload bytes, then cancel before
+// rendezvous commits. The pending reader must start at "after". No
+// prefix, complete long text or splice can pass this check.
+let cancel_send := (
+  id     := "EFF.TASK.901",
+  environment := interrupted_send,
+  source := raw """
+    let env.core.(
+      effect.(diverge, state),
+      mem.(alloc, ref),
+      num.(u32),
+      option.(none, some),
+      result.(err, ok),
+      task.(async, future, join, race, scope),
+      text.(string),
+    )
+    let env.std.(channel, channel.(line))
+
+    let give_turn : () -> () / async
+
+    let main :=
+      | () -> channel.open work
+
+    let work :=
+      | (c : ref line) (d : ref line) -> with scope 1
+        (join (future (send c), future (drain d))).await
+
+    let send :=
+      | (c : ref line) -> (
+        let winner := (race (future (big c), future (quick ()))).await;
+        let sent   := channel.send c "after";
+        (winner, sent, channel.finish c)
+      )
+
+    let quick : () -> string / async :=
+      | () -> (
+        give_turn ();
+        "quick"
+      )
+
+    let big : ref line -> string / async, net, diverge :=
+      | c -> (
+        let text := doubled 16 "x";
+        match channel.send c (string.view text) with
+          | ok _  -> "sent"
+          | err _ -> "error"
+      )
+
+    let doubled : u32 -> string -> string / diverge :=
+      | 0 text -> text
+      | n text -> doubled (n - 1) "${text}${text}"
+
+    let drain : ref line -> string / async, net, alloc, state, diverge :=
+      | d -> match channel.receive d with
+        | ok (some "after") -> (
+          match channel.receive d with
+            | ok none -> "after then end"
+            | _       -> "missing end"
+        )
+        | _                 -> "wrong text"
+    """,
+  check   := (status := pending, verdict := accept),
+  execute := (
+    status := pending,
+    value  := "ok ((\"quick\", ok (), ok ()), \"after then end\")",
+    native := pending,
+  ),
+)
+
+// Without cancellation the same reader must first get all 65,536 bytes.
+// Compare the contents, not just the length.
+let send_both := (
+  id     := "EFF.TASK.902",
+  environment := live_line,
+  source := raw """
+    let env.core.(
+      effect.(diverge, state),
+      mem.(alloc, ref),
+      num.(u32),
+      option.(none, some),
+      result.(err, ok),
+      task.(async, future, join, scope),
+      text.(string),
+    )
+    let env.std.(channel, channel.(line))
+
+    let main :=
+      | () -> channel.open work
+
+    let work :=
+      | (c : ref line) (d : ref line) -> with scope 1
+        (join (future (send c), future (drain d))).await
+
+    let send :=
+      | (c : ref line) -> (
+        let first := big c;
+        let sent  := channel.send c "after";
+        (first, sent, channel.finish c)
+      )
+
+    let big : ref line -> string / async, net, diverge :=
+      | c -> (
+        let text := doubled 16 "x";
+        match channel.send c (string.view text) with
+          | ok _  -> "sent"
+          | err _ -> "error"
+      )
+
+    let doubled : u32 -> string -> string / diverge :=
+      | 0 text -> text
+      | n text -> doubled (n - 1) "${text}${text}"
+
+    let drain : ref line -> string / async, net, alloc, state, diverge :=
+      | d -> (
+        let expected := doubled 16 "x";
+        match channel.receive d with
+          | ok (some text) when text = expected -> tail d
+          | _                                   -> "wrong first"
+      )
+
+    let tail : ref line -> string / async, net, alloc, state, diverge :=
+      | d -> match channel.receive d with
+        | ok (some "after") -> (
+          match channel.receive d with
+            | ok none -> "after then end"
+            | _       -> "missing end"
+        )
+        | _                 -> "wrong text"
+    """,
+  check   := (status := pending, verdict := accept),
+  execute := (
+    status := pending,
+    value  := "ok ((\"sent\", ok (), ok ()), \"after then end\")",
+    native := pending,
+  ),
+)

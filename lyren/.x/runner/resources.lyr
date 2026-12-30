@@ -1,4 +1,4 @@
-// Finite reference observations for chapters 29, 31 and 43. No target
+// Finite reference observations for chapters 29, 31, 43 and 51. No target
 // program runs.
 let env.core.num.(u32)
 let env.s0.mem.(alloc, bytes, size)
@@ -27,6 +27,7 @@ let model_result : bytes -> bytes -> bytes -> case_reader -> bytes :=
     | _ when check_same kind "batch" 0    -> batch_model id r
     | _ when check_same kind "owners" 0   -> owner_model id r
     | _ when check_same kind "stack" 0    -> stack_model id out r
+    | _ when check_same kind "line" 0     -> line_model id r
     | _ -> (let _ := check_fail id "invalid choice"; "")
 
 // A finite pull trace. A pending poll retains the cursor. An emitted
@@ -401,3 +402,131 @@ let larger : u32 -> u32 -> u32 :=
   | a b -> match a with
     | _ when a < b -> b
     | _            -> a
+
+// Chapter 51. A single direction with two credits. Keep the committed
+// head and tail apart from an offer, an active receiver, the number of
+// privately copied chunks and a seal. "" is a free slot. The empty text
+// uses a real slot and is represented by the token "empty".
+let line_state := new (bytes, bytes, bytes, u32, u32, u32)
+
+let line_model : bytes -> case_reader -> bytes :=
+  | id r -> (
+    let _      := product_open r "events";
+    let start  := line_state ("", "", "", 0, 0, 0);
+    let result := line_trace id r 0 start "";
+    let _      := product_close r;
+    result
+  )
+
+let line_trace : bytes -> case_reader -> u32 -> line_state -> bytes -> bytes :=
+  | id r depth state report -> match ahead r ")" with
+    | follows -> (
+      let line_state (head, tail, offer, active, copied, _) := state;
+      let pending := size head + size tail + size offer + active + copied;
+      let _       := check_require id (pending = 0) "unfinished line trace";
+      report
+    )
+    | omitted -> (
+      let _  := check_require id (depth < 48) "line trace limit";
+      let op := take_token r token_name;
+      let _  := field_end r;
+      let (next, word) := line_step id op state;
+      let more := match size word with
+        | 0 -> report
+        | _ when size report = 0 -> word
+        | _                      -> check_join report (check_join " " word);
+      line_trace id r (depth + 1) next more
+    )
+
+let line_step : bytes -> bytes -> line_state -> (line_state, bytes) :=
+  | id op (line_state (head, tail, offer, active, copied, seal)) -> (
+    let s := line_state (head, tail, offer, active, copied, seal);
+    match size op with
+      | _ when check_same op "send" 0    -> publish_line id s
+      | _ when check_same op "take" 0    -> take_line id s
+      | _ when check_same op "copy" 0    -> copy_chunk id s
+      | _ when check_same op "receive" 0 -> (
+        let _ := check_require id (active = 0) "receive already pending";
+        (line_state (head, tail, offer, 1, 0, seal), "")
+      )
+      | _ when check_same op "cancel_receive" 0 -> match active with
+        | 0 -> (s, "late")
+        | _ -> (line_state (head, tail, offer, 0, 0, seal), "release")
+      | _ when check_same op "cancel_send" 0    -> match size offer with
+        | 0 -> (s, "late")
+        | _ -> (discard_offer s seal, "abort")
+      | _ when check_same op "close" 0  -> (discard_offer s 1, "close")
+      | _ when check_same op "finish" 0 -> (
+        let _ := check_require id (size offer = 0) "send still pending";
+        (line_state (head, tail, "", active, copied, 1), "finish")
+      )
+      | _ -> (
+        let small := either (check_same op "a"  0) (check_same op "b"   0);
+        let large := either (check_same op "ab" 0) (check_same op "abc" 0);
+        let known := either (either small large) (check_same op "empty" 0);
+        let _     := check_require id known "unknown line event";
+        let _     := check_require id (size offer = 0) "send already pending";
+        (line_state (head, tail, op, active, copied, seal), "")
+      )
+  )
+
+// Only a private copy of the offer disappears. An older head remains
+// available even if a second message is interrupted in the meantime.
+let discard_offer : line_state -> u32 -> line_state :=
+  | (line_state (head, tail, _, active, copied, _)) seal -> match size head with
+    | 0 -> line_state ("", "", "", active, 0, seal)
+    | _ -> line_state (head, tail, "", active, copied, seal)
+
+let publish_line : bytes -> line_state -> (line_state, bytes) :=
+  | id (line_state (head, tail, offer, active, copied, seal)) -> (
+    let _     := check_require id (0 < size offer) "missing send";
+    let s     := line_state (head, tail, offer, active, copied, seal);
+    let need  := line_charge offer;
+    let total := line_charge head + line_charge tail + need;
+    match seal with
+      | 1 -> (discard_offer s 1, "closed")
+      | _ when 2 < need  -> match size head with
+        | 0 when both (active = 1) (copied = 1 + size offer) ->
+          (line_state ("", "", "", 0, 0, 0), check_join "sent " offer)
+        | _                                                  -> (s, "wait")
+      | _ when 2 < total -> (s, "full")
+      | _ when size head = 0 -> (line_state (offer, "", "", active, 0, 0), "sent")
+      | _ -> (line_state (head, offer, "", active, copied, 0), "sent")
+  )
+
+let line_charge : bytes -> u32 :=
+  | item -> match size item with
+    | _ when check_same item "empty" 0 -> 1
+    | n -> n
+
+// The first copy takes a header. Each later one takes one body octet.
+// A joint transfer never steps ahead of an older committed message.
+let copy_chunk : bytes -> line_state -> (line_state, bytes) :=
+  | id (line_state (head, tail, offer, active, copied, seal)) -> (
+    let _    := check_require id (active = 1) "copy without receiver";
+    let item := match size head with
+      | 0 -> (
+        let _ := check_require id (2 < line_charge offer) "missing transfer";
+        offer
+      )
+      | _ -> head;
+    let count := match size item with
+      | _ when check_same item "empty" 0 -> 1
+      | n -> 1 + n;
+    let _     := check_require id (copied < count) "copy past end";
+    let chunk := match copied with
+      | 0 -> "header"
+      | _ -> "byte";
+    (line_state (head, tail, offer, 1, copied + 1, seal), chunk)
+  )
+
+// A take completes any remaining copy of a committed message. Only
+// publish_line can commit the two sides of a joint transfer.
+let take_line : bytes -> line_state -> (line_state, bytes) :=
+  | id (line_state (head, tail, offer, active, copied, seal)) -> (
+    let _ := check_require id (active = 1) "missing receive";
+    match size head with
+      | 0 when seal = 1 -> (line_state ("",   "", offer, 0, 0,      1),    "none")
+      | 0               -> (line_state ("",   "", offer, 1, copied, 0),    "wait")
+      | _               -> (line_state (tail, "", offer, 0, 0,      seal), head)
+  )

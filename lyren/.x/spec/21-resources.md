@@ -438,6 +438,8 @@ selected provider and payload cleanup effects at the sites that run them.
   value once. After commitment only the receiving side owns it.
   Wake waiters at closure. A failed try never publishes. A send publishes
   to the corresponding receive, not to unrelated payload accesses.
+  Apply the [channel transitions](51-channels.md#one-direction) to each
+  whole value, including when a transfer meets a waiting receiver.
 
 Apply these checks to captures, projections and derived implementations
 after substitution. Raw pointers derive neither send nor sync. Sharing a reference requires

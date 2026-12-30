@@ -25,6 +25,10 @@ order. On an escaping failure cancel unfinished siblings and retain all
 committed failures. A child wrapped in attempt returns its failure as data.
 No cancellation can silently consume a pending linear success value.
 
+A [channel operation](51-channels.md#cancellation-and-ownership) can
+commit before its child reports. Record both events. Losing a race
+revokes any outstanding offer and leaves earlier transfers in force.
+
 ## Spawning a task
 
 `spawn f` consumes the future `f`, submits its work to the enclosing scope
@@ -183,6 +187,11 @@ performs the operation once it is ready and completes the request then.
 
 An operation without `async` in its row [comes back at once](28-computation.md#operations-of-a-program),
 so no handler may turn it into a request.
+
+A completion accounts for a **request**. When [a text](51-channels.md#text-lines)
+needs several requests, the line owns the recovery state across them.
+A completed header read alone can never commit a receive. A partial
+write can never oblige a cancelled sender to wait for the peer to drain it.
 
 ## Scope arbitration
 

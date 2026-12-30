@@ -1,0 +1,410 @@
+// RUN.LINE - Chapter 51. Finite traces for one direction.
+// See models.md for the two-credit queue and the event vocabulary.
+
+// A full queue can seal. A copied header belongs to the same head on retry.
+let cancel_header := (
+  id := "RUN.LINE.001",
+  source := raw """
+    let target := (
+      model  := line,
+      events := (
+        a,
+        send,
+        b,
+        send,
+        finish,
+        receive,
+        copy,
+        cancel_receive,
+        receive,
+        take,
+        receive,
+        take,
+        receive,
+        take,
+        receive,
+        take,
+      ),
+    )
+    """,
+  model := (
+    status := pass,
+    value := "sent sent finish header release a b none none",
+  ),
+)
+
+// A private body prefix changes neither the order nor the available credit.
+let cancel_body := (
+  id := "RUN.LINE.002",
+  source := raw """
+    let target := (
+      model  := line,
+      events := (
+        ab,
+        send,
+        receive,
+        copy,
+        copy,
+        a,
+        send,
+        cancel_receive,
+        send,
+        receive,
+        take,
+        send,
+        receive,
+        take,
+      ),
+    )
+    """,
+  model := (
+    status := pass,
+    value := "sent header byte full release full ab sent a",
+  ),
+)
+
+// Cancelling before anything arrives must leave the first later message alone.
+let cancel_on_empty := (
+  id := "RUN.LINE.003",
+  source := raw """
+    let target := (
+      model  := line,
+      events := (
+        receive,
+        take,
+        cancel_receive,
+        a,
+        send,
+        b,
+        send,
+        receive,
+        take,
+        receive,
+        take,
+      ),
+    )
+    """,
+  model := (
+    status := pass,
+    value := "wait release sent sent a b",
+  ),
+)
+
+// Moving both cancellations after commitment leaves one delivery and no retry.
+let late_requests := (
+  id := "RUN.LINE.004",
+  source := raw """
+    let target := (
+      model  := line,
+      events := (
+        a,
+        send,
+        cancel_send,
+        receive,
+        take,
+        cancel_receive,
+        finish,
+        receive,
+        take,
+      ),
+    )
+    """,
+  model := (
+    status := pass,
+    value := "sent late a late finish none",
+  ),
+)
+
+// The empty text uses credit and is a message even at the end of the line.
+let empty_item := (
+  id := "RUN.LINE.005",
+  source := raw """
+    let target := (
+      model  := line,
+      events := (
+        a,
+        send,
+        empty,
+        send,
+        b,
+        send,
+        cancel_send,
+        finish,
+        receive,
+        take,
+        receive,
+        copy,
+        take,
+        receive,
+        take,
+      ),
+    )
+    """,
+  model := (
+    status := pass,
+    value := "sent sent full abort finish a header empty none",
+  ),
+)
+
+// A blocked oversized offer can abort without a single step by the peer.
+let no_reader := (
+  id := "RUN.LINE.006",
+  source := raw """
+    let target := (
+      model  := line,
+      events := (
+        abc,
+        send,
+        cancel_send,
+        b,
+        send,
+        finish,
+        receive,
+        take,
+        receive,
+        take,
+      ),
+    )
+    """,
+  model := (
+    status := pass,
+    value := "wait abort sent finish b none",
+  ),
+)
+
+// A cancelled offer leaves the receiver waiting. It sees only the next text.
+let partial_offer := (
+  id := "RUN.LINE.007",
+  source := raw """
+    let target := (
+      model  := line,
+      events := (
+        abc,
+        receive,
+        copy,
+        copy,
+        send,
+        cancel_send,
+        take,
+        a,
+        send,
+        take,
+        finish,
+        receive,
+        take,
+      ),
+    )
+    """,
+  model := (
+    status := pass,
+    value := "header byte wait abort wait sent a finish none",
+  ),
+)
+
+// Even the last private byte need not have committed. The receiver can see EOF.
+let last_chunk := (
+  id := "RUN.LINE.008",
+  source := raw """
+    let target := (
+      model  := line,
+      events := (abc, receive, copy, copy, copy, copy, cancel_send, finish, take,),
+    )
+    """,
+  model := (
+    status := pass,
+    value := "header byte byte byte abort finish none",
+  ),
+)
+
+// Move cancellation just after the joint decision. Neither side can retract it.
+let joint_transfer := (
+  id := "RUN.LINE.009",
+  source := raw """
+    let target := (
+      model  := line,
+      events := (
+        abc,
+        receive,
+        copy,
+        copy,
+        copy,
+        copy,
+        send,
+        cancel_send,
+        cancel_receive,
+        finish,
+        receive,
+        take,
+      ),
+    )
+    """,
+  model := (
+    status := pass,
+    value := "header byte byte byte sent abc late late finish none",
+  ),
+)
+
+// A fresh receive must redo the copies even when the first had almost finished.
+let receiver_retries := (
+  id := "RUN.LINE.010",
+  source := raw """
+    let target := (
+      model  := line,
+      events := (
+        abc,
+        receive,
+        copy,
+        copy,
+        copy,
+        cancel_receive,
+        send,
+        receive,
+        copy,
+        send,
+        copy,
+        copy,
+        copy,
+        send,
+      ),
+    )
+    """,
+  model := (
+    status := pass,
+    value := "header byte byte release wait header wait byte byte byte sent abc",
+  ),
+)
+
+// A waiting oversized offer cannot bypass an earlier head, even on a retry.
+let older_head := (
+  id := "RUN.LINE.011",
+  source := raw """
+    let target := (
+      model  := line,
+      events := (
+        a,
+        send,
+        abc,
+        receive,
+        copy,
+        send,
+        cancel_receive,
+        receive,
+        send,
+        take,
+        send,
+        receive,
+        copy,
+        copy,
+        copy,
+        copy,
+        send,
+      ),
+    )
+    """,
+  model := (
+    status := pass,
+    value := "sent header wait release wait a wait header byte byte byte sent abc",
+  ),
+)
+
+// An interrupted second offer must leave the reserved committed head intact.
+let close_sender := (
+  id := "RUN.LINE.012",
+  source := raw """
+    let target := (
+      model  := line,
+      events := (
+        ab,
+        send,
+        abc,
+        receive,
+        copy,
+        send,
+        cancel_send,
+        copy,
+        close,
+        copy,
+        take,
+        receive,
+        take,
+        receive,
+        take,
+      ),
+    )
+    """,
+  model := (
+    status := pass,
+    value := "sent header wait abort byte close byte ab none none",
+  ),
+)
+
+// An uncommitted prefix does not outlive its sender.
+let close_mid_copy := (
+  id := "RUN.LINE.013",
+  source := raw """
+    let target := (
+      model  := line,
+      events := (abc, receive, copy, copy, close, take, receive, take,),
+    )
+    """,
+  model := (
+    status := pass,
+    value := "header byte close none none",
+  ),
+)
+
+// Finish needs no room and emits no extra message. Later sends are refused.
+let repeat_finish := (
+  id := "RUN.LINE.014",
+  source := raw """
+    let target := (
+      model  := line,
+      events := (
+        ab,
+        send,
+        finish,
+        finish,
+        a,
+        send,
+        receive,
+        take,
+        receive,
+        take,
+        receive,
+        take,
+      ),
+    )
+    """,
+  model := (
+    status := pass,
+    value := "sent finish finish closed ab none none",
+  ),
+)
+
+// Retrying an oversized send starts a fresh private copy on the same receiver.
+let replace_offer := (
+  id := "RUN.LINE.015",
+  source := raw """
+    let target := (
+      model  := line,
+      events := (
+        abc,
+        receive,
+        copy,
+        copy,
+        cancel_send,
+        abc,
+        copy,
+        copy,
+        send,
+        copy,
+        copy,
+        send,
+      ),
+    )
+    """,
+  model := (
+    status := pass,
+    value := "header byte abort header byte wait byte byte sent abc",
+  ),
+)

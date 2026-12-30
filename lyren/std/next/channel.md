@@ -31,15 +31,19 @@ that owns the value and two that ask.
 | `ask end text` | Sends a text and receives the one that answers it |
 | `finish end` | Says that no text follows. The other end can still send |
 
-Both ends can send. The texts come out whole and in the order in which they went in.
+Both ends can send. The table describes the current stage. With uninterrupted
+transfers the texts arrive whole and in order. See [cancellation](#cancellation)
+before racing a line operation.
 
 - **An end belongs to one task at a time.** A long text goes over the line in several steps.
   If two tasks send at one end, their texts can mix. So give each task that asks a line of
   its own. That is also faster than taking turns.
-- **A line that is full makes the sender wait.** 32,768 bytes fit each way. Two
-  tasks that both send long texts and do not receive can wait for each other forever.
-- **`none` comes once for a `finish`.** An end is a number and keeps no state, so a task
-  that receives again then waits until the other end closes.
+- **A line that is full makes the sender wait.** The worker ring holds 32,768
+  bytes per direction, including headers. Socket capacity varies. Two tasks
+  sending long texts without receiving can wait for each other forever.
+- **`none` comes once for a `finish` in this stage.** It consumes a marker.
+  Another receive can wait until the peer closes. The full profile seals
+  a direction permanently and answers `none` on every read after drain.
 - **`open` owns both ends.** It closes the first and then the second before the
   caller sees the outcome, as the [recorded run](../../../tests/next/channel/cleanup.run)
   shows. `body` has them on loan and may
@@ -59,6 +63,47 @@ Both ends can send. The texts come out whole and in the order in which they went
   [connections](tcp.md#what-this-version-does-not-do).
 - **The evaluator does not run it yet**, since `receive` pauses inside of an `attempt`. Use
   `lyr run`.
+
+## Cancellation
+
+The [full contract](../../.x/spec/51-channels.md) commits one complete text.
+Before commitment a cancelled receive leaves the whole head for the next
+receive. A cancelled send publishes nothing. After commitment the transfer
+stands, even if the branch later loses a race. A send too large to queue
+meets a receiver directly. Cancelling either before their joint commitment
+releases the pairing without waiting for more room.
+
+The [current library](channel.lyr) can suspend between requests while the
+only record of a prefix belongs to the interrupted task. Avoid reusing a
+line after interrupting a transfer on this implementation. Ending the
+enclosing `open` closes both ends. Neither a shorter part nor flushing
+a suffix in cleanup provides the full guarantee.
+
+The [scheduled probes](../../.x/tests/effects/tasks/channel.lyr) compare
+each interrupted run with its uninterrupted partner. On Linux x86-64 at
+7423a516 the first receive after [#7797](https://github.com/ubugeeei-prod/lyren/issues/7797)
+gave `"hi"` in place of `"1000000002hi"`. In the [#7807](https://github.com/ubugeeei-prod/lyren/issues/7807)
+program the first 60,000 bytes and `"after"` arrived as one text of 60,005
+bytes. Both controls delivered the original texts.
+
+For a live probe, use the `cases` reader built by the
+[replay recipe](../../.x/tests/reproduce.md) in `$work`. Extract the
+sources without the schedule annotations in a pipe. Leave the checked-in
+claims pending until a driver can enforce and observe the specified cut.
+
+```bash
+shard=lyren/.x/tests/effects/tasks/channel.lyr
+for i in 0 1 2 3; do
+  { printf 'S%d\n' "$i"; sed '/^  environment  *:=/d' "$shard"; } |
+    "$work/cases" > "$work/line.bin"
+  head -z -n1 "$work/line.bin" | tr -d '\0' > "$work/line.lyr"
+  timeout -k 1 10 "$(cat .work/boot-path)" exec --dialect full --native "$work/line.lyr"
+done
+```
+
+An unexpected winner gives no evidence about the requested cancellation.
+Report timeout separately. Replaying a script that supplies intact texts
+as independent host answers would assume the behavior being tested.
 
 ## How it works
 
