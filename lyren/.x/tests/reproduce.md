@@ -6,6 +6,9 @@ The [document runner](../../../tests/compiler/document/shards.lyr) includes thes
 checks in the Linux bootstrap job. For focused runs on Linux x86-64
 use Bash from the repository root with an executable private directory.
 Use the [boot](../../elaborate/README.md#run-the-filters-by-hand) filters.
+The last comparison checks the reader against an independent count of the
+same shards. Keep one space before `:=` on the `id` and phase lines.
+Extra padding can hide an entry from [the line counter](../runner/tally.lyr).
 
 ```bash
 set -eo pipefail
@@ -30,6 +33,10 @@ bash .x/join.sh \
   tests/compiler/syntax/checks.lyr \
   lyren/.x/runner/{summary,ir,claims,cases,lists,runs,aliases,previews,pairs}.lyr |
   "$work/c0_wide" | "$work/lower" > "$work/cases"
+bash .x/join.sh \
+  lyren/syntax/{memory.lyr,lexer.files,output.lyr,characters.lyr,text.lyr} \
+  tests/compiler/syntax/checks.lyr lyren/.x/runner/{summary,tally}.lyr |
+  "$work/c0_wide" | "$work/lower" > "$work/tally"
 bash .x/join.sh "${common[@]}" "${helpers[@]}" \
   lyren/.x/runner/{ir,graphemes,operators,storage,resources}.lyr \
   lyren/syntax/{composed,fixity,fixity_modules}.lyr lyren/.x/runner/replay.lyr |
@@ -48,9 +55,10 @@ cp "$t/specialize" "$work/dependent"
 bash .x/join.sh lyren/build/native/records.lyr lyren/cli/{links,named,joined}.lyr \
   lyren/syntax/{reorder,names}.lyr lyren/.x/runner/{library,unit}.lyr | "$t/../bind" > "$work/unit.image"
 "$t/../link" < "$work/unit.image" > "$work/library"
-chmod 700 "$work"/{cases,replay,matrix,collect,generate,dependent,library}
+chmod 700 "$work"/{cases,tally,replay,matrix,collect,generate,dependent,library}
 "$work/matrix"
 printf U > "$work/lists"
+: > "$work/texts"
 # An offset counts from the start of the unit. The pairing reads those of the source.
 placed='match($0, /@[0-9]+$/) && n {
   at = substr($0, RSTART + 1)
@@ -59,6 +67,7 @@ placed='match($0, /@[0-9]+$/) && n {
 } 1'
 while read -r leaf <&3; do
   shard=lyren/.x/tests/$leaf
+  cat "$shard" >> "$work/texts"
   printf T | cat - "$shard" | "$work/cases" | tee -a "$work/lists"
   printf R | cat - "$shard" | "$work/cases" > "$work/requests"
   "$work/replay" < "$work/requests"
@@ -129,5 +138,7 @@ while read -r leaf <&3; do
       cat - "$shard" | "$work/cases"
   done
 done 3< <(cat lyren/.x/runner/shards{,_2}.txt)
-"$work/cases" < "$work/lists"
+"$work/cases" < "$work/lists" | tee "$work/decoded"
+"$work/tally" < "$work/texts" > "$work/counted"
+diff -u "$work/decoded" "$work/counted"
 ```

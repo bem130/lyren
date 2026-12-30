@@ -13,7 +13,7 @@
 // receive see "hi", since the body itself begins with a valid header.
 // Read both texts and require the following end marker.
 let cancel_receive := (
-  id     := "EFF.TASK.899",
+  id := "EFF.TASK.899",
   environment := interrupted_receive,
   source := raw """
     let env.core.(
@@ -69,7 +69,7 @@ let cancel_receive := (
         )
         | _           -> ("missing first", "")
     """,
-  check   := (status := pending, verdict := accept),
+  check := (status := pending, verdict := accept),
   execute := (
     status := pending,
     value  := "ok (\"quick\", (\"1000000002hi\", \"8\"), (ok (), ok (), ok ()))",
@@ -79,7 +79,7 @@ let cancel_receive := (
 
 // Same producer and reader, without the race.
 let receive_both := (
-  id     := "EFF.TASK.900",
+  id := "EFF.TASK.900",
   environment := live_line,
   source := raw """
     let env.core.(
@@ -120,7 +120,7 @@ let receive_both := (
         )
         | _           -> ("missing first", "")
     """,
-  check   := (status := pending, verdict := accept),
+  check := (status := pending, verdict := accept),
   execute := (
     status := pending,
     value  := "ok ((\"1000000002hi\", \"8\"), (ok (), ok (), ok ()))",
@@ -132,7 +132,7 @@ let receive_both := (
 // rendezvous commits. The pending reader must start at "after". No
 // prefix, complete long text or splice can pass this check.
 let cancel_send := (
-  id     := "EFF.TASK.901",
+  id := "EFF.TASK.901",
   environment := interrupted_send,
   source := raw """
     let env.core.(
@@ -189,7 +189,7 @@ let cancel_send := (
         )
         | _                 -> "wrong text"
     """,
-  check   := (status := pending, verdict := accept),
+  check := (status := pending, verdict := accept),
   execute := (
     status := pending,
     value  := "ok ((\"quick\", ok (), ok ()), \"after then end\")",
@@ -200,7 +200,7 @@ let cancel_send := (
 // Without cancellation the same reader must first get all 65,536 bytes.
 // Compare the contents, not just the length.
 let send_both := (
-  id     := "EFF.TASK.902",
+  id := "EFF.TASK.902",
   environment := live_line,
   source := raw """
     let env.core.(
@@ -257,7 +257,7 @@ let send_both := (
         )
         | _                 -> "wrong text"
     """,
-  check   := (status := pending, verdict := accept),
+  check := (status := pending, verdict := accept),
   execute := (
     status := pending,
     value  := "ok ((\"sent\", ok (), ok ()), \"after then end\")",
